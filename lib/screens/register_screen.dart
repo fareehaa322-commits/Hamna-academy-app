@@ -1,0 +1,652 @@
+// Registration screen: Student / Parent / Teacher (SPEC v2).
+// Teacher onboarding collects: ID card (front + back) OR B-Form,
+// profile photo, CV, intro video (mandatory), mobile number, previous
+// teaching proof (optional), face verification. Approval decision is due
+// within 1 day of submission.
+// Student onboarding collects: name, age, Gmail, country/timezone,
+// course/subject wanted, teacher gender preference, mobile (optional,
+// admin records only). Student accounts are created for real in the demo
+// store and the student is offered email-OTP verification.
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../widgets/common.dart';
+import 'email_verification_screen.dart';
+import 'login_screen.dart';
+
+const _timezones = [
+  'Asia/Karachi',
+  'America/New_York',
+  'Europe/London',
+  'America/Toronto',
+  'Australia/Sydney',
+];
+
+const _genderPreferences = ['Any', 'Male', 'Female'];
+
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  Role _role = Role.student;
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _countryCtrl = TextEditingController();
+  final _mobileCtrl = TextEditingController();
+  String _timezone = _timezones.first;
+
+  // Student-only fields.
+  final _ageCtrl = TextEditingController();
+  String _wantedCourse = kAllCourses.first;
+  String _genderPreference = _genderPreferences.first;
+
+  // Teacher-only fields.
+  final _bioCtrl = TextEditingController();
+  final _experienceCtrl = TextEditingController();
+  final _feeCtrl = TextEditingController();
+  final _timingsCtrl = TextEditingController();
+  final Set<String> _selectedCourses = {};
+  String _idDocType = 'id_card'; // 'id_card' or 'b_form'
+  final _idFrontCtrl = TextEditingController();
+  final _idBackCtrl = TextEditingController();
+  final _bFormCtrl = TextEditingController();
+  final _profilePhotoCtrl = TextEditingController();
+  final _cvCtrl = TextEditingController();
+  final _introVideoCtrl = TextEditingController();
+  final _teacherMobileCtrl = TextEditingController();
+  final _previousProofCtrl = TextEditingController();
+  bool _faceVerified = false;
+
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _countryCtrl.dispose();
+    _mobileCtrl.dispose();
+    _ageCtrl.dispose();
+    _bioCtrl.dispose();
+    _experienceCtrl.dispose();
+    _feeCtrl.dispose();
+    _timingsCtrl.dispose();
+    _idFrontCtrl.dispose();
+    _idBackCtrl.dispose();
+    _bFormCtrl.dispose();
+    _profilePhotoCtrl.dispose();
+    _cvCtrl.dispose();
+    _introVideoCtrl.dispose();
+    _teacherMobileCtrl.dispose();
+    _previousProofCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Simulated file attach (demo): fills a demo filename. In production
+  /// this opens the file picker / camera and uploads to Supabase Storage.
+  void _attach(TextEditingController ctrl, String demoName) {
+    setState(() => ctrl.text = demoName);
+    showSnack(context, '$demoName attached (demo).');
+  }
+
+  Future<void> _showDone(String title, String body,
+      {String? verifyEmail}) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          if (verifyEmail != null)
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                      builder: (_) => EmailVerificationScreen(
+                          initialEmail: verifyEmail)),
+                );
+              },
+              child: const Text('Verify email now'),
+            ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (verifyEmail == null) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    }
+  }
+
+  void _submit() {
+    final name = _nameCtrl.text.trim();
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    final country = _countryCtrl.text.trim();
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      showSnack(context, 'Please fill in name, email and password.',
+          error: true);
+      return;
+    }
+    if (password.length < 6) {
+      showSnack(context, 'Password must be at least 6 characters.',
+          error: true);
+      return;
+    }
+    final mobile = _role == Role.teacher
+        ? _teacherMobileCtrl.text.trim()
+        : _mobileCtrl.text.trim();
+
+    if (_role == Role.teacher) {
+      _submitTeacher(name, email, password, country, mobile);
+      return;
+    }
+
+    if (_role == Role.student) {
+      final age = int.tryParse(_ageCtrl.text.trim());
+      if (age == null || age < 4 || age > 100) {
+        showSnack(context, 'Please enter a valid age (4–100).',
+            error: true);
+        return;
+      }
+      setState(() => _busy = true);
+      final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
+      final user = AppUser(
+        id: id,
+        name: name,
+        email: email,
+        password: password,
+        role: Role.student,
+        country: country.isEmpty ? 'Pakistan' : country,
+        timezone: _timezone,
+        avatarColor: 0xFF0B1F3A,
+        phoneNumber: mobile.isEmpty ? null : mobile,
+      );
+      final profile = StudentProfile(
+        userId: id,
+        age: age,
+        level: 'Beginner',
+        course: _wantedCourse,
+        teacherGenderPreference: _genderPreference,
+      );
+      AppState.instance.registerStudent(user, profile);
+      setState(() => _busy = false);
+      _showDone(
+        'Welcome, $name!',
+        'Your student account is created. You asked for $_wantedCourse with a $_genderPreference teacher. Next, verify your Gmail with a 6-digit OTP code.',
+        verifyEmail: email,
+      );
+      return;
+    }
+
+    // Parent: account created; no student profile.
+    setState(() => _busy = true);
+    final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
+    AppState.instance.registerUser(AppUser(
+      id: id,
+      name: name,
+      email: email,
+      password: password,
+      role: Role.parent,
+      country: country.isEmpty ? 'Pakistan' : country,
+      timezone: _timezone,
+      avatarColor: 0xFF0B1F3A,
+      phoneNumber: mobile.isEmpty ? null : mobile,
+    ));
+    setState(() => _busy = false);
+    _showDone(
+      'Welcome, $name!',
+      'Your parent account is created. Next, verify your Gmail with a 6-digit OTP code.',
+      verifyEmail: email,
+    );
+  }
+
+  void _submitTeacher(String name, String email, String password,
+      String country, String mobile) {
+    final experience = int.tryParse(_experienceCtrl.text.trim());
+    final fee = double.tryParse(_feeCtrl.text.trim());
+    if (_bioCtrl.text.trim().isEmpty ||
+        experience == null ||
+        fee == null ||
+        _selectedCourses.isEmpty) {
+      showSnack(
+          context,
+          'For teachers: please add a bio, experience years, a monthly fee and at least one course.',
+          error: true);
+      return;
+    }
+    // Mandatory documents: ID card (front + back) OR B-Form, intro video,
+    // mobile number.
+    final idOk = _idDocType == 'id_card'
+        ? _idFrontCtrl.text.trim().isNotEmpty &&
+            _idBackCtrl.text.trim().isNotEmpty
+        : _bFormCtrl.text.trim().isNotEmpty;
+    if (!idOk) {
+      showSnack(
+          context,
+          _idDocType == 'id_card'
+              ? 'Please attach your ID card front and back photos.'
+              : 'Please attach your B-Form photo.',
+          error: true);
+      return;
+    }
+    if (_introVideoCtrl.text.trim().isEmpty) {
+      showSnack(context, 'Please attach your intro video (mandatory).',
+          error: true);
+      return;
+    }
+    if (mobile.isEmpty) {
+      showSnack(context, 'Please enter your mobile number.', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
+    final baseReferral =
+        'HAMNA-${name.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '')}';
+    final referral = AppState.instance.uniqueReferralCode(baseReferral);
+    final user = AppUser(
+      id: id,
+      name: name,
+      email: email,
+      password: password,
+      role: Role.teacher,
+      country: country.isEmpty ? 'Pakistan' : country,
+      timezone: _timezone,
+      avatarColor: 0xFF0B1F3A,
+      phoneNumber: mobile,
+    );
+    final profile = TeacherProfile(
+      userId: id,
+      bio: _bioCtrl.text.trim(),
+      qualifications: const [],
+      certificates: const [],
+      experienceYears: experience,
+      courses: _selectedCourses.toList(),
+      monthlyFee: fee,
+      timings: _timingsCtrl.text.trim().isEmpty
+          ? ['Mon–Fri 4:00–6:00 PM']
+          : [_timingsCtrl.text.trim()],
+      introVideoUrl: _introVideoCtrl.text.trim(),
+      status: TeacherStatus.pending,
+      rating: 0,
+      reviewsCount: 0,
+      referralCode: referral,
+      faceVerified: _faceVerified,
+    );
+    AppState.instance.registerTeacher(user, profile);
+    AppState.instance.submitTeacherApplication(TeacherApplication(
+      userId: id,
+      idDocumentType: _idDocType,
+      idFrontPhoto:
+          _idFrontCtrl.text.trim().isEmpty ? null : _idFrontCtrl.text.trim(),
+      idBackPhoto:
+          _idBackCtrl.text.trim().isEmpty ? null : _idBackCtrl.text.trim(),
+      bFormPhoto:
+          _bFormCtrl.text.trim().isEmpty ? null : _bFormCtrl.text.trim(),
+      profilePhoto: _profilePhotoCtrl.text.trim().isEmpty
+          ? null
+          : _profilePhotoCtrl.text.trim(),
+      cvFile: _cvCtrl.text.trim().isEmpty ? null : _cvCtrl.text.trim(),
+      introVideoFile: _introVideoCtrl.text.trim(),
+      mobileNumber: mobile,
+      previousProof: _previousProofCtrl.text.trim().isEmpty
+          ? const []
+          : _previousProofCtrl.text
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList(),
+      faceVerified: _faceVerified,
+      submittedAt: DateTime.now(),
+    ));
+    setState(() => _busy = false);
+    _showDone(
+      'Application submitted',
+      'Thank you, $name! Your teacher application has been submitted for approval. You will get a decision within 1 day. Your referral code is $referral.',
+    );
+  }
+
+  Widget _attachRow(
+      {required String label,
+      required TextEditingController ctrl,
+      required String demoName}) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: ctrl,
+            readOnly: true,
+            decoration: InputDecoration(
+              labelText: label,
+              prefixIcon: const Icon(Icons.attach_file),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          onPressed: () => _attach(ctrl, demoName),
+          child: const Text('Attach'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isTeacher = _role == Role.teacher;
+    final isStudent = _role == Role.student;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create Account')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle(title: 'I am registering as'),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final r in [Role.student, Role.parent, Role.teacher])
+                  ChoiceChip(
+                    label: Text(roleLabel(r)),
+                    selected: _role == r,
+                    onSelected: (_) => setState(() => _role = r),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Full name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Gmail address',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _passwordCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _countryCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Country',
+                prefixIcon: Icon(Icons.public),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: isTeacher ? _teacherMobileCtrl : _mobileCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: isTeacher
+                    ? 'Mobile number (required)'
+                    : 'Mobile number (optional)',
+                prefixIcon: const Icon(Icons.phone_outlined),
+              ),
+            ),
+            const Text(
+              'Your number is kept for admin/verification records only. It is never shown to teachers or students.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _timezone,
+              decoration: const InputDecoration(
+                labelText: 'Timezone',
+                prefixIcon: Icon(Icons.access_time),
+              ),
+              items: _timezones
+                  .map((z) => DropdownMenuItem(value: z, child: Text(z)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _timezone = v);
+              },
+            ),
+            if (isStudent) ...[
+              const SectionTitle(title: 'Student details'),
+              TextField(
+                controller: _ageCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Age',
+                  prefixIcon: Icon(Icons.cake_outlined),
+                ),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _wantedCourse,
+                decoration: const InputDecoration(
+                  labelText: 'Course / subject wanted',
+                  prefixIcon: Icon(Icons.book_outlined),
+                ),
+                items: kAllCourses
+                    .map((c) => DropdownMenuItem(
+                          value: c,
+                          child: Text(
+                              '$c (${courseCategoryLabel(c)})'),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _wantedCourse = v);
+                },
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Teacher gender preference',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: _genderPreferences
+                    .map((g) => ChoiceChip(
+                          label: Text(g),
+                          selected: _genderPreference == g,
+                          onSelected: (_) =>
+                              setState(() => _genderPreference = g),
+                        ))
+                    .toList(),
+              ),
+            ],
+            if (isTeacher) ...[
+              const SectionTitle(title: 'Teacher details'),
+              TextField(
+                controller: _bioCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Short bio',
+                  prefixIcon: Icon(Icons.description_outlined),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _experienceCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Experience (years)',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _feeCtrl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Monthly fee (\$)',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _timingsCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Timings (e.g. Mon–Fri 4:00–6:00 PM)',
+                  prefixIcon: Icon(Icons.schedule),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Courses I can teach',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: kCourses.map((c) {
+                  final selected = _selectedCourses.contains(c);
+                  return FilterChip(
+                    label: Text(c),
+                    selected: selected,
+                    onSelected: (v) {
+                      setState(() {
+                        if (v) {
+                          _selectedCourses.add(c);
+                        } else {
+                          _selectedCourses.remove(c);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SectionTitle(title: 'Identity documents (mandatory)'),
+              const Text(
+                'ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('ID card'),
+                    selected: _idDocType == 'id_card',
+                    onSelected: (_) =>
+                        setState(() => _idDocType = 'id_card'),
+                  ),
+                  ChoiceChip(
+                    label: const Text('B-Form'),
+                    selected: _idDocType == 'b_form',
+                    onSelected: (_) =>
+                        setState(() => _idDocType = 'b_form'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_idDocType == 'id_card') ...[
+                _attachRow(
+                    label: 'ID card — front photo',
+                    ctrl: _idFrontCtrl,
+                    demoName: 'id_front.jpg'),
+                const SizedBox(height: 12),
+                _attachRow(
+                    label: 'ID card — back photo',
+                    ctrl: _idBackCtrl,
+                    demoName: 'id_back.jpg'),
+              ] else
+                _attachRow(
+                    label: 'B-Form photo',
+                    ctrl: _bFormCtrl,
+                    demoName: 'bform.jpg'),
+              const SizedBox(height: 12),
+              _attachRow(
+                  label: 'Profile photo',
+                  ctrl: _profilePhotoCtrl,
+                  demoName: 'profile_photo.jpg'),
+              const SizedBox(height: 12),
+              _attachRow(
+                  label: 'CV',
+                  ctrl: _cvCtrl,
+                  demoName: 'cv.pdf'),
+              const SizedBox(height: 12),
+              _attachRow(
+                  label: 'Intro video (mandatory)',
+                  ctrl: _introVideoCtrl,
+                  demoName: 'intro_video.mp4'),
+              const SizedBox(height: 12),
+              _attachRow(
+                  label: 'Previous teaching proof (optional)',
+                  ctrl: _previousProofCtrl,
+                  demoName: 'teaching_proof.mp4'),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                value: _faceVerified,
+                onChanged: (v) =>
+                    setState(() => _faceVerified = v ?? false),
+                title: const Text('Face verification selfie captured'),
+                subtitle: const Text(
+                    'Simulated in demo — in production a liveness selfie is checked.'),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 8),
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text(
+                    'Approval SLA: you will get a decision within 1 day of submitting your application.',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            GoldButton(
+              label: _busy
+                  ? 'Submitting…'
+                  : isTeacher
+                      ? 'Submit Teacher Application'
+                      : 'Register',
+              icon: Icons.how_to_reg,
+              onPressed: _busy ? null : _submit,
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+              },
+              child: const Text('Already have an account? Login'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
