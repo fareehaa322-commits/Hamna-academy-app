@@ -286,12 +286,12 @@ class StudentDashboard extends StatelessWidget {
                   quickAccess(
                     Icons.school_outlined,
                     'Browse Teachers',
-                    () => pushScreen(context, const TeachersScreen()),
+                    () => pushScreen(context, const TeachersScreen(standalone: true)),
                   ),
                   quickAccess(
                     Icons.calendar_today_outlined,
                     'Free Trial',
-                    () => pushScreen(context, const TeachersScreen()),
+                    () => pushScreen(context, const TeachersScreen(standalone: true)),
                   ),
                   quickAccess(
                     Icons.play_circle_outline,
@@ -535,7 +535,7 @@ class StudentDashboard extends StatelessWidget {
               MenuTile(
                 icon: Icons.school_outlined,
                 title: 'Browse Teachers / Book Free Trial',
-                onTap: () => pushScreen(context, const TeachersScreen()),
+                onTap: () => pushScreen(context, const TeachersScreen(standalone: true)),
               ),
               MenuTile(
                 icon: Icons.video_call_outlined,

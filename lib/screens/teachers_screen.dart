@@ -10,7 +10,11 @@ import 'chat_detail_screen.dart';
 import 'teacher_detail_screen.dart';
 
 class TeachersScreen extends StatefulWidget {
-  const TeachersScreen({super.key});
+  const TeachersScreen({super.key, this.standalone = false});
+
+  /// True when pushed as its own page (needs its own Scaffold);
+  /// false when shown as a tab inside HomeShell.
+  final bool standalone;
 
   @override
   State<TeachersScreen> createState() => _TeachersScreenState();
@@ -90,7 +94,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
       builder: (context, _) {
         final state = AppState.instance;
         final teachers = _filtered(state);
-        return Column(
+        final body = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -367,6 +371,11 @@ class _TeachersScreenState extends State<TeachersScreen> {
             ),
           ],
         );
+        if (!widget.standalone) return body;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Browse Teachers')),
+          body: SafeArea(child: body),
+        );
       },
     );
   }
@@ -374,7 +383,9 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
 // --- StudentsScreen: teacher's assigned students (FINAL spec section 7). ---
 class StudentsScreen extends StatelessWidget {
-  const StudentsScreen({super.key});
+  const StudentsScreen({super.key, this.standalone = false});
+
+  final bool standalone;
 
   @override
   Widget build(BuildContext context) {
@@ -390,7 +401,7 @@ class StudentsScreen extends StatelessWidget {
             .where((st) => st.teacherId == me.id)
             .toList();
         final trials = state.trialsForTeacher(me.id);
-        return SingleChildScrollView(
+        final body = SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -435,6 +446,11 @@ class StudentsScreen extends StatelessWidget {
                 ),
             ],
           ),
+        );
+        if (!standalone) return body;
+        return Scaffold(
+          appBar: AppBar(title: const Text('My Students')),
+          body: SafeArea(child: body),
         );
       },
     );

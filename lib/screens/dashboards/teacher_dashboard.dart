@@ -449,7 +449,7 @@ class TeacherDashboard extends StatelessWidget {
                 icon: Icons.people_outline,
                 title: 'My Students',
                 subtitle: '${myStudents.length} assigned students',
-                onTap: () => pushScreen(context, const StudentsScreen()),
+                onTap: () => pushScreen(context, const StudentsScreen(standalone: true)),
               ),
               MenuTile(
                 icon: Icons.video_call_outlined,
