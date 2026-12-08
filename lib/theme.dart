@@ -117,7 +117,7 @@ ThemeData hamnaTheme() {
       style: ElevatedButton.styleFrom(
         backgroundColor: HamnaColors.navyMid,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size(0, 52),
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(
@@ -132,7 +132,7 @@ ThemeData hamnaTheme() {
         foregroundColor: HamnaColors.navy,
         side: const BorderSide(color: HamnaColors.cardBorder),
         backgroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(50),
+        minimumSize: const Size(0, 50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(
           fontFamily: hamnaSans,
