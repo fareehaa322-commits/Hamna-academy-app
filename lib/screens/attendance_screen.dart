@@ -1,5 +1,5 @@
 // Attendance (hazri) screen (SPEC v2): every class is marked attended or
-// not held. Teachers, students and parents see the same record — which
+// not held. Teacher and student see the same record — which
 // classes happened and which did not.
 import 'package:flutter/material.dart';
 
@@ -99,13 +99,35 @@ class AttendanceScreen extends StatelessWidget {
                                 const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(
                             '${state.userById(c.studentId).name} • ${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} • ${courseCategoryLabel(c.course)}'),
-                        trailing:
-                            chip(_attendanceLabel(c.attendance)),
+                        trailing: user.role == Role.teacher &&
+                                c.attendance != AttendanceStatus.attended
+                            ? TextButton(
+                                onPressed: () {
+                                  state.inviteAbsentStudent(c.id);
+                                  showSnack(context,
+                                      'In-app class invitation sent (not a phone call).');
+                                },
+                                child: const Text('Call Student'),
+                              )
+                            : chip(_attendanceLabel(c.attendance)),
                       ),
                     ),
+                if (state.classInvitations.isNotEmpty) ...[
+                  const SectionTitle(title: 'Invitation history'),
+                  for (final inv in state.classInvitations)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.outgoing_mail),
+                        title: Text(
+                            'Invitation to ${state.userById(inv.studentId).name}'),
+                        subtitle: Text(
+                            '${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} • ${inv.outcome}'),
+                      ),
+                    ),
+                ],
                 const SizedBox(height: 12),
                 const Text(
-                  'Teachers mark attendance after each class. Students and parents see the same record here.',
+                  'Teachers mark attendance after each class. Students see the same record here.',
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],

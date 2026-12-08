@@ -1,308 +1,215 @@
-# HAMNA International Quran Academy — Flutter Android App (Demo)
+# HAMNA International Quran Academy — Flutter Mobile App
 
 **Learn Quran. Teach Quran. Grow Together.**
 
-A complete interactive Android demo of an international Quran teaching
-marketplace: teachers register and teach, students/parents find teachers and
-book classes, and the academy earns commission on subscriptions.
+Production mobile app (FINAL master spec, mobile scope). This is the
+original/live project code — no dummy screens, no seed data, no demo
+accounts. The app starts empty; real registrations create real accounts
+with persistent storage.
 
-> **Demo build.** All data is local sample data. Payments are simulated
-> (Stripe architecture only — no real charges) and Zoom is simulated
-> (no real meetings are created). See `BACKEND-INTEGRATION.md` for how to
-> connect the real services.
+## Login
 
-## What is inside (SPEC v2)
+**Only Teacher and Student can log in to the mobile app.** There is no
+CEO/Admin/HR/Super Admin or Parent login, screen, or demo credential in
+the app — management works from the website portals only.
 
-- 6 roles with separate dashboards: **Super Admin, HR, CEO, Quran Teacher,
-  Student, Parent** (`admin` is the Super Admin role)
-- Teacher onboarding: ID card (front + back) **or** B-Form (one of the two,
-  mandatory), profile photo, CV, intro video (mandatory), mobile number,
-  previous-teaching proof (optional), face verification. Approval SLA:
-  decision within **1 day** of submission, shown to the teacher; HR/Admin
-  approval screen lists pending teachers with all submitted documents.
-- Student onboarding: name, age, Gmail, country/timezone, course/subject
-  wanted, teacher gender preference.
-- **Classes are NOT Quran-only**: Quran courses plus general subjects
-  (Mathematics, English Language, Science, Urdu Language, Computer Basics)
-  — course category (Quran / General) shown in booking and lists.
-- Attendance (hazri): every class is marked **attended / not held**;
-  teacher, student and parent can see which classes happened and which did
-  not (Attendance screen + dashboard summaries).
-- **Number privacy (hard limit):** no personal phone numbers are ever
-  shared — teacher cannot see the student's number and vice versa, numbers
-  are blocked in chat text, captions and file names, and never appear on
-  profiles. Numbers are collected at registration for admin/verification
-  records only and are visible to admin/HR/CEO only.
-- App subscription plans (NEW — different from the website's \$30/\$40/\$49):
-  **Basic \$10/month, Standard \$20/month, Unlimited \$30/month**.
-  Subscriptions screen + management view (who is active, who is not) for
-  admin/HR/CEO. **Teachers with an active subscription get more students**
-  (assignment priority: active subscription > no subscription > not
-  approved), shown as a badge in HR assignment and teacher profiles.
-- **Free messaging quota:** a new user can send **3 free messages**
-  (backend-configurable). After the quota, messaging locks and the app
-  prompts repeatedly to buy a paid plan; without a subscription they cannot
-  message anyone else. Staff and subscribed users are unlimited.
-- Chat: text, pictures from gallery, file/attachment sharing, voice
-  messages (simulated), **live-location sharing** (WhatsApp-style, simulated
-  location, 15 min / 1 h / 8 h), class schedule shown inside the chat, and
-  **fee agreed in chat** (teacher's "Set fee" action sets the live fee).
-- **Teacher-set student fees (USD):** the teacher decides each student's
-  fee in their portal (or in chat); it goes live immediately and can be
-  changed any time. Shown in the teacher's profile description and to the
-  student/parent ("Your agreed fee — set in chat, live now"). The
-  \$10/\$20/\$30 plans are the separate app plans.
-- Referral codes: unique per teacher (collisions get a `-2`, `-3` suffix).
-  A referred student earns the referring teacher a configurable reward
-  share (default 95% — backend-configurable, never hard-coded); referred
-  students and reward earned are shown in the teacher dashboard.
-- **Payment cutting (backend-configurable, not hard-coded):** bank fee
-  ~9% + academy fee ~6% = ~15% total, editable by Super Admin/CEO, with
-  the breakdown shown on the finance/commission screens.
-- **Payments are written to OUR database FIRST:** every payment is recorded
-  in our own payments table before the provider is charged; the CEO /
-  Super Admin dashboard payment history (amount, date, student, teacher,
-  card used, status) reads from OUR database and never depends on opening
-  Stripe. Stripe holds its own copy separately.
-- **Save Card (in-app):** a "Save Card" screen where the user enters their
-  card. The card-number field is Stripe's secure field embedded in the
-  screen — the number goes straight to Stripe and never passes through our
-  code or database. On save the card is stored in **both** places:
-  (1) Stripe's vault via PaymentSheet (used for charging), and (2) our
-  database as the full card record (PaymentMethod ID, brand, last4, expiry,
-  cardholder name, country, funding, fingerprint, billing details). The CEO
-  / Super Admin dashboard reads saved cards from OUR database, below the
-  main overview — brand, last4, expiry, cardholder, billing, funding,
-  country, wallet (Apple Pay / Google Pay), fingerprint, CVC/address
-  checks, Radar risk, and full transaction history. **The full 16-digit
-  card number (including the middle digits) is never stored or displayed
-  anywhere** — Stripe never returns it, and even the Stripe Dashboard
-  masks it by design. Payment happens **inside the app** via PaymentSheet;
-  nobody is sent to the Stripe site or dashboard.
-- **Payment provider is switchable:** Google Play Billing for in-app
-  digital subscriptions on Play builds (Google Play requires it — Stripe
-  must NOT be used there), Stripe on web / direct-APK builds. Build with
-  `--dart-define=PLAY_BUILD=true` for the Play build. See "Google Play
-  upload" below and `BACKEND-INTEGRATION.md` §4b/§4c.
-- Email OTP verification: enter Gmail → 6-digit code → verified (demo code
-  shown in demo mode; real email provider to be wired).
-- Zoom management screen (teacher + admin): class scheduling, meeting links
-  (simulated), and a credentials checklist of exactly what Zoom needs
-  (OAuth app Client ID/Secret + redirect URI, or Server-to-Server OAuth
-  Account ID/Client ID/Secret, required scopes). Placeholders only — no
-  real secrets in code.
-- Privacy Policy screen in the app (linked from login and profile).
-- **No app lock / fingerprint lock** in this build (explicitly out of scope).
-- Teacher registration + admin approval before a profile goes public
-- Teacher search, profiles, free trial booking, subscriptions
-- Class management: schedule, Zoom link, attendance, notes, reschedule/cancel, timezones
-- Private in-app chat with a strict privacy filter (names only — phone
-  numbers, emails, links and "move to WhatsApp" requests are blocked with a warning)
-- Commission engine: academy-provided students 20% academy / 80% teacher;
-  teacher-provided students 5% / 95%. Unique referral code per teacher.
-  Admin can change the rates.
-- Zoom integration section (simulated OAuth connect/disconnect, auto-created
-  meeting links, no duplicates)
-- Stripe-ready payments section (simulated subscriptions, history, refunds,
-  failed payments, teacher payouts)
-- In-app notifications for registrations, approvals, assignments, trials,
-  classes, messages, payments and payouts
-- Courses: Noorani Qaida, Quran Reading, Quran with Tajweed, Hifz-ul-Quran,
-  Quran Memorization, Islamic Studies, Daily Duas, Basic Arabic — plus
-  Mathematics, English Language, Science, Urdu Language, Computer Basics
+- Register as Teacher or Student (required contact number with country
+  code for both; number is admin/verification record only, never shown
+  between teacher and student).
+- Registration creates a real **Supabase Auth account** (metadata
+  `{role, full_name}`; the DB trigger creates `profiles` +
+  `teacher_profiles`/`student_profiles`), then pushes profile details,
+  the private contact number (`profile_contacts`, split country
+  code/number) and teacher/student preferences. If the backend is
+  unreachable the local account is still created with a
+  **sync-pending** flag and the signup is retried on next login; if
+  email confirmation is on, the app says so and pushes details after
+  the first confirmed login. It never claims a sync that did not happen.
+- Login is **backend-first**: Supabase sign-in, profile-row role check
+  (management roles and suspended accounts are blocked from the mobile
+  app), cross-device local account creation from the backend row, TOTP
+  AAL2 step when enrolled, then a pull sync. Local credentials are only
+  an offline fallback for an unreachable backend.
+- Passwords are stored only as salted hashes locally (offline fallback);
+  Supabase Auth owns the real credentials.
+- Forgot password / email OTP use Supabase Auth. Until Supabase is
+  configured they show an honest **setup required** state — no code is
+  generated or displayed in the app.
+- **Authenticator app (TOTP MFA) is TEACHER-ONLY.** Students log in
+  with email + password only — no authenticator enrollment or
+  challenge. Teachers enroll in Security settings via Supabase Auth
+  MFA (QR code / secret), confirm with a 6-digit code, and can
+  **change/reset** the authenticator (current code confirmed first,
+  old factor removed, new QR enrolled) or disable it after code
+  confirmation. Once enabled, teacher login requires the code after
+  the password (AAL2); it is never bypassed, even offline. An admin
+  password reset on the backend/web panel works as-is: the teacher
+  simply logs in with the new password.
+- **Continue with Google** on Login + Register (Supabase Auth Google
+  OAuth, browser + deep-link callback
+  `com.hamna.hamnaquranacademy://login-callback`, allow-listed in
+  Supabase Auth). New Google accounts complete role (Teacher/Student)
+  + required contact number via the first-completion-only
+  `complete_oauth_profile` RPC. **Google provider is not yet enabled**
+  in Supabase Auth (no Google client ID/secret configured): the app
+  checks `/auth/v1/settings` on tap and shows an honest
+  "Google sign-in setup required" message until the academy adds the
+  Google client ID/secret in Supabase Auth settings.
 
-## Demo accounts (tap-to-fill on the login screen)
+## Student portal
 
-| Role | Email | Password |
-|---|---|---|
-| Super Admin | admin@hamnaacademy.com | admin123 |
-| HR Manager | hr@hamnaacademy.com | hr123 |
-| CEO | ceo@hamnaacademy.com | ceo123 |
-| Teacher | bilal@hamnaacademy.com | teacher123 |
-| Teacher | fareeha@hamnaacademy.com | teacher123 |
-| Teacher | rahman@hamnaacademy.com | teacher123 |
-| Teacher | amina@hamnaacademy.com | teacher123 |
-| Teacher (pending approval) | usman@hamnaacademy.com | teacher123 |
-| Student | ayaan@example.com | student123 |
-| Student | maryam@example.com | student123 |
-| Student | hassan@example.com | student123 |
-| Parent | ahmed.raza@example.com | parent123 |
-| Parent | sana.malik@example.com | parent123 |
-| Parent | omar.s@example.com | parent123 |
+Dashboard, My Profile, Profile Picture, **My Cards / Save Card**
+(prominent entry), Browse Teachers (search + country/language/gender/
+course filters), Teacher Details with reviews, Book Free Trial
+(students only), My Teacher, My Classes, Live Classes, Join Class,
+Attendance, **Pay Fee**, Payment History, Messages, Notifications,
+Complaints, Live Support, Logout.
 
-All student demo accounts use password `student123`; all parents `parent123`;
-all teachers `teacher123`. HR/CEO are demo accounts for the SPEC v2
-dashboards. One student (Noor Fatima, `s10`) is unverified, to demo the
-email-OTP flow.
+- **Students have NO subscription.** The student simply pays the decided
+  fee: choose plan (Basic $30/2 classes weekly, Standard $40/4,
+  Premium $50/5; teacher-set fee respected) → pay with saved card or
+  add card → confirmation → receipt → payment history.
+- Save Card: Stripe secure field; only brand/last4/expiry/cardholder
+  and safe metadata are stored — **never the full card number**.
+- Students review teachers (stars + written review); average rating and
+  reviews show on teacher profiles.
 
-Demo data: 5 teachers (4 approved, 1 pending), 10 students, 3 parents,
-1 Super Admin, 1 HR Manager, 1 CEO, 12 classes, 3 trial bookings,
-6 conversations, 12 payments, 9 subscriptions, 3 withdrawal requests,
-3 complaints, 4 reviews, 3 saved cards (demo), 3 teacher applications,
-4 teacher app subscriptions (3 active, 1 inactive).
+## Teacher portal
 
-## Install
+Dashboard, My Profile, Profile Picture (separate from identity
+documents), Identity Verification/Upload ID, Teaching Experience,
+Courses, **Subscription Plans / My Plan** (Basic $10 / Standard $20 /
+Unlimited $30, expiry, renew/upgrade, payment history, reminders),
+My Account, My Students, Live Classes, Start Class, Attendance,
+My Earnings (total/available/pending/withdrawable), My Withdrawals,
+Payment History, Bank Account Details (masked, change requires
+re-verification; bank only), Zoom Integration (teachers only),
+Notifications, Complaints, Live Support, Logout.
 
-- `build/app/outputs/flutter-apk/app-debug.apk` — debug build
-- `build/app/outputs/flutter-apk/app-release.apk` — release build (signed
-  with the demo keystore, see `README-KEYSTORE.md`)
-- `build/app/outputs/bundle/release/app-release.aab` — release **app bundle**
-  for Google Play upload (see "Google Play upload" below)
-- Copy the APK to an Android phone and install it (allow "Install unknown apps"
-  if asked). No account or server is needed — everything runs on-device.
+- Absent student: **Call Student** sends an in-app class invitation
+  (not a phone call); re-invite and invitation history are recorded.
+- Teachers give feedback/reviews on their own students.
+- Teacher onboarding: ID front/back or B-Form, photo, CV, intro video,
+  required number, prior-teaching proof, 1-day approval decision.
+- **My Documents / Verification** (teacher dashboard banner + My
+  Profile): one screen listing every document separately — ID card
+  front, ID card back OR B-Form (teacher chooses), profile photo, CV,
+  intro video (mandatory), face verification, plus optional prior
+  teaching proof / other. Each shows Not submitted / Under review /
+  Approved / Rejected (with reason), submitted date and Submit/
+  Resubmit. Uploads go to private buckets (`identity-documents`,
+  `teacher-cvs`, `intro-videos`; profile pictures public) under
+  `{auth_user_id}/…` with a pending `teacher_documents` row; overall
+  banner shows Action needed / Documents under review (approval
+  within 1 day) / Verified. Teachers can only submit as pending —
+  approval is admin/HR on the web portals (DB guard trigger).
+- **Face Verification** (My Profile): real liveness check with the
+  front camera + on-device face detection — look straight, turn head
+  left, turn head right, smile; exactly one face required. Only after
+  all steps pass is the photo captured and uploaded to private storage
+  for admin/HR review against the ID card (status: not started /
+  pending review / verified / rejected). The app never auto-approves
+  identity.
 
-## Google Play upload (SPEC v2)
+## Shared
 
-The app is ready to go live on Google Play. **Do not build the APK/AAB in
-the sandbox** — Gradle needs the `other_tcp` permission set to Ask in the
-Muse app (web client: Settings → Permissions → Direct network protocols →
-`other_tcp` → Ask). Then, on a machine with the Flutter toolchain:
+- First launch asks permissions first (camera, microphone,
+  notifications, location, pictures/gallery, files) with reasons;
+  denying is graceful and features ask again when needed.
+- White-background academy logo on splash/start and login branding
+  (CI-safe base64 text asset; no binary pubspec asset).
+- Complaints: category/subject/description/attachment/related user/
+  priority, unique ticket `HAMNA-CMP-…`, full status set and history.
+- **Support chatbot** pinned at the bottom of the home shell (teacher
+  + student): the chatbot talks first with rule-based English/Urdu
+  answers (courses, fees $30/$40/$50, free trial, timings, payment,
+  teacher documents), then **Talk to live agent** escalates into Live
+  Support (waiting session), and one calling number only — UK
+  +44 7453 421819, tap-to-call. No Pakistan/USA number in support.
+- Live Support is separate from complaints; sessions are recorded and
+  agent replies come from the backend/web portals when connected.
+- **Teacher duty hours** (My Profile → My Duty Hours): per-weekday
+  start/end times saved to `teacher_availability`, shown as timing
+  labels on the teacher profile/browse.
+- **Policies** (login, registration, My Profile): each policy is its
+  own separate page — Privacy Policy, Refund / Return Policy,
+  Terms & Conditions, and Account & Data Deletion
+  (`lib/policies.dart`). **Contact Us** is a separate page (My Profile +
+  support area): UK +44 7453 421819 and emails by purpose —
+  info@ (general/admissions), support@ (student/parent support),
+  admin@ (administration/accounts), hr@ (teacher applications/HR) at
+  hamnainternationalquranacademy.com. No CEO email.
+- Chat: text, gallery pictures, files, voice messages, live location,
+  class schedule, free-message quota lock, strict number privacy.
+- Non-Quran courses, referral codes, teacher-set USD fees, attendance.
 
-```sh
-# Play build — Google Play Billing for in-app subscriptions (required by Play)
-flutter build appbundle --release --dart-define=PLAY_BUILD=true
-# Direct APK — Stripe for in-app payments
-flutter build apk --release
+## Backend: Supabase
+
+Data layer is **Supabase** (Postgres + Auth email OTP + Storage + Edge
+Functions for Stripe/Zoom), connected to the live project
+`https://ibwmivrnruzjcarxyhop.supabase.co`. The project URL and
+anon/publishable key (RLS-protected client key, never the service-role
+key) are embedded as defaults in `lib/config.dart`; dart-defines still
+override them, and are still how Stripe/Zoom client keys are supplied:
+
+```bash
+flutter build apk \
+  --dart-define=SUPABASE_URL=https://<project>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<anon-key> \
+  --dart-define=STRIPE_PUBLISHABLE_KEY=pk_live_... \
+  --dart-define=ZOOM_SDK_KEY=...
+# Play build also: --dart-define=PLAY_BUILD=true
 ```
 
-Upload the `.aab` to the Google Play developer account (account to be
-provided). Before uploading:
+### Live data flow (implemented)
 
-1. **Play Billing:** in-app digital subscriptions (\$10/\$20/\$30 plans) are
-   billed through Google Play Billing on the Play build — Stripe is NOT used
-   inside the Play-distributed app (Play policy). Stripe stays for the
-   website. Product IDs to create in Play Console:
-   `hamna_basic_10`, `hamna_standard_20`, `hamna_unlimited_30`. The code
-   switches provider with `--dart-define=PLAY_BUILD=true`
-   (`PaymentProvider` in `lib/models.dart`); production needs the
-   `in_app_purchase` package + server-side purchase verification in the
-   Edge Function before the payment row is marked succeeded
-   (`BACKEND-INTEGRATION.md` §4c).
-2. **Privacy policy:** the in-app Privacy Policy screen
-   (`lib/screens/privacy_policy_screen.dart`) must ALSO be hosted at a
-   public URL and linked in the Play store listing (Play requires a hosted
-   policy URL; the in-app screen alone is not enough).
-3. **Data safety section:** declare the data the app collects (account
-   details, teacher ID documents, payments via Play Billing/Stripe, optional
-   live location) in Play Console → App content → Data safety.
-4. **Target audience / Families:** the app serves learners aged 4+. The
-   Play Console target-audience questionnaire must be completed honestly;
-   if the app targets children, the Families Policy applies (no personalised
-   ads — the app runs none — and teacher/parent consent flows for child
-   accounts).
-5. **Content moderation (UGC):** the app has in-app chat (user-generated
-   content). Play requires in-app reporting and blocking — the chat already
-   has long-press Report, admin review of reported chats, and the strict
-   privacy filter; keep these in the production build.
-6. **Release keystore:** the current keystore is a DEMO keystore
-   (`README-KEYSTORE.md`). For the Play upload, create a proper release
-   keystore and keep it (and its passwords) safe — losing it means the app
-   can never be updated under the same package name.
-7. **App signing:** Play App Signing is on by default for new AAB uploads;
-   upload the AAB and let Play manage the signing key.
+- **Pull sync** (`AppState.refreshFromBackend`, run after login and on
+  entering the home shell; public for manual retry): approved/live
+  teachers for browse from `teacher_public_profiles` + `teacher_courses`
+  (no email/phone ever), own profile/contact/teacher-or-student
+  profile, assignments, trials, class sessions, attendance,
+  notifications, conversations + messages, complaints, support
+  sessions + messages, published reviews, payments (with earnings-ledger
+  teacher share/commission), teacher subscription ($10/$20/$30 plans),
+  withdrawals and masked bank accounts. Rows dedupe by backend id
+  (`backendId` on models); local-only rows are kept. On failure the
+  local cache stays, `lastSyncError` is set and a retry banner shows.
+- **Write-through** (local first, fire-and-forget with error capture;
+  queued in `pendingBackendWrites` and retried after the next pull):
+  trial booking, complaint, support session/message, chat message
+  (incl. attachment/location rows), attendance upsert, profile /
+  teacher-profile / student-profile / contact-number update, teacher
+  review + student feedback, withdrawal request, plus trial confirm,
+  complaint status, support end, notifications read, class
+  reschedule/cancel and absent-student invitation.
+- Mapping between Supabase rows and app models is pure and unit-tested
+  in `lib/data/backend_sync.dart` / `test/backend_sync_test.dart`.
+- Still server-side by design (RLS allows client reads only): payment
+  creation, teacher-subscription purchase, saved-card creation and bank
+  account creation happen in Edge Functions after Stripe/Play/bank
+  verification — the app pulls the resulting rows. A withdrawal can
+  only be pushed once a verified backend bank account exists; until
+  then it stays honestly queued. Chat attachment *files* are not yet
+  uploaded (only the message row with the file name); Zoom join links
+  for synced classes come from the Zoom Edge Function, not the
+  `class_sessions` row.
 
-## Play-policy risks (found during this build)
+Until Stripe/Zoom client keys are provided, those external services
+show honest **setup required / not connected** states instead of
+simulated success. See `BACKEND-INTEGRATION.md`.
 
-- **Stripe inside a Play app would be rejected.** Fixed by design: the Play
-  build uses Google Play Billing for in-app digital subscriptions; Stripe
-  is used only on web / direct APK. Do NOT ship a Play build without the
-  `PLAY_BUILD` flag.
-- **Children's data (age 4+).** The app must pass the Families Policy /
-  target-audience review; child accounts are parent-managed and the app
-  collects no advertising data, but the Play Console declarations must be
-  completed before submission.
-- **Privacy policy URL.** Play requires a publicly hosted privacy-policy
-  URL in the store listing — the in-app screen alone does not satisfy it.
-- **ID documents.** Teacher onboarding collects ID card / B-Form photos.
-  These are sensitive personal data: they must go to a private storage
-  bucket with staff-only access (see `BACKEND-INTEGRATION.md`), never to a
-  public URL, and the Data safety form must declare them.
-- **No real payments in the demo.** The demo simulates charges; the Play
-  review will test the real purchase flow, so Play Billing products and
-  server verification must be wired before submission, not after.
+## Verify
 
-## Run from source
-
-Requirements: Flutter 3.35+ (stable), JDK 17, Android SDK (API 34),
-Android SDK Build-Tools 34.0.0.
-
-```sh
-export JAVA_HOME=<path-to-jdk-17>
-export ANDROID_HOME=<path-to-android-sdk>
-export GRADLE_USER_HOME=$HOME/.gradle
-flutter pub get
-flutter run
-flutter build apk --debug
-flutter build apk --release
-# Google Play bundle (Play Billing build):
-flutter build appbundle --release --dart-define=PLAY_BUILD=true
+```bash
+cd ~/workspace/hamna-academy/app
+~/flutter/bin/flutter analyze
+~/flutter/bin/flutter test
 ```
 
-Gradle is configured with a modest heap (`org.gradle.jvmargs=-Xmx512m` in
-`~/.gradle/gradle.properties`) because the build VM is small; raise it on a
-bigger machine.
+## Known limitation
 
-## Project layout
-
-```
-lib/
-  main.dart            App entry, routing
-  theme.dart           Navy / white / gold brand theme
-  models.dart          All data classes + enums
-  app_state.dart       Central demo store (ChangeNotifier) — swap for Supabase
-  data/seed.dart       Demo data (5 teachers, 10 students, 3 parents, admin)
-  widgets/common.dart  Shared UI widgets
-  screens/             Login, splash, home shell, dashboards, teachers,
-                       booking, classes, chat, notifications, profile,
-                       zoom, payments, commission, courses, subscriptions,
-                       zoom management, attendance, email verification,
-                       save card, privacy policy, admin/*
-CONTRACT.md             Screen-build contract used by the build agents
-BACKEND-INTEGRATION.md  Supabase/PostgreSQL schema + Zoom OAuth + Stripe Connect plan
-README-KEYSTORE.md      Demo release-keystore credentials (local file only)
-```
-
-## What is simulated vs real
-
-| Feature | Demo | Production step |
-|---|---|---|
-| Auth | Local email/password check | Supabase Auth (email/Google), RLS |
-| Data | In-memory seed data | Supabase PostgreSQL (schema in BACKEND-INTEGRATION.md) |
-| Zoom | Fake OAuth token + generated `zoom.us/j/...` links | Zoom OAuth 2.0 server-side, meeting create API |
-| Stripe | Fake card `•••• 4242`, simulated charges/refunds | Stripe + Stripe Connect (server-side only); Play Billing for the Play build |
-| Save Card | Simulated secure field; dual-save record (Stripe vault + our DB) | PaymentSheet card field; Edge Function writes `saved_cards` (§4a) |
-| Payments | Written to our in-memory payments list first | Edge Function inserts `payments` row first, then charges provider (§4b) |
-| Chat | Local messages + privacy regex filter | Supabase Realtime + server-side moderation |
-| Notifications | In-app list | FCM push via Supabase Edge Function |
-| Files | Simulated (filenames only) | Supabase Storage (private buckets) |
-
-## Tests
-
-```sh
-flutter analyze   # must report "No issues found!"
-flutter test      # 56 tests: 12 original + 2 widget smoke + 42 SPEC v2 (see test/spec_v2_test.dart)
-```
-
-SPEC v2 tests cover: roles & HR/CEO logins, app plans, approval SLA,
-cutting, email OTP (correct/wrong/expired/attempt-limit), assignment
-priority, saved cards / dual-save / no-PAN rule, number privacy, attendance,
-referrals, teacher-set fees, messaging quota + lock, live location, chat
-attachments, payment-first ordering, payment-provider switch, non-Quran
-courses, and CEO/HR/Save Card/Privacy Policy widget rendering.
-
-## Feature map
-
-- Home (role dashboard) · Teachers/Students · Classes · Messages · Profile
-- Admin: approvals, finance, withdrawals, complaints + reported chats,
-  user management (suspend, assign/reassign teacher), commission settings,
-  monthly reports, saved cards (from our database)
-- HR: teacher approvals (24h SLA), teacher list, student assignment by
-  subscription priority, subscriptions overview
-- CEO: revenue, commission & cutting, teachers/students totals, subscriptions
-  overview, saved cards (from our database, below the overview)
-- Teacher: earnings, pending payout, students & fees (set/change each
-  student's fee), today's classes, trial bookings, referral code + referred
-  students + reward earned, Zoom connect, withdrawal request
-- Student: progress, teacher + teacher-set fee, next class + Zoom link,
-  attendance (attended / not held), subscription, payments, saved cards
-- Parent: children, teachers, attendance, progress, payment history, complaints
+Launcher icons: the GitHub workflow generates placeholder icons.
+`~/workspace/hamna-academy/app-icon-source-512.png` is the prepared
+white-logo icon source; the workflow must be updated (by the repo
+owner) to decode/use it before the launcher icon changes. The in-app
+splash/login logo is already the white-background academy logo.

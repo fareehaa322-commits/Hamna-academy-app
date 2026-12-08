@@ -181,14 +181,14 @@ class ClassDetailScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SectionTitle(title: 'Zoom meeting'),
+                const SectionTitle(title: 'Live class (in-app)'),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Zoom link',
+                        const Text('Class meeting (embedded in app)',
                             style: TextStyle(color: Colors.grey)),
                         SelectableText(c.zoomLink,
                             style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -199,7 +199,7 @@ class ClassDetailScreen extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 12),
                         GoldButton(
-                          label: 'Join Zoom',
+                          label: isTeacher ? 'Start Class' : 'Join Class',
                           icon: Icons.video_call,
                           onPressed: () => showZoomDialog(context, c),
                         ),
@@ -207,8 +207,27 @@ class ClassDetailScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (AppState.instance.invitationsForClass(c.id).isNotEmpty) ...[
+                  const SectionTitle(title: 'Invitation history'),
+                  for (final inv in AppState.instance.invitationsForClass(c.id))
+                    Card(child: ListTile(
+                      leading: const Icon(Icons.outgoing_mail),
+                      title: Text('Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)}'),
+                      subtitle: Text('Outcome: ${inv.outcome} • Meeting ${inv.meetingId}'),
+                    )),
+                ],
                 if (isTeacher) ...[
                   const SectionTitle(title: 'Teacher actions'),
+                  GoldButton(
+                    label: 'Student absent — Call Student (in-app invitation)',
+                    icon: Icons.person_search_outlined,
+                    onPressed: () {
+                      AppState.instance.inviteAbsentStudent(c.id);
+                      showSnack(context,
+                          'In-app class invitation sent to ${student.name} (not a phone call).');
+                    },
+                  ),
+                  const SizedBox(height: 10),
                   GoldButton(
                     label: 'Mark attendance',
                     icon: Icons.check_circle,

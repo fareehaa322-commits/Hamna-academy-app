@@ -1,4 +1,4 @@
-// Teacher detail: profile, reviews, free-trial booking and subscription.
+// Teacher detail: profile, reviews, free-trial booking and fee payment.
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -6,6 +6,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'booking_screen.dart';
+import 'fee_payment_screen.dart';
 
 class TeacherDetailScreen extends StatefulWidget {
   final String teacherUserId;
@@ -35,84 +36,79 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
     );
   }
 
-  void _showPlanPicker(
-      BuildContext context, TeacherProfile teacher, AppUser teacherUser) {
-    final state = AppState.instance;
-    final me = state.currentUser;
+  void _payFee(BuildContext context) {
+    final me = AppState.instance.currentUser;
     if (me == null || me.role != Role.student) {
-      showSnack(
-          context, 'Only students can subscribe (demo). Sign in as a student.',
+      showSnack(context, 'Only students pay the fee. Sign in as a student.',
           error: true);
       return;
     }
-    String course = teacher.courses.first;
-    final plans = [
-      ('Basic', teacher.monthlyFee * 0.8, '2 classes/week'),
-      ('Standard', teacher.monthlyFee, '4 classes/week'),
-      ('Premium', teacher.monthlyFee * 1.25, '5 classes/week'),
-    ];
-    showDialog<void>(
+    pushScreen(context, FeePaymentScreen(teacherId: widget.teacherUserId));
+  }
+
+  Future<void> _writeReview(BuildContext context) async {
+    final me = AppState.instance.currentUser;
+    if (me == null || me.role != Role.student) {
+      showSnack(context, 'Only students can review teachers.', error: true);
+      return;
+    }
+    var stars = 5.0;
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Choose a plan'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: course,
-                  decoration:
-                      const InputDecoration(labelText: 'Course'),
-                  items: teacher.courses
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => course = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                for (final (name, fee, classes) in plans)
-                  Card(
-                    child: ListTile(
-                      title: Text(name,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700)),
-                      subtitle: Text(classes),
-                      trailing: Text(
-                        '\$${fee.toStringAsFixed(2)}/mo',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: HamnaColors.navy),
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        state.subscribe(
-                            me.id, teacher.userId, course, fee, name);
-                        showSnack(context,
-                            'Subscribed to $name plan with ${teacherUser.name} — \$${fee.toStringAsFixed(2)}/month (demo).');
-                      },
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Review this teacher'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      icon: Icon(i <= stars ? Icons.star : Icons.star_border,
+                          color: HamnaColors.gold),
+                      onPressed: () => setLocal(() => stars = i.toDouble()),
                     ),
-                  ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Demo only — no real payment is taken.',
-                  style:
-                      TextStyle(fontSize: 12, color: HamnaColors.textMuted),
-                ),
-              ],
-            ),
+                ],
+              ),
+              TextField(
+                controller: ctrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                    labelText: 'Written review (no contact details)'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save review')),
           ],
         ),
       ),
     );
+    if (ok == true) {
+      final saved = AppState.instance.addTeacherReview(
+        studentId: me.id,
+        teacherId: widget.teacherUserId,
+        stars: stars,
+        text: ctrl.text.trim(),
+      );
+      if (context.mounted) {
+        showSnack(
+            context,
+            saved
+                ? 'Review saved.'
+                : 'Review not saved — remove contact details and add text.',
+            error: !saved);
+      }
+    }
+    ctrl.dispose();
   }
 
   @override
@@ -123,9 +119,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
         final state = AppState.instance;
         final teacher = state.teacherByUserId(widget.teacherUserId);
         final user = state.userById(widget.teacherUserId);
-        final reviews = state.reviews
-            .where((r) => r.teacherId == widget.teacherUserId)
-            .toList();
+        final reviews = state.reviewsForTeacher(widget.teacherUserId);
         final me = state.currentUser;
         final isStudent = me?.role == Role.student;
 
@@ -158,15 +152,15 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  _stars(teacher.rating),
+                                  _stars(state.averageTeacherRating(widget.teacherUserId)),
                                   const SizedBox(width: 6),
                                   Text(
-                                      '${teacher.rating.toStringAsFixed(1)} (${teacher.reviewsCount} reviews)'),
+                                      '${state.averageTeacherRating(widget.teacherUserId).toStringAsFixed(1)} (${reviews.length} reviews)'),
                                 ],
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${teacher.experienceYears} years experience • ${teacher.studentsCount} students',
+                                '${user.country} • ${user.gender} • ${teacher.experienceYears} years experience • ${teacher.studentsCount} students',
                                 style: const TextStyle(
                                     color: HamnaColors.textMuted),
                               ),
@@ -195,7 +189,11 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                   runSpacing: 4,
                   children: teacher.courses.map((c) => chip(c)).toList(),
                 ),
-                const SectionTitle(title: 'Timings'),
+                const SectionTitle(title: 'Skills'),
+                Wrap(spacing: 6, runSpacing: 4, children: teacher.skills.map((c) => chip(c)).toList()),
+                const SectionTitle(title: 'Teaching languages'),
+                Wrap(spacing: 6, runSpacing: 4, children: teacher.languages.map((c) => chip(c)).toList()),
+                const SectionTitle(title: 'Available timings'),
                 ...teacher.timings.map((t) => _bullet(t)),
                 const SectionTitle(title: 'Monthly fee'),
                 Text(
@@ -282,6 +280,14 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                       ),
                     ),
                   ),
+                if (isStudent) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.rate_review_outlined),
+                    label: const Text('Write a review'),
+                    onPressed: () => _writeReview(context),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 GoldButton(
                   label: 'Book Free Trial',
@@ -299,17 +305,16 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () =>
-                        _showPlanPicker(context, teacher, user),
-                    icon: const Icon(Icons.subscriptions),
-                    label: const Text('Subscribe'),
+                    onPressed: () => _payFee(context),
+                    icon: const Icon(Icons.payments_outlined),
+                    label: const Text('Choose plan & pay fee'),
                   ),
                 ),
                 if (!isStudent)
                   const Padding(
                     padding: EdgeInsets.only(top: 10),
                     child: Text(
-                      'Note: only students can subscribe (demo). Sign in as a student to subscribe.',
+                      'Note: only students book trials and pay the fee.',
                       style: TextStyle(
                           fontSize: 12, color: HamnaColors.textMuted),
                     ),

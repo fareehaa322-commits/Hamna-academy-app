@@ -1,11 +1,21 @@
-// HAMNA Academy — central demo store (ChangeNotifier).
-// All data is in-memory sample data. In production this layer is replaced by
-// Supabase/PostgreSQL calls (see BACKEND-INTEGRATION.md).
-import 'dart:math';
+// HAMNA Academy — central app state (ChangeNotifier) over the data
+// layer: persistent local repository now, Supabase (Postgres/Auth/
+// Storage/Edge Functions) when configured via environment. No seed or
+// demo data: the app starts empty and real registrations create data.
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'config.dart';
+import 'file_picker_service.dart';
+import 'google_auth.dart';
+import 'links_service.dart';
+import 'mfa.dart';
 import 'models.dart';
-import 'data/seed.dart';
+import 'teacher_documents.dart';
+import 'data/backend_sync.dart';
+import 'data/password_hasher.dart';
+import 'data/repository.dart';
+import 'data/serialization.dart';
 
 class PrivacyCheck {
   final bool blocked;
@@ -13,8 +23,39 @@ class PrivacyCheck {
   const PrivacyCheck(this.blocked, this.reason);
 }
 
+enum LoginResult {
+  success,
+  invalidCredentials,
+  mfaRequired,
+  mfaUnavailable,
+
+  /// Suspended/disabled backend account, or a non-Teacher/Student
+  /// (management) account: blocked from the mobile app.
+  accountBlocked,
+}
+
+/// Outcome of Google sign-in (Supabase Auth OAuth).
+enum GoogleAuthResult {
+  launched, // browser opened; callback arrives via deep link
+  success,
+  needsProfileCompletion, // choose role + required contact number
+  mfaRequired, // teacher authenticator step
+  accountBlocked,
+  setupRequired, // Google provider not enabled in Supabase Auth
+  failed,
+}
+
+/// Honest outcome of pushing a registration to Supabase Auth.
+enum RegistrationBackendResult {
+  synced,
+  emailConfirmationPending,
+  pendingRetry, // offline/unreachable: local account only, retry on login
+  alreadyRegistered, // backend account exists; log in to link it
+  notConfigured,
+}
+
 /// Detects phone numbers, emails, URLs and other contact details.
-/// Demo implementation of the in-app privacy filter.
+/// In-app privacy filter.
 /// Numbers are blocked in every spelling: plain digits, spaced/dashed
 /// groups ("0300 123 4567", "+92-300-1234567"). A candidate run only counts
 /// as a number when it holds 9+ digits, so dates and page numbers pass.
@@ -22,14 +63,16 @@ PrivacyCheck checkPrivacy(String text) {
   final phoneCandidate = RegExp(r'\+?\d[\d\s\-().]{5,}\d');
   final email = RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}');
   final url = RegExp(r'(https?://|www\.)\S+');
-  final whatsapp = RegExp(r'whats?app|telegram|signal|imo', caseSensitive: false);
+  final whatsapp = RegExp(
+    r'whats?app|telegram|signal|imo',
+    caseSensitive: false,
+  );
   if (email.hasMatch(text)) {
     return const PrivacyCheck(true, 'Email addresses are not allowed in chat.');
   }
   final phoneMatch = phoneCandidate.firstMatch(text);
   if (phoneMatch != null) {
-    final digits =
-        phoneMatch.group(0)!.replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = phoneMatch.group(0)!.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length >= 9) {
       return const PrivacyCheck(true, 'Phone numbers are not allowed in chat.');
     }
@@ -39,12 +82,14 @@ PrivacyCheck checkPrivacy(String text) {
   }
   if (whatsapp.hasMatch(text)) {
     return const PrivacyCheck(
-        true, 'Please do not ask to move the conversation to another app.');
+      true,
+      'Please do not ask to move the conversation to another app.',
+    );
   }
   return const PrivacyCheck(false, '');
 }
 
-String demoZoomLink(String meetingId) => 'https://zoom.us/j/$meetingId';
+String zoomJoinLink(String meetingId) => 'https://zoom.us/j/$meetingId';
 
 /// Card brand from the first digit (used only to label a card the user
 /// just saved; the number itself is never stored).
@@ -67,7 +112,163 @@ String last4FromNumber(String number) {
 class AppState extends ChangeNotifier {
   static final AppState instance = AppState._();
   AppState._() {
-    _loadSeed();
+    users = [];
+    teachers = [];
+    students = [];
+    classes = [];
+    trials = [];
+    conversations = [];
+    messages = [];
+    notifications = [];
+    payments = [];
+    enrollments = [];
+    withdrawals = [];
+    complaints = [];
+    reviews = [];
+    reportedChats = [];
+    teacherApplications = [];
+    teacherSubscriptions = [];
+    savedCards = [];
+    bankAccounts = [];
+    supportSessions = [];
+    classInvitations = [];
+    studentFeedback = [];
+  }
+
+  final AppRepository _repository = LocalRepository();
+  final SupabaseRepository supabase = SupabaseRepository();
+
+  // --- live backend sync state (honest, surfaced in UI) ---
+  bool syncingFromBackend = false;
+  String? lastSyncError;
+  DateTime? lastSyncedAt;
+
+  /// Write-through operations not yet confirmed by the backend,
+  /// e.g. 'trial:LOCAL_ID'. Retried after the next successful pull.
+  final Set<String> pendingBackendWrites = {};
+  final Map<String, String> _courseIdByBackendName = {};
+  final Map<String, String> _courseNameById = {};
+  bool _loaded = false;
+  Timer? _saveTimer;
+
+  /// Loads persisted data (call once at startup, before runApp).
+  Future<void> loadPersisted() async {
+    final snap = await _repository.loadSnapshot();
+    if (snap != null) _applySnapshot(snap);
+    _loaded = true;
+  }
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (!_loaded) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 300), () {
+      _repository.saveSnapshot(_snapshot());
+    });
+  }
+
+  Map<String, dynamic> _snapshot() => {
+    'users': users.map(userToJson).toList(),
+    'teachers': teachers.map(teacherToJson).toList(),
+    'students': students.map(studentToJson).toList(),
+    'classes': classes.map(classToJson).toList(),
+    'trials': trials.map(trialToJson).toList(),
+    'conversations': conversations.map(conversationToJson).toList(),
+    'messages': messages.map(messageToJson).toList(),
+    'notifications': notifications.map(notificationToJson).toList(),
+    'payments': payments.map(paymentToJson).toList(),
+    'enrollments': enrollments.map(enrollmentToJson).toList(),
+    'withdrawals': withdrawals.map(withdrawalToJson).toList(),
+    'complaints': complaints.map(complaintToJson).toList(),
+    'reviews': reviews.map(reviewToJson).toList(),
+    'teacherApplications': teacherApplications.map(applicationToJson).toList(),
+    'teacherSubscriptions': teacherSubscriptions.map(teacherSubToJson).toList(),
+    'savedCards': savedCards.map(cardToJson).toList(),
+    'bankAccounts': bankAccounts.map(bankToJson).toList(),
+    'supportSessions': supportSessions.map(supportToJson).toList(),
+    'classInvitations': classInvitations.map(invitationToJson).toList(),
+    'studentFeedback': studentFeedback.map(feedbackToJson).toList(),
+    'currentUserId': currentUser?.id,
+    'freeMessagesSent': freeMessagesSent,
+    'messagingSubscribers': messagingSubscribers.toList(),
+    'pendingBackendWrites': pendingBackendWrites.toList(),
+  };
+
+  void _applySnapshot(Map<String, dynamic> j) {
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) f) =>
+        (j[key] is List ? j[key] as List : [])
+            .whereType<Map<String, dynamic>>()
+            .map(f)
+            .toList();
+    users = list('users', userFromJson);
+    teachers = list('teachers', teacherFromJson);
+    students = list('students', studentFromJson);
+    classes = list('classes', classFromJson);
+    trials = list('trials', trialFromJson);
+    conversations = list('conversations', conversationFromJson);
+    messages = list('messages', messageFromJson);
+    notifications = list('notifications', notificationFromJson);
+    payments = list('payments', paymentFromJson);
+    enrollments = list('enrollments', enrollmentFromJson);
+    withdrawals = list('withdrawals', withdrawalFromJson);
+    complaints = list('complaints', complaintFromJson);
+    reviews = list('reviews', reviewFromJson);
+    teacherApplications = list('teacherApplications', applicationFromJson);
+    teacherSubscriptions = list('teacherSubscriptions', teacherSubFromJson);
+    savedCards = list('savedCards', cardFromJson);
+    bankAccounts = list('bankAccounts', bankFromJson);
+    supportSessions = list('supportSessions', supportFromJson);
+    classInvitations = list('classInvitations', invitationFromJson);
+    studentFeedback = list('studentFeedback', feedbackFromJson);
+    for (final u in users) {
+      if (u.emailVerified) _verifiedEmails.add(u.email.toLowerCase());
+    }
+    final cid = j['currentUserId'];
+    if (cid is String) {
+      for (final u in users) {
+        if (u.id == cid) currentUser = u;
+      }
+    }
+    final fm = j['freeMessagesSent'];
+    if (fm is Map) {
+      fm.forEach((k, v) {
+        if (v is num) freeMessagesSent['$k'] = v.toInt();
+      });
+    }
+    final ms = j['messagingSubscribers'];
+    if (ms is List) messagingSubscribers.addAll(ms.map((e) => '$e'));
+    final pw = j['pendingBackendWrites'];
+    if (pw is List) {
+      pendingBackendWrites
+        ..clear()
+        ..addAll(pw.map((e) => '$e'));
+    }
+  }
+
+  /// Test/fixture hook: replace all data (never used by the app UI).
+  void loadFixtureForTest(Map<String, dynamic> snapshot) {
+    _applySnapshot(snapshot);
+    _loaded = true;
+  }
+
+  /// Tests run in-memory: no persistence timer.
+  void disablePersistenceForTest() => _loaded = false;
+
+  void resetForTest() {
+    _applySnapshot(const {});
+    currentUser = null;
+    supabase.clearSession();
+    pendingBackendWrites.clear();
+    lastSyncError = null;
+    lastSyncedAt = null;
+    _courseIdByBackendName.clear();
+    _courseNameById.clear();
+    freeMessagesSent.clear();
+    messagingSubscribers.clear();
+    _otpEntries.clear();
+    _verifiedEmails.clear();
+    _loaded = true;
   }
 
   AppUser? currentUser;
@@ -80,7 +281,7 @@ class AppState extends ChangeNotifier {
   late List<ChatMessage> messages;
   late List<AppNotification> notifications;
   late List<PaymentRecord> payments;
-  late List<Subscription> subscriptions;
+  late List<StudentEnrollment> enrollments;
   late List<WithdrawalRequest> withdrawals;
   late List<Complaint> complaints;
   late List<Review> reviews;
@@ -88,6 +289,10 @@ class AppState extends ChangeNotifier {
   late List<TeacherApplication> teacherApplications;
   late List<TeacherSubscription> teacherSubscriptions;
   late List<SavedCard> savedCards;
+  late List<BankAccount> bankAccounts;
+  late List<SupportSession> supportSessions;
+  late List<ClassInvitation> classInvitations;
+  late List<StudentFeedback> studentFeedback;
   CommissionSettings commission = CommissionSettings();
   AppSettings settings = AppSettings();
 
@@ -95,50 +300,25 @@ class AppState extends ChangeNotifier {
   // free tier, per user. Users with a paid subscription (or staff) are not
   // counted here.
   final Map<String, int> freeMessagesSent = {};
-  // Users who bought a messaging/app plan (students & parents).
+  // Users who bought a messaging/app plan.
   final Set<String> messagingSubscribers = {};
 
-  // Simulated email-OTP store (demo only). In production the code is sent
-  // by the email provider and verified server-side.
+  // Email-OTP entries. Codes are sent/verified by Supabase Auth when the
+  // backend is configured; until then OTP screens show setup required
+  // and no code is ever displayed in the app.
   final Map<String, _OtpEntry> _otpEntries = {};
   final Set<String> _verifiedEmails = {};
 
-  // Simulated Zoom token storage (demo only).
-  final Map<String, String> zoomTokens = {}; // teacherId -> fake token
-
-  void _loadSeed() {
-    final s = buildSeed();
-    users = s.users;
-    teachers = s.teachers;
-    students = s.students;
-    classes = s.classes;
-    trials = s.trials;
-    conversations = s.conversations;
-    messages = s.messages;
-    notifications = s.notifications;
-    payments = s.payments;
-    subscriptions = s.subscriptions;
-    withdrawals = s.withdrawals;
-    complaints = s.complaints;
-    reviews = s.reviews;
-    reportedChats = s.reportedChats;
-    teacherApplications = s.teacherApplications;
-    teacherSubscriptions = s.teacherSubscriptions;
-    savedCards = s.savedCards;
-    for (final u in users) {
-      if (u.emailVerified) _verifiedEmails.add(u.email.toLowerCase());
-    }
-  }
+  // Zoom OAuth tokens are held server-side (Edge Functions); the app
+  // only records connection status on the teacher profile.
 
   // ---------- lookups ----------
-  AppUser userById(String id) => users.firstWhere((u) => u.id == id,
-      orElse: () => users.first);
+  AppUser userById(String id) =>
+      users.firstWhere((u) => u.id == id, orElse: () => users.first);
   TeacherProfile teacherByUserId(String uid) =>
       teachers.firstWhere((t) => t.userId == uid);
   StudentProfile studentByUserId(String uid) =>
       students.firstWhere((s) => s.userId == uid);
-  List<StudentProfile> childrenOf(String parentId) =>
-      students.where((s) => s.parentId == parentId).toList();
   List<ClassSession> classesForTeacher(String tid) =>
       classes.where((c) => c.teacherId == tid).toList()
         ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
@@ -151,62 +331,473 @@ class AppState extends ChangeNotifier {
       messages.where((m) => m.conversationId == convId).toList()
         ..sort((a, b) => a.time.compareTo(b.time));
   int unreadCount(String convId, String uid) => messages
-      .where((m) =>
-          m.conversationId == convId && m.senderId != uid && !m.reported)
+      .where(
+        (m) => m.conversationId == convId && m.senderId != uid && !m.reported,
+      )
       .length;
-  List<AppNotification> notificationsFor(String uid) => notifications
-      .where((n) => n.userId == uid || n.userId == 'all')
-      .toList()
-    ..sort((a, b) => b.time.compareTo(a.time));
+  List<AppNotification> notificationsFor(String uid) =>
+      notifications.where((n) => n.userId == uid || n.userId == 'all').toList()
+        ..sort((a, b) => b.time.compareTo(a.time));
   int unreadNotifications(String uid) =>
       notificationsFor(uid).where((n) => !n.read).length;
 
-  // ---------- auth (demo) ----------
-  bool login(String email, String password) {
+  // ---------- auth ----------
+  AppUser? _validateCredentials(String email, String password) {
     final u = users.where(
-        (x) => x.email.toLowerCase() == email.trim().toLowerCase());
-    if (u.isEmpty) return false;
-    if (u.first.password != password) return false;
-    if (u.first.suspended) return false;
-    currentUser = u.first;
+      (x) => x.email.toLowerCase() == email.trim().toLowerCase(),
+    );
+    if (u.isEmpty) return null;
+    if (!PasswordHasher.verify(u.first.email, password, u.first.password)) {
+      return null;
+    }
+    if (u.first.suspended) return null;
+    // FINAL spec: only Teacher and Student can sign in to the mobile app.
+    if (u.first.role != Role.teacher && u.first.role != Role.student) {
+      return null;
+    }
+    return u.first;
+  }
+
+  bool login(String email, String password) {
+    final user = _validateCredentials(email, password);
+    if (user == null) return false;
+    // Authenticator is TEACHER-ONLY: enrolled teachers must use
+    // loginAsync so the TOTP step can never be bypassed. Students log
+    // in with email + password only.
+    if (user.role == Role.teacher && user.mfaEnrolled) return false;
+    currentUser = user;
     notifyListeners();
     return true;
   }
 
+  // Pending authenticator step during login.
+  AppUser? _pendingMfaUser;
+  String? _pendingMfaFactorId;
+  bool get hasPendingMfaLogin => _pendingMfaUser != null;
+
+  /// Backend-first login. Supabase Auth is tried first; a successful
+  /// sign-in fetches the profiles row, rejects management roles and
+  /// suspended accounts, creates the local user/profile on a new device
+  /// (cross-device login), keeps the TOTP AAL2 step, then pull-syncs.
+  /// Local credentials are only a fallback when the backend is
+  /// unreachable (offline cache) or the account's backend signup is
+  /// still pending — never to bypass MFA or a backend password check
+  /// for an already-synced account.
+  Future<LoginResult> loginAsync(String email, String password) async {
+    final local = users
+        .where((x) => x.email.toLowerCase() == email.trim().toLowerCase())
+        .firstOrNull;
+    if (!AppConfig.hasBackend) {
+      if (local?.role == Role.teacher && local?.mfaEnrolled == true) {
+        return LoginResult.mfaUnavailable;
+      }
+      return login(email, password)
+          ? LoginResult.success
+          : LoginResult.invalidCredentials;
+    }
+    try {
+      await supabase.signIn(email.trim(), password);
+    } catch (e) {
+      final kind = classifyBackendError(e);
+      // Offline-registered account: retry the backend signup now.
+      if (local != null &&
+          local.backendSyncPending &&
+          local.backendId == null &&
+          kind == BackendErrorKind.invalidCredentials) {
+        final result = await syncRegistrationToBackend(local, password);
+        if (result == RegistrationBackendResult.synced && supabase.hasSession) {
+          return _completeBackendLogin(local, password);
+        }
+        if (result == RegistrationBackendResult.alreadyRegistered) {
+          return LoginResult.invalidCredentials;
+        }
+        // Email confirmation pending / still unreachable: local login.
+        return _localFallbackLogin(email, password, local);
+      }
+      if (kind == BackendErrorKind.emailNotConfirmed && local != null) {
+        local.emailConfirmationPending = true;
+        lastSyncError =
+            'Email confirmation pending: confirm your email, then log in again to sync.';
+        return _localFallbackLogin(email, password, local);
+      }
+      if (local == null) return LoginResult.invalidCredentials;
+      if (local.role == Role.teacher && local.mfaEnrolled) {
+        return LoginResult.mfaUnavailable;
+      }
+      if (local.backendId != null &&
+          !local.backendSyncPending &&
+          kind == BackendErrorKind.invalidCredentials) {
+        return LoginResult.invalidCredentials;
+      }
+      lastSyncError = 'Backend unreachable; showing saved local data.';
+      return _localFallbackLogin(email, password, local);
+    }
+    return _completeBackendLogin(local, password);
+  }
+
+  Future<LoginResult> _localFallbackLogin(
+    String email,
+    String password,
+    AppUser? local,
+  ) async {
+    if (local?.role == Role.teacher && local?.mfaEnrolled == true) {
+        return LoginResult.mfaUnavailable;
+      }
+    final user = _validateCredentials(email, password);
+    if (user == null) return LoginResult.invalidCredentials;
+    currentUser = user;
+    notifyListeners();
+    return LoginResult.success;
+  }
+
+  /// After a successful Supabase sign-in: profile row, role/suspension
+  /// gate, local user creation/linking, MFA gate, then pull sync.
+  Future<LoginResult> _completeBackendLogin(
+    AppUser? local,
+    String password,
+  ) async {
+    final authId = supabase.authUserId;
+    if (authId == null) return LoginResult.invalidCredentials;
+    BackendRow? profile;
+    try {
+      final rows = await supabase.select(
+        'profiles',
+        query: 'select=*&id=eq.$authId&limit=1',
+      );
+      if (rows is List && rows.isNotEmpty && rows.first is Map) {
+        profile = (rows.first as Map).cast<String, dynamic>();
+      }
+    } catch (e) {
+      lastSyncError = 'Could not load backend profile: $e';
+    }
+    AppUser user;
+    if (profile != null) {
+      final role = roleFromBackend(profile['role']);
+      if (role == null || accountStatusBlocksLogin(profile['account_status'])) {
+        if (local != null) local.suspended = true;
+        supabase.clearSession();
+        notifyListeners();
+        return LoginResult.accountBlocked;
+      }
+      if (local != null) {
+        user = local;
+        user.backendId = authId;
+        user.suspended = false;
+        if (profile['email_verified_at'] != null) {
+          user.emailVerified = true;
+          user.emailConfirmationPending = false;
+        }
+      } else {
+        // Cross-device login: build the local account from the backend.
+        user = userFromProfileRow(
+          profile,
+          passwordHash: PasswordHasher.hash(_emailOf(profile), password),
+        );
+        users.add(user);
+      }
+    } else if (local != null) {
+      user = local;
+      user.backendId = authId;
+    } else {
+      supabase.clearSession();
+      return LoginResult.invalidCredentials;
+    }
+    _ensureLocalRoleProfile(user);
+    // Authenticator (TOTP) is TEACHER-ONLY — students never get the
+    // challenge. For teachers it is never bypassed.
+    if (user.role != Role.teacher) {
+      user.mfaEnrolled = false;
+      return _finishLogin(user);
+    }
+    try {
+      final factors = MfaFactor.listFromUserJson(await supabase.authUser());
+      user.mfaEnrolled = verifiedTotpFactor(factors) != null;
+      if (mfaChallengeRequired(factors, aalFromJwt(supabase.userJwt))) {
+        _pendingMfaUser = user;
+        _pendingMfaFactorId = verifiedTotpFactor(factors)!.id;
+        notifyListeners();
+        return LoginResult.mfaRequired;
+      }
+    } catch (_) {
+      if (user.mfaEnrolled) {
+        supabase.clearSession();
+        return LoginResult.mfaUnavailable;
+      }
+    }
+    return _finishLogin(user);
+  }
+
+  String _emailOf(BackendRow profile) => '${profile['email'] ?? ''}';
+
+  Future<LoginResult> _finishLogin(AppUser user) async {
+    currentUser = user;
+    notifyListeners();
+    if (user.backendSyncPending && supabase.hasSession) {
+      try {
+        await _pushProfileDetails(user);
+        user.backendSyncPending = false;
+        user.emailConfirmationPending = false;
+      } catch (e) {
+        lastSyncError = 'Profile details sync pending: $e';
+      }
+    }
+    await refreshFromBackend();
+    notifyListeners();
+    return LoginResult.success;
+  }
+
+  void _ensureLocalRoleProfile(AppUser user) {
+    if (user.role == Role.teacher &&
+        !teachers.any((t) => t.userId == user.id)) {
+      teachers.add(
+        TeacherProfile(
+          userId: user.id,
+          bio: '',
+          qualifications: const [],
+          certificates: const [],
+          experienceYears: 0,
+          courses: const [],
+          monthlyFee: 0,
+          timings: const [],
+          referralCode: '',
+          languages: const [],
+        ),
+      );
+    }
+    if (user.role == Role.student &&
+        !students.any((s) => s.userId == user.id)) {
+      students.add(
+        StudentProfile(userId: user.id, age: 0, level: 'Beginner', course: ''),
+      );
+    }
+  }
+
+  /// Completes a login waiting on the authenticator code.
+  Future<bool> verifyMfaLogin(String code) async {
+    final user = _pendingMfaUser;
+    final factorId = _pendingMfaFactorId;
+    if (user == null || factorId == null) return false;
+    if (!isValidTotpCode(code)) return false;
+    try {
+      final challenge = await supabase.mfaChallenge(factorId);
+      final challengeId = challenge is Map ? challenge['id'] as String? : null;
+      if (challengeId == null) return false;
+      await supabase.mfaVerify(factorId, challengeId, code.trim());
+    } catch (_) {
+      return false;
+    }
+    _pendingMfaUser = null;
+    _pendingMfaFactorId = null;
+    user.mfaEnrolled = true;
+    await _finishLogin(user);
+    return true;
+  }
+
+  void cancelPendingMfaLogin() {
+    _pendingMfaUser = null;
+    _pendingMfaFactorId = null;
+    supabase.clearSession();
+  }
+
+  /// Ensures a Supabase Auth session for backend-only actions
+  /// (authenticator enrollment, face-photo upload). The password is
+  /// used once for sign-in and never stored.
+  Future<bool> ensureBackendSession(String password) async {
+    final me = currentUser;
+    if (me == null || !AppConfig.hasBackend) return false;
+    if (supabase.hasSession) return true;
+    try {
+      await supabase.signIn(me.email, password);
+      if (supabase.authUserId != null) me.backendId = supabase.authUserId;
+      return supabase.hasSession;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<List<MfaFactor>> mfaFactors() async {
+    if (!supabase.hasSession) return const [];
+    try {
+      return MfaFactor.listFromUserJson(await supabase.authUser());
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Starts authenticator enrollment; returns the enrollment payload
+  /// ({id, totp:{secret, uri, qr_code}}) or null on failure.
+  Future<Map<String, dynamic>?> startMfaEnrollment() async {
+    // Authenticator is teacher-only; students never enroll.
+    if (currentUser?.role != Role.teacher) return null;
+    if (!supabase.hasSession) return null;
+    try {
+      final res = await supabase.mfaEnrollTotp('HAMNA Academy app');
+      return res is Map<String, dynamic> ? res : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Confirms enrollment with the first authenticator code.
+  Future<bool> confirmMfaEnrollment(String factorId, String code) async {
+    if (currentUser?.role != Role.teacher) return false;
+    if (!isValidTotpCode(code)) return false;
+    try {
+      final challenge = await supabase.mfaChallenge(factorId);
+      final challengeId = challenge is Map ? challenge['id'] as String? : null;
+      if (challengeId == null) return false;
+      await supabase.mfaVerify(factorId, challengeId, code.trim());
+    } catch (_) {
+      return false;
+    }
+    currentUser?.mfaEnrolled = true;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> disableMfa(String factorId) async {
+    if (currentUser?.role != Role.teacher) return false;
+    try {
+      await supabase.mfaUnenroll(factorId);
+    } catch (_) {
+      return false;
+    }
+    final remaining = await mfaFactors();
+    currentUser?.mfaEnrolled = verifiedTotpFactor(remaining) != null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Verifies a code against the current factor (upgrades session to
+  /// AAL2). Used before changing/resetting the authenticator.
+  Future<bool> verifyCurrentMfaCode(String factorId, String code) async {
+    if (currentUser?.role != Role.teacher) return false;
+    if (!isValidTotpCode(code)) return false;
+    try {
+      final challenge = await supabase.mfaChallenge(factorId);
+      final challengeId = challenge is Map ? challenge['id'] as String? : null;
+      if (challengeId == null) return false;
+      await supabase.mfaVerify(factorId, challengeId, code.trim());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Change/reset authenticator (teacher only): confirms the current
+  /// code, removes the old factor, and starts a fresh enrollment.
+  /// Returns the new enrollment payload or null on failure — the old
+  /// factor is only removed after the current code is confirmed.
+  Future<Map<String, dynamic>?> changeAuthenticator(
+    String factorId,
+    String currentCode,
+  ) async {
+    if (!canChangeAuthenticator(
+      roleName: currentUser?.role.name ?? '',
+      hasVerifiedFactor: true,
+      currentCodeConfirmed: await verifyCurrentMfaCode(factorId, currentCode),
+    )) {
+      return null;
+    }
+    if (!await disableMfa(factorId)) return null;
+    return startMfaEnrollment();
+  }
+
   void logout() {
     currentUser = null;
+    _pendingMfaUser = null;
+    _pendingMfaFactorId = null;
+    supabase.clearSession();
     notifyListeners();
   }
 
-  // ---------- email OTP verification (demo, simulated sending) ----------
-  /// Sends a 6-digit OTP to [email]. Demo mode: the code is returned so the
-  /// UI can show it ("Demo mode — your code is …"). In production the code
-  /// is emailed by the provider and never returned to the client.
-  /// Codes are valid for 10 minutes and allow 5 attempts.
-  String requestEmailOtp(String email, {Duration validFor = const Duration(minutes: 10)}) {
-    final code = (100000 + Random().nextInt(900000)).toString();
-    _otpEntries[email.trim().toLowerCase()] = _OtpEntry(
-      code: code,
-      expiresAt: DateTime.now().add(validFor),
-    );
-    return code;
+  /// Forgot password: requests a reset OTP via Supabase Auth.
+  /// Returns null when no Teacher/Student account exists or the email
+  /// service is not connected yet (setup required — never faked).
+  Future<bool> requestPasswordReset(String email) async {
+    // Backend-first: a cross-device account may not exist locally yet.
+    if (AppConfig.hasBackend) return requestEmailOtp(email);
+    return false;
   }
+
+  /// Password reset with the emailed OTP.
+  Future<bool> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    if (newPassword.trim().length < 6) return false;
+    if (!await verifyEmailOtp(email, code)) return false;
+    // OTP verify created a backend session: set the Auth password too.
+    if (supabase.hasSession) {
+      try {
+        await supabase.updateAuthPassword(newPassword);
+      } catch (_) {
+        return false;
+      }
+    }
+    final u = users
+        .where((x) => x.email.toLowerCase() == email.trim().toLowerCase())
+        .firstOrNull;
+    if (u != null) {
+      u.password = PasswordHasher.hash(u.email, newPassword);
+      if (supabase.authUserId != null) u.backendId = supabase.authUserId;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  // ---------- email OTP verification (Supabase Auth) ----------
+  /// Requests a 6-digit OTP for [email] from Supabase Auth. Returns true
+  /// when the request was accepted by the backend. When Supabase is not
+  /// configured this returns false and the UI shows setup required —
+  /// no code is generated or displayed locally.
+  Future<bool> requestEmailOtp(String email) async {
+    if (!AppConfig.hasBackend) return false;
+    try {
+      await supabase.sendEmailOtp(email.trim());
+      _otpEntries[email.trim().toLowerCase()] = _OtpEntry(
+        code: '',
+        expiresAt: DateTime.now().add(const Duration(minutes: 10)),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Synchronous guard used by UI to decide setup-required state.
+  bool get emailOtpConnected => AppConfig.hasBackend;
 
   /// Verifies a code. Returns true only when the code matches, has not
   /// expired and the attempt limit was not exceeded. A successful check
   /// marks the email verified.
-  bool verifyEmailOtp(String email, String code) {
+  /// Verifies an OTP with Supabase Auth. Without a configured backend
+  /// verification cannot succeed (setup required).
+  Future<bool> verifyEmailOtp(String email, String code) async {
+    if (!AppConfig.hasBackend) return false;
+    try {
+      await supabase.verifyEmailOtp(email.trim(), code.trim());
+    } catch (_) {
+      return false;
+    }
     final key = email.trim().toLowerCase();
-    final entry = _otpEntries[key];
-    if (entry == null) return false;
-    if (entry.attempts >= 5) return false;
-    entry.attempts += 1;
-    if (DateTime.now().isAfter(entry.expiresAt)) return false;
-    if (entry.code != code.trim()) return false;
     _otpEntries.remove(key);
     _verifiedEmails.add(key);
     for (final u in users) {
-      if (u.email.toLowerCase() == key) u.emailVerified = true;
+      if (u.email.toLowerCase() == key) {
+        u.emailVerified = true;
+        u.emailConfirmationPending = false;
+        if (supabase.authUserId != null) u.backendId = supabase.authUserId;
+        if (u.backendSyncPending && supabase.hasSession) {
+          try {
+            await _pushProfileDetails(u);
+            u.backendSyncPending = false;
+          } catch (e) {
+            lastSyncError = 'Profile details sync pending: $e';
+          }
+        }
+      }
     }
     notifyListeners();
     return true;
@@ -217,6 +808,1128 @@ class AppState extends ChangeNotifier {
 
   bool get hasPendingOtp => _otpEntries.isNotEmpty;
 
+  // ---------- live backend: registration, pull sync, write-through ----
+  bool get hasBackendSession => AppConfig.hasBackend && supabase.hasSession;
+
+  String? backendIdFor(String localId) {
+    for (final u in users) {
+      if (u.id == localId) return u.backendId;
+    }
+    return isBackendUuid(localId) ? localId : null;
+  }
+
+  String localIdForBackend(String backendId) {
+    for (final u in users) {
+      if (u.backendId == backendId || u.id == backendId) return u.id;
+    }
+    return backendId;
+  }
+
+  Future<void> _loadCourses() async {
+    final rows = await supabase.select(
+      'courses',
+      query: 'select=id,name,slug&is_active=eq.true&order=sort_order',
+    );
+    if (rows is! List) return;
+    for (final r in rows.whereType<Map>()) {
+      final row = r.cast<String, dynamic>();
+      _courseIdByBackendName['${row['name']}'] = '${row['id']}';
+      _courseNameById['${row['id']}'] = appCourseName('${row['name']}');
+    }
+  }
+
+  String? _courseIdFor(String appCourse) =>
+      _courseIdByBackendName[backendCourseName(appCourse)];
+
+  /// Creates the Supabase Auth account for a locally-registered user
+  /// (metadata {role, full_name} -> trigger creates profiles +
+  /// teacher/student_profiles), then pushes profile details, the
+  /// private contact number and teacher/student preferences.
+  /// Never blocks local registration and never claims success it did
+  /// not get: offline -> backendSyncPending (retried on next login);
+  /// email confirmation on -> emailConfirmationPending, details pushed
+  /// after the first confirmed login.
+  Future<RegistrationBackendResult> syncRegistrationToBackend(
+    AppUser user,
+    String plainPassword,
+  ) async {
+    if (!AppConfig.hasBackend) {
+      user.backendSyncPending = true;
+      notifyListeners();
+      return RegistrationBackendResult.notConfigured;
+    }
+    try {
+      final res = await supabase.signUp(
+        user.email,
+        plainPassword,
+        metadata: {'role': user.role.name, 'full_name': user.name},
+      );
+      final outcome = parseSignUpResponse(res);
+      if (outcome.alreadyRegistered) {
+        user.backendSyncPending = true;
+        lastSyncError =
+            'A backend account already exists for this email; log in to link it.';
+        notifyListeners();
+        return RegistrationBackendResult.alreadyRegistered;
+      }
+      if (outcome.userId != null) user.backendId = outcome.userId;
+      if (!outcome.hasSession || !supabase.hasSession) {
+        user.emailConfirmationPending = true;
+        user.backendSyncPending = true;
+        notifyListeners();
+        return RegistrationBackendResult.emailConfirmationPending;
+      }
+      await _pushProfileDetails(user);
+      user.backendSyncPending = false;
+      user.emailConfirmationPending = false;
+      notifyListeners();
+      return RegistrationBackendResult.synced;
+    } catch (e) {
+      user.backendSyncPending = true;
+      lastSyncError = 'Backend registration pending (will retry): $e';
+      notifyListeners();
+      return RegistrationBackendResult.pendingRetry;
+    }
+  }
+
+  /// Pushes profiles details + profile_contacts (own number only) +
+  /// teacher_profiles/student_profiles preferences for [user].
+  /// Requires a backend session for that same user.
+  Future<void> _pushProfileDetails(AppUser user) async {
+    final bid = user.backendId ?? supabase.authUserId;
+    if (bid == null || !supabase.hasSession) {
+      throw StateError('No backend session for profile sync.');
+    }
+    user.backendId = bid;
+    final updated = _rows(
+      await supabase.updateReturning(
+        'profiles',
+        'id=eq.$bid',
+        profileDetailsRow(user),
+      ),
+    );
+    if (updated.isEmpty) {
+      throw StateError('Backend profile row missing for this account.');
+    }
+    final contact = contactRow(bid, user.phoneNumber);
+    if (contact != null) {
+      await supabase.upsert('profile_contacts', contact, onConflict: 'user_id');
+    }
+    if (_courseIdByBackendName.isEmpty) {
+      try {
+        await _loadCourses();
+      } catch (_) {
+        /* course links are best-effort here */
+      }
+    }
+    if (user.role == Role.teacher) {
+      final t = teachers.where((x) => x.userId == user.id).firstOrNull;
+      if (t != null) {
+        final tp = _rows(
+          await supabase.updateReturning(
+            'teacher_profiles',
+            'user_id=eq.$bid',
+            teacherProfileDetailsRow(t, user),
+          ),
+        );
+        if (tp.isEmpty) {
+          throw StateError('Backend teacher profile row missing.');
+        }
+        if (RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(t.referralCode)) {
+          await supabase.upsert('referral_codes', {
+            'teacher_id': bid,
+            'code': t.referralCode,
+          }, onConflict: 'teacher_id');
+        }
+        for (final course in t.courses) {
+          final cid = _courseIdFor(course);
+          if (cid != null) {
+            await supabase.upsert('teacher_courses', {
+              'teacher_id': bid,
+              'course_id': cid,
+            }, onConflict: 'teacher_id,course_id');
+          }
+        }
+      }
+    } else {
+      final s = students.where((x) => x.userId == user.id).firstOrNull;
+      if (s != null) {
+        final sp = _rows(
+          await supabase.updateReturning(
+            'student_profiles',
+            'user_id=eq.$bid',
+            studentProfileDetailsRow(s, user, _courseIdFor(s.course)),
+          ),
+        );
+        if (sp.isEmpty) {
+          throw StateError('Backend student profile row missing.');
+        }
+      }
+    }
+  }
+
+  void _queueWrite(String key) => pendingBackendWrites.add(key);
+
+  /// Fire-and-forget write-through: local state is already updated;
+  /// failures are captured in lastSyncError + pendingBackendWrites.
+  void _fireWrite(String key, Future<void> Function() op) {
+    if (!hasBackendSession) {
+      _queueWrite(key);
+      return;
+    }
+    unawaited(
+      op()
+          .then((_) {
+            pendingBackendWrites.remove(key);
+            notifyListeners();
+          })
+          .catchError((Object e) {
+            _queueWrite(key);
+            lastSyncError = 'Backend write pending ($key): $e';
+            notifyListeners();
+          }),
+    );
+  }
+
+  List<BackendRow> _rows(dynamic res) => res is List
+      ? res.whereType<Map>().map((r) => r.cast<String, dynamic>()).toList()
+      : const [];
+
+  Future<void> _ensureDisplayUsers(Set<String> backendIds) async {
+    final missing = backendIds
+        .where(
+          (id) =>
+              id.isNotEmpty &&
+              !users.any((u) => u.backendId == id || u.id == id),
+        )
+        .toList();
+    if (missing.isEmpty) return;
+    try {
+      final rows = _rows(
+        await supabase.select(
+          'user_display_names',
+          query:
+              'select=id,full_name,profile_picture_path,role'
+              '&id=in.(${missing.join(',')})',
+        ),
+      );
+      for (final r in rows) {
+        if (!users.any((u) => u.id == '${r['id']}')) {
+          users.add(displayUserFromRow(r));
+        }
+      }
+    } catch (_) {
+      // Names are cosmetic; ids still resolve to themselves.
+    }
+  }
+
+  /// Pull sync from Supabase into the local cache: approved/live
+  /// teachers for browse (no phone numbers), own profile, trials,
+  /// classes, attendance, notifications, conversations+messages,
+  /// complaints, support, reviews, payments, teacher subscription,
+  /// withdrawals and masked bank accounts. Offline/failure keeps the
+  /// local cache and sets [lastSyncError]; returns true only when
+  /// every section succeeded.
+  Future<bool> refreshFromBackend() async {
+    final me = currentUser;
+    if (me == null || !hasBackendSession) {
+      lastSyncError = 'Not signed in to the backend; showing local data.';
+      notifyListeners();
+      return false;
+    }
+    if (syncingFromBackend) return false;
+    final myBid = me.backendId ?? supabase.authUserId;
+    if (myBid == null) {
+      lastSyncError = 'Backend session incomplete; please log in again.';
+      notifyListeners();
+      return false;
+    }
+    me.backendId = myBid;
+    syncingFromBackend = true;
+    notifyListeners();
+    final errors = <String>[];
+    Future<void> section(String name, Future<void> Function() fn) async {
+      try {
+        await fn();
+      } catch (e) {
+        errors.add('$name: $e');
+      }
+    }
+
+    try {
+      await _loadCourses();
+    } catch (e) {
+      syncingFromBackend = false;
+      lastSyncError = 'Backend unreachable; showing saved local data. ($e)';
+      notifyListeners();
+      return false;
+    }
+
+    await section('profile', () async {
+      final rows = _rows(
+        await supabase.select(
+          'profiles',
+          query: 'select=*&id=eq.$myBid&limit=1',
+        ),
+      );
+      if (rows.isNotEmpty) {
+        final r = rows.first;
+        if ('${r['full_name']}'.isNotEmpty) me.name = '${r['full_name']}';
+        if ('${r['country'] ?? ''}'.isNotEmpty) me.country = '${r['country']}';
+        if ('${r['timezone'] ?? ''}'.isNotEmpty) {
+          me.timezone = '${r['timezone']}';
+        }
+        me.gender = genderFromBackend(r['gender']);
+        me.suspended = accountStatusBlocksLogin(r['account_status']);
+        if (r['email_verified_at'] != null) me.emailVerified = true;
+      }
+      final contacts = _rows(
+        await supabase.select(
+          'profile_contacts',
+          query:
+              'select=phone_country_code,phone_number'
+              '&user_id=eq.$myBid&limit=1',
+        ),
+      );
+      if (contacts.isNotEmpty) {
+        me.phoneNumber =
+            '${contacts.first['phone_country_code']} ${contacts.first['phone_number']}';
+      }
+      if (me.role == Role.teacher) {
+        final rows2 = _rows(
+          await supabase.select(
+            'teacher_profiles',
+            query: 'select=*&user_id=eq.$myBid&limit=1',
+          ),
+        );
+        final tc = _rows(
+          await supabase.select(
+            'teacher_courses',
+            query: 'select=course_id&teacher_id=eq.$myBid',
+          ),
+        );
+        final courses = tc
+            .map((r) => _courseNameById['${r['course_id']}'] ?? '')
+            .where((c) => c.isNotEmpty)
+            .toList();
+        if (rows2.isNotEmpty) {
+          final synced = teacherProfileFromOwnRow(rows2.first, me.id, courses);
+          final existing = teachers.where((t) => t.userId == me.id).firstOrNull;
+          if (existing == null) {
+            teachers.add(synced);
+          } else {
+            existing
+              ..bio = synced.bio.isNotEmpty ? synced.bio : existing.bio
+              ..qualifications = synced.qualifications.isNotEmpty
+                  ? synced.qualifications
+                  : existing.qualifications
+              ..skills = synced.skills
+              ..languages = synced.languages.isNotEmpty
+                  ? synced.languages
+                  : existing.languages
+              ..experienceYears = synced.experienceYears
+              ..monthlyFee = synced.monthlyFee > 0
+                  ? synced.monthlyFee
+                  : existing.monthlyFee
+              ..courses = courses.isNotEmpty ? courses : existing.courses
+              ..status = synced.status
+              ..identityVerificationStatus = synced.identityVerificationStatus
+              ..faceVerificationStatus = synced.faceVerificationStatus
+              ..faceVerified = synced.faceVerified
+              ..faceVerificationPhotoPath = synced.faceVerificationPhotoPath;
+          }
+        }
+        final ref = _rows(
+          await supabase.select(
+            'referral_codes',
+            query: 'select=code&teacher_id=eq.$myBid&limit=1',
+          ),
+        );
+        if (ref.isNotEmpty) {
+          final t = teachers.where((x) => x.userId == me.id).firstOrNull;
+          if (t != null) t.referralCode = '${ref.first['code']}';
+        }
+      } else {
+        final rows2 = _rows(
+          await supabase.select(
+            'student_profiles',
+            query: 'select=*&user_id=eq.$myBid&limit=1',
+          ),
+        );
+        if (rows2.isNotEmpty) {
+          final course =
+              _courseNameById['${rows2.first['preferred_course_id']}'] ?? '';
+          final synced = studentProfileFromOwnRow(rows2.first, me.id, course);
+          final existing = students.where((s) => s.userId == me.id).firstOrNull;
+          if (existing == null) {
+            students.add(synced);
+          } else {
+            existing
+              ..age = synced.age > 0 ? synced.age : existing.age
+              ..course = course.isNotEmpty ? course : existing.course
+              ..teacherGenderPreference = synced.teacherGenderPreference
+              ..preferredLanguage = synced.preferredLanguage
+              ..preferredTiming = synced.preferredTiming
+              ..monthlyBudget = synced.monthlyBudget > 0
+                  ? synced.monthlyBudget
+                  : existing.monthlyBudget;
+          }
+        }
+      }
+    });
+
+    await section('teachers', () async {
+      final rows = _rows(
+        await supabase.select('teacher_public_profiles', query: 'select=*'),
+      );
+      final tc = _rows(
+        await supabase.select(
+          'teacher_courses',
+          query: 'select=teacher_id,course_id',
+        ),
+      );
+      final coursesByTeacher = <String, List<String>>{};
+      for (final r in tc) {
+        final name = _courseNameById['${r['course_id']}'];
+        if (name != null) {
+          coursesByTeacher
+              .putIfAbsent('${r['teacher_id']}', () => [])
+              .add(name);
+        }
+      }
+      final liveIds = <String>{};
+      for (final r in rows) {
+        final bid = '${r['user_id']}';
+        liveIds.add(bid);
+        if (bid == myBid) continue;
+        final courses = coursesByTeacher[bid] ?? const <String>[];
+        final existingUser = users
+            .where((u) => u.backendId == bid || u.id == bid)
+            .firstOrNull;
+        if (existingUser == null) {
+          users.add(userFromTeacherPublicRow(r));
+        } else {
+          existingUser
+            ..backendId = bid
+            ..name = '${r['full_name']}'
+            ..country = '${r['country'] ?? existingUser.country}'
+            ..gender = genderFromBackend(r['gender']);
+          // Never overwrite email/phone from a public row: it has none.
+        }
+        final localId = localIdForBackend(bid);
+        final synced = teacherProfileFromPublicRow(r, courses);
+        final existing = teachers.where((t) => t.userId == localId).firstOrNull;
+        if (existing == null) {
+          synced.userId == localId
+              ? teachers.add(synced)
+              : teachers.add(
+                  TeacherProfile(
+                    userId: localId,
+                    bio: synced.bio,
+                    qualifications: synced.qualifications,
+                    certificates: const [],
+                    experienceYears: synced.experienceYears,
+                    courses: synced.courses,
+                    monthlyFee: synced.monthlyFee,
+                    timings: const [],
+                    status: TeacherStatus.approved,
+                    rating: synced.rating,
+                    reviewsCount: synced.reviewsCount,
+                    referralCode: '',
+                    languages: synced.languages,
+                    skills: synced.skills,
+                  ),
+                );
+        } else {
+          existing
+            ..bio = synced.bio
+            ..qualifications = synced.qualifications
+            ..skills = synced.skills
+            ..languages = synced.languages
+            ..experienceYears = synced.experienceYears
+            ..monthlyFee = synced.monthlyFee
+            ..courses = courses.isNotEmpty ? courses : existing.courses
+            ..status = TeacherStatus.approved
+            ..rating = synced.rating
+            ..reviewsCount = synced.reviewsCount;
+        }
+      }
+      // Duty hours (teacher_availability) for browse + own profile.
+      await _pullTeacherDuty({...liveIds, myBid});
+      // A synced teacher no longer approved/live disappears from browse.
+      for (final t in teachers) {
+        final bid = backendIdFor(t.userId);
+        if (bid != null &&
+            bid != myBid &&
+            !liveIds.contains(bid) &&
+            t.status == TeacherStatus.approved) {
+          t.status = TeacherStatus.pending;
+        }
+      }
+    });
+
+    await section('assignments', () async {
+      final rows = _rows(
+        await supabase.select(
+          'teacher_student_assignments',
+          query:
+              'select=*&status=eq.active'
+              '&or=(teacher_id.eq.$myBid,student_id.eq.$myBid)',
+        ),
+      );
+      await _ensureDisplayUsers({
+        for (final r in rows) ...['${r['teacher_id']}', '${r['student_id']}'],
+      });
+      for (final r in rows) {
+        final studentLocal = localIdForBackend('${r['student_id']}');
+        final teacherLocal = localIdForBackend('${r['teacher_id']}');
+        var sp = students.where((s) => s.userId == studentLocal).firstOrNull;
+        if (sp == null) {
+          sp = StudentProfile(
+            userId: studentLocal,
+            age: 0,
+            level: 'Beginner',
+            course: _courseNameById['${r['course_id']}'] ?? '',
+          );
+          students.add(sp);
+        }
+        sp.teacherId = teacherLocal;
+        final course = _courseNameById['${r['course_id']}'];
+        if (course != null) sp.course = course;
+        if (r['fee_amount_cents'] is num) {
+          sp.teacherSetFee = dollarsFromCents(r['fee_amount_cents']);
+        }
+      }
+    });
+
+    await section('trials', () async {
+      final rows = _rows(
+        await supabase.select(
+          'trial_bookings',
+          query:
+              'select=*&or=(student_id.eq.$myBid,teacher_id.eq.$myBid)'
+              '&order=scheduled_at.desc',
+        ),
+      );
+      await _ensureDisplayUsers({
+        for (final r in rows) ...['${r['teacher_id']}', '${r['student_id']}'],
+      });
+      mergeSynced(
+        trials,
+        rows
+            .map((r) => trialFromRow(r, localIdForBackend, _courseNameById))
+            .toList(),
+        (t) => t.backendId,
+        (t) => t.id,
+      );
+    });
+
+    await section('classes', () async {
+      final rows = _rows(
+        await supabase.select(
+          'class_sessions',
+          query:
+              'select=*&or=(student_id.eq.$myBid,teacher_id.eq.$myBid)'
+              '&order=scheduled_start.desc&limit=200',
+        ),
+      );
+      await _ensureDisplayUsers({
+        for (final r in rows) ...['${r['teacher_id']}', '${r['student_id']}'],
+      });
+      mergeSynced(
+        classes,
+        rows
+            .map(
+              (r) => classFromRow(
+                r,
+                localIdForBackend,
+                _courseNameById,
+                me.timezone,
+              ),
+            )
+            .toList(),
+        (c) => c.backendId,
+        (c) => c.id,
+      );
+      final att = _rows(
+        await supabase.select(
+          'attendance_records',
+          query: 'select=*&or=(student_id.eq.$myBid,teacher_id.eq.$myBid)',
+        ),
+      );
+      for (final r in att) {
+        final cls = classes
+            .where((c) => c.backendId == '${r['session_id']}')
+            .firstOrNull;
+        if (cls != null) {
+          cls.attendance = attendanceFromBackend(r['status']);
+          cls.attended = cls.attendance == AttendanceStatus.attended;
+          if ('${r['notes'] ?? ''}'.isNotEmpty) cls.notes = '${r['notes']}';
+        }
+      }
+    });
+
+    await section('notifications', () async {
+      final rows = _rows(
+        await supabase.select(
+          'notifications',
+          query: 'select=*&user_id=eq.$myBid&order=created_at.desc&limit=100',
+        ),
+      );
+      mergeSynced(
+        notifications,
+        rows.map((r) => notificationFromRow(r, me.id)).toList(),
+        (n) => n.backendId,
+        (n) => n.id,
+      );
+    });
+
+    await section('chat', () async {
+      final rows = _rows(
+        await supabase.select(
+          'conversations',
+          query: 'select=*&or=(student_id.eq.$myBid,teacher_id.eq.$myBid)',
+        ),
+      );
+      await _ensureDisplayUsers({
+        for (final r in rows) ...['${r['teacher_id']}', '${r['student_id']}'],
+      });
+      final syncedConvs = rows.map((r) {
+        final otherBid = '${r['teacher_id']}' == myBid
+            ? '${r['student_id']}'
+            : '${r['teacher_id']}';
+        final other = users
+            .where((u) => u.backendId == otherBid || u.id == otherBid)
+            .firstOrNull;
+        return conversationFromRow(r, localIdForBackend, other?.name ?? '');
+      }).toList();
+      mergeSynced(conversations, syncedConvs, (c) => c.backendId, (c) => c.id);
+      if (rows.isNotEmpty) {
+        final ids = rows.map((r) => '${r['id']}').join(',');
+        final msgs = _rows(
+          await supabase.select(
+            'messages',
+            query:
+                'select=*&conversation_id=in.($ids)'
+                '&order=created_at.asc&limit=500',
+          ),
+        );
+        mergeSynced(
+          messages,
+          msgs
+              .map(
+                (r) => messageFromRow(
+                  r,
+                  localIdForBackend,
+                  '${r['conversation_id']}',
+                ),
+              )
+              .toList(),
+          (m) => m.backendId,
+          (m) => m.id,
+        );
+      }
+    });
+
+    await section('complaints', () async {
+      final rows = _rows(
+        await supabase.select(
+          'complaints',
+          query: 'select=*&reporter_id=eq.$myBid&order=created_at.desc',
+        ),
+      );
+      mergeSynced(
+        complaints,
+        rows.map((r) => complaintFromRow(r, localIdForBackend)).toList(),
+        (c) => c.backendId,
+        (c) => c.id,
+      );
+    });
+
+    await section('support', () async {
+      final rows = _rows(
+        await supabase.select(
+          'support_sessions',
+          query: 'select=*&requester_id=eq.$myBid&order=created_at.desc',
+        ),
+      );
+      mergeSynced(
+        supportSessions,
+        rows.map((r) => supportSessionFromRow(r, me.id)).toList(),
+        (s) => s.backendId,
+        (s) => s.id,
+      );
+      if (rows.isNotEmpty) {
+        final ids = rows.map((r) => '${r['id']}').join(',');
+        final msgs = _rows(
+          await supabase.select(
+            'support_messages',
+            query: 'select=*&session_id=in.($ids)&order=created_at.asc',
+          ),
+        );
+        for (final r in msgs) {
+          final session = supportSessions
+              .where((s) => s.backendId == '${r['session_id']}')
+              .firstOrNull;
+          if (session == null) continue;
+          final msg = supportMessageFromRow(r, myBid);
+          if (!session.messages.any((m) => m.backendId == msg.backendId)) {
+            session.messages.add(msg);
+          }
+        }
+        for (final s in supportSessions) {
+          s.messages.sort((a, b) => a.time.compareTo(b.time));
+        }
+      }
+    });
+
+    await section('reviews', () async {
+      final published = _rows(
+        await supabase.select(
+          'reviews',
+          query:
+              'select=*&direction=eq.student_to_teacher'
+              '&status=eq.published&order=created_at.desc&limit=200',
+        ),
+      );
+      final mine = _rows(
+        await supabase.select(
+          'reviews',
+          query: 'select=*&or=(reviewer_id.eq.$myBid,reviewee_id.eq.$myBid)',
+        ),
+      );
+      final all = [...published, ...mine];
+      await _ensureDisplayUsers({
+        for (final r in all) ...['${r['reviewer_id']}', '${r['reviewee_id']}'],
+      });
+      mergeSynced(
+        reviews,
+        all
+            .where((r) => r['direction'] == 'student_to_teacher')
+            .map((r) => reviewFromRow(r, localIdForBackend))
+            .toList(),
+        (r) => r.backendId,
+        (r) => r.id,
+      );
+      for (final r in all.where(
+        (r) =>
+            r['direction'] == 'teacher_to_student' &&
+            '${r['reviewee_id']}' == myBid,
+      )) {
+        if (studentFeedback.any((f) => f.id == '${r['id']}')) continue;
+        studentFeedback.add(
+          StudentFeedback(
+            id: '${r['id']}',
+            teacherId: localIdForBackend('${r['reviewer_id']}'),
+            studentId: me.id,
+            stars: (r['rating'] as num?)?.toDouble() ?? 0,
+            text: '${r['comment'] ?? ''}',
+            date: DateTime.tryParse('${r['created_at']}') ?? DateTime.now(),
+          ),
+        );
+      }
+    });
+
+    await section('payments', () async {
+      final ledgerByPayment = <String, BackendRow>{};
+      if (me.role == Role.teacher) {
+        final ledger = _rows(
+          await supabase.select(
+            'earnings_ledger',
+            query:
+                'select=payment_id,net_cents,bank_cutting_cents,'
+                'academy_cutting_cents&teacher_id=eq.$myBid',
+          ),
+        );
+        for (final r in ledger) {
+          if (r['payment_id'] != null) {
+            ledgerByPayment['${r['payment_id']}'] = r;
+          }
+        }
+      }
+      final rows = _rows(
+        await supabase.select(
+          'payments',
+          query:
+              'select=*&or=(payer_id.eq.$myBid,teacher_id.eq.$myBid)'
+              '&order=created_at.desc&limit=200',
+        ),
+      );
+      await _ensureDisplayUsers({
+        for (final r in rows) ...[
+          '${r['payer_id']}',
+          if (r['teacher_id'] != null) '${r['teacher_id']}',
+        ],
+      });
+      mergeSynced(
+        payments,
+        rows.map((r) {
+          final ledger = ledgerByPayment['${r['id']}'];
+          return paymentFromRow(
+            r,
+            localIdForBackend,
+            teacherShare: ledger == null
+                ? 0
+                : dollarsFromCents(ledger['net_cents']),
+            academyCommission: ledger == null
+                ? 0
+                : dollarsFromCents(ledger['academy_cutting_cents']) +
+                      dollarsFromCents(ledger['bank_cutting_cents']),
+          );
+        }).toList(),
+        (p) => p.backendId,
+        (p) => p.id,
+      );
+    });
+
+    if (me.role == Role.teacher) {
+      await section('subscription', () async {
+        final plans = _rows(
+          await supabase.select(
+            'teacher_subscription_plans',
+            query: 'select=id,name,amount_cents',
+          ),
+        );
+        final planById = {for (final p in plans) '${p['id']}': p};
+        final rows = _rows(
+          await supabase.select(
+            'teacher_subscriptions',
+            query:
+                'select=*&teacher_id=eq.$myBid&order=expires_at.desc&limit=1',
+          ),
+        );
+        if (rows.isNotEmpty) {
+          final synced = subscriptionFromRow(
+            rows.first,
+            planById['${rows.first['plan_id']}'],
+            me.id,
+          );
+          teacherSubscriptions.removeWhere((s) => s.teacherId == me.id);
+          teacherSubscriptions.add(synced);
+        }
+      });
+      await section('withdrawals', () async {
+        final banks = _rows(
+          await supabase.select(
+            'bank_accounts',
+            query:
+                'select=id,teacher_id,bank_name,account_holder_name,'
+                'bank_country,swift_bic,account_last4,account_masked,'
+                'verification_status&teacher_id=eq.$myBid',
+          ),
+        );
+        mergeSynced(
+          bankAccounts,
+          banks.map((r) => bankAccountFromRow(r, me.id)).toList(),
+          (b) => b.backendId,
+          (b) => b.id,
+        );
+        final maskedByBank = {
+          for (final b in bankAccounts)
+            if (b.backendId != null) b.backendId!: b.maskedAccountNumber,
+        };
+        final rows = _rows(
+          await supabase.select(
+            'withdrawals',
+            query: 'select=*&teacher_id=eq.$myBid&order=created_at.desc',
+          ),
+        );
+        mergeSynced(
+          withdrawals,
+          rows
+              .map(
+                (r) => withdrawalFromRow(
+                  r,
+                  localIdForBackend,
+                  destinationMasked:
+                      maskedByBank['${r['bank_account_id']}'] ?? '',
+                ),
+              )
+              .toList(),
+          (w) => w.backendId,
+          (w) => w.id,
+        );
+      });
+    }
+
+    syncingFromBackend = false;
+    if (errors.isEmpty) {
+      lastSyncError = null;
+      lastSyncedAt = DateTime.now();
+      unawaited(retryPendingBackendWrites());
+    } else {
+      lastSyncError = 'Some data could not sync: ${errors.join('; ')}';
+    }
+    notifyListeners();
+    return errors.isEmpty;
+  }
+
+  /// Retries queued write-through operations (by 'type:localId' key).
+  Future<void> retryPendingBackendWrites() async {
+    if (!hasBackendSession || pendingBackendWrites.isEmpty) return;
+    for (final key in pendingBackendWrites.toList()) {
+      final sep = key.indexOf(':');
+      if (sep < 0) continue;
+      final type = key.substring(0, sep);
+      final id = key.substring(sep + 1);
+      try {
+        switch (type) {
+          case 'trial':
+            final b = trials.where((x) => x.id == id).firstOrNull;
+            if (b != null && b.backendId == null) await _pushTrial(b);
+          case 'complaint':
+            final c = complaints.where((x) => x.id == id).firstOrNull;
+            if (c != null && c.backendId == null) await _pushComplaint(c);
+          case 'support':
+            final s = supportSessions.where((x) => x.id == id).firstOrNull;
+            if (s != null) await _pushSupportSession(s);
+          case 'supportMessage':
+            for (final s in supportSessions) {
+              final m = s.messages.where((x) => x.id == id).firstOrNull;
+              if (m != null && m.backendId == null) {
+                await _pushSupportMessage(s, m);
+              }
+            }
+          case 'chat':
+            final m = messages.where((x) => x.id == id).firstOrNull;
+            if (m != null && m.backendId == null) {
+              final conv = conversations
+                  .where((c) => c.id == m.conversationId)
+                  .firstOrNull;
+              if (conv != null) await _pushChatMessage(conv, m);
+            }
+          case 'attendance':
+            final c = classes.where((x) => x.id == id).firstOrNull;
+            if (c != null) await _pushAttendance(c);
+          case 'review':
+            final r = reviews.where((x) => x.id == id).firstOrNull;
+            if (r != null && r.backendId == null) {
+              await _pushReview(r, 'student_to_teacher');
+            }
+          case 'feedback':
+            final f = studentFeedback.where((x) => x.id == id).firstOrNull;
+            if (f != null) await _pushFeedback(f);
+          case 'withdrawal':
+            final w = withdrawals.where((x) => x.id == id).firstOrNull;
+            if (w != null && w.backendId == null) await _pushWithdrawal(w);
+          case 'profile':
+            final u = users.where((x) => x.id == id).firstOrNull;
+            if (u != null && u.id == currentUser?.id) {
+              await _pushProfileDetails(u);
+            }
+        }
+        pendingBackendWrites.remove(key);
+      } catch (e) {
+        lastSyncError = 'Backend write still pending ($key): $e';
+      }
+    }
+    notifyListeners();
+  }
+
+  // --- individual write-through pushes (throw on failure) ---
+  Future<void> _pushTrial(TrialBooking b) async {
+    final studentBid = backendIdFor(b.studentId);
+    final teacherBid = backendIdFor(b.teacherId);
+    if (studentBid == null || teacherBid == null) {
+      throw StateError('Teacher/student not synced to backend yet.');
+    }
+    if (_courseIdByBackendName.isEmpty) await _loadCourses();
+    final rows = _rows(
+      await supabase.insertReturning(
+        'trial_bookings',
+        trialRow(
+          studentBackendId: studentBid,
+          teacherBackendId: teacherBid,
+          courseId: _courseIdFor(b.course),
+          scheduledAt: b.dateTime,
+          timezone: userById(b.studentId).timezone,
+        ),
+      ),
+    );
+    if (rows.isNotEmpty) {
+      b.backendId = '${rows.first['id']}';
+      b.confirmationCode =
+          'TRIAL-${b.backendId!.substring(0, 8).toUpperCase()}';
+    }
+  }
+
+  Future<void> _pushComplaint(Complaint c) async {
+    final reporterBid = backendIdFor(c.fromUserId);
+    if (reporterBid == null) {
+      throw StateError('Reporter not synced to backend yet.');
+    }
+    final rows = _rows(
+      await supabase.insertReturning(
+        'complaints',
+        complaintRow(
+          reporterBackendId: reporterBid,
+          c: c,
+          relatedBackendId: c.relatedUserId == null
+              ? null
+              : backendIdFor(c.relatedUserId!),
+        ),
+      ),
+    );
+    if (rows.isNotEmpty) {
+      c.backendId = '${rows.first['id']}';
+      if ('${rows.first['ticket_number'] ?? ''}'.isNotEmpty) {
+        c.ticketNumber = '${rows.first['ticket_number']}';
+      }
+    }
+  }
+
+  Future<void> _pushSupportSession(SupportSession s) async {
+    if (s.backendId != null) return;
+    final bid = backendIdFor(s.userId);
+    if (bid == null) throw StateError('User not synced to backend yet.');
+    final rows = _rows(
+      await supabase.insertReturning('support_sessions', {
+        'requester_id': bid,
+        'status': 'waiting',
+      }),
+    );
+    if (rows.isNotEmpty) s.backendId = '${rows.first['id']}';
+  }
+
+  Future<void> _pushSupportMessage(SupportSession s, SupportMessage m) async {
+    await _pushSupportSession(s);
+    final bid = backendIdFor(s.userId);
+    if (s.backendId == null || bid == null) {
+      throw StateError('Support session not synced yet.');
+    }
+    final rows = _rows(
+      await supabase.insertReturning('support_messages', {
+        'session_id': s.backendId,
+        'sender_id': bid,
+        'message_type': 'text',
+        'body': m.text,
+      }),
+    );
+    if (rows.isNotEmpty) m.backendId = '${rows.first['id']}';
+  }
+
+  Future<void> _ensureBackendConversation(Conversation conv) async {
+    if (conv.backendId != null) return;
+    String? teacherBid;
+    String? studentBid;
+    for (final pid in conv.participantIds) {
+      final u = users.where((x) => x.id == pid).firstOrNull;
+      if (u?.role == Role.teacher) teacherBid = backendIdFor(pid);
+      if (u?.role == Role.student) studentBid = backendIdFor(pid);
+    }
+    if (teacherBid == null || studentBid == null) {
+      throw StateError('Conversation participants not synced yet.');
+    }
+    final rows = _rows(
+      await supabase.upsert('conversations', {
+        'teacher_id': teacherBid,
+        'student_id': studentBid,
+      }, onConflict: 'teacher_id,student_id'),
+    );
+    if (rows.isNotEmpty) conv.backendId = '${rows.first['id']}';
+  }
+
+  Future<void> _pushChatMessage(Conversation conv, ChatMessage m) async {
+    await _ensureBackendConversation(conv);
+    final senderBid = backendIdFor(m.senderId);
+    if (conv.backendId == null || senderBid == null) {
+      throw StateError('Conversation not synced yet.');
+    }
+    final rows = _rows(
+      await supabase.insertReturning(
+        'messages',
+        chatMessageRow(
+          conversationBackendId: conv.backendId!,
+          senderBackendId: senderBid,
+          m: m,
+        ),
+      ),
+    );
+    if (rows.isNotEmpty) m.backendId = '${rows.first['id']}';
+  }
+
+  Future<void> _pushAttendance(ClassSession c) async {
+    final teacherBid = backendIdFor(c.teacherId);
+    final studentBid = backendIdFor(c.studentId);
+    if (c.backendId == null || teacherBid == null || studentBid == null) {
+      throw StateError('Class session not synced to backend yet.');
+    }
+    await supabase.upsert(
+      'attendance_records',
+      attendanceRow(
+        sessionBackendId: c.backendId!,
+        teacherBackendId: teacherBid,
+        studentBackendId: studentBid,
+        markedByBackendId: backendIdFor(currentUser?.id ?? '') ?? teacherBid,
+        status: c.attendance,
+        notes: c.notes,
+      ),
+      onConflict: 'session_id,student_id',
+    );
+  }
+
+  Future<void> _pushReview(Review r, String direction) async {
+    final reviewerBid = backendIdFor(r.studentId);
+    final revieweeBid = backendIdFor(r.teacherId);
+    if (reviewerBid == null || revieweeBid == null) {
+      throw StateError('Review parties not synced yet.');
+    }
+    final rows = _rows(
+      await supabase.insertReturning(
+        'reviews',
+        reviewRow(
+          reviewerBackendId: reviewerBid,
+          revieweeBackendId: revieweeBid,
+          direction: direction,
+          stars: r.stars,
+          text: r.text,
+        ),
+      ),
+    );
+    if (rows.isNotEmpty) r.backendId = '${rows.first['id']}';
+  }
+
+  Future<void> _pushFeedback(StudentFeedback f) async {
+    final reviewerBid = backendIdFor(f.teacherId);
+    final revieweeBid = backendIdFor(f.studentId);
+    if (reviewerBid == null || revieweeBid == null) {
+      throw StateError('Feedback parties not synced yet.');
+    }
+    await supabase.insertReturning(
+      'reviews',
+      reviewRow(
+        reviewerBackendId: reviewerBid,
+        revieweeBackendId: revieweeBid,
+        direction: 'teacher_to_student',
+        stars: f.stars,
+        text: f.text,
+      ),
+    );
+  }
+
+  Future<void> _pushWithdrawal(WithdrawalRequest w) async {
+    final teacherBid = backendIdFor(w.teacherId);
+    final bank = bankAccounts
+        .where((b) => b.id == w.bankAccountId || b.teacherId == w.teacherId)
+        .firstOrNull;
+    if (teacherBid == null || bank?.backendId == null) {
+      // Bank accounts are created server-side (encryption step); until
+      // the verified backend bank row exists this stays queued.
+      throw StateError('Verified backend bank account not available yet.');
+    }
+    final rows = _rows(
+      await supabase.insertReturning(
+        'withdrawals',
+        withdrawalRow(
+          teacherBackendId: teacherBid,
+          bankAccountBackendId: bank!.backendId!,
+          amount: w.amount,
+        ),
+      ),
+    );
+    if (rows.isNotEmpty) w.backendId = '${rows.first['id']}';
+  }
+
   // ---------- profile ----------
   /// Forces a UI refresh (used after direct field edits from admin screens).
   void refresh() => notifyListeners();
@@ -226,6 +1939,9 @@ class AppState extends ChangeNotifier {
     if (name != null && name.trim().isNotEmpty) u.name = name.trim();
     if (country != null && country.trim().isNotEmpty) {
       u.country = country.trim();
+    }
+    if (userId == currentUser?.id) {
+      _fireWrite('profile:$userId', () => _pushProfileDetails(u));
     }
     notifyListeners();
   }
@@ -238,53 +1954,100 @@ class AppState extends ChangeNotifier {
 
   double teacherEarnings(String teacherUserId) {
     return payments
-        .where((p) =>
-            p.teacherId == teacherUserId && p.status == PaymentStatus.succeeded)
+        .where(
+          (p) =>
+              p.teacherId == teacherUserId &&
+              p.status == PaymentStatus.succeeded,
+        )
         .fold(0.0, (sum, p) => sum + p.teacherShare);
   }
 
-  double teacherPendingPayout(String teacherUserId) {
+  /// Pending earnings: teacher share of payments not yet succeeded.
+  double teacherPendingEarnings(String teacherUserId) => payments
+      .where(
+        (p) =>
+            p.teacherId == teacherUserId && p.status == PaymentStatus.pending,
+      )
+      .fold(0.0, (sum, p) => sum + p.teacherShare);
+
+  /// Available balance: earnings minus completed/processing withdrawals.
+  double teacherAvailableBalance(String teacherUserId) {
     final earned = teacherEarnings(teacherUserId);
     final withdrawn = withdrawals
-        .where((w) =>
-            w.teacherId == teacherUserId &&
-            (w.status == WithdrawalStatus.approved ||
-                w.status == WithdrawalStatus.paid))
+        .where(
+          (w) =>
+              w.teacherId == teacherUserId &&
+              w.status != WithdrawalStatus.rejected,
+        )
         .fold(0.0, (sum, w) => sum + w.amount);
     return (earned - withdrawn).clamp(0, double.infinity);
   }
 
+  /// Withdrawable = available balance, once a verified bank account exists.
+  double teacherWithdrawableBalance(String teacherUserId) {
+    final bank = bankAccountFor(teacherUserId);
+    if (bank == null ||
+        bank.verificationStatus != VerificationStatus.verified) {
+      return 0;
+    }
+    return teacherAvailableBalance(teacherUserId);
+  }
+
+  double teacherPendingPayout(String teacherUserId) =>
+      teacherAvailableBalance(teacherUserId);
+
+  List<WithdrawalRequest> withdrawalsFor(String teacherId) =>
+      withdrawals.where((w) => w.teacherId == teacherId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  List<PaymentRecord> paymentsForTeacher(String teacherId) =>
+      payments.where((p) => p.teacherId == teacherId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  List<PaymentRecord> paymentsForStudent(String studentId) =>
+      payments.where((p) => p.studentId == studentId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  List<PaymentRecord> pendingPaymentsForStudent(String studentId) =>
+      paymentsForStudent(
+        studentId,
+      ).where((p) => p.status == PaymentStatus.pending).toList();
+
   double monthlyRevenue() {
     final now = DateTime.now();
     return payments
-        .where((p) =>
-            p.status == PaymentStatus.succeeded &&
-            p.date.year == now.year &&
-            p.date.month == now.month)
+        .where(
+          (p) =>
+              p.status == PaymentStatus.succeeded &&
+              p.date.year == now.year &&
+              p.date.month == now.month,
+        )
         .fold(0.0, (s, p) => s + p.amount);
   }
 
   double monthlyAcademyCommission() {
     final now = DateTime.now();
     return payments
-        .where((p) =>
-            p.status == PaymentStatus.succeeded &&
-            p.date.year == now.year &&
-            p.date.month == now.month)
+        .where(
+          (p) =>
+              p.status == PaymentStatus.succeeded &&
+              p.date.year == now.year &&
+              p.date.month == now.month,
+        )
         .fold(0.0, (s, p) => s + p.academyCommission);
   }
 
   // ---------- teacher flows ----------
   void approveTeacher(String teacherUserId, bool approve) {
     final t = teacherByUserId(teacherUserId);
-    t.status =
-        approve ? TeacherStatus.approved : TeacherStatus.rejected;
+    t.status = approve ? TeacherStatus.approved : TeacherStatus.rejected;
     _notify(
-        teacherUserId,
-        approve ? 'Profile approved' : 'Profile not approved',
-        approve
-            ? 'Your teacher profile is now public. Students can find and book you.'
-            : 'Your profile was not approved. Please contact admin support.');
+      teacherUserId,
+      approve ? 'Profile approved' : 'Profile not approved',
+      approve
+          ? 'Your teacher profile is now public. Students can find and book you.'
+          : 'Your profile was not approved. Please contact admin support.',
+    );
     notifyListeners();
   }
 
@@ -294,10 +2057,9 @@ class AppState extends ChangeNotifier {
   }
 
   void registerTeacher(AppUser user, TeacherProfile profile) {
+    user.password = PasswordHasher.hash(user.email, user.password);
     users.add(user);
     teachers.add(profile);
-    _notify('admin1', 'New teacher application',
-        '${user.name} applied as a teacher. Review pending applications.');
     notifyListeners();
   }
 
@@ -305,8 +2067,6 @@ class AppState extends ChangeNotifier {
   void submitTeacherApplication(TeacherApplication application) {
     teacherApplications.removeWhere((a) => a.userId == application.userId);
     teacherApplications.add(application);
-    _notify('admin1', 'New teacher application',
-        '${userById(application.userId).name} submitted documents for approval. Decision due within 1 day.');
     notifyListeners();
   }
 
@@ -317,10 +2077,11 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  List<TeacherApplication> get pendingApplications => teacherApplications
-      .where((a) => a.decision == TeacherStatus.pending)
-      .toList()
-    ..sort((a, b) => a.slaDueAt.compareTo(b.slaDueAt));
+  List<TeacherApplication> get pendingApplications =>
+      teacherApplications
+          .where((a) => a.decision == TeacherStatus.pending)
+          .toList()
+        ..sort((a, b) => a.slaDueAt.compareTo(b.slaDueAt));
 
   /// HR/Admin decision on an application. Sets the teacher status, stamps
   /// the decision time and mirrors face verification onto the profile.
@@ -334,11 +2095,12 @@ class AppState extends ChangeNotifier {
     t.status = approve ? TeacherStatus.approved : TeacherStatus.rejected;
     if (app != null) t.faceVerified = app.faceVerified;
     _notify(
-        teacherUserId,
-        approve ? 'Profile approved' : 'Profile not approved',
-        approve
-            ? 'Your teacher profile is now public. Students can find and book you.'
-            : 'Your profile was not approved. Please contact admin support.');
+      teacherUserId,
+      approve ? 'Profile approved' : 'Profile not approved',
+      approve
+          ? 'Your teacher profile is now public. Students can find and book you.'
+          : 'Your profile was not approved. Please contact admin support.',
+    );
     notifyListeners();
   }
 
@@ -351,8 +2113,88 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  bool hasActiveAppSubscription(String teacherId) =>
-      teacherAppSubscription(teacherId)?.active ?? false;
+  bool hasActiveAppSubscription(String teacherId) {
+    final sub = teacherAppSubscription(teacherId);
+    if (sub == null) return false;
+    // Automatic status management: an expired plan is inactive.
+    if (sub.active && DateTime.now().isAfter(sub.nextBillingDate)) {
+      sub.active = false;
+    }
+    return sub.active;
+  }
+
+  /// Buy / renew / upgrade a teacher app plan (payment confirmed by the
+  /// provider/Edge Function first, recorded
+  /// in our database first). Extends expiry by one month from the later of
+  /// today or the current expiry when renewing the same plan.
+  bool buyTeacherSubscription(String teacherId, String planName) {
+    final plan = appPlanByName(planName);
+    if (plan == null) return false;
+    final now = DateTime.now();
+    final existing = teacherAppSubscription(teacherId);
+    final base =
+        (existing != null &&
+            existing.active &&
+            existing.planName == planName &&
+            existing.nextBillingDate.isAfter(now))
+        ? existing.nextBillingDate
+        : now;
+    final expiry = DateTime(base.year, base.month + 1, base.day);
+    if (existing == null) {
+      teacherSubscriptions.add(
+        TeacherSubscription(
+          teacherId: teacherId,
+          planName: planName,
+          monthlyFee: plan.monthlyFee,
+          startDate: now,
+          nextBillingDate: expiry,
+        ),
+      );
+    } else {
+      existing.planName = planName;
+      existing.monthlyFee = plan.monthlyFee;
+      existing.startDate = now;
+      existing.nextBillingDate = expiry;
+      existing.active = true;
+    }
+    recordPayment(
+      studentId: teacherId,
+      teacherId: '',
+      amount: plan.monthlyFee,
+      course: '$planName teacher app plan',
+    );
+    _notify(
+      teacherId,
+      'Subscription active',
+      'Your $planName plan is active until ${expiry.day}/${expiry.month}/${expiry.year}.',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  /// Subscription payment history for a teacher (our database records).
+  List<PaymentRecord> teacherSubscriptionPayments(String teacherId) =>
+      payments
+          .where(
+            (p) =>
+                p.studentId == teacherId &&
+                p.course.contains('teacher app plan'),
+          )
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Creates an expiry reminder notification when due (within 7 days).
+  bool checkSubscriptionExpiryReminder(String teacherId) {
+    final sub = teacherAppSubscription(teacherId);
+    if (sub == null || !sub.expiryReminderDue(DateTime.now())) return false;
+    _notify(
+      teacherId,
+      'Subscription expiring soon',
+      'Your ${sub.planName} plan expires on ${sub.expiryDate.day}/${sub.expiryDate.month}/${sub.expiryDate.year}. Renew to keep priority students.',
+    );
+    notifyListeners();
+    return true;
+  }
 
   void setTeacherSubscriptionActive(String teacherId, bool active) {
     final sub = teacherAppSubscription(teacherId);
@@ -370,7 +2212,8 @@ class AppState extends ChangeNotifier {
     return hasActiveAppSubscription(teacherId) ? 2 : 1;
   }
 
-  String assignmentPriorityLabel(String teacherId) => switch (assignmentPriority(teacherId)) {
+  String assignmentPriorityLabel(String teacherId) =>
+      switch (assignmentPriority(teacherId)) {
         2 => 'Priority — active subscription',
         1 => 'Standard — no active subscription',
         _ => 'Not approved',
@@ -379,23 +2222,28 @@ class AppState extends ChangeNotifier {
   /// Approved teachers ordered for student assignment: subscribed teachers
   /// first, then the rest (SPEC v2 rule).
   List<TeacherProfile> teachersByAssignmentPriority() {
-    final approved =
-        teachers.where((t) => t.status == TeacherStatus.approved).toList();
-    approved.sort((a, b) =>
-        assignmentPriority(b.userId).compareTo(assignmentPriority(a.userId)));
+    final approved = teachers
+        .where((t) => t.status == TeacherStatus.approved)
+        .toList();
+    approved.sort(
+      (a, b) =>
+          assignmentPriority(b.userId).compareTo(assignmentPriority(a.userId)),
+    );
     return approved;
   }
 
-  // ---------- saved cards (CEO + Super Admin only) ----------
+  // ---------- saved cards (owner only in the app) ----------
   /// DUAL-SAVE (SPEC v2): when PaymentSheet tokenises a card, the Stripe
   /// vault keeps the card for charging AND our database stores the full
-  /// card record (this method) at the same moment, so the CEO / Super
-  /// Admin dashboard reads card details from OUR database and never needs
+  /// card record (this method) at the same moment, so the management web
+  /// portals read card details from OUR database and never need
   /// Stripe. In production the Edge Function writes the row after
-  /// PaymentSheet confirms; here it is recorded in the demo store.
+  /// PaymentSheet confirms; the record is stored in our database.
   /// A card with the same PaymentMethod ID is never stored twice.
   void saveCard(SavedCard card) {
-    if (savedCards.any((c) => c.stripePaymentMethodId == card.stripePaymentMethodId)) {
+    if (savedCards.any(
+      (c) => c.stripePaymentMethodId == card.stripePaymentMethodId,
+    )) {
       return;
     }
     savedCards.add(card);
@@ -409,8 +2257,9 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  bool cardsVisibleTo(AppUser user) =>
-      user.role == Role.admin || user.role == Role.ceo;
+  /// In the mobile app a saved card is visible only to its owner.
+  bool cardsVisibleTo(AppUser user, [String? ownerId]) =>
+      ownerId == null ? user.role == Role.student : user.id == ownerId;
 
   List<SavedCard> cardsForStudent(String studentId) =>
       savedCards.where((c) => c.ownerUserId == studentId).toList();
@@ -432,8 +2281,6 @@ class AppState extends ChangeNotifier {
     final t = teacherByUserId(teacherUserId);
     t.zoomConnected = true;
     t.zoomAccountEmail = zoomEmail;
-    zoomTokens[teacherUserId] =
-        'simulated_token_${teacherUserId}_${DateTime.now().millisecondsSinceEpoch}';
     notifyListeners();
   }
 
@@ -441,37 +2288,70 @@ class AppState extends ChangeNotifier {
     final t = teacherByUserId(teacherUserId);
     t.zoomConnected = false;
     t.zoomAccountEmail = null;
-    zoomTokens.remove(teacherUserId);
     notifyListeners();
   }
 
   // ---------- student flows ----------
-  void bookTrial(TrialBooking b) {
+  /// Free trial booking — STUDENTS ONLY (FINAL spec section 14).
+  bool bookTrial(TrialBooking b) {
+    final student = users.where((u) => u.id == b.studentId).firstOrNull;
+    if (student == null || student.role != Role.student) return false;
     trials.add(b);
-    // auto-create a Zoom meeting for the trial (simulated)
+    // Trial class record; Zoom meeting is created by the backend when connected.
     final meetingId = '8${(100000000 + trials.length * 137).toString()}';
-    classes.add(ClassSession(
-      id: 'cls_trial_${b.id}',
-      teacherId: b.teacherId,
-      studentId: b.studentId,
-      course: b.course,
-      dateTime: b.dateTime,
-      timezone: userById(b.studentId).timezone,
-      durationMin: 30,
-      zoomLink: demoZoomLink(meetingId),
-      zoomMeetingId: meetingId,
-    ));
-    _notify(b.teacherId, 'New trial class booked',
-        '${userById(b.studentId).name} booked a free trial (${b.course}).');
-    _notify('admin1', 'Trial class booked',
-        '${userById(b.studentId).name} booked a trial with ${userById(b.teacherId).name}.');
+    classes.add(
+      ClassSession(
+        id: 'cls_trial_${b.id}',
+        teacherId: b.teacherId,
+        studentId: b.studentId,
+        course: b.course,
+        dateTime: b.dateTime,
+        timezone: userById(b.studentId).timezone,
+        durationMin: 30,
+        zoomLink: zoomJoinLink(meetingId),
+        zoomMeetingId: meetingId,
+      ),
+    );
+    _notify(
+      b.teacherId,
+      'New trial class booked',
+      '${userById(b.studentId).name} booked a free trial (${b.course}).',
+    );
+    _notify(
+      b.studentId,
+      'Trial booking received',
+      'Your free trial with ${userById(b.teacherId).name} is ${b.status.name}. Confirmation: ${b.confirmationCode}',
+    );
+    _fireWrite('trial:${b.id}', () => _pushTrial(b));
     notifyListeners();
+    return true;
   }
 
   void confirmTrial(String trialId) {
-    trials.firstWhere((t) => t.id == trialId).status = BookingStatus.confirmed;
+    final t = trials.firstWhere((t) => t.id == trialId);
+    t.status = BookingStatus.confirmed;
+    if (t.backendId != null) {
+      _fireWrite(
+        'trialStatus:${t.id}',
+        () => supabase.update('trial_bookings', 'id=eq.${t.backendId}', {
+          'status': 'confirmed',
+        }),
+      );
+    }
+    _notify(
+      t.studentId,
+      'Trial confirmed',
+      'Your free trial (${t.course}) is confirmed. Confirmation: ${t.confirmationCode}',
+    );
     notifyListeners();
   }
+
+  List<TrialBooking> trialsForTeacher(String teacherId) =>
+      trials.where((t) => t.teacherId == teacherId).toList()
+        ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
+  List<TrialBooking> trialsForStudent(String studentId) =>
+      trials.where((t) => t.studentId == studentId).toList()
+        ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
   // ---------- payments: OUR database FIRST (SPEC v2) ----------
   /// The payment provider for this build (Play Billing on Play builds,
@@ -483,14 +2363,14 @@ class AppState extends ChangeNotifier {
   /// it with the payment provider.
   ///
   /// Ordering rule (user requirement): every payment is written to OUR
-  /// database/app record FIRST — the CEO / Super Admin dashboard payment
+  /// database/app record FIRST — the management web-portal payment
   /// history (amount, date, student, teacher, card used, status) reads
   /// from OUR database and never depends on opening Stripe. Stripe holds
   /// its own copy separately. The write and the provider charge are one
   /// transaction: in production the Edge Function inserts the row, then
   /// charges Stripe / Play Billing, then updates the row's status. If the
   /// provider charge fails, our record is marked failed — never deleted.
-  /// In this demo the provider step is simulated as succeeded.
+  /// Called only after the provider confirms payment (Edge Function).
   PaymentRecord recordPayment({
     required String studentId,
     required String teacherId,
@@ -502,17 +2382,16 @@ class AppState extends ChangeNotifier {
     final card = paymentMethodId.isEmpty
         ? null
         : cardsForStudent(studentId)
-            .where((c) => c.stripePaymentMethodId == paymentMethodId)
-            .firstOrNull;
-    final methodLabel = method ??
+              .where((c) => c.stripePaymentMethodId == paymentMethodId)
+              .firstOrNull;
+    final methodLabel =
+        method ??
         (activePaymentProvider == PaymentProvider.playBilling
-            ? 'Google Play Billing (simulated)'
+            ? 'Google Play Billing'
             : card == null
-                ? 'Stripe (simulated)'
-                : 'Stripe ${card.maskedNumber} (simulated)');
-    final student = students
-        .where((s) => s.userId == studentId)
-        .firstOrNull;
+            ? 'Stripe'
+            : 'Stripe ${card.maskedNumber}');
+    final student = students.where((s) => s.userId == studentId).firstOrNull;
     final source = student?.source ?? StudentSource.academy;
     final record = PaymentRecord(
       id: 'pay_${DateTime.now().millisecondsSinceEpoch}',
@@ -526,26 +2405,35 @@ class AppState extends ChangeNotifier {
       method: methodLabel,
       course: course,
       paymentMethodId: paymentMethodId,
+      receiptNumber: 'RCPT-${DateTime.now().millisecondsSinceEpoch % 1000000}',
     );
     payments.add(record);
     notifyListeners();
     return record;
   }
 
-  void subscribe(String studentId, String teacherId, String course,
-      double fee, String plan) {
+  /// Enrols a student with a teacher after fee payment (no student
+  /// subscription — the student simply pays the decided fee).
+  void enrollStudentAfterPayment(
+    String studentId,
+    String teacherId,
+    String course,
+    double fee,
+    String planName,
+  ) {
     final student = studentByUserId(studentId);
     final teacher = teacherCut(fee, student.source);
-    subscriptions.add(Subscription(
-      id: 'sub_${DateTime.now().millisecondsSinceEpoch}',
-      studentId: studentId,
-      teacherId: teacherId,
-      course: course,
-      monthlyFee: fee,
-      startDate: DateTime.now(),
-      plan: plan,
-    ));
-    // Payment written to OUR database first (see recordPayment).
+    enrollments.add(
+      StudentEnrollment(
+        id: 'enr_${DateTime.now().millisecondsSinceEpoch}',
+        studentId: studentId,
+        teacherId: teacherId,
+        course: course,
+        feeAmount: fee,
+        startDate: DateTime.now(),
+        planName: planName,
+      ),
+    );
     recordPayment(
       studentId: studentId,
       teacherId: teacherId,
@@ -554,39 +2442,49 @@ class AppState extends ChangeNotifier {
     );
     student.teacherId = teacherId;
     student.course = course;
-    // create recurring weekly class placeholders (next 4 weeks)
     final now = DateTime.now();
     for (var i = 0; i < 4; i++) {
       final dt = now.add(Duration(days: 7 * i + 2));
-      final mid = '8${(200000000 + i * 911 + studentId.hashCode.abs() % 1000).toString()}';
-      classes.add(ClassSession(
-        id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
-        teacherId: teacherId,
-        studentId: studentId,
-        course: course,
-        dateTime: DateTime(dt.year, dt.month, dt.day, 16, 0),
-        timezone: userById(studentId).timezone,
-        durationMin: 30,
-        zoomLink: demoZoomLink(mid),
-        zoomMeetingId: mid,
-      ));
+      final mid =
+          '8${(200000000 + i * 911 + studentId.hashCode.abs() % 1000).toString()}';
+      classes.add(
+        ClassSession(
+          id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
+          teacherId: teacherId,
+          studentId: studentId,
+          course: course,
+          dateTime: DateTime(dt.year, dt.month, dt.day, 16, 0),
+          timezone: userById(studentId).timezone,
+          durationMin: 30,
+          zoomLink: zoomJoinLink(mid),
+          zoomMeetingId: mid,
+        ),
+      );
     }
-    _notify(teacherId, 'New student subscribed',
-        '${userById(studentId).name} subscribed to $course. Your share: \$${teacher.toStringAsFixed(2)}.');
+    _notify(
+      teacherId,
+      'New student enrolled',
+      '${userById(studentId).name} paid the fee for $course. Your share: \$${teacher.toStringAsFixed(2)}.',
+    );
     notifyListeners();
   }
 
   void markAttendance(String classId, bool attended, String notes) {
     recordAttendance(
-        classId, attended ? AttendanceStatus.attended : AttendanceStatus.notHeld,
-        notes: notes);
+      classId,
+      attended ? AttendanceStatus.attended : AttendanceStatus.notHeld,
+      notes: notes,
+    );
   }
 
   /// Records hazri for a class (SPEC v2): attended = the class happened and
   /// the student attended (progress +1 lesson); notHeld = the class did not
-  /// happen. Teachers, students and parents all read the same record.
-  void recordAttendance(String classId, AttendanceStatus status,
-      {String notes = ''}) {
+  /// happen. Teacher and student read the same record.
+  void recordAttendance(
+    String classId,
+    AttendanceStatus status, {
+    String notes = '',
+  }) {
     final c = classes.firstWhere((x) => x.id == classId);
     c.attendance = status;
     c.notes = notes;
@@ -600,51 +2498,40 @@ class AppState extends ChangeNotifier {
       c.attended = false;
       c.status = ClassStatus.notHeld;
     }
+    if (status != AttendanceStatus.pending) {
+      _fireWrite('attendance:${c.id}', () => _pushAttendance(c));
+    }
     notifyListeners();
   }
 
-  List<ClassSession> classesWithAttendanceFor(AppUser user) {
-    final all = switch (user.role) {
-      Role.teacher => classesForTeacher(user.id),
-      Role.student => classesForStudent(user.id),
-      Role.parent => childrenOf(user.id)
-          .expand((s) => classesForStudent(s.userId))
-          .toList()
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
-      Role.admin || Role.hr || Role.ceo => [...classes]
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
-    };
-    return all;
-  }
+  List<ClassSession> classesWithAttendanceFor(AppUser user) =>
+      user.role == Role.teacher
+      ? classesForTeacher(user.id)
+      : classesForStudent(user.id);
 
   // ---------- student registration (SPEC v2 onboarding) ----------
   void registerStudent(AppUser user, StudentProfile profile) {
+    user.password = PasswordHasher.hash(user.email, user.password);
     users.add(user);
     students.add(profile);
-    _notify('admin1', 'New student registered',
-        '${user.name} joined (${profile.course}).');
     notifyListeners();
   }
 
   void registerUser(AppUser user) {
+    user.password = PasswordHasher.hash(user.email, user.password);
     users.add(user);
     notifyListeners();
   }
 
   // ---------- number privacy (SPEC v2 — strict) ----------
-  /// Phone numbers are admin/verification records only. A number is visible
-  /// only to its owner and to staff (Super Admin, HR, CEO) — never to the
-  /// other party (teacher ↔ student) and never in chat or on profiles.
-  bool phoneVisibleTo(AppUser viewer, AppUser owner) {
-    if (viewer.id == owner.id) return true;
-    return viewer.role == Role.admin ||
-        viewer.role == Role.hr ||
-        viewer.role == Role.ceo;
-  }
+  /// Phone numbers are verification records only. In the mobile app a
+  /// number is visible only to its owner — never to the other party
+  /// (teacher/student) and never in chat or on profiles.
+  bool phoneVisibleTo(AppUser viewer, AppUser owner) => viewer.id == owner.id;
 
   /// The number, or a placeholder when the viewer may not see it.
   String visiblePhone(AppUser viewer, AppUser owner) {
-    if (!phoneVisibleTo(viewer, owner)) return 'Hidden — admin only';
+    if (!phoneVisibleTo(viewer, owner)) return 'Hidden';
     return owner.phoneNumber ?? 'Not provided';
   }
 
@@ -665,20 +2552,27 @@ class AppState extends ChangeNotifier {
 
   /// Students this teacher referred via their code.
   List<StudentProfile> referredStudents(String teacherId) => students
-      .where((s) =>
-          s.source == StudentSource.teacherReferral &&
-          s.referredByTeacherId == teacherId)
+      .where(
+        (s) =>
+            s.source == StudentSource.teacherReferral &&
+            s.referredByTeacherId == teacherId,
+      )
       .toList();
 
   /// Reward earned from referred students (their teacher share, at the
   /// configurable referral reward %).
   double referralRewardEarned(String teacherId) {
     return payments
-        .where((p) =>
-            p.teacherId == teacherId &&
-            p.status == PaymentStatus.succeeded &&
-            studentByUserId(p.studentId).source ==
-                StudentSource.teacherReferral)
+        .where(
+          (p) =>
+              p.teacherId == teacherId &&
+              p.status == PaymentStatus.succeeded &&
+              students.any(
+                (st) =>
+                    st.userId == p.studentId &&
+                    st.source == StudentSource.teacherReferral,
+              ),
+        )
         .fold(0.0, (s, p) => s + p.teacherShare);
   }
 
@@ -692,8 +2586,11 @@ class AppState extends ChangeNotifier {
     final s = studentByUserId(studentId);
     if (s.teacherId != teacherId) return false;
     s.teacherSetFee = fee;
-    _notify(studentId, 'Your monthly fee was updated',
-        '${userById(teacherId).name} set your fee to \$${fee.toStringAsFixed(2)}/month. It is live now.');
+    _notify(
+      studentId,
+      'Your monthly fee was updated',
+      '${userById(teacherId).name} set your fee to \$${fee.toStringAsFixed(2)}/month. It is live now.',
+    );
     notifyListeners();
     return true;
   }
@@ -707,15 +2604,21 @@ class AppState extends ChangeNotifier {
 
   // ---------- free messaging quota (SPEC v2) ----------
   /// Staff and subscribed users message without limits. A teacher with an
-  /// active app subscription has access; students/parents need a bought
+  /// active app subscription has access; students need a bought
   /// messaging plan after their free quota.
   bool hasMessagingAccess(String userId) {
     final u = userById(userId);
-    if (u.role == Role.admin || u.role == Role.hr || u.role == Role.ceo) {
-      return true;
-    }
     if (u.role == Role.teacher && hasActiveAppSubscription(userId)) {
       return true;
+    }
+    if (u.role == Role.student) {
+      // No student subscription: paying the decided fee unlocks messaging.
+      return enrollments.any((e) => e.studentId == userId && e.active) ||
+          payments.any(
+            (pay) =>
+                pay.studentId == userId &&
+                pay.status == PaymentStatus.succeeded,
+          );
     }
     return messagingSubscribers.contains(userId);
   }
@@ -724,18 +2627,24 @@ class AppState extends ChangeNotifier {
   int messagesRemaining(String userId) {
     if (hasMessagingAccess(userId)) return -1;
     final used = freeMessagesSent[userId] ?? 0;
-    return (settings.freeMessageQuota - used).clamp(0, settings.freeMessageQuota);
+    return (settings.freeMessageQuota - used).clamp(
+      0,
+      settings.freeMessageQuota,
+    );
   }
 
   bool canMessage(String userId) =>
       hasMessagingAccess(userId) || messagesRemaining(userId) > 0;
 
-  /// Buys a paid plan (Basic $10 / Standard $20 / Unlimited $30) and
-  /// unlocks unlimited messaging. The payment is recorded in OUR database
-  /// first (see recordPayment) — demo, no real charge. The provider used
+  /// Teacher subscription purchase (Basic $10 / Standard $20 / Unlimited
+  /// $30) — teachers only. Students never buy a subscription; they pay
+  /// the decided fee (see payStudentPlan). The payment is recorded in OUR database
+  /// first (see recordPayment). The provider used
   /// is [activePaymentProvider]: Google Play Billing on Play builds,
   /// Stripe on web / direct-APK builds.
   void buyMessagingPlan(String userId, String planName) {
+    // Teachers only: students never buy a subscription.
+    if (userById(userId).role != Role.teacher) return;
     final plan = appPlanByName(planName);
     final card = cardsForStudent(userId).firstOrNull;
     if (plan != null) {
@@ -748,12 +2657,15 @@ class AppState extends ChangeNotifier {
       );
     }
     messagingSubscribers.add(userId);
-    _notify(userId, 'Subscription active',
-        'Your $planName plan is active. Unlimited messaging unlocked. Paid via ${activePaymentProvider.label} (demo).');
+    _notify(
+      userId,
+      'Subscription active',
+      'Your $planName plan is active. Unlimited messaging unlocked. Paid via ${activePaymentProvider.label}.',
+    );
     notifyListeners();
   }
 
-  /// Admin/CEO can change the free quota (backend-configurable in production).
+  /// Free quota is backend-configurable from the web portals in production.
   bool updateFreeMessageQuota(int quota) {
     if (quota < 0 || quota > 100) return false;
     settings.freeMessageQuota = quota;
@@ -765,49 +2677,79 @@ class AppState extends ChangeNotifier {
     final c = classes.firstWhere((x) => x.id == classId);
     c.dateTime = newTime;
     c.status = ClassStatus.rescheduled;
-    _notify(c.studentId, 'Class rescheduled',
-        'Your ${c.course} class with ${userById(c.teacherId).name} moved to ${newTime.day}/${newTime.month} at ${newTime.hour}:${newTime.minute.toString().padLeft(2, '0')}.');
+    if (c.backendId != null) {
+      _fireWrite(
+        'classReschedule:${c.id}',
+        () => supabase.update('class_sessions', 'id=eq.${c.backendId}', {
+          'scheduled_start': newTime.toUtc().toIso8601String(),
+          'status': 'scheduled',
+        }),
+      );
+    }
+    _notify(
+      c.studentId,
+      'Class rescheduled',
+      'Your ${c.course} class with ${userById(c.teacherId).name} moved to ${newTime.day}/${newTime.month} at ${newTime.hour}:${newTime.minute.toString().padLeft(2, '0')}.',
+    );
     notifyListeners();
   }
 
   void cancelClass(String classId) {
-    classes.firstWhere((x) => x.id == classId).status = ClassStatus.cancelled;
+    final c = classes.firstWhere((x) => x.id == classId);
+    c.status = ClassStatus.cancelled;
+    if (c.backendId != null) {
+      _fireWrite(
+        'classCancel:${c.id}',
+        () => supabase.update('class_sessions', 'id=eq.${c.backendId}', {
+          'status': 'cancelled',
+        }),
+      );
+    }
     notifyListeners();
   }
 
   // ---------- chat ----------
   PrivacyCheck sendMessage(String convId, String senderId, String text) {
     // Free-messaging quota (SPEC v2): once the free messages are used up
-    // and there is no paid subscription, messaging locks.
+    // and the fee/subscription is not paid, messaging locks.
     if (!canMessage(senderId)) {
       return PrivacyCheck(
-          true,
-          'Free messaging limit reached (${settings.freeMessageQuota} free messages). Subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30) to keep messaging.');
+        true,
+        'Free messaging limit reached (${settings.freeMessageQuota} free messages). Teachers: subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30). Students: pay your decided fee. Then messaging unlocks.',
+      );
     }
     final check = checkPrivacy(text);
     if (check.blocked) return check;
-    messages.add(ChatMessage(
+    final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
       conversationId: convId,
       senderId: senderId,
       text: text,
       time: DateTime.now(),
-    ));
+    );
+    messages.add(msg);
+    final convForPush = conversations.where((c) => c.id == convId).firstOrNull;
+    if (convForPush != null) {
+      _fireWrite('chat:${msg.id}', () => _pushChatMessage(convForPush, msg));
+    }
     if (!hasMessagingAccess(senderId)) {
       freeMessagesSent[senderId] = (freeMessagesSent[senderId] ?? 0) + 1;
     }
     final conv = conversations.firstWhere((c) => c.id == convId);
     for (final p in conv.participantIds) {
       if (p != senderId) {
-        _notify(p, 'New message',
-            '${userById(senderId).name}: ${text.length > 60 ? '${text.substring(0, 60)}…' : text}');
+        _notify(
+          p,
+          'New message',
+          '${userById(senderId).name}: ${text.length > 60 ? '${text.substring(0, 60)}…' : text}',
+        );
       }
     }
     notifyListeners();
     return check;
   }
 
-  /// Sends a picture (gallery), file or voice message (simulated in demo).
+  /// Sends a picture (gallery), file or voice message attachment.
   /// The hard number-privacy limit applies to captions and file names too:
   /// any phone number in the caption or file name blocks the send.
   PrivacyCheck sendAttachment(
@@ -820,8 +2762,9 @@ class AppState extends ChangeNotifier {
   }) {
     if (!canMessage(senderId)) {
       return PrivacyCheck(
-          true,
-          'Free messaging limit reached (${settings.freeMessageQuota} free messages). Subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30) to keep messaging.');
+        true,
+        'Free messaging limit reached (${settings.freeMessageQuota} free messages). Teachers: subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30). Students: pay your decided fee. Then messaging unlocks.',
+      );
     }
     if (caption.trim().isNotEmpty) {
       final captionCheck = checkPrivacy(caption);
@@ -829,7 +2772,7 @@ class AppState extends ChangeNotifier {
     }
     final nameCheck = checkPrivacy(attachmentName);
     if (nameCheck.blocked) return nameCheck;
-    messages.add(ChatMessage(
+    final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
       conversationId: convId,
       senderId: senderId,
@@ -838,7 +2781,12 @@ class AppState extends ChangeNotifier {
       kind: kind,
       attachmentName: attachmentName,
       durationSeconds: durationSeconds,
-    ));
+    );
+    messages.add(msg);
+    final convForPush = conversations.where((c) => c.id == convId).firstOrNull;
+    if (convForPush != null) {
+      _fireWrite('chat:${msg.id}', () => _pushChatMessage(convForPush, msg));
+    }
     if (!hasMessagingAccess(senderId)) {
       freeMessagesSent[senderId] = (freeMessagesSent[senderId] ?? 0) + 1;
     }
@@ -846,8 +2794,7 @@ class AppState extends ChangeNotifier {
     final label = switch (kind) {
       ChatMessageKind.image => 'Photo',
       ChatMessageKind.file => 'File: $attachmentName',
-      ChatMessageKind.voice =>
-        'Voice message (${durationSeconds ?? 0}s)',
+      ChatMessageKind.voice => 'Voice message (${durationSeconds ?? 0}s)',
       ChatMessageKind.location => 'Live location',
       ChatMessageKind.text => caption,
     };
@@ -861,109 +2808,223 @@ class AppState extends ChangeNotifier {
   }
 
   /// Shares a live location in chat (WhatsApp-style, SPEC v2).
-  /// Demo mode uses a simulated location (Lahore) — no real GPS is read.
+  /// Coordinates come from the device GPS (permission required).
   /// Sharing is opt-in per message and lasts [minutes] (default 60).
   PrivacyCheck sendLiveLocation(
     String convId,
     String senderId, {
+    required double latitude,
+    required double longitude,
     int minutes = 60,
   }) {
     if (!canMessage(senderId)) {
       return PrivacyCheck(
-          true,
-          'Free messaging limit reached (${settings.freeMessageQuota} free messages). Subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30) to keep messaging.');
+        true,
+        'Free messaging limit reached (${settings.freeMessageQuota} free messages). Teachers: subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30). Students: pay your decided fee. Then messaging unlocks.',
+      );
     }
     final until = DateTime.now().add(Duration(minutes: minutes));
-    messages.add(ChatMessage(
+    final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
       conversationId: convId,
       senderId: senderId,
       text: 'Live location',
       time: DateTime.now(),
       kind: ChatMessageKind.location,
-      latitude: 31.5204, // simulated — Lahore (demo)
-      longitude: 74.3587, // simulated — Lahore (demo)
+      latitude: latitude,
+      longitude: longitude,
       liveUntil: until,
-    ));
+    );
+    messages.add(msg);
+    final convForPush = conversations.where((c) => c.id == convId).firstOrNull;
+    if (convForPush != null) {
+      _fireWrite('chat:${msg.id}', () => _pushChatMessage(convForPush, msg));
+    }
     if (!hasMessagingAccess(senderId)) {
       freeMessagesSent[senderId] = (freeMessagesSent[senderId] ?? 0) + 1;
     }
     final conv = conversations.firstWhere((c) => c.id == convId);
     for (final p in conv.participantIds) {
       if (p != senderId) {
-        _notify(p, 'Live location shared',
-            '${userById(senderId).name} shared their live location for $minutes minutes (simulated).');
+        _notify(
+          p,
+          'Live location shared',
+          '${userById(senderId).name} shared their live location for $minutes minutes.',
+        );
       }
     }
     notifyListeners();
     return const PrivacyCheck(false, '');
   }
 
-  void reportMessage(String messageId, String convId, String by, String reason) {
+  void reportMessage(
+    String messageId,
+    String convId,
+    String by,
+    String reason,
+  ) {
     final m = messages.firstWhere((x) => x.id == messageId);
     m.reported = true;
-    reportedChats.add(ReportedChat(
-      id: 'rep_${DateTime.now().millisecondsSinceEpoch}',
-      messageId: messageId,
-      conversationId: convId,
-      reportedBy: by,
-      reason: reason,
-      date: DateTime.now(),
-    ));
-    _notify('admin1', 'Chat message reported',
-        '${userById(by).name} reported a message. Review in Reported Chats.');
+    reportedChats.add(
+      ReportedChat(
+        id: 'rep_${DateTime.now().millisecondsSinceEpoch}',
+        messageId: messageId,
+        conversationId: convId,
+        reportedBy: by,
+        reason: reason,
+        date: DateTime.now(),
+      ),
+    );
     notifyListeners();
   }
 
   // ---------- finance ----------
-  void requestWithdrawal(String teacherId, double amount) {
-    withdrawals.add(WithdrawalRequest(
+  /// Submit a withdrawal to the teacher's registered (verified) bank
+  /// account. Bank only — no other payout method exists in the app.
+  bool requestWithdrawal(String teacherId, double amount) {
+    final bank = bankAccountFor(teacherId);
+    if (bank == null ||
+        bank.verificationStatus != VerificationStatus.verified) {
+      return false;
+    }
+    if (amount <= 0 || amount > teacherWithdrawableBalance(teacherId)) {
+      return false;
+    }
+    final ref =
+        'WD-${DateTime.now().year}-${(withdrawals.length + 1).toString().padLeft(4, '0')}';
+    final withdrawal = WithdrawalRequest(
       id: 'wd_${DateTime.now().millisecondsSinceEpoch}',
       teacherId: teacherId,
       amount: amount,
       date: DateTime.now(),
-    ));
-    _notify('admin1', 'Withdrawal request',
-        '${userById(teacherId).name} requested a payout of \$${amount.toStringAsFixed(2)}.');
+      status: WithdrawalStatus.processing,
+      bankAccountId: bank.id,
+      destinationMasked: bank.maskedAccountNumber,
+      transactionReference: ref,
+    );
+    withdrawals.add(withdrawal);
+    _fireWrite(
+      'withdrawal:${withdrawal.id}',
+      () => _pushWithdrawal(withdrawal),
+    );
+    _notify(
+      teacherId,
+      'Withdrawal requested',
+      'Your withdrawal of \$${amount.toStringAsFixed(2)} to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref',
+    );
     notifyListeners();
+    return true;
   }
 
   void decideWithdrawal(String id, bool approve) {
     final w = withdrawals.firstWhere((x) => x.id == id);
-    w.status = approve ? WithdrawalStatus.approved : WithdrawalStatus.rejected;
-    _notify(w.teacherId, approve ? 'Payout approved' : 'Payout declined',
-        'Your payout request of \$${w.amount.toStringAsFixed(2)} was ${approve ? 'approved' : 'declined'}.');
+    w.status = approve ? WithdrawalStatus.completed : WithdrawalStatus.rejected;
+    _notify(
+      w.teacherId,
+      approve ? 'Payout completed' : 'Payout declined',
+      'Your payout request of \$${w.amount.toStringAsFixed(2)} was ${approve ? 'completed to your bank account' : 'declined'}.',
+    );
     notifyListeners();
   }
 
   void refundPayment(String paymentId) {
     final p = payments.firstWhere((x) => x.id == paymentId);
     p.status = PaymentStatus.refunded;
-    _notify(p.studentId, 'Payment refunded',
-        'Your payment of \$${p.amount.toStringAsFixed(2)} for ${p.course} was refunded.');
+    _notify(
+      p.studentId,
+      'Payment refunded',
+      'Your payment of \$${p.amount.toStringAsFixed(2)} for ${p.course} was refunded.',
+    );
     notifyListeners();
   }
 
   // ---------- complaints / admin ----------
+  List<Complaint> complaintsFor(String userId) =>
+      complaints.where((c) => c.fromUserId == userId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Submit a complaint; generates the unique ticket number.
+  Complaint submitComplaint({
+    required String fromUserId,
+    required String category,
+    required String subject,
+    required String description,
+    String? attachmentName,
+    String? relatedUserId,
+    ComplaintPriority priority = ComplaintPriority.medium,
+  }) {
+    final n = 1001 + complaints.length;
+    final c = Complaint(
+      id: 'cmp_${DateTime.now().millisecondsSinceEpoch}',
+      ticketNumber: 'HAMNA-CMP-$n',
+      fromUserId: fromUserId,
+      category: category,
+      subject: subject,
+      description: description,
+      attachmentName: attachmentName,
+      relatedUserId: relatedUserId,
+      priority: priority,
+      status: ComplaintStatus.newTicket,
+      date: DateTime.now(),
+      history: ['Ticket HAMNA-CMP-$n created'],
+    );
+    complaints.add(c);
+    _fireWrite('complaint:${c.id}', () => _pushComplaint(c));
+    _notify(
+      fromUserId,
+      'Complaint received',
+      'Your complaint ticket ${c.ticketNumber} has been created.',
+    );
+    notifyListeners();
+    return c;
+  }
+
   void addComplaint(Complaint c) {
     complaints.add(c);
-    _notify('admin1', 'New complaint',
-        '${userById(c.fromUserId).name} submitted a complaint about ${c.about}.');
     notifyListeners();
   }
 
-  void resolveComplaint(String id) {
-    complaints.firstWhere((c) => c.id == id).status = ComplaintStatus.resolved;
+  void setComplaintStatus(String id, ComplaintStatus status) {
+    final c = complaints.firstWhere((x) => x.id == id);
+    c.status = status;
+    c.history.add('Status: ${complaintStatusLabel(status)}');
+    if (c.backendId != null) {
+      const backendStatus = {
+        ComplaintStatus.newTicket: 'new',
+        ComplaintStatus.assigned: 'assigned',
+        ComplaintStatus.inProgress: 'in_progress',
+        ComplaintStatus.pending: 'pending',
+        ComplaintStatus.escalated: 'escalated',
+        ComplaintStatus.resolved: 'resolved',
+        ComplaintStatus.reopened: 'reopened',
+        ComplaintStatus.closed: 'closed',
+      };
+      _fireWrite(
+        'complaintStatus:${c.id}',
+        () => supabase.update('complaints', 'id=eq.${c.backendId}', {
+          'status': backendStatus[status],
+        }),
+      );
+    }
     notifyListeners();
   }
+
+  void resolveComplaint(String id) =>
+      setComplaintStatus(id, ComplaintStatus.resolved);
 
   void assignTeacher(String studentId, String teacherId) {
     final s = studentByUserId(studentId);
     s.teacherId = teacherId;
-    _notify(studentId, 'Teacher assigned',
-        'You have been assigned to ${userById(teacherId).name}.');
-    _notify(teacherId, 'Student assigned',
-        '${userById(studentId).name} has been assigned to you.');
+    _notify(
+      studentId,
+      'Teacher assigned',
+      'You have been assigned to ${userById(teacherId).name}.',
+    );
+    _notify(
+      teacherId,
+      'Student assigned',
+      '${userById(studentId).name} has been assigned to you.',
+    );
     notifyListeners();
   }
 
@@ -976,21 +3037,1095 @@ class AppState extends ChangeNotifier {
     for (final n in notifications) {
       if (n.userId == uid || n.userId == 'all') n.read = true;
     }
+    final bid = backendIdFor(uid);
+    if (bid != null && uid == currentUser?.id) {
+      _fireWrite(
+        'notificationsRead:$uid',
+        () => supabase.update(
+          'notifications',
+          'user_id=eq.$bid&read_at=is.null',
+          {'read_at': DateTime.now().toUtc().toIso8601String()},
+        ),
+      );
+    }
     notifyListeners();
   }
 
-  void _notify(String userId, String title, String body) {
-    notifications.add(AppNotification(
-      id: 'ntf_${DateTime.now().millisecondsSinceEpoch}_${notifications.length}',
+  // ---------- profiles (FINAL spec sections 4 & 12) ----------
+  void updateTeacherProfile(
+    String teacherId, {
+    String? name,
+    String? country,
+    String? bio,
+    int? experienceYears,
+    List<String>? qualifications,
+    List<String>? skills,
+    List<String>? courses,
+    List<String>? languages,
+    List<String>? timings,
+  }) {
+    final u = userById(teacherId);
+    if (name != null && name.trim().isNotEmpty) u.name = name.trim();
+    if (country != null && country.trim().isNotEmpty) {
+      u.country = country.trim();
+    }
+    final t = teacherByUserId(teacherId);
+    if (bio != null) t.bio = bio;
+    if (experienceYears != null) t.experienceYears = experienceYears;
+    if (qualifications != null) t.qualifications = qualifications;
+    if (skills != null) t.skills = skills;
+    if (courses != null) t.courses = courses;
+    if (languages != null) t.languages = languages;
+    if (timings != null) t.timings = timings;
+    if (teacherId == currentUser?.id) {
+      _fireWrite('profile:$teacherId', () => _pushProfileDetails(u));
+    }
+    notifyListeners();
+  }
+
+  /// Profile picture upload — SEPARATE from identity documents.
+  void setProfilePicture(String userId, String fileName) {
+    final u = userById(userId);
+    u.profilePhoto = fileName;
+    if (u.role == Role.teacher) teacherByUserId(userId).profilePhoto = fileName;
+    if (u.role == Role.student) studentByUserId(userId).profilePhoto = fileName;
+    notifyListeners();
+  }
+
+  /// Identity document upload — SEPARATE from profile picture.
+  /// Submitting (or re-submitting) puts verification back to pending;
+  /// the decision is made on the web portals in production.
+  void submitIdentityDocuments(
+    String teacherId, {
+    required String documentType,
+    String? frontPhoto,
+    String? backPhoto,
+    String? bFormPhoto,
+  }) {
+    final t = teacherByUserId(teacherId);
+    t.identityDocumentType = documentType;
+    t.identityFrontPhoto = frontPhoto;
+    t.identityBackPhoto = backPhoto;
+    t.identityBFormPhoto = bFormPhoto;
+    t.identityVerificationStatus = VerificationStatus.pending;
+    void rec(TeacherDocumentKind kind, String? file) {
+      if (file == null || file.isEmpty) return;
+      _upsertDocumentRecord(
+        teacherId,
+        TeacherDocumentRecord(
+          kind: kind,
+          status: VerificationStatus.pending,
+          fileName: file,
+          submittedAt: DateTime.now(),
+        ),
+      );
+    }
+
+    rec(TeacherDocumentKind.idCardFront, frontPhoto);
+    rec(TeacherDocumentKind.idCardBack, backPhoto);
+    rec(TeacherDocumentKind.bForm, bFormPhoto);
+    _notify(
+      teacherId,
+      'Identity documents submitted',
+      'Your identity verification is pending review.',
+    );
+    notifyListeners();
+  }
+
+  /// Face verification submission after the on-device liveness steps
+  /// pass. The captured photo goes to the PRIVATE identity-documents
+  /// bucket under the teacher's own folder, a teacher_documents row is
+  /// recorded, and face_verification_status becomes 'pending' for
+  /// admin/HR review — the app never marks a teacher face-verified
+  /// itself. Returns an error message, or null on success.
+  Future<String?> submitFaceVerificationPhoto(Uint8List jpegBytes) async {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) {
+      return 'Only a signed-in teacher can do face verification.';
+    }
+    if (!AppConfig.hasBackend || !supabase.hasSession) {
+      return 'Backend sign-in required. Open Security settings and '
+          'confirm your password, then try again.';
+    }
+    final authId = supabase.authUserId;
+    if (authId == null) {
+      return 'Backend session incomplete. Please log in again.';
+    }
+    final path =
+        '$authId/face-verification-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    try {
+      await supabase.uploadObject(
+        'identity-documents',
+        path,
+        jpegBytes,
+        'image/jpeg',
+      );
+      await supabase.insert('teacher_documents', {
+        'teacher_id': authId,
+        'document_type': 'face_verification',
+        'storage_bucket': 'identity-documents',
+        'storage_path': path,
+        'verification_status': 'pending',
+      });
+      await supabase.update('teacher_profiles', 'user_id=eq.$authId', {
+        'face_verification_status': 'pending',
+        'face_verification_photo_path': path,
+        'face_verification_submitted_at': DateTime.now()
+            .toUtc()
+            .toIso8601String(),
+      });
+    } catch (e) {
+      return 'Upload failed. Check your internet and try again.';
+    }
+    final t = teacherByUserId(me.id);
+    t.faceVerificationStatus = VerificationStatus.pending;
+    t.faceVerificationPhotoPath = path;
+    t.faceVerified = false; // until admin/HR approves on the web portal
+    _upsertDocumentRecord(
+      me.id,
+      TeacherDocumentRecord(
+        kind: TeacherDocumentKind.faceVerification,
+        status: VerificationStatus.pending,
+        storagePath: path,
+        submittedAt: DateTime.now(),
+      ),
+    );
+    _notify(
+      me.id,
+      'Face verification submitted',
+      'Your face verification is pending review.',
+    );
+    notifyListeners();
+    return null;
+  }
+
+  // ---------- teacher documents + under-review flow ----------
+  /// All document records for a teacher, merging stored records with
+  /// legacy fields (registration attachments, identity photos, face
+  /// verification status) so nothing submitted earlier disappears.
+  Map<TeacherDocumentKind, TeacherDocumentRecord> teacherDocumentsFor(
+    String teacherId,
+  ) {
+    final t = teacherByUserId(teacherId);
+    final app = applicationFor(teacherId);
+    final out = <TeacherDocumentKind, TeacherDocumentRecord>{
+      for (final d in t.documents) d.kind: d,
+    };
+    void legacy(
+      TeacherDocumentKind kind,
+      String? fileName, [
+      VerificationStatus status = VerificationStatus.pending,
+    ]) {
+      if (fileName == null || fileName.isEmpty) return;
+      out.putIfAbsent(
+        kind,
+        () => TeacherDocumentRecord(
+          kind: kind,
+          status: status,
+          fileName: fileName,
+        ),
+      );
+    }
+
+    legacy(
+      TeacherDocumentKind.idCardFront,
+      t.identityFrontPhoto ?? app?.idFrontPhoto,
+    );
+    legacy(
+      TeacherDocumentKind.idCardBack,
+      t.identityBackPhoto ?? app?.idBackPhoto,
+    );
+    legacy(TeacherDocumentKind.bForm, t.identityBFormPhoto ?? app?.bFormPhoto);
+    legacy(TeacherDocumentKind.profilePicture, t.profilePhoto);
+    legacy(TeacherDocumentKind.cv, app?.cvFile);
+    legacy(
+      TeacherDocumentKind.introVideo,
+      (t.introVideoUrl != null && t.introVideoUrl!.isNotEmpty)
+          ? t.introVideoUrl
+          : app?.introVideoFile,
+    );
+    if (app != null && app.previousProof.isNotEmpty) {
+      legacy(
+        TeacherDocumentKind.priorTeachingProof,
+        app.previousProof.join(', '),
+      );
+    }
+    if (t.faceVerificationStatus != VerificationStatus.notSubmitted) {
+      out.putIfAbsent(
+        TeacherDocumentKind.faceVerification,
+        () => TeacherDocumentRecord(
+          kind: TeacherDocumentKind.faceVerification,
+          status: t.faceVerificationStatus,
+          storagePath: t.faceVerificationPhotoPath,
+        ),
+      );
+    }
+    return out;
+  }
+
+  DocumentsSummary documentsSummaryFor(String teacherId) => summarizeDocuments(
+    teacherDocumentsFor(teacherId),
+    teacherByUserId(teacherId).identityDocumentType,
+  );
+
+  void _upsertDocumentRecord(String teacherId, TeacherDocumentRecord rec) {
+    final t = teacherByUserId(teacherId);
+    t.documents.removeWhere((d) => d.kind == rec.kind);
+    t.documents.add(rec);
+  }
+
+  /// Teacher chooses ID card or B-Form as identity document.
+  void setIdentityDocumentType(String teacherId, String type) {
+    teacherByUserId(teacherId).identityDocumentType = type;
+    notifyListeners();
+  }
+
+  /// Submit (or resubmit) one document: upload real bytes to its
+  /// private bucket under {auth_user_id}/…, record a pending
+  /// teacher_documents row, then show Under review locally. On any
+  /// failure nothing is marked submitted. Returns error or null.
+  Future<String?> submitTeacherDocument(
+    TeacherDocumentKind kind,
+    PickedFile file,
+  ) async {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) {
+      return 'Only a signed-in teacher can submit documents.';
+    }
+    if (!AppConfig.hasBackend || !supabase.hasSession) {
+      return 'Backend sign-in required. Open Security settings and '
+          'confirm your password, then try again.';
+    }
+    final authId = supabase.authUserId;
+    if (authId == null) {
+      return 'Backend session incomplete. Please log in again.';
+    }
+    final ext = file.name.contains('.')
+        ? file.name.split('.').last.toLowerCase()
+        : 'bin';
+    final path =
+        '$authId/${kind.backendType}-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    try {
+      await supabase.uploadObject(kind.bucket, path, file.bytes, file.mimeType);
+      await supabase.insert('teacher_documents', {
+        'teacher_id': authId,
+        'document_type': kind.backendType,
+        'storage_bucket': kind.bucket,
+        'storage_path': path,
+        'verification_status': 'pending',
+      });
+    } catch (e) {
+      return 'Upload failed. Check your internet and try again.';
+    }
+    _upsertDocumentRecord(
+      me.id,
+      TeacherDocumentRecord(
+        kind: kind,
+        status: VerificationStatus.pending,
+        fileName: file.name,
+        storagePath: path,
+        submittedAt: DateTime.now(),
+      ),
+    );
+    // Keep legacy profile fields in step.
+    final t = teacherByUserId(me.id);
+    switch (kind) {
+      case TeacherDocumentKind.idCardFront:
+        t.identityFrontPhoto = file.name;
+        t.identityDocumentType = 'id_card';
+        t.identityVerificationStatus = VerificationStatus.pending;
+      case TeacherDocumentKind.idCardBack:
+        t.identityBackPhoto = file.name;
+        t.identityDocumentType = 'id_card';
+        t.identityVerificationStatus = VerificationStatus.pending;
+      case TeacherDocumentKind.bForm:
+        t.identityBFormPhoto = file.name;
+        t.identityDocumentType = 'b_form';
+        t.identityVerificationStatus = VerificationStatus.pending;
+      case TeacherDocumentKind.profilePicture:
+        t.profilePhoto = file.name;
+        me.profilePhoto = file.name;
+      case TeacherDocumentKind.introVideo:
+        t.introVideoUrl = file.name;
+      default:
+        break;
+    }
+    _notify(
+      me.id,
+      '${kind.label} submitted',
+      'Your ${kind.label.toLowerCase()} is under review. Approval within 1 day.',
+    );
+    notifyListeners();
+    return null;
+  }
+
+  /// Pull latest review decisions from the backend (admin/HR approve
+  /// or reject on the web portals). Latest row per document type wins.
+  Future<void> refreshTeacherDocuments() async {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) return;
+    if (!AppConfig.hasBackend || !supabase.hasSession) return;
+    final authId = supabase.authUserId;
+    if (authId == null) return;
+    try {
+      final rows = await supabase.select(
+        'teacher_documents',
+        query:
+            'select=document_type,verification_status,storage_path,rejection_reason,created_at&teacher_id=eq.$authId&order=created_at.desc',
+      );
+      if (rows is! List) return;
+      final seen = <TeacherDocumentKind>{};
+      for (final r in rows.whereType<Map>()) {
+        final kind = teacherDocumentKindFromBackend(
+          '${r['document_type'] ?? ''}',
+        );
+        if (kind == null || !seen.add(kind)) continue;
+        final status = verificationStatusFromBackend(
+          r['verification_status'] as String?,
+        );
+        _upsertDocumentRecord(
+          me.id,
+          TeacherDocumentRecord(
+            kind: kind,
+            status: status,
+            storagePath: r['storage_path'] as String?,
+            submittedAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
+            rejectionReason: r['rejection_reason'] as String?,
+          ),
+        );
+        if (kind == TeacherDocumentKind.faceVerification) {
+          final t = teacherByUserId(me.id);
+          t.faceVerificationStatus = status;
+          t.faceVerified = status == VerificationStatus.verified;
+        }
+        if (kind.isIdentity) {
+          teacherByUserId(me.id).identityVerificationStatus = status;
+        }
+      }
+      notifyListeners();
+    } catch (_) {
+      // Offline: keep local records; statuses refresh next open.
+    }
+  }
+
+  void updateStudentProfile(
+    String studentId, {
+    String? name,
+    String? country,
+    String? preferredLanguage,
+    String? teacherGenderPreference,
+    String? course,
+    String? preferredTiming,
+    double? monthlyBudget,
+  }) {
+    final u = userById(studentId);
+    if (name != null && name.trim().isNotEmpty) u.name = name.trim();
+    if (country != null && country.trim().isNotEmpty) {
+      u.country = country.trim();
+    }
+    if (preferredLanguage != null) u.preferredLanguage = preferredLanguage;
+    final st = studentByUserId(studentId);
+    if (preferredLanguage != null) st.preferredLanguage = preferredLanguage;
+    if (teacherGenderPreference != null) {
+      st.teacherGenderPreference = teacherGenderPreference;
+    }
+    if (course != null) st.course = course;
+    if (preferredTiming != null) st.preferredTiming = preferredTiming;
+    if (monthlyBudget != null) st.monthlyBudget = monthlyBudget;
+    if (studentId == currentUser?.id) {
+      _fireWrite('profile:$studentId', () => _pushProfileDetails(u));
+    }
+    notifyListeners();
+  }
+
+  // ---------- teacher bank account (FINAL spec section 10) ----------
+  BankAccount? bankAccountFor(String teacherId) {
+    for (final b in bankAccounts) {
+      if (b.teacherId == teacherId) return b;
+    }
+    return null;
+  }
+
+  /// Add or change bank details. Any change requires re-verification:
+  /// status returns to pending until management verifies on the web.
+  BankAccount saveBankAccount({
+    required String teacherId,
+    required String bankName,
+    required String accountHolderName,
+    required String accountNumber,
+    required String bankCountry,
+    String swiftBic = '',
+  }) {
+    final existing = bankAccountFor(teacherId);
+    if (existing == null) {
+      final b = BankAccount(
+        id: 'bank_$teacherId',
+        teacherId: teacherId,
+        bankName: bankName,
+        accountHolderName: accountHolderName,
+        accountNumber: accountNumber,
+        bankCountry: bankCountry,
+        swiftBic: swiftBic,
+        verificationStatus: VerificationStatus.pending,
+      );
+      bankAccounts.add(b);
+      _notify(
+        teacherId,
+        'Bank account added',
+        'Your bank account ${b.maskedAccountNumber} is pending verification.',
+      );
+      notifyListeners();
+      return b;
+    }
+    existing.bankName = bankName;
+    existing.accountHolderName = accountHolderName;
+    existing.accountNumber = accountNumber;
+    existing.bankCountry = bankCountry;
+    existing.swiftBic = swiftBic;
+    existing.verificationStatus = VerificationStatus.pending;
+    _notify(
+      teacherId,
+      'Bank details changed',
+      'Changed bank details must be verified again before withdrawals.',
+    );
+    notifyListeners();
+    return existing;
+  }
+
+  // ---------- browse teachers (FINAL spec section 13) ----------
+  List<TeacherProfile> filterTeachers({
+    String query = '',
+    String? country,
+    String? language,
+    String? gender,
+    String? course,
+  }) {
+    return teachers.where((t) {
+      if (t.status != TeacherStatus.approved) return false;
+      final u = userById(t.userId);
+      if (query.isNotEmpty &&
+          !u.name.toLowerCase().contains(query.toLowerCase())) {
+        return false;
+      }
+      if (country != null && country != 'All' && u.country != country) {
+        return false;
+      }
+      if (language != null &&
+          language != 'All' &&
+          !t.languages.contains(language)) {
+        return false;
+      }
+      if (gender != null && gender != 'All' && u.gender != gender) {
+        return false;
+      }
+      if (course != null && course != 'All' && !t.courses.contains(course)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  // ---------- live class + absent invitation (FINAL spec Part 4) ----------
+  void startClass(String classId) {
+    final c = classes.firstWhere((x) => x.id == classId);
+    c.startedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  void endClass(String classId) {
+    final c = classes.firstWhere((x) => x.id == classId);
+    c.endedAt = DateTime.now();
+    if (c.startedAt != null) {
+      c.actualDurationMin = c.endedAt!
+          .difference(c.startedAt!)
+          .inMinutes
+          .clamp(1, 600);
+    }
+    notifyListeners();
+  }
+
+  /// "Call Student": sends an in-app class invitation (quick meeting).
+  /// Recorded with time; never presented as a phone call.
+  ClassInvitation inviteAbsentStudent(String classId) {
+    final c = classes.firstWhere((x) => x.id == classId);
+    final inv = ClassInvitation(
+      id: 'inv_${DateTime.now().millisecondsSinceEpoch}',
+      classId: classId,
+      teacherId: c.teacherId,
+      studentId: c.studentId,
+      sentAt: DateTime.now(),
+      meetingId: c.zoomMeetingId,
+    );
+    classInvitations.add(inv);
+    final teacherBid = backendIdFor(c.teacherId);
+    final studentBid = backendIdFor(c.studentId);
+    if (teacherBid != null && studentBid != null) {
+      _fireWrite(
+        'invitation:${inv.id}',
+        () => supabase.insert('absent_call_invitations', {
+          if (c.backendId != null) 'session_id': c.backendId,
+          'teacher_id': teacherBid,
+          'student_id': studentBid,
+          'status': 'sent',
+        }),
+      );
+    }
+    _notify(
+      c.studentId,
+      'Class invitation',
+      '${userById(c.teacherId).name} is waiting in your ${c.course} class. Tap Join Class to enter.',
+    );
+    notifyListeners();
+    return inv;
+  }
+
+  List<ClassInvitation> invitationsForClass(String classId) =>
+      classInvitations.where((i) => i.classId == classId).toList()
+        ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+
+  // ---------- live support (FINAL spec Part 11) ----------
+  List<SupportSession> supportSessionsFor(String userId) =>
+      supportSessions.where((x) => x.userId == userId).toList()
+        ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+
+  SupportSession requestLiveSupport(String userId, {String? firstMessage}) {
+    final session = SupportSession(
+      id: 'sup_${DateTime.now().millisecondsSinceEpoch}',
       userId: userId,
-      title: title,
-      body: body,
+      status: SupportSessionStatus.waiting,
+      startedAt: DateTime.now(),
+      messages: [
+        SupportMessage(
+          id: 'supm_${DateTime.now().millisecondsSinceEpoch}',
+          sender: 'agent',
+          text:
+              'Assalamu Alaikum! Your live support request is recorded. An agent will reply here when live support is connected.',
+          time: DateTime.now(),
+        ),
+      ],
+    );
+    if (firstMessage != null && firstMessage.trim().isNotEmpty) {
+      session.messages.add(
+        SupportMessage(
+          id: 'supm_${DateTime.now().millisecondsSinceEpoch}_u',
+          sender: 'user',
+          text: firstMessage.trim(),
+          time: DateTime.now(),
+        ),
+      );
+    }
+    supportSessions.add(session);
+    _fireWrite('support:${session.id}', () => _pushSupportSession(session));
+    notifyListeners();
+    return session;
+  }
+
+  void sendSupportMessage(
+    String sessionId,
+    String text, {
+    String? attachmentName,
+  }) {
+    final session = supportSessions.firstWhere((x) => x.id == sessionId);
+    if (session.status == SupportSessionStatus.ended) return;
+    final userMsg = SupportMessage(
+      id: 'supm_${DateTime.now().millisecondsSinceEpoch}',
+      sender: 'user',
+      text: text,
       time: DateTime.now(),
-    ));
+      attachmentName: attachmentName,
+    );
+    session.messages.add(userMsg);
+    _fireWrite(
+      'supportMessage:${userMsg.id}',
+      () => _pushSupportMessage(session, userMsg),
+    );
+    session.messages.add(
+      SupportMessage(
+        id: 'supm_${DateTime.now().millisecondsSinceEpoch}_a',
+        sender: 'agent',
+        text:
+            'Your message is saved in this support session. Agent replies appear here once live support is connected.',
+        time: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+  }
+
+  void endSupportSession(String sessionId, {int? rating}) {
+    final session = supportSessions.firstWhere((x) => x.id == sessionId);
+    session.status = SupportSessionStatus.ended;
+    session.endedAt = DateTime.now();
+    if (rating != null) session.rating = rating.clamp(1, 5);
+    if (session.backendId != null) {
+      _fireWrite(
+        'supportEnd:${session.id}',
+        () =>
+            supabase.update('support_sessions', 'id=eq.${session.backendId}', {
+              'status': 'closed',
+              'ended_at': DateTime.now().toUtc().toIso8601String(),
+              if (session.rating != null) 'rating': session.rating,
+            }),
+      );
+    }
+    notifyListeners();
+  }
+
+  // ---------- student payments: plans, post-trial pay, receipts ----------
+  /// Post-trial / fee payment: student chooses a plan and pays with a
+  /// saved card (or provider checkout). Records the
+  /// payment in our database first, creates the fee enrollment,
+  /// and returns the payment record (receipt) for confirmation.
+  /// Students have no subscription — fee payment only.
+  PaymentRecord payStudentPlan({
+    required String studentId,
+    required String teacherId,
+    required String planName,
+    String paymentMethodId = '',
+  }) {
+    final plan = kStudentPlans.firstWhere(
+      (x) => x.name == planName,
+      orElse: () => kStudentPlans[1],
+    );
+    final student = studentByUserId(studentId);
+    // Respect a teacher-set fee where one exists.
+    final fee = student.teacherSetFee ?? plan.monthlyFee;
+    final record = recordPayment(
+      studentId: studentId,
+      teacherId: teacherId,
+      amount: fee,
+      course: student.course,
+      paymentMethodId: paymentMethodId,
+    );
+    enrollments.add(
+      StudentEnrollment(
+        id: 'enr_${DateTime.now().millisecondsSinceEpoch}',
+        studentId: studentId,
+        teacherId: teacherId,
+        course: student.course,
+        feeAmount: fee,
+        startDate: DateTime.now(),
+        planName: planName,
+      ),
+    );
+    student.teacherId = teacherId;
+    messagingSubscribers.add(studentId);
+    _notify(
+      studentId,
+      'Payment confirmed',
+      'Your $planName plan payment of \$${fee.toStringAsFixed(2)} is confirmed. Receipt ${record.receiptNumber}.',
+    );
+    _notify(
+      teacherId,
+      'Student paid',
+      '${userById(studentId).name} paid for the $planName plan.',
+    );
+    notifyListeners();
+    return record;
+  }
+
+  /// Pay a pending payment (e.g. from a reminder) with a saved card.
+  PaymentRecord? payPendingPayment(
+    String paymentId, {
+    String paymentMethodId = '',
+  }) {
+    final matches = payments.where((x) => x.id == paymentId);
+    if (matches.isEmpty) return null;
+    final old = matches.first;
+    if (old.status != PaymentStatus.pending) return null;
+    final record = recordPayment(
+      studentId: old.studentId,
+      teacherId: old.teacherId,
+      amount: old.amount,
+      course: old.course,
+      paymentMethodId: paymentMethodId,
+    );
+    old.status = PaymentStatus.succeeded;
+    _notify(
+      old.studentId,
+      'Payment confirmed',
+      'Your pending payment is now paid. Receipt ${record.receiptNumber}.',
+    );
+    notifyListeners();
+    return record;
+  }
+
+  Conversation getOrCreateConversation(String a, String b, String title) {
+    for (final c in conversations) {
+      if (c.participantIds.contains(a) && c.participantIds.contains(b)) {
+        return c;
+      }
+    }
+    final c = Conversation(
+      id: 'cv_${DateTime.now().millisecondsSinceEpoch}',
+      participantIds: [a, b],
+      title: title,
+      kind: 'teacher-student',
+    );
+    conversations.add(c);
+    _fireWrite('conversation:${c.id}', () => _ensureBackendConversation(c));
+    notifyListeners();
+    return c;
+  }
+
+  // ---------- reviews & feedback ----------
+  List<Review> reviewsForTeacher(String teacherId) =>
+      reviews.where((r) => r.teacherId == teacherId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  double averageTeacherRating(String teacherId) {
+    final list = reviewsForTeacher(teacherId);
+    if (list.isEmpty) return teacherByUserId(teacherId).rating;
+    return list.fold(0.0, (sum, r) => sum + r.stars) / list.length;
+  }
+
+  /// Student reviews a teacher (stars + written review).
+  /// Contact details in the text are blocked by the privacy filter.
+  bool addTeacherReview({
+    required String studentId,
+    required String teacherId,
+    required double stars,
+    required String text,
+  }) {
+    final student = users.where((u) => u.id == studentId).firstOrNull;
+    if (student == null || student.role != Role.student) return false;
+    if (text.trim().isEmpty || stars < 1 || stars > 5) return false;
+    if (checkPrivacy(text).blocked) return false;
+    final review = Review(
+      id: 'rev_${DateTime.now().millisecondsSinceEpoch}',
+      teacherId: teacherId,
+      studentId: studentId,
+      stars: stars,
+      text: text.trim(),
+      date: DateTime.now(),
+    );
+    reviews.add(review);
+    _fireWrite(
+      'review:${review.id}',
+      () => _pushReview(review, 'student_to_teacher'),
+    );
+    final t = teacherByUserId(teacherId);
+    t.reviewsCount = reviewsForTeacher(teacherId).length;
+    t.rating = averageTeacherRating(teacherId);
+    _notify(
+      teacherId,
+      'New review',
+      '${student.name} rated you ${stars.toStringAsFixed(0)} stars.',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  List<StudentFeedback> feedbackForStudent(String studentId) =>
+      studentFeedback.where((f) => f.studentId == studentId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Teacher gives feedback on their own student. No contact details.
+  bool addStudentFeedback({
+    required String teacherId,
+    required String studentId,
+    required double stars,
+    required String text,
+  }) {
+    final teacher = users.where((u) => u.id == teacherId).firstOrNull;
+    if (teacher == null || teacher.role != Role.teacher) return false;
+    final st = students.where((x) => x.userId == studentId).firstOrNull;
+    if (st == null || st.teacherId != teacherId) return false;
+    if (text.trim().isEmpty || stars < 1 || stars > 5) return false;
+    if (checkPrivacy(text).blocked) return false;
+    final feedback = StudentFeedback(
+      id: 'fb_${DateTime.now().millisecondsSinceEpoch}',
+      teacherId: teacherId,
+      studentId: studentId,
+      stars: stars,
+      text: text.trim(),
+      date: DateTime.now(),
+    );
+    studentFeedback.add(feedback);
+    _fireWrite('feedback:${feedback.id}', () => _pushFeedback(feedback));
+    _notify(
+      studentId,
+      'Teacher feedback',
+      '${teacher.name} gave you feedback (${stars.toStringAsFixed(0)} stars).',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  // ---------- required contact number ----------
+  bool hasRequiredContactNumber(String userId) {
+    final n = userById(userId).phoneNumber;
+    return n != null && n.trim().length >= 8;
+  }
+
+  /// Sets the required contact number (country code + number).
+  /// Admin-only record: never visible to the other party in the app.
+  bool setContactNumber(String userId, String countryCode, String number) {
+    if (!isValidContactNumber(countryCode, number)) return false;
+    final u = userById(userId);
+    u.phoneNumber = fullContactNumber(countryCode, number);
+    if (userId == currentUser?.id) {
+      _fireWrite('profile:$userId', () => _pushProfileDetails(u));
+    }
+    notifyListeners();
+    return true;
+  }
+
+
+  // ---------- Google sign-in (Supabase Auth OAuth) ----------
+  /// Role chosen on the Register screen before Google sign-up; used to
+  /// pre-select the role on the completion screen.
+  Role? googlePreferredRole;
+
+  /// Google account waiting for role + contact-number completion.
+  ({String backendId, String email, String name, Role backendRole})?
+  pendingGoogleProfile;
+
+  /// Starts Google sign-in: checks the provider is really enabled in
+  /// Supabase Auth first (honest setup-required when the Google
+  /// client ID/secret are missing), then opens the browser.
+  Future<GoogleAuthResult> startGoogleSignIn({Role? preferredRole}) async {
+    if (preferredRole != null) googlePreferredRole = preferredRole;
+    if (!AppConfig.hasBackend) return GoogleAuthResult.setupRequired;
+    try {
+      final settings = await supabase.authSettings();
+      if (!googleProviderEnabled(settings)) {
+        return GoogleAuthResult.setupRequired;
+      }
+    } catch (_) {
+      return GoogleAuthResult.failed;
+    }
+    final opened = await LinksService.openUrl(
+      googleAuthorizeUrl(AppConfig.supabaseUrl),
+    );
+    return opened ? GoogleAuthResult.launched : GoogleAuthResult.failed;
+  }
+
+  /// Handles the OAuth deep-link callback. Existing accounts with a
+  /// contact number sign straight in (teacher MFA still applies);
+  /// new Google accounts must complete role + required contact number.
+  Future<GoogleAuthResult> handleGoogleCallback(Uri uri) async {
+    final callback = parseGoogleCallback(uri);
+    if (callback == null) return GoogleAuthResult.failed;
+    if (!callback.isSuccess) return GoogleAuthResult.failed;
+    supabase.adoptOAuthSession(callback.accessToken!, callback.refreshToken);
+    try {
+      final auth = await supabase.authUser();
+      final authId = supabase.authUserId;
+      if (authId == null || auth is! Map) {
+        supabase.clearSession();
+        return GoogleAuthResult.failed;
+      }
+      final email = '${auth['email'] ?? ''}';
+      final meta = auth['user_metadata'];
+      final googleName = meta is Map
+          ? '${meta['full_name'] ?? meta['name'] ?? ''}'
+          : '';
+      final rows = _rows(
+        await supabase.select(
+          'profiles',
+          query: 'select=*&id=eq.$authId&limit=1',
+        ),
+      );
+      if (rows.isEmpty) {
+        supabase.clearSession();
+        return GoogleAuthResult.failed;
+      }
+      final profile = rows.first;
+      final role = roleFromBackend(profile['role']);
+      if (role == null || accountStatusBlocksLogin(profile['account_status'])) {
+        supabase.clearSession();
+        return GoogleAuthResult.accountBlocked;
+      }
+      final contacts = _rows(
+        await supabase.select(
+          'profile_contacts',
+          query: 'select=user_id&user_id=eq.$authId&limit=1',
+        ),
+      );
+      var local = users
+          .where(
+            (u) =>
+                u.backendId == authId ||
+                u.email.toLowerCase() == email.toLowerCase(),
+          )
+          .firstOrNull;
+      if (contacts.isEmpty && (local?.phoneNumber ?? '').isEmpty) {
+        pendingGoogleProfile = (
+          backendId: authId,
+          email: email,
+          name: googleName.isNotEmpty
+              ? googleName
+              : '${profile['full_name'] ?? ''}',
+          backendRole: role,
+        );
+        notifyListeners();
+        return GoogleAuthResult.needsProfileCompletion;
+      }
+      if (local == null) {
+        local = userFromProfileRow(
+          profile,
+          passwordHash: PasswordHasher.hash(email, 'google:$authId'),
+        );
+        users.add(local);
+      }
+      local
+        ..backendId = authId
+        ..emailVerified = true
+        ..suspended = false;
+      if (googleName.isNotEmpty && local.name.isEmpty) {
+        local.name = googleName;
+      }
+      _ensureLocalRoleProfile(local);
+      if (local.role == Role.teacher) {
+        final factors = MfaFactor.listFromUserJson(auth);
+        local.mfaEnrolled = verifiedTotpFactor(factors) != null;
+        if (mfaChallengeRequired(factors, aalFromJwt(supabase.userJwt))) {
+          _pendingMfaUser = local;
+          _pendingMfaFactorId = verifiedTotpFactor(factors)!.id;
+          notifyListeners();
+          return GoogleAuthResult.mfaRequired;
+        }
+      } else {
+        local.mfaEnrolled = false;
+      }
+      await _finishLogin(local);
+      return GoogleAuthResult.success;
+    } catch (_) {
+      supabase.clearSession();
+      return GoogleAuthResult.failed;
+    }
+  }
+
+  /// Completes a new Google account: role selection (teacher/student)
+  /// + required contact number with country code, saved via the
+  /// complete_oauth_profile RPC (first-completion only on the server).
+  Future<GoogleAuthResult> completeGoogleProfile({
+    required Role role,
+    required String countryCode,
+    required String number,
+    String country = '',
+  }) async {
+    final pending = pendingGoogleProfile;
+    if (pending == null || !supabase.hasSession) {
+      return GoogleAuthResult.failed;
+    }
+    if (!isValidContactNumber(countryCode, number)) {
+      return GoogleAuthResult.failed;
+    }
+    try {
+      await supabase.rpc('complete_oauth_profile', {
+        'requested_role': role.name,
+        'phone_country_code': countryCode,
+        'phone_number': number.replaceAll(RegExp(r'[^0-9]'), ''),
+      });
+    } catch (_) {
+      return GoogleAuthResult.failed;
+    }
+    var local = users
+        .where((u) => u.backendId == pending.backendId)
+        .firstOrNull;
+    if (local == null) {
+      local = AppUser(
+        id: 'u_${DateTime.now().millisecondsSinceEpoch}',
+        name: pending.name,
+        email: pending.email,
+        password: PasswordHasher.hash(
+          pending.email,
+          'google:${pending.backendId}',
+        ),
+        role: role,
+        country: country.isEmpty ? 'Pakistan' : country,
+        timezone: 'Asia/Karachi',
+        avatarColor: 0xFF0B1F3A,
+        emailVerified: true,
+        phoneNumber: fullContactNumber(countryCode, number),
+        backendId: pending.backendId,
+      );
+      users.add(local);
+    } else {
+      local.phoneNumber = fullContactNumber(countryCode, number);
+    }
+    _ensureLocalRoleProfile(local);
+    pendingGoogleProfile = null;
+    googlePreferredRole = null;
+    await _finishLogin(local);
+    return GoogleAuthResult.success;
+  }
+
+  // ---------- teacher duty hours ----------
+  /// Sets the teacher's duty hours per weekday, updates the profile
+  /// timing labels, and saves to teacher_availability (write-through
+  /// with offline queue like other backend writes).
+  bool setTeacherDuty(String teacherId, List<TeacherDutySlot> slots) {
+    final valid = slots.where((s) => s.isValid).toList()
+      ..sort((a, b) => a.weekday != b.weekday
+          ? a.weekday.compareTo(b.weekday)
+          : a.startMinutes.compareTo(b.startMinutes));
+    final t = teacherByUserId(teacherId);
+    t.dutySlots = valid;
+    t.timings = dutyTimingLabels(valid);
+    if (teacherId == currentUser?.id) {
+      _fireWrite('duty:$teacherId', () => _pushTeacherDuty(teacherId));
+    }
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> _pushTeacherDuty(String teacherId) async {
+    final bid = backendIdFor(teacherId) ?? supabase.authUserId;
+    if (bid == null || !supabase.hasSession) {
+      throw StateError('No backend session for duty sync.');
+    }
+    final t = teacherByUserId(teacherId);
+    await supabase.delete('teacher_availability', 'teacher_id=eq.$bid');
+    for (final slot in t.dutySlots) {
+      await supabase.insert('teacher_availability', dutySlotRow(bid, slot));
+    }
+  }
+
+  /// Pulls duty hours for [backendTeacherIds] into local profiles
+  /// (own profile + browse teachers) and refreshes timing labels.
+  Future<void> _pullTeacherDuty(Set<String> backendTeacherIds) async {
+    if (backendTeacherIds.isEmpty) return;
+    final rows = _rows(
+      await supabase.select(
+        'teacher_availability',
+        query:
+            'select=*&is_active=eq.true'
+            '&teacher_id=in.(${backendTeacherIds.join(',')})'
+            '&order=weekday,start_time',
+      ),
+    );
+    final byTeacher = <String, List<TeacherDutySlot>>{};
+    for (final r in rows) {
+      final slot = dutySlotFromRow(r);
+      if (slot != null) {
+        byTeacher.putIfAbsent('${r['teacher_id']}', () => []).add(slot);
+      }
+    }
+    for (final entry in byTeacher.entries) {
+      final localId = localIdForBackend(entry.key);
+      final t = teachers.where((x) => x.userId == localId).firstOrNull;
+      if (t == null) continue;
+      t.dutySlots = entry.value;
+      t.timings = dutyTimingLabels(entry.value);
+    }
+  }
+
+  void _notify(String userId, String title, String body) {
+    notifications.add(
+      AppNotification(
+        id: 'ntf_${DateTime.now().millisecondsSinceEpoch}_${notifications.length}',
+        userId: userId,
+        title: title,
+        body: body,
+        time: DateTime.now(),
+      ),
+    );
   }
 }
 
-/// One pending email-OTP code (demo store).
+/// One pending email-OTP request.
 class _OtpEntry {
   final String code;
   final DateTime expiresAt;

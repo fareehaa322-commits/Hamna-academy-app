@@ -9,7 +9,9 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'subscriptions_screen.dart';
+import '../file_picker_service.dart';
+import 'fee_payment_screen.dart';
+import 'teacher_subscription_screen.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String conversationId;
@@ -43,7 +45,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ),
         content: Text(
           quota
-              ? '$reason\n\nSubscribe to keep messaging — Basic \$10, Standard \$20 or Unlimited \$30 per month.'
+              ? '$reason\n\nTeachers subscribe to a plan (\$10/\$20/\$30). Students pay the decided fee. Then messaging unlocks.'
               : '$reason\n\nFor everyone\'s safety, chats show names only. Please remove any phone numbers, email addresses or links and try again.',
         ),
         actions: [
@@ -51,10 +53,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
+                final me = AppState.instance.currentUser;
                 Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const SubscriptionsScreen()));
+                    builder: (_) => me?.role == Role.teacher
+                        ? const TeacherSubscriptionScreen()
+                        : const FeePaymentScreen()));
               },
-              child: const Text('See plans'),
+              child: const Text('Unlock messaging'),
             ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
@@ -81,16 +86,43 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Future<void> _sendAttachment(ChatMessageKind kind) async {
     final user = AppState.instance.currentUser;
     if (user == null) return;
-    // Simulated picker in demo mode: the name is a demo file name.
-    // The caption the user typed is checked by the privacy filter too.
     final caption = _ctrl.text.trim();
-    final name = switch (kind) {
-      ChatMessageKind.image => 'photo_from_gallery.jpg',
-      ChatMessageKind.file => 'homework_notes.pdf',
-      ChatMessageKind.voice => 'voice_message.m4a',
-      _ => 'attachment',
-    };
-    final duration = kind == ChatMessageKind.voice ? 12 : null;
+    String? name;
+    int? duration;
+    if (kind == ChatMessageKind.voice) {
+      if (!_recording) {
+        final started = await DeviceService.startVoiceRecording();
+        if (!started) {
+          if (mounted) {
+            showSnack(context,
+                'Microphone unavailable. Allow microphone permission and try again.',
+                error: true);
+          }
+          return;
+        }
+        setState(() => _recording = true);
+        if (mounted) {
+          showSnack(context, 'Recording… tap the mic again to send.');
+        }
+        return;
+      }
+      final result = await DeviceService.stopVoiceRecording();
+      setState(() => _recording = false);
+      if (result == null) {
+        if (mounted) {
+          showSnack(context, 'Voice recording failed.', error: true);
+        }
+        return;
+      }
+      name = (result['path'] as String?)?.split('/').last ?? 'voice.m4a';
+      duration = (result['seconds'] as num?)?.toInt() ?? 0;
+    } else {
+      name = await FilePickerService.pickFile();
+      if (name == null) {
+        if (mounted) showSnack(context, 'No file selected.', error: true);
+        return;
+      }
+    }
     final check = AppState.instance.sendAttachment(
       widget.conversationId,
       user.id,
@@ -108,10 +140,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       showSnack(
           context,
           kind == ChatMessageKind.voice
-              ? 'Voice message sent (simulated, 12s).'
+              ? 'Voice message sent (${duration ?? 0}s).'
               : kind == ChatMessageKind.image
-                  ? 'Photo sent (simulated gallery pick).'
-                  : 'File sent (simulated).');
+                  ? 'Photo sent.'
+                  : 'File sent.');
     }
   }
 
@@ -132,9 +164,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ),
     );
     if (minutes == null) return;
+    final loc = await DeviceService.currentLocation();
+    if (loc == null) {
+      if (mounted) {
+        showSnack(context,
+            'Location unavailable. Allow location permission and turn on GPS.',
+            error: true);
+      }
+      return;
+    }
     final check = AppState.instance.sendLiveLocation(
       widget.conversationId,
       user.id,
+      latitude: loc['lat'] ?? 0,
+      longitude: loc['lng'] ?? 0,
       minutes: minutes,
     );
     if (check.blocked) {
@@ -143,7 +186,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
     if (mounted) {
       showSnack(context,
-          'Live location shared for ${minutes >= 60 ? '${minutes ~/ 60} hour(s)' : '$minutes minutes'} (simulated location).');
+          'Live location shared for ${minutes >= 60 ? '${minutes ~/ 60} hour(s)' : '$minutes minutes'}.');
     }
   }
 
@@ -216,19 +259,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               leading: const Icon(Icons.flag, color: HamnaColors.red),
               title: const Text('Report message'),
               subtitle:
-                  const Text('Flag this message for admin review.'),
+                  const Text('Flag this message for academy review.'),
               onTap: () async {
                 Navigator.pop(ctx);
                 final ok = await showConfirm(
                   context,
                   'Report message',
-                  'Report this message as inappropriate content? An admin will review it.',
+                  'Report this message as inappropriate content? The academy will review it.',
                 );
                 if (ok == true && context.mounted) {
                   AppState.instance.reportMessage(messageId,
                       widget.conversationId, user.id, 'Inappropriate content');
                   showSnack(context,
-                      'Message reported. An admin will review it.');
+                      'Message reported. The academy will review it.');
                 }
               },
             ),
@@ -257,9 +300,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       ChatMessageKind.image => 'Photo',
       ChatMessageKind.file => 'File',
       ChatMessageKind.voice =>
-        'Voice message • ${m.durationSeconds ?? 0}s (tap to play — simulated)',
+        'Voice message • ${m.durationSeconds ?? 0}s',
       ChatMessageKind.location => m.isLocationLive
-          ? 'Live location • live until ${fmtTime(m.liveUntil!)} (simulated)'
+          ? 'Live location • live until ${fmtTime(m.liveUntil!)}'
           : 'Live location • ended',
       ChatMessageKind.text => null,
     };
@@ -309,7 +352,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 ),
               if (m.kind == ChatMessageKind.location)
                 Text(
-                    'Lat ${m.latitude?.toStringAsFixed(4)}, Lng ${m.longitude?.toStringAsFixed(4)} (simulated — Lahore)',
+                    'Lat ${m.latitude?.toStringAsFixed(4)}, Lng ${m.longitude?.toStringAsFixed(4)}',
                     style: TextStyle(
                         fontSize: 12,
                         color: mine ? Colors.white70 : Colors.grey)),
@@ -429,11 +472,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       if (locked)
                         TextButton(
                           onPressed: () {
+                            final me = AppState.instance.currentUser;
                             Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) =>
-                                    const SubscriptionsScreen()));
+                                builder: (_) => me?.role == Role.teacher
+                                    ? const TeacherSubscriptionScreen()
+                                    : const FeePaymentScreen()));
                           },
-                          child: const Text('Subscribe',
+                          child: const Text('Unlock',
                               style: TextStyle(color: Colors.white)),
                         ),
                     ],
@@ -505,7 +550,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                   leading: const Icon(Icons.photo),
                                   title: const Text('Photo from gallery'),
                                   subtitle: const Text(
-                                      'Simulated in demo — no real gallery access.'),
+                                      'Choose a picture from your gallery.'),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _sendAttachment(ChatMessageKind.image);
@@ -515,7 +560,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                   leading: const Icon(Icons.insert_drive_file),
                                   title: const Text('File / attachment'),
                                   subtitle: const Text(
-                                      'Simulated in demo — homework, notes, PDFs.'),
+                                      'Homework, notes, PDFs.'),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _sendAttachment(ChatMessageKind.file);
@@ -525,7 +570,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                   leading: const Icon(Icons.mic),
                                   title: const Text('Voice message'),
                                   subtitle: const Text(
-                                      'Simulated recording (12s) in demo.'),
+                                      'Tap to record, tap again to send.'),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     setState(() => _recording = true);
@@ -542,7 +587,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                   leading: const Icon(Icons.location_on),
                                   title: const Text('Share live location'),
                                   subtitle: const Text(
-                                      'WhatsApp-style, simulated location.'),
+                                      'Share your device location.'),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _shareLiveLocation();

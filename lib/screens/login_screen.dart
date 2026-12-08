@@ -1,35 +1,16 @@
-// Login screen with tap-to-fill demo accounts.
+// Login screen. FINAL spec: ONLY Teacher and Student sign in.
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../logo_asset.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/google_sign_in_button.dart';
 import 'email_verification_screen.dart';
+import 'forgot_password_screen.dart';
 import 'home_shell.dart';
-import 'privacy_policy_screen.dart';
+import 'policies_screen.dart';
 import 'register_screen.dart';
-
-class _DemoAccount {
-  final String label;
-  final String email;
-  final String password;
-  final IconData icon;
-  const _DemoAccount(this.label, this.email, this.password, this.icon);
-}
-
-const _demoAccounts = [
-  _DemoAccount('Super Admin', 'admin@hamnaacademy.com', 'admin123',
-      Icons.admin_panel_settings),
-  _DemoAccount('HR Manager', 'hr@hamnaacademy.com', 'hr123',
-      Icons.people_outline),
-  _DemoAccount(
-      'CEO', 'ceo@hamnaacademy.com', 'ceo123', Icons.business_center),
-  _DemoAccount(
-      'Teacher', 'bilal@hamnaacademy.com', 'teacher123', Icons.school),
-  _DemoAccount('Student', 'ayaan@example.com', 'student123', Icons.book),
-  _DemoAccount(
-      'Parent', 'ahmed.raza@example.com', 'parent123', Icons.family_restroom),
-];
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -43,6 +24,19 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
+  bool _remember = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Teacher Google sign-in may arrive here waiting on the
+    // authenticator code.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && AppState.instance.hasPendingMfaLogin) {
+        _askAuthenticatorCode();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -51,177 +45,256 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _fill(_DemoAccount account) {
-    setState(() {
-      _emailCtrl.text = account.email;
-      _passwordCtrl.text = account.password;
-    });
-  }
-
-  void _login() {
+  Future<void> _login() async {
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
     if (email.isEmpty || password.isEmpty) {
-      showSnack(context, 'Please enter your email and password.',
-          error: true);
+      showSnack(context, 'Please enter your email and password.', error: true);
       return;
     }
     setState(() => _busy = true);
-    final ok = AppState.instance.login(email, password);
-    setState(() => _busy = false);
+    final result = await AppState.instance.loginAsync(email, password);
     if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeShell()),
-      );
+    setState(() => _busy = false);
+    switch (result) {
+      case LoginResult.success:
+        Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeShell()));
+      case LoginResult.mfaRequired:
+        await _askAuthenticatorCode();
+      case LoginResult.mfaUnavailable:
+        showSnack(
+          context,
+          'Authenticator check could not reach the server. Check your internet and try again.',
+          error: true,
+        );
+      case LoginResult.invalidCredentials:
+        showSnack(
+          context,
+          'Wrong email or password. Please try again.',
+          error: true,
+        );
+      case LoginResult.accountBlocked:
+        showSnack(
+          context,
+          'This account cannot sign in to the mobile app (suspended, or a management account). Please contact the academy.',
+          error: true,
+        );
+    }
+  }
+
+  /// Second step after email + password when an authenticator app is
+  /// enrolled on the account.
+  Future<void> _askAuthenticatorCode() async {
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Authenticator code'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Enter the 6-digit code from your authenticator app.'),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: '6-digit code'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Verify'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) {
+      ctrl.dispose();
+      return;
+    }
+    if (ok != true) {
+      AppState.instance.cancelPendingMfaLogin();
+      ctrl.dispose();
+      return;
+    }
+    setState(() => _busy = true);
+    final verified = await AppState.instance.verifyMfaLogin(ctrl.text);
+    ctrl.dispose();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (verified) {
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeShell()));
     } else {
-      showSnack(context, 'Wrong email or password. Please try again.',
-          error: true);
+      showSnack(
+        context,
+        'Wrong authenticator code. Please log in again.',
+        error: true,
+      );
+      AppState.instance.cancelPendingMfaLogin();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Design reference: cream background, academy logo, serif
+    // "Welcome Back", green gradient Login, Continue with Google.
     return Scaffold(
-      backgroundColor: HamnaColors.navy,
+      backgroundColor: HamnaColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 24),
-              const Icon(Icons.menu_book, size: 64, color: HamnaColors.gold),
               const SizedBox(height: 12),
-              const Text(
-                'HAMNA Academy',
+              const Center(child: HamnaLogo(size: 150)),
+              const SizedBox(height: 20),
+              Text(
+                'Welcome Back',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                style: hamnaHeading(30),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Login to continue your\nQuran journey',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: HamnaColors.textMuted, height: 1.4),
+              ),
+              const SizedBox(height: 26),
+              TextField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email Address',
+                  prefixIcon: Icon(Icons.email_outlined),
                 ),
               ),
-              const Text(
-                'International Quran Academy',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: HamnaColors.goldLight),
-              ),
-              const SizedBox(height: 32),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Welcome back',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: HamnaColors.navy,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Sign in to continue learning.',
-                        style: TextStyle(color: HamnaColors.textMuted),
-                      ),
-                      const SizedBox(height: 20),
-                      TextField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(Icons.email_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _passwordCtrl,
-                        obscureText: _obscure,
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscure
-                                ? Icons.visibility_off
-                                : Icons.visibility),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                        onSubmitted: (_) => _login(),
-                      ),
-                      const SizedBox(height: 20),
-                      GoldButton(
-                        label: _busy ? 'Signing in…' : 'Login',
-                        icon: Icons.login,
-                        onPressed: _busy ? null : _login,
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) => const RegisterScreen()),
-                          );
-                        },
-                        child: const Text(
-                            "Don't have an account? Register here"),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) =>
-                                    const EmailVerificationScreen()),
-                          );
-                        },
-                        child: const Text('Verify your email (OTP)'),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) =>
-                                    const PrivacyPolicyScreen()),
-                          );
-                        },
-                        child: const Text('Privacy Policy'),
-                      ),
-                    ],
+              const SizedBox(height: 14),
+              TextField(
+                controller: _passwordCtrl,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscure ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
+                onSubmitted: (_) => _login(),
               ),
+              Row(
+                children: [
+                  Checkbox(
+                    value: _remember,
+                    onChanged: (v) => setState(() => _remember = v ?? true),
+                  ),
+                  const Text('Remember me'),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ForgotPasswordScreen(),
+                        ),
+                      );
+                    },
+                    child: const Text('Forgot Password?'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              GoldButton(
+                label: _busy ? 'Signing in…' : 'Login',
+                icon: Icons.arrow_forward,
+                onPressed: _busy ? null : _login,
+              ),
+              const SizedBox(height: 18),
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'or continue with',
+                      style: TextStyle(color: HamnaColors.textMuted),
+                    ),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const GoogleSignInButton(),
               const SizedBox(height: 20),
               const Text(
-                'Demo accounts — tap to fill',
+                "Don't have an account?",
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w700,
+                style: TextStyle(color: HamnaColors.textMuted),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                  );
+                },
+                child: const Text(
+                  'Create Account',
+                  style: TextStyle(fontSize: 16),
                 ),
               ),
-              const SizedBox(height: 10),
-              ..._demoAccounts.map(
-                (a) => Card(
-                  color: HamnaColors.navyLight,
-                  child: ListTile(
-                    leading: Icon(a.icon, color: HamnaColors.gold),
-                    title: Text(
-                      a.label,
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w700),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const EmailVerificationScreen(),
                     ),
-                    subtitle: Text(
-                      a.email,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                    trailing: const Icon(Icons.touch_app,
-                        color: HamnaColors.goldLight),
-                    onTap: () => _fill(a),
-                  ),
+                  );
+                },
+                child: const Text('Verify your email (OTP)'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PoliciesScreen()),
+                  );
+                },
+                child: const Text(
+                  'Policies (Privacy, Refund, Terms & Conditions)',
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Learn  •  Recite  •  Reflect',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: HamnaColors.gold,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'hamnainternationalquranacademy.com\n'
+                'info@hamnainternationalquranacademy.com',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: HamnaColors.textMuted,
+                  fontSize: 12,
+                  height: 1.5,
                 ),
               ),
             ],

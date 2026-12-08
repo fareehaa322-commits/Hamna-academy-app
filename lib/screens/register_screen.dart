@@ -1,19 +1,22 @@
-// Registration screen: Student / Parent / Teacher (SPEC v2).
+// Registration: Teacher or Student only (FINAL spec).
 // Teacher onboarding collects: ID card (front + back) OR B-Form,
 // profile photo, CV, intro video (mandatory), mobile number, previous
 // teaching proof (optional), face verification. Approval decision is due
 // within 1 day of submission.
 // Student onboarding collects: name, age, Gmail, country/timezone,
 // course/subject wanted, teacher gender preference, mobile (optional,
-// admin records only). Student accounts are created for real in the demo
-// store and the student is offered email-OTP verification.
+// admin records only). Accounts persist in the data layer;
+// email-OTP verification uses Supabase Auth when connected.
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../file_picker_service.dart';
 import '../widgets/common.dart';
+import '../widgets/google_sign_in_button.dart';
 import 'email_verification_screen.dart';
 import 'login_screen.dart';
+import 'policies_screen.dart';
 
 const _timezones = [
   'Asia/Karachi',
@@ -40,6 +43,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _countryCtrl = TextEditingController();
   final _mobileCtrl = TextEditingController();
   String _timezone = _timezones.first;
+  String _countryCode = '+92';
+  String _gender = 'Female';
+  String _preferredLanguage = 'English';
+  String _preferredTiming = 'Evening';
+  final _budgetCtrl = TextEditingController(text: '40');
+  final Set<String> _selectedLanguages = {'English', 'Urdu'};
+  final _skillsCtrl = TextEditingController();
 
   // Student-only fields.
   final _ageCtrl = TextEditingController();
@@ -61,7 +71,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _introVideoCtrl = TextEditingController();
   final _teacherMobileCtrl = TextEditingController();
   final _previousProofCtrl = TextEditingController();
-  bool _faceVerified = false;
 
   bool _busy = false;
 
@@ -85,18 +94,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _introVideoCtrl.dispose();
     _teacherMobileCtrl.dispose();
     _previousProofCtrl.dispose();
+    _budgetCtrl.dispose();
+    _skillsCtrl.dispose();
     super.dispose();
   }
 
-  /// Simulated file attach (demo): fills a demo filename. In production
-  /// this opens the file picker / camera and uploads to Supabase Storage.
-  void _attach(TextEditingController ctrl, String demoName) {
-    setState(() => ctrl.text = demoName);
-    showSnack(context, '$demoName attached (demo).');
+  /// Real file pick via Android document picker (platform channel).
+  Future<void> _attach(TextEditingController ctrl, String label) async {
+    final picked = await FilePickerService.pickFile();
+    if (picked == null) {
+      if (mounted) {
+        showSnack(context, 'No file selected.', error: true);
+      }
+      return;
+    }
+    setState(() => ctrl.text = picked);
+    if (mounted) showSnack(context, 'Attached: $picked');
   }
 
-  Future<void> _showDone(String title, String body,
-      {String? verifyEmail}) async {
+  Future<void> _showDone(
+    String title,
+    String body, {
+    String? verifyEmail,
+  }) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -109,8 +129,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Navigator.pop(ctx);
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
-                      builder: (_) => EmailVerificationScreen(
-                          initialEmail: verifyEmail)),
+                    builder: (_) =>
+                        EmailVerificationScreen(initialEmail: verifyEmail),
+                  ),
                 );
               },
               child: const Text('Verify email now'),
@@ -124,41 +145,78 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
     if (!mounted) return;
     if (verifyEmail == null) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
     }
   }
 
-  void _submit() {
+  String _backendNote(RegistrationBackendResult r) => switch (r) {
+    RegistrationBackendResult.synced =>
+      'Your account is saved on the academy server.',
+    RegistrationBackendResult.emailConfirmationPending =>
+      'Please confirm your email from the message we sent; your details sync to the server after your first confirmed login.',
+    RegistrationBackendResult.alreadyRegistered =>
+      'A server account already exists for this email — please log in to link it.',
+    RegistrationBackendResult.pendingRetry =>
+      'You are registered on this device. Server sync is pending (no connection?) and will retry automatically when you log in.',
+    RegistrationBackendResult.notConfigured =>
+      'You are registered on this device. Server sync is pending.',
+  };
+
+  Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
     final country = _countryCtrl.text.trim();
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      showSnack(context, 'Please fill in name, email and password.',
-          error: true);
+      showSnack(
+        context,
+        'Please fill in name, email and password.',
+        error: true,
+      );
       return;
     }
     if (password.length < 6) {
-      showSnack(context, 'Password must be at least 6 characters.',
-          error: true);
+      showSnack(
+        context,
+        'Password must be at least 6 characters.',
+        error: true,
+      );
       return;
     }
-    final mobile = _role == Role.teacher
+    final number = _role == Role.teacher
         ? _teacherMobileCtrl.text.trim()
         : _mobileCtrl.text.trim();
+    if (!isValidContactNumber(_countryCode, number)) {
+      showSnack(
+        context,
+        'Contact number is required: choose country code and enter a valid number.',
+        error: true,
+      );
+      return;
+    }
+    if (AppState.instance.users.any(
+      (u) => u.email.toLowerCase() == email.toLowerCase(),
+    )) {
+      showSnack(
+        context,
+        'An account with this email already exists.',
+        error: true,
+      );
+      return;
+    }
+    final mobile = fullContactNumber(_countryCode, number);
 
     if (_role == Role.teacher) {
-      _submitTeacher(name, email, password, country, mobile);
+      await _submitTeacher(name, email, password, country, mobile);
       return;
     }
 
     if (_role == Role.student) {
       final age = int.tryParse(_ageCtrl.text.trim());
       if (age == null || age < 4 || age > 100) {
-        showSnack(context, 'Please enter a valid age (4–100).',
-            error: true);
+        showSnack(context, 'Please enter a valid age (4–100).', error: true);
         return;
       }
       setState(() => _busy = true);
@@ -172,7 +230,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         country: country.isEmpty ? 'Pakistan' : country,
         timezone: _timezone,
         avatarColor: 0xFF0B1F3A,
-        phoneNumber: mobile.isEmpty ? null : mobile,
+        phoneNumber: mobile,
+        gender: _gender,
+        preferredLanguage: _preferredLanguage,
       );
       final profile = StudentProfile(
         userId: id,
@@ -180,41 +240,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
         level: 'Beginner',
         course: _wantedCourse,
         teacherGenderPreference: _genderPreference,
+        preferredLanguage: _preferredLanguage,
+        preferredTiming: _preferredTiming,
+        monthlyBudget: double.tryParse(_budgetCtrl.text.trim()) ?? 40,
       );
       AppState.instance.registerStudent(user, profile);
+      final backend = await AppState.instance.syncRegistrationToBackend(
+        user,
+        password,
+      );
+      if (!mounted) return;
       setState(() => _busy = false);
       _showDone(
         'Welcome, $name!',
-        'Your student account is created. You asked for $_wantedCourse with a $_genderPreference teacher. Next, verify your Gmail with a 6-digit OTP code.',
+        'Your student account is created. ${_backendNote(backend)} You asked for $_wantedCourse with a $_genderPreference teacher. Next, verify your Gmail with a 6-digit OTP code.',
         verifyEmail: email,
       );
       return;
     }
-
-    // Parent: account created; no student profile.
-    setState(() => _busy = true);
-    final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
-    AppState.instance.registerUser(AppUser(
-      id: id,
-      name: name,
-      email: email,
-      password: password,
-      role: Role.parent,
-      country: country.isEmpty ? 'Pakistan' : country,
-      timezone: _timezone,
-      avatarColor: 0xFF0B1F3A,
-      phoneNumber: mobile.isEmpty ? null : mobile,
-    ));
-    setState(() => _busy = false);
-    _showDone(
-      'Welcome, $name!',
-      'Your parent account is created. Next, verify your Gmail with a 6-digit OTP code.',
-      verifyEmail: email,
-    );
   }
 
-  void _submitTeacher(String name, String email, String password,
-      String country, String mobile) {
+  Future<void> _submitTeacher(
+    String name,
+    String email,
+    String password,
+    String country,
+    String mobile,
+  ) async {
     final experience = int.tryParse(_experienceCtrl.text.trim());
     final fee = double.tryParse(_feeCtrl.text.trim());
     if (_bioCtrl.text.trim().isEmpty ||
@@ -222,29 +274,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
         fee == null ||
         _selectedCourses.isEmpty) {
       showSnack(
-          context,
-          'For teachers: please add a bio, experience years, a monthly fee and at least one course.',
-          error: true);
+        context,
+        'For teachers: please add a bio, experience years, a monthly fee and at least one course.',
+        error: true,
+      );
       return;
     }
     // Mandatory documents: ID card (front + back) OR B-Form, intro video,
     // mobile number.
     final idOk = _idDocType == 'id_card'
         ? _idFrontCtrl.text.trim().isNotEmpty &&
-            _idBackCtrl.text.trim().isNotEmpty
+              _idBackCtrl.text.trim().isNotEmpty
         : _bFormCtrl.text.trim().isNotEmpty;
     if (!idOk) {
       showSnack(
-          context,
-          _idDocType == 'id_card'
-              ? 'Please attach your ID card front and back photos.'
-              : 'Please attach your B-Form photo.',
-          error: true);
+        context,
+        _idDocType == 'id_card'
+            ? 'Please attach your ID card front and back photos.'
+            : 'Please attach your B-Form photo.',
+        error: true,
+      );
       return;
     }
     if (_introVideoCtrl.text.trim().isEmpty) {
-      showSnack(context, 'Please attach your intro video (mandatory).',
-          error: true);
+      showSnack(
+        context,
+        'Please attach your intro video (mandatory).',
+        error: true,
+      );
       return;
     }
     if (mobile.isEmpty) {
@@ -266,6 +323,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       timezone: _timezone,
       avatarColor: 0xFF0B1F3A,
       phoneNumber: mobile,
+      gender: _gender,
     );
     final profile = TeacherProfile(
       userId: id,
@@ -283,45 +341,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
       rating: 0,
       reviewsCount: 0,
       referralCode: referral,
-      faceVerified: _faceVerified,
-    );
-    AppState.instance.registerTeacher(user, profile);
-    AppState.instance.submitTeacherApplication(TeacherApplication(
-      userId: id,
-      idDocumentType: _idDocType,
-      idFrontPhoto:
-          _idFrontCtrl.text.trim().isEmpty ? null : _idFrontCtrl.text.trim(),
-      idBackPhoto:
-          _idBackCtrl.text.trim().isEmpty ? null : _idBackCtrl.text.trim(),
-      bFormPhoto:
-          _bFormCtrl.text.trim().isEmpty ? null : _bFormCtrl.text.trim(),
+      faceVerified: false,
+      languages: _selectedLanguages.toList(),
+      skills: _skillsCtrl.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList(),
       profilePhoto: _profilePhotoCtrl.text.trim().isEmpty
           ? null
           : _profilePhotoCtrl.text.trim(),
-      cvFile: _cvCtrl.text.trim().isEmpty ? null : _cvCtrl.text.trim(),
-      introVideoFile: _introVideoCtrl.text.trim(),
-      mobileNumber: mobile,
-      previousProof: _previousProofCtrl.text.trim().isEmpty
-          ? const []
-          : _previousProofCtrl.text
-              .split(',')
-              .map((e) => e.trim())
-              .where((e) => e.isNotEmpty)
-              .toList(),
-      faceVerified: _faceVerified,
-      submittedAt: DateTime.now(),
-    ));
+      identityDocumentType: _idDocType,
+      identityFrontPhoto: _idFrontCtrl.text.trim().isEmpty
+          ? null
+          : _idFrontCtrl.text.trim(),
+      identityBackPhoto: _idBackCtrl.text.trim().isEmpty
+          ? null
+          : _idBackCtrl.text.trim(),
+      identityBFormPhoto: _bFormCtrl.text.trim().isEmpty
+          ? null
+          : _bFormCtrl.text.trim(),
+      identityVerificationStatus: VerificationStatus.pending,
+    );
+    AppState.instance.registerTeacher(user, profile);
+    AppState.instance.submitTeacherApplication(
+      TeacherApplication(
+        userId: id,
+        idDocumentType: _idDocType,
+        idFrontPhoto: _idFrontCtrl.text.trim().isEmpty
+            ? null
+            : _idFrontCtrl.text.trim(),
+        idBackPhoto: _idBackCtrl.text.trim().isEmpty
+            ? null
+            : _idBackCtrl.text.trim(),
+        bFormPhoto: _bFormCtrl.text.trim().isEmpty
+            ? null
+            : _bFormCtrl.text.trim(),
+        profilePhoto: _profilePhotoCtrl.text.trim().isEmpty
+            ? null
+            : _profilePhotoCtrl.text.trim(),
+        cvFile: _cvCtrl.text.trim().isEmpty ? null : _cvCtrl.text.trim(),
+        introVideoFile: _introVideoCtrl.text.trim(),
+        mobileNumber: mobile,
+        previousProof: _previousProofCtrl.text.trim().isEmpty
+            ? const []
+            : _previousProofCtrl.text
+                  .split(',')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList(),
+        faceVerified: false,
+        submittedAt: DateTime.now(),
+      ),
+    );
+    final backend = await AppState.instance.syncRegistrationToBackend(
+      user,
+      password,
+    );
+    if (!mounted) return;
     setState(() => _busy = false);
     _showDone(
-      'Application submitted',
-      'Thank you, $name! Your teacher application has been submitted for approval. You will get a decision within 1 day. Your referral code is $referral.',
+      'Application submitted — documents under review',
+      'Thank you, $name! ${_backendNote(backend)} Your teacher application and documents have been submitted and are now UNDER REVIEW. You will get a decision within 1 day. After login, open My Documents / Verification (dashboard or My Profile) to see each document\'s status and complete face verification. Your referral code is $referral.',
     );
   }
 
-  Widget _attachRow(
-      {required String label,
-      required TextEditingController ctrl,
-      required String demoName}) {
+  Widget _attachRow({
+    required String label,
+    required TextEditingController ctrl,
+  }) {
     return Row(
       children: [
         Expanded(
@@ -336,7 +424,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(width: 8),
         OutlinedButton(
-          onPressed: () => _attach(ctrl, demoName),
+          onPressed: () => _attach(ctrl, label),
           child: const Text('Attach'),
         ),
       ],
@@ -358,7 +446,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Wrap(
               spacing: 8,
               children: [
-                for (final r in [Role.student, Role.parent, Role.teacher])
+                for (final r in [Role.student, Role.teacher])
                   ChoiceChip(
                     label: Text(roleLabel(r)),
                     selected: _role == r,
@@ -401,19 +489,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: isTeacher ? _teacherMobileCtrl : _mobileCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: isTeacher
-                    ? 'Mobile number (required)'
-                    : 'Mobile number (optional)',
-                prefixIcon: const Icon(Icons.phone_outlined),
-              ),
+            Row(
+              children: [
+                SizedBox(
+                  width: 110,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _countryCode,
+                    decoration: const InputDecoration(
+                      labelText: 'Country code',
+                    ),
+                    items: kCountryCodes
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _countryCode = v ?? '+92'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: isTeacher ? _teacherMobileCtrl : _mobileCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Contact number (required)',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const Text(
-              'Your number is kept for admin/verification records only. It is never shown to teachers or students.',
+              'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.',
               style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _gender,
+              decoration: const InputDecoration(labelText: 'Gender'),
+              items: const [
+                DropdownMenuItem(value: 'Male', child: Text('Male')),
+                DropdownMenuItem(value: 'Female', child: Text('Female')),
+              ],
+              onChanged: (v) => setState(() => _gender = v ?? 'Female'),
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
@@ -447,11 +563,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   prefixIcon: Icon(Icons.book_outlined),
                 ),
                 items: kAllCourses
-                    .map((c) => DropdownMenuItem(
-                          value: c,
-                          child: Text(
-                              '$c (${courseCategoryLabel(c)})'),
-                        ))
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c,
+                        child: Text('$c (${courseCategoryLabel(c)})'),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setState(() => _wantedCourse = v);
@@ -466,13 +583,53 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Wrap(
                 spacing: 8,
                 children: _genderPreferences
-                    .map((g) => ChoiceChip(
-                          label: Text(g),
-                          selected: _genderPreference == g,
-                          onSelected: (_) =>
-                              setState(() => _genderPreference = g),
-                        ))
+                    .map(
+                      (g) => ChoiceChip(
+                        label: Text(g),
+                        selected: _genderPreference == g,
+                        onSelected: (_) =>
+                            setState(() => _genderPreference = g),
+                      ),
+                    )
                     .toList(),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _preferredLanguage,
+                decoration: const InputDecoration(
+                  labelText: 'Preferred language',
+                ),
+                items: kTeachingLanguages
+                    .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                    .toList(),
+                onChanged: (v) =>
+                    setState(() => _preferredLanguage = v ?? 'English'),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _preferredTiming,
+                decoration: const InputDecoration(
+                  labelText: 'Preferred class timing',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'Morning', child: Text('Morning')),
+                  DropdownMenuItem(
+                    value: 'Afternoon',
+                    child: Text('Afternoon'),
+                  ),
+                  DropdownMenuItem(value: 'Evening', child: Text('Evening')),
+                  DropdownMenuItem(value: 'Night', child: Text('Night')),
+                ],
+                onChanged: (v) =>
+                    setState(() => _preferredTiming = v ?? 'Evening'),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _budgetCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Monthly budget (USD)',
+                ),
               ),
             ],
             if (isTeacher) ...[
@@ -501,8 +658,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Expanded(
                     child: TextField(
                       controller: _feeCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Monthly fee (\$)',
                       ),
@@ -527,7 +685,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
-                children: kCourses.map((c) {
+                children: kAllCourses.map((c) {
                   final selected = _selectedCourses.contains(c);
                   return FilterChip(
                     label: Text(c),
@@ -544,6 +702,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   );
                 }).toList(),
               ),
+              const SizedBox(height: 14),
+              const Text(
+                'Teaching languages',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: kTeachingLanguages.map((l) {
+                  final selected = _selectedLanguages.contains(l);
+                  return FilterChip(
+                    label: Text(l),
+                    selected: selected,
+                    onSelected: (v) => setState(() {
+                      if (v) {
+                        _selectedLanguages.add(l);
+                      } else {
+                        _selectedLanguages.remove(l);
+                      }
+                    }),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _skillsCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Skills (comma separated)',
+                ),
+              ),
               const SectionTitle(title: 'Identity documents (mandatory)'),
               const Text(
                 'ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.',
@@ -556,63 +745,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ChoiceChip(
                     label: const Text('ID card'),
                     selected: _idDocType == 'id_card',
-                    onSelected: (_) =>
-                        setState(() => _idDocType = 'id_card'),
+                    onSelected: (_) => setState(() => _idDocType = 'id_card'),
                   ),
                   ChoiceChip(
                     label: const Text('B-Form'),
                     selected: _idDocType == 'b_form',
-                    onSelected: (_) =>
-                        setState(() => _idDocType = 'b_form'),
+                    onSelected: (_) => setState(() => _idDocType = 'b_form'),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               if (_idDocType == 'id_card') ...[
-                _attachRow(
-                    label: 'ID card — front photo',
-                    ctrl: _idFrontCtrl,
-                    demoName: 'id_front.jpg'),
+                _attachRow(label: 'ID card — front photo', ctrl: _idFrontCtrl),
                 const SizedBox(height: 12),
-                _attachRow(
-                    label: 'ID card — back photo',
-                    ctrl: _idBackCtrl,
-                    demoName: 'id_back.jpg'),
+                _attachRow(label: 'ID card — back photo', ctrl: _idBackCtrl),
               ] else
-                _attachRow(
-                    label: 'B-Form photo',
-                    ctrl: _bFormCtrl,
-                    demoName: 'bform.jpg'),
+                _attachRow(label: 'B-Form photo', ctrl: _bFormCtrl),
+              const SizedBox(height: 12),
+              _attachRow(label: 'Profile photo', ctrl: _profilePhotoCtrl),
+              const SizedBox(height: 12),
+              _attachRow(label: 'CV', ctrl: _cvCtrl),
               const SizedBox(height: 12),
               _attachRow(
-                  label: 'Profile photo',
-                  ctrl: _profilePhotoCtrl,
-                  demoName: 'profile_photo.jpg'),
+                label: 'Intro video (mandatory)',
+                ctrl: _introVideoCtrl,
+              ),
               const SizedBox(height: 12),
               _attachRow(
-                  label: 'CV',
-                  ctrl: _cvCtrl,
-                  demoName: 'cv.pdf'),
+                label: 'Previous teaching proof (optional)',
+                ctrl: _previousProofCtrl,
+              ),
               const SizedBox(height: 12),
-              _attachRow(
-                  label: 'Intro video (mandatory)',
-                  ctrl: _introVideoCtrl,
-                  demoName: 'intro_video.mp4'),
-              const SizedBox(height: 12),
-              _attachRow(
-                  label: 'Previous teaching proof (optional)',
-                  ctrl: _previousProofCtrl,
-                  demoName: 'teaching_proof.mp4'),
-              const SizedBox(height: 12),
-              CheckboxListTile(
-                value: _faceVerified,
-                onChanged: (v) =>
-                    setState(() => _faceVerified = v ?? false),
-                title: const Text('Face verification selfie captured'),
-                subtitle: const Text(
-                    'Simulated in demo — in production a liveness selfie is checked.'),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
+              const Card(
+                child: ListTile(
+                  leading: Icon(Icons.face_retouching_natural_outlined),
+                  title: Text('Face verification'),
+                  subtitle: Text(
+                    'After registration, complete the real face '
+                    'verification (liveness steps with camera) from '
+                    'My Profile → Face Verification.',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               const Card(
@@ -630,11 +803,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               label: _busy
                   ? 'Submitting…'
                   : isTeacher
-                      ? 'Submit Teacher Application'
-                      : 'Register',
+                  ? 'Submit Teacher Application'
+                  : 'Register',
               icon: Icons.how_to_reg,
               onPressed: _busy ? null : _submit,
             ),
+            const SizedBox(height: 10),
+            GoogleSignInButton(preferredRole: _role),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {
@@ -643,6 +818,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 );
               },
               child: const Text('Already have an account? Login'),
+            ),
+            TextButton(
+              onPressed: () => pushScreen(context, const PoliciesScreen()),
+              child: const Text('Policies (Privacy, Refund, Terms & Conditions)'),
             ),
           ],
         ),

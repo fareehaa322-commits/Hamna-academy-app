@@ -1,0 +1,325 @@
+// Data layer (production): Supabase-shaped repository + persistent
+// local repository.
+//
+// Backend: Supabase (Postgres + Auth email OTP + Storage + Edge
+// Functions for Stripe/Zoom). Project URL and ANON key come from
+// --dart-define=SUPABASE_URL / SUPABASE_ANON_KEY only. The service-role
+// key must NEVER be in the app.
+//
+// Until the Supabase project is created and configured, the app runs on
+// the persistent local repository (real accounts/records stored on the
+// device) and live external services show honest "setup required"
+// states. Connecting Supabase does not require rewriting screens:
+// AppState talks to this layer.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../config.dart';
+
+abstract class AppRepository {
+  Future<Map<String, dynamic>?> loadSnapshot();
+  Future<void> saveSnapshot(Map<String, dynamic> snapshot);
+}
+
+/// Persistent on-device repository (JSON file in the app documents dir).
+class LocalRepository implements AppRepository {
+  static const _channel = MethodChannel('hamna/storage');
+  File? _file;
+
+  Future<File?> _resolveFile() async {
+    if (_file != null) return _file;
+    try {
+      final dir = await _channel.invokeMethod<String>('documentsPath');
+      if (dir == null) return null;
+      _file = File('$dir/hamna_app_state.json');
+      return _file;
+    } on MissingPluginException {
+      return null; // tests / unsupported platform: in-memory only
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> loadSnapshot() async {
+    final f = await _resolveFile();
+    if (f == null || !await f.exists()) return null;
+    try {
+      final decoded = jsonDecode(await f.readAsString());
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveSnapshot(Map<String, dynamic> snapshot) async {
+    final f = await _resolveFile();
+    if (f == null) return;
+    try {
+      await f.writeAsString(jsonEncode(snapshot), flush: true);
+    } catch (_) {
+      // Persistence failure must not crash the UI; next change retries.
+    }
+  }
+}
+
+/// Supabase client (REST/Auth/Storage/Edge Functions) using only the
+/// anon key + the signed-in user's JWT. RLS policies on the backend
+/// enforce per-user access; this client never bypasses them.
+class SupabaseRepository {
+  SupabaseRepository({String? url, String? anonKey})
+    : url = url ?? AppConfig.supabaseUrl,
+      anonKey = anonKey ?? AppConfig.supabaseAnonKey;
+
+  final String url;
+  final String anonKey;
+  String? userJwt;
+  String? refreshToken;
+  String? authUserId; // Supabase Auth user id of the signed-in session
+
+  bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
+
+  Map<String, String> get _headers => {
+    'apikey': anonKey,
+    'Authorization': 'Bearer ${userJwt ?? anonKey}',
+    'Content-Type': 'application/json',
+  };
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? extraHeaders,
+  }) async {
+    if (!isConfigured) {
+      throw StateError('Supabase is not configured (setup required).');
+    }
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final req = await client
+          .openUrl(method, Uri.parse('$url$path'))
+          .timeout(const Duration(seconds: 20));
+      _headers.forEach(req.headers.set);
+      extraHeaders?.forEach(req.headers.set);
+      if (body != null) req.write(jsonEncode(body));
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      final text = await res.transform(utf8.decoder).join();
+      if (res.statusCode >= 400) {
+        throw HttpException(
+          'Supabase $method $path -> ${res.statusCode}: $text',
+        );
+      }
+      final decoded = text.isEmpty ? null : jsonDecode(text);
+      // Only Auth responses may set the session identity; a REST row
+      // also has an `id` and must never overwrite authUserId.
+      if (path.startsWith('/auth/v1/')) _captureSession(decoded);
+      return decoded;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Records the access token / auth user id from an Auth response
+  /// (sign-in, OTP verify, MFA verify) so later calls run as the user.
+  void _captureSession(dynamic decoded) {
+    if (decoded is Map) {
+      final token = decoded['access_token'];
+      if (token is String && token.isNotEmpty) userJwt = token;
+      final refresh = decoded['refresh_token'];
+      if (refresh is String && refresh.isNotEmpty) refreshToken = refresh;
+      final user = decoded['user'];
+      if (user is Map && user['id'] is String) {
+        authUserId = user['id'] as String;
+      } else if (decoded['id'] is String && decoded['aud'] != null) {
+        // signUp with email confirmation pending / GET /auth/v1/user
+        // return the bare user object (no session yet).
+        authUserId = decoded['id'] as String;
+      }
+    }
+  }
+
+  bool get hasSession => userJwt != null && userJwt!.isNotEmpty;
+
+  void clearSession() {
+    userJwt = null;
+    refreshToken = null;
+    authUserId = null;
+  }
+
+  /// Adopts a session delivered by an OAuth deep-link callback
+  /// (Google sign-in). The caller must verify it via [authUser].
+  void adoptOAuthSession(String accessToken, String? refresh) {
+    userJwt = accessToken;
+    refreshToken = refresh;
+    authUserId = null;
+  }
+
+  /// Public Auth settings (which providers are enabled). Used to fail
+  /// honestly when Google sign-in is not configured yet.
+  Future<dynamic> authSettings() => _request('GET', '/auth/v1/settings');
+
+  // --- Auth: email OTP (Supabase Auth) ---
+  Future<void> sendEmailOtp(String email) => _request(
+    'POST',
+    '/auth/v1/otp',
+    body: {'email': email, 'create_user': true},
+  );
+
+  Future<dynamic> verifyEmailOtp(String email, String token) => _request(
+    'POST',
+    '/auth/v1/verify',
+    body: {'type': 'email', 'email': email, 'token': token},
+  );
+
+  /// Creates a Supabase Auth account. [metadata] becomes
+  /// raw_user_meta_data; the handle_new_user trigger reads
+  /// {role, full_name} and creates profiles + teacher/student_profiles.
+  /// With email confirmation on, the response is the bare user object
+  /// with NO session — callers must not claim a signed-in sync then.
+  Future<dynamic> signUp(
+    String email,
+    String password, {
+    Map<String, Object?> metadata = const {},
+  }) => _request(
+    'POST',
+    '/auth/v1/signup',
+    body: {
+      'email': email,
+      'password': password,
+      if (metadata.isNotEmpty) 'data': metadata,
+    },
+  );
+
+  Future<dynamic> signIn(String email, String password) => _request(
+    'POST',
+    '/auth/v1/token?grant_type=password',
+    body: {'email': email, 'password': password},
+  );
+
+  /// Current Auth user, including enrolled MFA factors.
+  Future<dynamic> authUser() => _request('GET', '/auth/v1/user');
+
+  /// Sets a new password for the signed-in Auth user (after OTP verify).
+  Future<dynamic> updateAuthPassword(String password) =>
+      _request('PUT', '/auth/v1/user', body: {'password': password});
+
+  // --- Auth MFA: authenticator app (TOTP) ---
+  /// Starts TOTP enrollment. Response: {id, type, totp:{qr_code,
+  /// secret, uri}} — show the QR/secret in an authenticator app, then
+  /// challenge + verify to activate the factor.
+  Future<dynamic> mfaEnrollTotp(String friendlyName) => _request(
+    'POST',
+    '/auth/v1/factors',
+    body: {'factor_type': 'totp', 'friendly_name': friendlyName},
+  );
+
+  Future<dynamic> mfaChallenge(String factorId) =>
+      _request('POST', '/auth/v1/factors/$factorId/challenge', body: {});
+
+  /// Verifies a 6-digit authenticator code; on success the session is
+  /// upgraded to AAL2 and the new tokens are captured.
+  Future<dynamic> mfaVerify(String factorId, String challengeId, String code) =>
+      _request(
+        'POST',
+        '/auth/v1/factors/$factorId/verify',
+        body: {'challenge_id': challengeId, 'code': code},
+      );
+
+  Future<dynamic> mfaUnenroll(String factorId) =>
+      _request('DELETE', '/auth/v1/factors/$factorId');
+
+  // --- Storage (private buckets; path convention {user_id}/{file}) ---
+  Future<void> uploadObject(
+    String bucket,
+    String path,
+    Uint8List bytes,
+    String contentType,
+  ) async {
+    if (!isConfigured) {
+      throw StateError('Supabase is not configured (setup required).');
+    }
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(
+        'POST',
+        Uri.parse('$url/storage/v1/object/$bucket/$path'),
+      );
+      req.headers.set('apikey', anonKey);
+      req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
+      req.headers.set('Content-Type', contentType);
+      req.headers.set('x-upsert', 'true');
+      req.add(bytes);
+      final res = await req.close();
+      final text = await res.transform(utf8.decoder).join();
+      if (res.statusCode >= 400) {
+        throw HttpException(
+          'Supabase storage upload -> ${res.statusCode}: $text',
+        );
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  // --- PostgREST tables (RLS-protected) ---
+  Future<dynamic> select(String table, {String query = 'select=*'}) =>
+      _request('GET', '/rest/v1/$table?$query');
+
+  Future<dynamic> insert(String table, Map<String, Object?> row) =>
+      _request('POST', '/rest/v1/$table', body: row);
+
+  /// Insert and return the created row(s) (for backend id / ticket no).
+  Future<dynamic> insertReturning(String table, Map<String, Object?> row) =>
+      _request(
+        'POST',
+        '/rest/v1/$table',
+        body: row,
+        extraHeaders: const {'Prefer': 'return=representation'},
+      );
+
+  /// Insert-or-update on [onConflict] columns, returning the row(s).
+  Future<dynamic> upsert(
+    String table,
+    Map<String, Object?> row, {
+    required String onConflict,
+  }) => _request(
+    'POST',
+    '/rest/v1/$table?on_conflict=$onConflict',
+    body: row,
+    extraHeaders: const {
+      'Prefer': 'resolution=merge-duplicates,return=representation',
+    },
+  );
+
+  Future<dynamic> update(
+    String table,
+    String filter,
+    Map<String, Object?> row,
+  ) => _request('PATCH', '/rest/v1/$table?$filter', body: row);
+
+  Future<dynamic> updateReturning(
+    String table,
+    String filter,
+    Map<String, Object?> row,
+  ) => _request(
+    'PATCH',
+    '/rest/v1/$table?$filter',
+    body: row,
+    extraHeaders: const {'Prefer': 'return=representation'},
+  );
+
+  Future<dynamic> delete(String table, String filter) =>
+      _request('DELETE', '/rest/v1/$table?$filter');
+
+  /// Postgres RPC (SECURITY DEFINER functions with their own checks).
+  Future<dynamic> rpc(String function, Map<String, Object?> args) =>
+      _request('POST', '/rest/v1/rpc/$function', body: args);
+
+  // --- Edge Functions (Stripe / Zoom secrets live server-side) ---
+  Future<dynamic> callFunction(String name, Map<String, Object?> body) =>
+      _request('POST', '/functions/v1/$name', body: body);
+}

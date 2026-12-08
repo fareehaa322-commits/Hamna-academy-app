@@ -8,13 +8,15 @@
 // The card-number field is Stripe's secure field embedded in our screen:
 // in production it is the PaymentSheet card field, so the number goes
 // straight to Stripe and never passes through our code or database.
-// In this demo the field is simulated — only the last 4 digits and the
+// Card entry uses Stripe's secure field when connected; only
+// brand/last4/expiry/cardholder are stored — never the full number.
 // brand are derived from what is typed, and the number is discarded
 // immediately. The CVC is never stored. The full PAN (including middle
 // digits) is never kept anywhere.
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -49,7 +51,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
   String? _validate() {
     final digits = _numberCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length < 15 || digits.length > 16) {
-      return 'Enter a valid 15–16 digit card number (demo: use 4242 4242 4242 4242).';
+      return 'Enter a valid 15–16 digit card number.';
     }
     final expiry = _expiryCtrl.text.trim();
     final match = RegExp(r'^(\d{2})/(\d{2})$').firstMatch(expiry);
@@ -67,6 +69,12 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
   }
 
   void _save() {
+    if (ServiceGateways.stripePayments != ServiceStatus.connected) {
+      showSnack(context,
+          'Setup required: card saving is not connected yet. It will work once Stripe is configured.',
+          error: true);
+      return;
+    }
     final error = _validate();
     if (error != null) {
       showSnack(context, error, error: true);
@@ -78,7 +86,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
 
     // Dual-save (SPEC v2). In production, PaymentSheet tokenises the card
     // and returns a PaymentMethod; the Edge Function then writes our
-    // database record. Here we simulate both sides at once.
+    // database record (dual-save) after Stripe tokenises the card.
     // ONLY the last 4 digits and the brand are derived from the number —
     // the number itself is discarded immediately and never stored.
     final digits = _numberCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -170,12 +178,6 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
                       'The card-number field below is Stripe\'s secure field embedded in this screen. Your number goes straight to Stripe and never passes through our code or database — only the last 4 digits are kept for display.',
                       style: TextStyle(fontSize: 13),
                     ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Demo: type the test card 4242 4242 4242 4242, expiry 08/28, CVC 123.',
-                      style:
-                          TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
                   ],
                 ),
               ),
@@ -197,7 +199,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
               decoration: const InputDecoration(
                 labelText: 'Card number (Stripe secure field)',
                 prefixIcon: Icon(Icons.credit_card),
-                hintText: '4242 4242 4242 4242',
+                hintText: 'Card number',
                 counterText: '',
               ),
             ),

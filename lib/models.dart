@@ -1,10 +1,15 @@
 // HAMNA International Quran Academy — data models
-// Demo mode: all data is local sample data. No real payments, no real Zoom calls.
+// Production models. Backend: Supabase; external services show
+// setup-required states until credentials are configured.
+import 'teacher_documents.dart';
 
-enum Role { admin, hr, ceo, teacher, student, parent }
+/// Mobile-app roles (FINAL master spec): ONLY Teacher and Student can
+/// sign in to the mobile app. CEO/Admin/HR/Super Admin use the website
+/// portals and have no mobile login or screens.
+enum Role { teacher, student }
 
 /// App-wide settings that are backend-configurable in production
-/// (admin/CEO-editable). No hard-coded limits in the UI logic.
+/// (management-editable from the web portals). No hard-coded limits.
 class AppSettings {
   /// Free messages a new user can send before messaging locks and a paid
   /// subscription is required (SPEC v2: default 3).
@@ -37,9 +42,9 @@ PaymentProvider defaultPaymentProvider() =>
 
 extension PaymentProviderLabel on PaymentProvider {
   String get label => switch (this) {
-        PaymentProvider.stripe => 'Stripe',
-        PaymentProvider.playBilling => 'Google Play Billing',
-      };
+    PaymentProvider.stripe => 'Stripe',
+    PaymentProvider.playBilling => 'Google Play Billing',
+  };
 }
 
 enum TeacherStatus { pending, approved, rejected, suspended }
@@ -58,34 +63,82 @@ enum PaymentStatus { succeeded, failed, refunded, pending }
 
 enum BookingStatus { pending, confirmed, completed, cancelled }
 
-enum WithdrawalStatus { pending, approved, rejected, paid }
+enum WithdrawalStatus { processing, completed, rejected }
 
-enum ComplaintStatus { open, inReview, resolved }
+enum VerificationStatus { notSubmitted, pending, verified, rejected }
+
+enum ComplaintPriority { low, medium, high, urgent }
+
+enum SupportSessionStatus { waiting, connected, ended }
+
+enum ComplaintStatus {
+  newTicket,
+  assigned,
+  inProgress,
+  pending,
+  escalated,
+  resolved,
+  reopened,
+  closed,
+}
 
 enum StudentSource { academy, teacherReferral }
 
 String roleLabel(Role r) => switch (r) {
-      Role.admin => 'Super Admin',
-      Role.hr => 'HR Manager',
-      Role.ceo => 'CEO',
-      Role.teacher => 'Quran Teacher',
-      Role.student => 'Student',
-      Role.parent => 'Parent',
-    };
+  Role.teacher => 'Teacher',
+  Role.student => 'Student',
+};
+
+String complaintStatusLabel(ComplaintStatus s) => switch (s) {
+  ComplaintStatus.newTicket => 'New',
+  ComplaintStatus.assigned => 'Assigned',
+  ComplaintStatus.inProgress => 'In Progress',
+  ComplaintStatus.pending => 'Pending',
+  ComplaintStatus.escalated => 'Escalated',
+  ComplaintStatus.resolved => 'Resolved',
+  ComplaintStatus.reopened => 'Reopened',
+  ComplaintStatus.closed => 'Closed',
+};
+
+String verificationStatusLabel(VerificationStatus s) => switch (s) {
+  VerificationStatus.notSubmitted => 'Not submitted',
+  VerificationStatus.pending => 'Pending verification',
+  VerificationStatus.verified => 'Verified',
+  VerificationStatus.rejected => 'Rejected',
+};
+
+/// Masks a bank account number / IBAN for normal views: only last 4 shown.
+String maskAccountNumber(String value) {
+  final clean = value.replaceAll(RegExp(r'\s+'), '');
+  if (clean.length <= 4) return '••••';
+  return '•••• •••• ${clean.substring(clean.length - 4)}';
+}
 
 class AppUser {
   final String id;
   String name;
   final String email;
-  final String password; // demo only — never do this in production
+  String password; // salted hash locally; Supabase Auth in production
   final Role role;
   String country;
-  final String timezone;
+  String timezone;
   final int avatarColor; // ARGB
   bool suspended;
   bool emailVerified; // set true after the email-OTP flow
-  final String? phoneNumber; // admin/verification records ONLY — never
-  // shown to the other party (see AppState.phoneVisibleTo).
+  bool mfaEnrolled; // authenticator (TOTP) enabled on Supabase Auth;
+  // when true, login must complete the authenticator step — it is
+  // never bypassed, even if the backend is unreachable.
+  String? phoneNumber; // REQUIRED contact number (country code + number);
+  // verification records ONLY — never shown
+  // to the other party in the app (see AppState.phoneVisibleTo).
+  String gender; // 'Male' / 'Female' / 'Any'
+  String? profilePhoto; // picked file name/URI; separate from identity docs
+  String preferredLanguage;
+  String? backendId; // Supabase Auth user id (profiles.id), once synced
+  bool backendSyncPending; // local account exists, backend signup/details
+  // not yet confirmed — retried on next login; never claimed as synced.
+  bool emailConfirmationPending; // backend account created, awaiting
+  // email confirmation before a session/details sync can complete.
   AppUser({
     required this.id,
     required this.name,
@@ -97,8 +150,81 @@ class AppUser {
     required this.avatarColor,
     this.suspended = false,
     this.emailVerified = false,
+    this.mfaEnrolled = false,
     this.phoneNumber,
+    this.gender = 'Any',
+    this.profilePhoto,
+    this.preferredLanguage = 'English',
+    this.backendId,
+    this.backendSyncPending = false,
+    this.emailConfirmationPending = false,
   });
+}
+
+/// One teacher duty-hours slot (per weekday). Backend:
+/// public.teacher_availability (weekday 0=Sunday … 6=Saturday,
+/// start_time/end_time, timezone). Shown on the teacher profile.
+class TeacherDutySlot {
+  final int weekday; // 0=Sunday … 6=Saturday (backend convention)
+  final int startMinutes; // minutes from midnight, teacher timezone
+  final int endMinutes;
+  final String timezone;
+  const TeacherDutySlot({
+    required this.weekday,
+    required this.startMinutes,
+    required this.endMinutes,
+    this.timezone = 'UTC',
+  });
+
+  bool get isValid =>
+      weekday >= 0 && weekday <= 6 && endMinutes > startMinutes;
+
+  String get dayLabel => kWeekdayLabels[weekday.clamp(0, 6)];
+
+  String get label =>
+      '$dayLabel ${_clock(startMinutes)}–${_clock(endMinutes)}';
+
+  static String _clock(int minutes) {
+    final h24 = (minutes ~/ 60) % 24;
+    final m = minutes % 60;
+    final h = h24 % 12 == 0 ? 12 : h24 % 12;
+    final ap = h24 >= 12 ? 'PM' : 'AM';
+    return '$h:${m.toString().padLeft(2, '0')} $ap';
+  }
+
+  Map<String, Object?> toJson() => {
+    'weekday': weekday,
+    'startMinutes': startMinutes,
+    'endMinutes': endMinutes,
+    'timezone': timezone,
+  };
+
+  factory TeacherDutySlot.fromJson(Map<String, dynamic> j) =>
+      TeacherDutySlot(
+        weekday: (j['weekday'] as num?)?.toInt() ?? 1,
+        startMinutes: (j['startMinutes'] as num?)?.toInt() ?? 960,
+        endMinutes: (j['endMinutes'] as num?)?.toInt() ?? 1080,
+        timezone: '${j['timezone'] ?? 'UTC'}',
+      );
+}
+
+const List<String> kWeekdayLabels = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+/// Duty slots → human timing labels for profile/browse display.
+List<String> dutyTimingLabels(List<TeacherDutySlot> slots) {
+  final sorted = [...slots.where((s) => s.isValid)]
+    ..sort((a, b) => a.weekday != b.weekday
+        ? a.weekday.compareTo(b.weekday)
+        : a.startMinutes.compareTo(b.startMinutes));
+  return sorted.map((s) => s.label).toList();
 }
 
 class TeacherProfile {
@@ -110,7 +236,7 @@ class TeacherProfile {
   List<String> courses;
   double monthlyFee; // USD
   List<String> timings; // e.g. "Mon–Fri 4:00–6:00 PM PKT"
-  String? introVideoUrl; // simulated upload
+  String? introVideoUrl;
   bool zoomConnected;
   String? zoomAccountEmail;
   TeacherStatus status;
@@ -119,6 +245,24 @@ class TeacherProfile {
   String referralCode;
   int studentsCount;
   bool faceVerified; // face-verification selfie checked at onboarding
+  List<String> languages; // languages the teacher can teach in
+  List<String> skills;
+  String? profilePhoto; // separate feature from identity documents
+  String? identityDocumentType; // 'id_card' or 'b_form'
+  String? identityFrontPhoto;
+  String? identityBackPhoto;
+  String? identityBFormPhoto;
+  VerificationStatus identityVerificationStatus;
+  // Face verification (liveness steps on-device, photo reviewed by
+  // admin/HR — never auto-approved in the app).
+  VerificationStatus faceVerificationStatus;
+  String? faceVerificationPhotoPath; // private storage path
+  // Per-document submission + review records (My Documents screen):
+  // ID card/B-Form, profile photo, CV, intro video, face verification…
+  List<TeacherDocumentRecord> documents;
+  // Duty hours per weekday (My Duty Hours); saved to
+  // teacher_availability and shown on the profile via [timings].
+  List<TeacherDutySlot> dutySlots;
   TeacherProfile({
     required this.userId,
     required this.bio,
@@ -137,12 +281,36 @@ class TeacherProfile {
     required this.referralCode,
     this.studentsCount = 0,
     this.faceVerified = false,
-  });
+    this.languages = const ['English', 'Urdu'],
+    this.skills = const [],
+    this.profilePhoto,
+    this.identityDocumentType,
+    this.identityFrontPhoto,
+    this.identityBackPhoto,
+    this.identityBFormPhoto,
+    this.identityVerificationStatus = VerificationStatus.notSubmitted,
+    this.faceVerificationStatus = VerificationStatus.notSubmitted,
+    this.faceVerificationPhotoPath,
+    List<TeacherDocumentRecord>? documents,
+    List<TeacherDutySlot>? dutySlots,
+  }) : documents = documents ?? [],
+       dutySlots = dutySlots ?? [];
+
+  String get verificationStatusLabel =>
+      identityVerificationStatus == VerificationStatus.verified
+      ? 'Identity verified'
+      : 'Identity ${identityVerificationStatus.name}';
+
+  String get faceVerificationStatusLabel => switch (faceVerificationStatus) {
+    VerificationStatus.notSubmitted => 'Face verification not started',
+    VerificationStatus.pending => 'Face verification pending review',
+    VerificationStatus.verified => 'Face verified',
+    VerificationStatus.rejected => 'Face verification rejected',
+  };
 }
 
 class StudentProfile {
   final String userId;
-  String? parentId;
   int age;
   String level; // Beginner / Intermediate / Advanced
   String? teacherId;
@@ -155,9 +323,12 @@ class StudentProfile {
   String teacherGenderPreference; // 'Any' / 'Male' / 'Female'
   double? teacherSetFee; // USD/month, set by the teacher in their portal;
   // null = teacher's standard monthly fee applies.
+  String preferredLanguage;
+  String preferredTiming;
+  double monthlyBudget; // USD
+  String? profilePhoto;
   StudentProfile({
     required this.userId,
-    this.parentId,
     required this.age,
     required this.level,
     this.teacherId,
@@ -169,12 +340,11 @@ class StudentProfile {
     this.lessonsCompleted = 0,
     this.teacherGenderPreference = 'Any',
     this.teacherSetFee,
+    this.preferredLanguage = 'English',
+    this.preferredTiming = 'Evening',
+    this.monthlyBudget = 40,
+    this.profilePhoto,
   });
-}
-
-class ChildLink {
-  final String studentId;
-  ChildLink(this.studentId);
 }
 
 class ClassSession {
@@ -182,8 +352,8 @@ class ClassSession {
   final String teacherId;
   final String studentId;
   final String course;
-  DateTime dateTime; // stored in teacher's local time for demo; timezone shown
-  final String timezone;
+  DateTime dateTime;
+  String timezone;
   int durationMin;
   String zoomLink;
   String zoomMeetingId;
@@ -191,6 +361,10 @@ class ClassSession {
   bool attended;
   String notes;
   AttendanceStatus attendance; // hazri: pending / attended / not held
+  DateTime? startedAt;
+  DateTime? endedAt;
+  int? actualDurationMin;
+  String? backendId; // Supabase row id once synced (dedupe key)
   ClassSession({
     required this.id,
     required this.teacherId,
@@ -205,6 +379,10 @@ class ClassSession {
     this.attended = false,
     this.notes = '',
     this.attendance = AttendanceStatus.pending,
+    this.startedAt,
+    this.endedAt,
+    this.actualDurationMin,
+    this.backendId,
   });
 }
 
@@ -215,6 +393,8 @@ class TrialBooking {
   final String course;
   final DateTime dateTime;
   BookingStatus status;
+  String confirmationCode; // replaced by backend-derived code once synced
+  String? backendId; // Supabase row id once synced (dedupe key)
   TrialBooking({
     required this.id,
     required this.studentId,
@@ -222,12 +402,12 @@ class TrialBooking {
     required this.course,
     required this.dateTime,
     this.status = BookingStatus.pending,
+    this.confirmationCode = '',
+    this.backendId,
   });
 }
 
-/// Chat message kind. Text is the default; pictures (gallery), files,
-/// voice messages and live location are simulated attachments in demo mode
-/// (no real picker, audio or GPS — the payload is a placeholder).
+/// Chat message kind: text, pictures, files, voice, live location.
 enum ChatMessageKind { text, image, file, voice, location }
 
 class ChatMessage {
@@ -239,11 +419,12 @@ class ChatMessage {
   bool reported;
   bool flagged; // contained contact info attempt
   final ChatMessageKind kind;
-  final String? attachmentName; // simulated file/image name
+  final String? attachmentName;
   final int? durationSeconds; // voice messages only
-  final double? latitude; // live location only (simulated in demo)
-  final double? longitude; // live location only (simulated in demo)
+  final double? latitude;
+  final double? longitude;
   final DateTime? liveUntil; // live location sharing expiry
+  String? backendId; // Supabase row id once synced (dedupe key)
   ChatMessage({
     required this.id,
     required this.conversationId,
@@ -258,6 +439,7 @@ class ChatMessage {
     this.latitude,
     this.longitude,
     this.liveUntil,
+    this.backendId,
   });
 
   /// True while a shared live location is still live.
@@ -271,12 +453,14 @@ class Conversation {
   final String id;
   final List<String> participantIds;
   final String title; // display name only
-  final String kind; // 'teacher-student' | 'parent-teacher' | 'admin-support'
+  final String kind; // 'teacher-student'
+  String? backendId; // Supabase row id once synced (dedupe key)
   Conversation({
     required this.id,
     required this.participantIds,
     required this.title,
     required this.kind,
+    this.backendId,
   });
 }
 
@@ -287,7 +471,9 @@ class AppNotification {
   final String body;
   final DateTime time;
   bool read;
-  final String icon; // emoji-free short key: 'class','payment','chat','approval','info'
+  final String
+  icon; // emoji-free short key: 'class','payment','chat','approval','info'
+  String? backendId; // Supabase row id once synced (dedupe key)
   AppNotification({
     required this.id,
     required this.userId,
@@ -296,6 +482,7 @@ class AppNotification {
     required this.time,
     this.read = false,
     this.icon = 'info',
+    this.backendId,
   });
 }
 
@@ -308,14 +495,16 @@ class PaymentRecord {
   final double teacherShare;
   final DateTime date;
   PaymentStatus status;
-  final String method; // 'Stripe •••• 4242 (simulated)' or
-  // 'Google Play Billing (simulated)' — the provider that took the payment
+  final String method; // provider that took the payment
   final String course;
 
   /// PaymentMethod ID of the saved card used ('' when no card was used,
   /// e.g. Play Billing). Links the payment to the SavedCard record in OUR
   /// database — the dashboard shows "card used" from here, never Stripe.
   final String paymentMethodId;
+  final String receiptNumber;
+  final DateTime? dueDate; // for pending payments / reminders
+  String? backendId; // Supabase row id once synced (dedupe key)
   PaymentRecord({
     required this.id,
     required this.studentId,
@@ -328,27 +517,32 @@ class PaymentRecord {
     required this.method,
     required this.course,
     this.paymentMethodId = '',
+    this.receiptNumber = '',
+    this.dueDate,
+    this.backendId,
   });
 }
 
-class Subscription {
+/// A student's fee agreement with a teacher after paying the decided fee.
+/// Students have NO subscription — this records the paid fee plan only.
+class StudentEnrollment {
   final String id;
   final String studentId;
   final String teacherId;
   final String course;
-  final double monthlyFee;
+  final double feeAmount; // USD/month actually paid/decided
   final DateTime startDate;
   bool active;
-  final String plan; // Basic / Standard / Premium
-  Subscription({
+  final String planName; // Basic / Standard / Premium fee plan
+  StudentEnrollment({
     required this.id,
     required this.studentId,
     required this.teacherId,
     required this.course,
-    required this.monthlyFee,
+    required this.feeAmount,
     required this.startDate,
     this.active = true,
-    this.plan = 'Standard',
+    this.planName = 'Standard',
   });
 }
 
@@ -358,29 +552,147 @@ class WithdrawalRequest {
   final double amount;
   final DateTime date;
   WithdrawalStatus status;
+  final String bankAccountId;
+  final String destinationMasked; // masked bank account, never full number
+  final String transactionReference;
+  String? backendId; // Supabase row id once synced (dedupe key)
   WithdrawalRequest({
     required this.id,
     required this.teacherId,
     required this.amount,
     required this.date,
-    this.status = WithdrawalStatus.pending,
+    this.status = WithdrawalStatus.processing,
+    this.bankAccountId = '',
+    this.destinationMasked = '',
+    this.transactionReference = '',
+    this.backendId,
   });
+  String get statusLabel => switch (status) {
+    WithdrawalStatus.processing => 'Processing',
+    WithdrawalStatus.completed => 'Completed',
+    WithdrawalStatus.rejected => 'Rejected',
+  };
+}
+
+/// Teacher bank account for withdrawals (FINAL spec section 10).
+/// Bank accounts only. In production the full number is encrypted
+/// server-side; the app only ever displays it masked.
+class BankAccount {
+  final String id;
+  final String teacherId;
+  String bankName;
+  String accountHolderName;
+  String accountNumber; // IBAN or account number; display masked only
+  String bankCountry;
+  String swiftBic;
+  VerificationStatus verificationStatus;
+  String? backendId; // Supabase row id once synced (dedupe key)
+  BankAccount({
+    required this.id,
+    required this.teacherId,
+    required this.bankName,
+    required this.accountHolderName,
+    required this.accountNumber,
+    required this.bankCountry,
+    this.swiftBic = '',
+    this.verificationStatus = VerificationStatus.pending,
+    this.backendId,
+  });
+  String get maskedAccountNumber => maskAccountNumber(accountNumber);
 }
 
 class Complaint {
   final String id;
+  String
+  ticketNumber; // unique, e.g. HAMNA-CMP-1001; backend ticket once synced
   final String fromUserId;
-  final String about; // teacher name or 'Academy'
-  final String text;
+  final String category;
+  final String subject;
+  final String description;
+  final String? attachmentName;
+  final String? relatedUserId; // related teacher or student
+  final ComplaintPriority priority;
   ComplaintStatus status;
   final DateTime date;
+  final List<String> history;
+  String? backendId; // Supabase row id once synced (dedupe key)
   Complaint({
     required this.id,
+    this.ticketNumber = '',
     required this.fromUserId,
-    required this.about,
-    required this.text,
-    this.status = ComplaintStatus.open,
+    this.category = 'General',
+    this.subject = '',
+    this.description = '',
+    this.attachmentName,
+    this.relatedUserId,
+    this.priority = ComplaintPriority.medium,
+    this.status = ComplaintStatus.newTicket,
     required this.date,
+    List<String>? history,
+    this.backendId,
+  }) : history = history ?? ['Ticket created'];
+  String get about => subject.isEmpty ? category : subject;
+  String get text => description;
+}
+
+/// Live support (FINAL spec Part 11) — separate from complaints.
+/// Agent replies come from the backend/web portals when connected.
+class SupportMessage {
+  final String id;
+  final String sender; // 'user' or 'agent'
+  final String text;
+  final DateTime time;
+  final String? attachmentName;
+  String? backendId; // Supabase row id once synced (dedupe key)
+  SupportMessage({
+    required this.id,
+    required this.sender,
+    required this.text,
+    required this.time,
+    this.attachmentName,
+    this.backendId,
+  });
+}
+
+class SupportSession {
+  final String id;
+  final String userId;
+  SupportSessionStatus status;
+  final DateTime startedAt;
+  DateTime? endedAt;
+  int? rating; // 1-5, set after ending
+  final List<SupportMessage> messages;
+  String? backendId; // Supabase row id once synced (dedupe key)
+  SupportSession({
+    required this.id,
+    required this.userId,
+    this.status = SupportSessionStatus.waiting,
+    required this.startedAt,
+    this.endedAt,
+    this.rating,
+    List<SupportMessage>? messages,
+    this.backendId,
+  }) : messages = messages ?? [];
+}
+
+/// Absent-student class invitation (FINAL spec section 18): an in-app
+/// invitation to a quick class meeting — NOT a phone call.
+class ClassInvitation {
+  final String id;
+  final String classId;
+  final String teacherId;
+  final String studentId;
+  final DateTime sentAt;
+  final String meetingId;
+  String outcome; // 'sent' / 'joined' / 'missed'
+  ClassInvitation({
+    required this.id,
+    required this.classId,
+    required this.teacherId,
+    required this.studentId,
+    required this.sentAt,
+    required this.meetingId,
+    this.outcome = 'sent',
   });
 }
 
@@ -391,6 +703,7 @@ class Review {
   final double stars;
   final String text;
   final DateTime date;
+  String? backendId; // Supabase row id once synced (dedupe key)
   Review({
     required this.id,
     required this.teacherId,
@@ -398,6 +711,7 @@ class Review {
     required this.stars,
     required this.text,
     required this.date,
+    this.backendId,
   });
 }
 
@@ -437,8 +751,9 @@ class CommissionSettings {
     this.bankFeePct = 9,
     this.academyFeePct = 6,
   });
-  double academyPctFor(StudentSource s) =>
-      s == StudentSource.academy ? academyProvidedAcademyPct : teacherProvidedAcademyPct;
+  double academyPctFor(StudentSource s) => s == StudentSource.academy
+      ? academyProvidedAcademyPct
+      : teacherProvidedAcademyPct;
 
   /// Referral reward (SPEC v2): the share a referring teacher keeps on a
   /// student they referred via their referral code. It is the flip side of
@@ -460,8 +775,8 @@ class CommissionSettings {
 
 /// Teacher onboarding application (SPEC v2).
 /// ID proof is EITHER an ID card (front + back photos) OR a B-Form —
-// one of the two is mandatory. All files are simulated filenames in demo
-// mode; in production they are Supabase Storage objects (private bucket).
+// one of the two is mandatory. Files are Supabase Storage objects
+// (private bucket) when the backend is connected.
 class TeacherApplication {
   final String userId;
   final String idDocumentType; // 'id_card' or 'b_form'
@@ -501,7 +816,8 @@ class TeacherApplication {
 
   /// Whole hours left until the SLA deadline (negative when overdue).
   int slaHoursLeft(DateTime now) => slaDueAt.difference(now).inHours;
-  bool isSlaOverdue(DateTime now) => now.isAfter(slaDueAt) && decision == TeacherStatus.pending;
+  bool isSlaOverdue(DateTime now) =>
+      now.isAfter(slaDueAt) && decision == TeacherStatus.pending;
   String slaLabel(DateTime now) {
     if (decision != TeacherStatus.pending) return 'Decided';
     final h = slaHoursLeft(now);
@@ -513,7 +829,10 @@ class TeacherApplication {
   /// True when the mandatory documents are present.
   bool get documentsComplete {
     final idOk = idDocumentType == 'id_card'
-        ? (idFrontPhoto != null && idFrontPhoto!.isNotEmpty && idBackPhoto != null && idBackPhoto!.isNotEmpty)
+        ? (idFrontPhoto != null &&
+              idFrontPhoto!.isNotEmpty &&
+              idBackPhoto != null &&
+              idBackPhoto!.isNotEmpty)
         : (bFormPhoto != null && bFormPhoto!.isNotEmpty);
     return idOk &&
         introVideoFile != null &&
@@ -592,10 +911,11 @@ AppPlan? appPlanByName(String name) {
 /// priority); teachers without one do not.
 class TeacherSubscription {
   final String teacherId;
-  final String planName; // Basic / Standard / Unlimited
-  final double monthlyFee;
-  final DateTime startDate;
-  final DateTime nextBillingDate;
+  String? backendId; // teacher_subscriptions row id once synced
+  String planName; // Basic / Standard / Unlimited
+  double monthlyFee;
+  DateTime startDate;
+  DateTime nextBillingDate; // also the expiry / renewal date
   bool active;
   TeacherSubscription({
     required this.teacherId,
@@ -604,8 +924,14 @@ class TeacherSubscription {
     required this.startDate,
     required this.nextBillingDate,
     this.active = true,
+    this.backendId,
   });
   AppPlan? get plan => appPlanByName(planName);
+  DateTime get expiryDate => nextBillingDate;
+  bool isExpiredAt(DateTime now) => !active || now.isAfter(nextBillingDate);
+  int daysUntilExpiry(DateTime now) => nextBillingDate.difference(now).inDays;
+  bool expiryReminderDue(DateTime now) =>
+      active && daysUntilExpiry(now) >= 0 && daysUntilExpiry(now) <= 7;
 }
 
 /// A saved payment card (Stripe).
@@ -625,7 +951,7 @@ class TeacherSubscription {
 /// Payment happens INSIDE the app via Stripe PaymentSheet / in-app
 /// checkout. The full card number (PAN) is NEVER stored, shown or logged
 /// — Stripe never returns it after tokenisation, and even the middle
-/// digits are never kept. Visible to Super Admin and CEO only.
+/// digits are never kept. In the app a card is visible only to its owner.
 class SavedCard {
   final String id;
   final String ownerUserId; // student who saved the card
@@ -669,10 +995,10 @@ class SavedCard {
   String get expiryLabel =>
       '${expiryMonth.toString().padLeft(2, '0')}/$expiryYear';
   String get walletLabel => switch (wallet) {
-        'apple_pay' => 'Apple Pay',
-        'google_pay' => 'Google Pay',
-        _ => 'Card',
-      };
+    'apple_pay' => 'Apple Pay',
+    'google_pay' => 'Google Pay',
+    _ => 'Card',
+  };
 
   /// Every field our backend holds/fetches, joined for display.
   /// Contains no PAN.
@@ -725,3 +1051,77 @@ CourseCategory courseCategory(String course) =>
 
 String courseCategoryLabel(String course) =>
     courseCategory(course) == CourseCategory.quran ? 'Quran' : 'General';
+
+/// Student fee plans: the student pays the decided amount (no subscription).
+class StudentPlan {
+  final String name;
+  final double monthlyFee;
+  final int classesPerWeek;
+  const StudentPlan(this.name, this.monthlyFee, this.classesPerWeek);
+}
+
+const List<StudentPlan> kStudentPlans = [
+  StudentPlan('Basic', 30, 2),
+  StudentPlan('Standard', 40, 4),
+  StudentPlan('Premium', 50, 5),
+];
+
+const List<String> kComplaintCategories = [
+  'Class timing',
+  'Teacher',
+  'Student',
+  'Payment issue',
+  'Technical issue',
+  'Account issue',
+  'Other',
+];
+
+const List<String> kTeachingLanguages = [
+  'English',
+  'Urdu',
+  'Arabic',
+  'Hindi',
+  'Bengali',
+  'Turkish',
+];
+
+/// Teacher feedback on a student (stars + written feedback).
+/// Privacy-aware: no contact details are allowed in the text.
+class StudentFeedback {
+  final String id;
+  final String teacherId;
+  final String studentId;
+  final double stars;
+  final String text;
+  final DateTime date;
+  StudentFeedback({
+    required this.id,
+    required this.teacherId,
+    required this.studentId,
+    required this.stars,
+    required this.text,
+    required this.date,
+  });
+}
+
+/// Country codes offered for the required contact number.
+const List<String> kCountryCodes = [
+  '+1', // USA / Canada
+  '+44', // UK
+  '+92', // Pakistan
+  '+61', // Australia
+  '+971', // UAE
+  '+966', // Saudi Arabia
+  '+91', // India
+  '+20', // Egypt
+];
+
+/// Validates a required contact number: country code + 6-14 digits.
+bool isValidContactNumber(String countryCode, String number) {
+  if (!kCountryCodes.contains(countryCode)) return false;
+  final digits = number.replaceAll(RegExp(r'[^0-9]'), '');
+  return digits.length >= 6 && digits.length <= 14;
+}
+
+String fullContactNumber(String countryCode, String number) =>
+    '$countryCode ${number.trim()}';

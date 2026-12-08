@@ -5,6 +5,8 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'booking_screen.dart';
+import 'chat_detail_screen.dart';
 import 'teacher_detail_screen.dart';
 
 class TeachersScreen extends StatefulWidget {
@@ -18,6 +20,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
   String _courseFilter = 'All';
+  String _countryFilter = 'All';
+  String _languageFilter = 'All';
+  String _genderFilter = 'All';
+  bool _kidsOnly = false;
 
   @override
   void dispose() {
@@ -26,35 +32,54 @@ class _TeachersScreenState extends State<TeachersScreen> {
   }
 
   List<TeacherProfile> _filtered(AppState state) {
-    final q = _query.trim().toLowerCase();
-    return state.teachers.where((t) {
-      if (t.status != TeacherStatus.approved) return false;
-      final user = state.userById(t.userId);
-      final matchesQuery = q.isEmpty ||
-          user.name.toLowerCase().contains(q) ||
-          t.courses.any((c) => c.toLowerCase().contains(q));
-      final matchesCourse =
-          _courseFilter == 'All' || t.courses.contains(_courseFilter);
-      return matchesQuery && matchesCourse;
-    }).toList();
+    var list = state.filterTeachers(
+      query: _query,
+      country: _countryFilter,
+      language: _languageFilter,
+      gender: _genderFilter,
+      course: _courseFilter,
+    );
+    if (_kidsOnly) {
+      list = list
+          .where(
+            (t) => t.courses.any(
+              (c) =>
+                  c.toLowerCase().contains('kids') ||
+                  c.toLowerCase().contains('qaida') ||
+                  c.toLowerCase().contains('children'),
+            ),
+          )
+          .toList();
+    }
+    if (_query.trim().isNotEmpty) {
+      final q = _query.trim().toLowerCase();
+      list = list
+          .where(
+            (t) =>
+                state.userById(t.userId).name.toLowerCase().contains(q) ||
+                t.courses.any((c) => c.toLowerCase().contains(q)),
+          )
+          .toList();
+    }
+    return list;
   }
 
-  Widget _stars(double rating) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (i) {
-        final filled = rating >= i + 1;
-        final half = !filled && rating > i;
-        return Icon(
-          filled
-              ? Icons.star
-              : half
-                  ? Icons.star_half
-                  : Icons.star_border,
-          size: 16,
-          color: HamnaColors.gold,
-        );
-      }),
+  Widget _filterDropdown(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
+    return Expanded(
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, isDense: true),
+        items: options
+            .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+            .toList(),
+        onChanged: (v) => onChanged(v ?? 'All'),
+      ),
     );
   }
 
@@ -66,34 +91,119 @@ class _TeachersScreenState extends State<TeachersScreen> {
         final state = AppState.instance;
         final teachers = _filtered(state);
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Browse Teachers', style: hamnaHeading(24)),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Choose a qualified tutor for you',
+                    style: TextStyle(color: HamnaColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               child: TextField(
                 controller: _searchCtrl,
                 decoration: const InputDecoration(
-                  hintText: 'Search by name or course',
+                  hintText: 'Search by name or subject...',
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),
             ),
+            // Quick filters exactly as the design reference.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _genderFilter == 'All' && !_kidsOnly,
+                    onSelected: (_) => setState(() {
+                      _genderFilter = 'All';
+                      _kidsOnly = false;
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Male'),
+                    selected: _genderFilter == 'Male' && !_kidsOnly,
+                    onSelected: (_) => setState(() {
+                      _genderFilter = 'Male';
+                      _kidsOnly = false;
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Female'),
+                    selected: _genderFilter == 'Female' && !_kidsOnly,
+                    onSelected: (_) => setState(() {
+                      _genderFilter = 'Female';
+                      _kidsOnly = false;
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Kids'),
+                    selected: _kidsOnly,
+                    onSelected: (_) => setState(() => _kidsOnly = true),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
             SizedBox(
               height: 44,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
-                  for (final c in ['All', ...kCourses])
+                  for (final c in ['All', ...kAllCourses])
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: ChoiceChip(
                         label: Text(c),
                         selected: _courseFilter == c,
-                        onSelected: (_) =>
-                            setState(() => _courseFilter = c),
+                        onSelected: (_) => setState(() => _courseFilter = c),
                       ),
                     ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  _filterDropdown(
+                    'Country',
+                    _countryFilter,
+                    [
+                      'All',
+                      ...{
+                        for (final t in state.teachers)
+                          state.userById(t.userId).country,
+                      },
+                    ],
+                    (v) => setState(() => _countryFilter = v),
+                  ),
+                  const SizedBox(width: 8),
+                  _filterDropdown(
+                    'Language',
+                    _languageFilter,
+                    ['All', ...kTeachingLanguages],
+                    (v) => setState(() => _languageFilter = v),
+                  ),
+                  const SizedBox(width: 8),
+                  _filterDropdown('Gender', _genderFilter, [
+                    'All',
+                    'Male',
+                    'Female',
+                  ], (v) => setState(() => _genderFilter = v)),
                 ],
               ),
             ),
@@ -120,9 +230,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                 Row(
                                   children: [
                                     AvatarCircle(
-                                        name: user.name,
-                                        color: user.avatarColor,
-                                        radius: 26),
+                                      name: user.name,
+                                      color: user.avatarColor,
+                                      radius: 26,
+                                    ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
@@ -137,16 +248,36 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                               color: HamnaColors.navy,
                                             ),
                                           ),
+                                          Text(
+                                            t.courses.join(' • '),
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: HamnaColors.textMuted,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
                                           Row(
                                             children: [
-                                              _stars(t.rating),
-                                              const SizedBox(width: 6),
+                                              const Icon(
+                                                Icons.star,
+                                                size: 16,
+                                                color: HamnaColors.gold,
+                                              ),
+                                              const SizedBox(width: 4),
                                               Text(
                                                 '${t.rating.toStringAsFixed(1)} (${t.reviewsCount})',
                                                 style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: HamnaColors
-                                                        .textMuted),
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                user.country,
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: HamnaColors.textMuted,
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -166,31 +297,66 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                 Wrap(
                                   spacing: 6,
                                   runSpacing: 4,
-                                  children:
-                                      t.courses.map((c) => chip(c)).toList(),
+                                  children: t.courses
+                                      .map((c) => chip(c))
+                                      .toList(),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  t.timings.join(' • '),
+                                  '${user.country} • ${user.gender} • ${t.experienceYears} years experience • ${t.languages.join(', ')}',
                                   style: const TextStyle(
-                                      fontSize: 12,
-                                      color: HamnaColors.textMuted),
+                                    fontSize: 12,
+                                    color: HamnaColors.textMuted,
+                                  ),
+                                ),
+                                Text(
+                                  'Available: ${t.timings.join(' • ')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: HamnaColors.textMuted,
+                                  ),
                                 ),
                                 const SizedBox(height: 10),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: OutlinedButton.icon(
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => TeacherDetailScreen(
-                                              teacherUserId: t.userId),
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.visibility),
-                                    label: const Text('View profile'),
-                                  ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton(
+                                        onPressed: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  TeacherDetailScreen(
+                                                    teacherUserId: t.userId,
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                        child: const Text('View profile'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          final me = state.currentUser;
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  me != null &&
+                                                      me.role == Role.student
+                                                  ? BookingScreen(
+                                                      teacherUserId: t.userId,
+                                                    )
+                                                  : TeacherDetailScreen(
+                                                      teacherUserId: t.userId,
+                                                    ),
+                                            ),
+                                          );
+                                        },
+                                        child: const Text('Book Trial'),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -206,7 +372,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
   }
 }
 
-// --- StudentsScreen: shown to teachers instead of TeachersScreen. ---
+// --- StudentsScreen: teacher's assigned students (FINAL spec section 7). ---
 class StudentsScreen extends StatelessWidget {
   const StudentsScreen({super.key});
 
@@ -217,88 +383,218 @@ class StudentsScreen extends StatelessWidget {
       builder: (context, _) {
         final state = AppState.instance;
         final me = state.currentUser;
-        if (me == null) {
-          return const Center(child: Text('Please sign in.'));
+        if (me == null || me.role != Role.teacher) {
+          return const Center(child: Text('Teacher account required.'));
         }
         final mine = state.students
-            .where((s) => s.teacherId == me.id)
+            .where((st) => st.teacherId == me.id)
             .toList();
-        if (mine.isEmpty) {
-          return const Center(
-            child: Text(
-              'No students assigned yet.',
-              style: TextStyle(color: HamnaColors.textMuted),
-            ),
-          );
-        }
-        return ListView.builder(
+        final trials = state.trialsForTeacher(me.id);
+        return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          itemCount: mine.length,
-          itemBuilder: (context, i) {
-            final s = mine[i];
-            final user = state.userById(s.userId);
-            return Card(
-              child: ListTile(
-                leading: AvatarCircle(
-                    name: user.name, color: user.avatarColor),
-                title: Text(user.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${s.course} • ${s.level} • ${s.lessonsCompleted} lessons'),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: s.progressPercent / 100,
-                      backgroundColor: HamnaColors.cardBorder,
-                      color: HamnaColors.gold,
-                    ),
-                    const SizedBox(height: 4),
-                    Text('${s.progressPercent.toStringAsFixed(0)}% complete',
-                        style: const TextStyle(fontSize: 12)),
-                  ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle(title: 'My Students'),
+              if (mine.isEmpty)
+                const Text(
+                  'No students assigned yet.',
+                  style: TextStyle(color: HamnaColors.textMuted),
                 ),
-                isThreeLine: true,
-                trailing:
-                    const Icon(Icons.chevron_right, color: HamnaColors.navy),
-                onTap: () {
-                  showDialog<void>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(user.name),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Course: ${s.course}'),
-                          Text('Level: ${s.level}'),
-                          Text('Age: ${s.age}'),
-                          Text('Current surah: ${s.currentSurah}'),
-                          Text('Lessons completed: ${s.lessonsCompleted}'),
-                          Text(
-                              'Progress: ${s.progressPercent.toStringAsFixed(0)}%'),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            value: s.progressPercent / 100,
-                            backgroundColor: HamnaColors.cardBorder,
-                            color: HamnaColors.gold,
-                          ),
-                        ],
-                      ),
-                      actions: [
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Close'),
-                        ),
-                      ],
+              for (final st in mine) _studentCard(context, state, me, st),
+              const SectionTitle(title: 'Trial booking requests'),
+              if (trials.isEmpty)
+                const Text(
+                  'No trial requests.',
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
+              for (final t in trials)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.calendar_today,
+                      color: HamnaColors.navy,
                     ),
-                  );
-                },
-              ),
-            );
-          },
+                    title: Text(
+                      '${state.userById(t.studentId).name} • ${t.course}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} • ${t.confirmationCode}',
+                    ),
+                    trailing: t.status == BookingStatus.pending
+                        ? ElevatedButton(
+                            onPressed: () {
+                              state.confirmTrial(t.id);
+                              showSnack(context, 'Trial confirmed.');
+                            },
+                            child: const Text('Confirm'),
+                          )
+                        : chip(t.status.name),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
+  }
+
+  Widget _studentCard(
+    BuildContext context,
+    AppState state,
+    AppUser me,
+    StudentProfile st,
+  ) {
+    final user = state.userById(st.userId);
+    final classes = state
+        .classesForStudent(st.userId)
+        .where((c) => c.teacherId == me.id)
+        .toList();
+    final attended = classes
+        .where((c) => c.attendance == AttendanceStatus.attended)
+        .length;
+    final feedback = state.feedbackForStudent(st.userId);
+    return Card(
+      child: ExpansionTile(
+        leading: AvatarCircle(name: user.name, color: user.avatarColor),
+        title: Text(
+          user.name,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          '${st.course} • ${st.level} • Progress ${st.progressPercent.toStringAsFixed(0)}%',
+        ),
+        children: [
+          ListTile(
+            title: Text(
+              'Course: ${st.course} (${courseCategoryLabel(st.course)})\n'
+              'Level: ${st.level} • Age: ${st.age}\n'
+              'Current surah: ${st.currentSurah} • Lessons: ${st.lessonsCompleted}\n'
+              'Attendance: $attended attended of ${classes.length} classes\n'
+              'Fee: ${money(state.effectiveFeeFor(st.userId, me.id))}/month',
+            ),
+            subtitle: Text(
+              classes.isEmpty
+                  ? 'No classes scheduled.'
+                  : 'Schedule: ${classes.take(3).map((c) => '${fmtDate(c.dateTime)} ${fmtTime(c.dateTime)}').join(' • ')}',
+            ),
+          ),
+          if (feedback.isNotEmpty)
+            ListTile(
+              title: const Text('Your feedback on this student'),
+              subtitle: Text(
+                feedback
+                    .map((f) => '★ ${f.stars.toStringAsFixed(0)} — ${f.text}')
+                    .join('\n'),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Message'),
+                    onPressed: () {
+                      final conv = state.getOrCreateConversation(
+                        me.id,
+                        st.userId,
+                        user.name,
+                      );
+                      pushScreen(
+                        context,
+                        ChatDetailScreen(conversationId: conv.id),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.rate_review_outlined),
+                    label: const Text('Give feedback'),
+                    onPressed: () => _feedbackDialog(context, me, st),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _feedbackDialog(
+    BuildContext context,
+    AppUser me,
+    StudentProfile st,
+  ) async {
+    var stars = 5.0;
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(
+            'Feedback — ${AppState.instance.userById(st.userId).name}',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      icon: Icon(
+                        i <= stars ? Icons.star : Icons.star_border,
+                        color: HamnaColors.gold,
+                      ),
+                      onPressed: () => setLocal(() => stars = i.toDouble()),
+                    ),
+                ],
+              ),
+              TextField(
+                controller: ctrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Written feedback (no contact details)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save feedback'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      final saved = AppState.instance.addStudentFeedback(
+        teacherId: me.id,
+        studentId: st.userId,
+        stars: stars,
+        text: ctrl.text.trim(),
+      );
+      if (context.mounted) {
+        showSnack(
+          context,
+          saved
+              ? 'Feedback saved.'
+              : 'Feedback not saved — remove contact details and add text.',
+          error: !saved,
+        );
+      }
+    }
+    ctrl.dispose();
   }
 }

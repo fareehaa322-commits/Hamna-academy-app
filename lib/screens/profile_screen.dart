@@ -1,54 +1,407 @@
-// HAMNA Academy — Profile screen.
+// My Profile / My Account (FINAL spec sections 4 & 12).
+// Profile picture upload and identity document upload are separate.
 import 'package:flutter/material.dart';
-import '../models.dart';
+
 import '../app_state.dart';
+import '../file_picker_service.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'login_screen.dart';
 import 'attendance_screen.dart';
+import 'bank_account_screen.dart';
+import 'complaints_screen.dart';
+import 'earnings_screen.dart';
 import 'email_verification_screen.dart';
-import 'privacy_policy_screen.dart';
-import 'subscriptions_screen.dart';
-import 'zoom_management_screen.dart';
+import 'face_verification_screen.dart';
+import 'live_support_screen.dart';
+import 'login_screen.dart';
+import 'notifications_screen.dart';
+import 'payments_screen.dart';
+import 'contact_us_screen.dart';
+import 'policies_screen.dart';
+import 'support_chatbot_screen.dart';
+import 'teacher_duty_screen.dart';
+import 'security_settings_screen.dart';
+import 'student_cards_screen.dart';
+import 'teacher_documents_screen.dart';
+import 'teacher_subscription_screen.dart';
 import 'zoom_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  TeacherProfile? _teacher(String uid) {
-    try {
-      return AppState.instance.teacherByUserId(uid);
-    } catch (_) {
-      return null;
-    }
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: AppState.instance,
+      builder: (context, _) {
+        final state = AppState.instance;
+        final me = state.currentUser;
+        if (me == null) {
+          return const Scaffold(body: Center(child: Text('Please log in.')));
+        }
+        final isTeacher = me.role == Role.teacher;
+        final teacher = isTeacher ? state.teacherByUserId(me.id) : null;
+        final student = isTeacher ? null : state.studentByUserId(me.id);
+        return Scaffold(
+          appBar: AppBar(title: const Text('My Profile')),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        AvatarCircle(
+                            name: me.name, color: me.avatarColor, radius: 40),
+                        const SizedBox(height: 10),
+                        Text(me.name,
+                            style: const TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.w800)),
+                        Text('${roleLabel(me.role)} • ${me.country}',
+                            style:
+                                const TextStyle(color: HamnaColors.textMuted)),
+                        Text(me.email,
+                            style:
+                                const TextStyle(color: HamnaColors.textMuted)),
+                        const SizedBox(height: 6),
+                        chip(me.emailVerified
+                            ? 'Email verified'
+                            : 'Email not verified'),
+                        if (me.profilePhoto != null)
+                          Text('Profile picture: ${me.profilePhoto}',
+                              style: const TextStyle(
+                                  color: HamnaColors.textMuted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!state.hasRequiredContactNumber(me.id))
+                  Card(
+                    color: const Color(0xFFFFF8E1),
+                    child: ListTile(
+                      leading: const Icon(Icons.phone_outlined),
+                      title: const Text('Contact number required'),
+                      subtitle: const Text(
+                          'Add your country code + number to complete your profile. It is never shown to the other party.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _editProfile(context, me),
+                    ),
+                  ),
+                const SectionTitle(title: 'My Account'),
+                MenuTile(
+                  icon: Icons.photo_camera_outlined,
+                  title: 'Profile Picture',
+                  subtitle: me.profilePhoto ?? 'Upload profile picture',
+                  onTap: () async {
+                    final picked = await FilePickerService.pickFile();
+                    if (picked == null) {
+                      if (context.mounted) {
+                        showSnack(context, 'No picture selected.',
+                            error: true);
+                      }
+                      return;
+                    }
+                    state.setProfilePicture(me.id, picked);
+                    if (context.mounted) {
+                      showSnack(context, 'Profile picture updated.');
+                    }
+                  },
+                ),
+                MenuTile(
+                  icon: Icons.edit_outlined,
+                  title: 'Edit profile',
+                  onTap: () => _editProfile(context, me),
+                ),
+                if (!me.emailVerified)
+                  MenuTile(
+                    icon: Icons.mark_email_read_outlined,
+                    title: 'Verify my email (OTP)',
+                    onTap: () => pushScreen(
+                        context, const EmailVerificationScreen()),
+                  ),
+                if (isTeacher && teacher != null) ...[
+                  const SectionTitle(title: 'Teacher profile'),
+                  _info('Teaching experience',
+                      '${teacher.experienceYears} years'),
+                  _info('Qualifications', teacher.qualifications.join(', ')),
+                  _info('Skills', teacher.skills.join(', ')),
+                  _info('Courses', teacher.courses.join(', ')),
+                  _info('Teaching languages', teacher.languages.join(', ')),
+                  _info('Available timings', teacher.timings.join(' • ')),
+                  _info('Verification status',
+                      teacher.verificationStatusLabel),
+                  _info('Referral code', teacher.referralCode),
+                  MenuTile(
+                    icon: Icons.folder_open_outlined,
+                    title: 'My Documents / Verification',
+                    subtitle:
+                        'ID card / B-Form, profile photo, CV, intro video, face verification — ${state.documentsSummaryFor(me.id).bannerTitle}',
+                    onTap: () =>
+                        pushScreen(context, const TeacherDocumentsScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.badge_outlined,
+                    title: 'Identity Verification / Upload ID',
+                    subtitle:
+                        'Separate from profile picture • ${teacher.verificationStatusLabel}',
+                    onTap: () =>
+                        pushScreen(context, const TeacherDocumentsScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.face_retouching_natural_outlined,
+                    title: 'Face Verification',
+                    subtitle:
+                        'Liveness check with camera • ${teacher.faceVerificationStatusLabel}',
+                    onTap: () =>
+                        pushScreen(context, const FaceVerificationScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.schedule_outlined,
+                    title: 'My Duty Hours',
+                    subtitle: teacher.timings.isEmpty
+                        ? 'Set your duty hours per day'
+                        : teacher.timings.join(' • '),
+                    onTap: () =>
+                        pushScreen(context, const TeacherDutyScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.workspace_premium_outlined,
+                    title: 'Subscription Plans / My Plan',
+                    onTap: () => pushScreen(
+                        context, const TeacherSubscriptionScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.video_settings_outlined,
+                    title: 'Zoom Integration',
+                    subtitle: teacher.zoomConnected
+                        ? 'Connected: ${teacher.zoomAccountEmail ?? ''}'
+                        : 'Not connected',
+                    onTap: () => pushScreen(context, const ZoomScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.attach_money,
+                    title: 'My Earnings / My Withdrawals',
+                    onTap: () => pushScreen(context, const EarningsScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.account_balance_outlined,
+                    title: 'Bank Account Details',
+                    onTap: () =>
+                        pushScreen(context, const BankAccountScreen()),
+                  ),
+                ],
+                if (!isTeacher && student != null) ...[
+                  const SectionTitle(title: 'Student profile'),
+                  _info('Country', me.country),
+                  _info('Preferred language', student.preferredLanguage),
+                  _info('Preferred teacher gender',
+                      student.teacherGenderPreference),
+                  _info('Course', student.course),
+                  _info('Preferred class timing', student.preferredTiming),
+                  _info('Monthly budget', money(student.monthlyBudget)),
+                  _info('Progress',
+                      '${student.progressPercent.toStringAsFixed(0)}% • ${student.lessonsCompleted} lessons'),
+                  MenuTile(
+                    icon: Icons.credit_card,
+                    title: 'My Cards / Save Card',
+                    subtitle: state.cardsForStudent(me.id).isEmpty
+                        ? 'Add your card to pay your fee'
+                        : state
+                            .cardsForStudent(me.id)
+                            .map((c) => '${c.brand} ${c.maskedNumber}')
+                            .join(' • '),
+                    onTap: () =>
+                        pushScreen(context, const StudentCardsScreen()),
+                  ),
+                  MenuTile(
+                    icon: Icons.payments_outlined,
+                    title: 'Pay Fee / Payment History',
+                    onTap: () => pushScreen(context, const PaymentsScreen()),
+                  ),
+                ],
+                if (!isTeacher) ...[
+                  const SectionTitle(title: 'Teacher feedback for me'),
+                  if (state.feedbackForStudent(me.id).isEmpty)
+                    const Text('No teacher feedback yet.'),
+                  for (final f in state.feedbackForStudent(me.id))
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.star, color: HamnaColors.gold),
+                        title: Text('${f.stars.toStringAsFixed(0)} / 5'),
+                        subtitle: Text(f.text),
+                      ),
+                    ),
+                ],
+                const SectionTitle(title: 'More'),
+                // Authenticator is teacher-only; students log in with
+                // email + password only.
+                if (isTeacher)
+                  MenuTile(
+                    icon: Icons.shield_outlined,
+                    title: 'Security / Authenticator App',
+                    subtitle: me.mfaEnrolled
+                        ? 'Authenticator enabled — code required at login'
+                        : 'Add 2-step login on top of your email',
+                    onTap: () =>
+                        pushScreen(context, const SecuritySettingsScreen()),
+                  ),
+                MenuTile(
+                  icon: Icons.fact_check_outlined,
+                  title: 'Attendance',
+                  onTap: () => pushScreen(context, const AttendanceScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.notifications_outlined,
+                  title: 'Notifications',
+                  onTap: () =>
+                      pushScreen(context, const NotificationsScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.report_problem_outlined,
+                  title: 'Complaints',
+                  onTap: () => pushScreen(context, const ComplaintsScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.support_agent,
+                  title: 'Live Support',
+                  onTap: () => pushScreen(context, const LiveSupportScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.support_agent,
+                  title: 'Support Chat',
+                  subtitle: 'Chatbot first, then live agent / call us',
+                  onTap: () =>
+                      pushScreen(context, const SupportChatbotScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.contact_mail_outlined,
+                  title: 'Contact Us',
+                  subtitle: 'UK +44 7453 421819',
+                  onTap: () => pushScreen(context, const ContactUsScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.privacy_tip_outlined,
+                  title: 'Policies',
+                  subtitle:
+                      'Privacy, Refund/Return, Terms & Conditions, Account Deletion',
+                  onTap: () => pushScreen(context, const PoliciesScreen()),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.logout, color: HamnaColors.red),
+                  label: const Text('Logout',
+                      style: TextStyle(color: HamnaColors.red)),
+                  onPressed: () async {
+                    final ok = await showConfirm(
+                        context, 'Logout', 'Are you sure you want to logout?');
+                    if (ok == true && context.mounted) {
+                      AppState.instance.logout();
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (route) => false,
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
-  StudentProfile? _student(String uid) {
-    try {
-      return AppState.instance.studentByUserId(uid);
-    } catch (_) {
-      return null;
-    }
+  Widget _info(String label, String value) {
+    return Card(
+      child: ListTile(
+        title: Text(label,
+            style: const TextStyle(
+                color: HamnaColors.textMuted, fontWeight: FontWeight.w700)),
+        subtitle: Text(value.isEmpty ? '—' : value,
+            style: const TextStyle(
+                color: HamnaColors.textDark, fontWeight: FontWeight.w600)),
+      ),
+    );
   }
 
-  Future<void> _editProfile(BuildContext context, AppUser user) async {
-    final nameCtrl = TextEditingController(text: user.name);
-    final countryCtrl = TextEditingController(text: user.country);
+  Future<void> _editProfile(BuildContext context, AppUser me) async {
+    final state = AppState.instance;
+    final nameCtrl = TextEditingController(text: me.name);
+    final countryCtrl = TextEditingController(text: me.country);
+    final extraCtrl = TextEditingController(
+        text: me.role == Role.teacher
+            ? state.teacherByUserId(me.id).bio
+            : state.studentByUserId(me.id).preferredTiming);
+    var countryCode = '+92';
+    final numberCtrl = TextEditingController();
+    final existing = me.phoneNumber ?? '';
+    for (final c in kCountryCodes) {
+      if (existing.startsWith(c)) {
+        countryCode = c;
+        numberCtrl.text = existing.substring(c.length).trim();
+      }
+    }
+    final budgetCtrl = TextEditingController(
+        text: me.role == Role.student
+            ? state.studentByUserId(me.id).monthlyBudget.toStringAsFixed(0)
+            : '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Edit profile'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Name')),
-            const SizedBox(height: 10),
-            TextField(
-                controller: countryCtrl,
-                decoration: const InputDecoration(labelText: 'Country')),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Name')),
+              TextField(
+                  controller: countryCtrl,
+                  decoration: const InputDecoration(labelText: 'Country')),
+              TextField(
+                  controller: extraCtrl,
+                  decoration: InputDecoration(
+                      labelText: me.role == Role.teacher
+                          ? 'Bio / teaching experience'
+                          : 'Preferred class timing')),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 100,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: countryCode,
+                      decoration:
+                          const InputDecoration(labelText: 'Code'),
+                      items: kCountryCodes
+                          .map((c) =>
+                              DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) => countryCode = v ?? '+92',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                        controller: numberCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                            labelText: 'Contact number (required)')),
+                  ),
+                ],
+              ),
+              if (me.role == Role.student)
+                TextField(
+                    controller: budgetCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Monthly budget (USD)')),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -60,406 +413,32 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true && context.mounted) {
-      AppState.instance.updateProfile(user.id,
-          name: nameCtrl.text, country: countryCtrl.text);
-      showSnack(context, 'Profile updated.');
+    if (ok == true) {
+      if (!state.setContactNumber(me.id, countryCode, numberCtrl.text)) {
+        if (context.mounted) {
+          showSnack(context,
+              'Contact number is required: country code + valid number.',
+              error: true);
+        }
+      } else if (me.role == Role.teacher) {
+        state.updateTeacherProfile(me.id,
+            name: nameCtrl.text,
+            country: countryCtrl.text,
+            bio: extraCtrl.text);
+      } else {
+        state.updateStudentProfile(me.id,
+            name: nameCtrl.text,
+            country: countryCtrl.text,
+            preferredTiming: extraCtrl.text,
+            monthlyBudget: double.tryParse(budgetCtrl.text.trim()));
+      }
+      if (context.mounted) showSnack(context, 'Profile updated.');
     }
+    nameCtrl.dispose();
+    countryCtrl.dispose();
+    extraCtrl.dispose();
+    budgetCtrl.dispose();
+    numberCtrl.dispose();
   }
 
-  Widget _infoRow(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-                width: 110,
-                child: Text(label, style: const TextStyle(color: Colors.grey))),
-            Expanded(
-                child: Text(value,
-                    style: const TextStyle(fontWeight: FontWeight.w600))),
-          ],
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: AppState.instance,
-      builder: (context, _) {
-        final user = AppState.instance.currentUser;
-        if (user == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Profile')),
-            body: const Center(child: Text('Please log in.')),
-          );
-        }
-        final state = AppState.instance;
-        Widget roleSection;
-        switch (user.role) {
-          case Role.teacher:
-            final t = _teacher(user.id);
-            roleSection = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle(title: 'Teacher profile'),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (t != null) ...[
-                          Text(t.bio),
-                          const SizedBox(height: 10),
-                          _infoRow('Experience', '${t.experienceYears} years'),
-                          _infoRow('Courses', t.courses.join(', ')),
-                          _infoRow('Monthly fee',
-                              '\$${t.monthlyFee.toStringAsFixed(2)}'),
-                          _infoRow('Rating',
-                              '${t.rating} (${t.reviewsCount} reviews)'),
-                          _infoRow('Students', '${t.studentsCount}'),
-                          _infoRow('Referral code', t.referralCode),
-                          _infoRow('Zoom',
-                              t.zoomConnected
-                                  ? 'Connected (${t.zoomAccountEmail ?? ''})'
-                                  : 'Not connected'),
-                          _infoRow('Status', t.status.name),
-                          _infoRow('Face verified',
-                              t.faceVerified ? 'Yes' : 'No'),
-                          _infoRow('Referred students',
-                              '${state.referredStudents(user.id).length}'),
-                          _infoRow('Referral reward earned',
-                              '\$${state.referralRewardEarned(user.id).toStringAsFixed(2)} (${state.commission.referralRewardPct.toStringAsFixed(0)}% share)'),
-                          _infoRow('App subscription',
-                              state.teacherAppSubscription(user.id) == null
-                                  ? 'None'
-                                  : '${state.teacherAppSubscription(user.id)!.planName} — ${state.teacherAppSubscription(user.id)!.active ? 'Active' : 'Inactive'}'),
-                          _infoRow('Assignment priority',
-                              state.assignmentPriorityLabel(user.id)),
-                          _infoRow('Total earnings',
-                              '\$${state.teacherEarnings(user.id).toStringAsFixed(2)}'),
-                          _infoRow('Pending payout',
-                              '\$${state.teacherPendingPayout(user.id).toStringAsFixed(2)}'),
-                        ] else
-                          const Text('No teacher profile found.'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          case Role.student:
-            final s = _student(user.id);
-            final teacherName = s?.teacherId == null
-                ? 'Not assigned yet'
-                : state.userById(s!.teacherId!).name;
-            roleSection = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle(title: 'My learning'),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (s != null) ...[
-                          _infoRow('Level', s.level),
-                          _infoRow('Course', s.course),
-                          _infoRow('Teacher', teacherName),
-                          _infoRow('Current Surah', s.currentSurah),
-                          _infoRow(
-                              'Lessons completed', '${s.lessonsCompleted}'),
-                          _infoRow('Source',
-                              s.source == StudentSource.academy
-                                  ? 'Academy-provided'
-                                  : 'Teacher referral'),
-                          _infoRow('Monthly fee (set by teacher)',
-                              s.teacherId == null
-                                  ? 'Not assigned yet'
-                                  : '\$${state.effectiveFeeFor(s.userId, s.teacherId!).toStringAsFixed(2)}/month${s.teacherSetFee != null ? ' — agreed with your teacher, live now' : ''}'),
-                          _infoRow('Teacher gender preference',
-                              s.teacherGenderPreference),
-                          _infoRow('Email verified',
-                              state.isEmailVerified(user.email)
-                                  ? 'Yes'
-                                  : 'No — verify with OTP'),
-                          const SizedBox(height: 10),
-                          const Text('Progress',
-                              style: TextStyle(color: Colors.grey)),
-                          const SizedBox(height: 6),
-                          LinearProgressIndicator(
-                            value: s.progressPercent / 100,
-                            backgroundColor: HamnaColors.cardBorder,
-                            color: HamnaColors.gold,
-                            minHeight: 8,
-                          ),
-                          const SizedBox(height: 4),
-                          Text('${s.progressPercent.toStringAsFixed(0)}% complete'),
-                        ] else
-                          const Text('No student profile found.'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          case Role.parent:
-            final children = state.childrenOf(user.id);
-            roleSection = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle(title: 'My children'),
-                if (children.isEmpty)
-                  const Card(
-                      child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('No children linked yet.'))),
-                for (final child in children)
-                  Card(
-                    child: ListTile(
-                      leading: AvatarCircle(
-                          name: state.userById(child.userId).name,
-                          color: state.userById(child.userId).avatarColor),
-                      title: Text(state.userById(child.userId).name,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${child.course} • ${child.level} • ${child.progressPercent.toStringAsFixed(0)}% complete'),
-                      trailing: Text(
-                          'Teacher: ${child.teacherId == null ? '—' : state.userById(child.teacherId!).name}',
-                          style: const TextStyle(fontSize: 12)),
-                    ),
-                  ),
-              ],
-            );
-          case Role.admin:
-            final totalRevenue = state.payments
-                .where((p) => p.status == PaymentStatus.succeeded)
-                .fold(0.0, (s, p) => s + p.amount);
-            roleSection = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle(title: 'Academy overview'),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 1.6,
-                  children: [
-                    StatCard(
-                        label: 'Teachers',
-                        value: '${state.teachers.length}',
-                        icon: Icons.school),
-                    StatCard(
-                        label: 'Students',
-                        value: '${state.students.length}',
-                        icon: Icons.people),
-                    StatCard(
-                        label: 'Classes',
-                        value: '${state.classes.length}',
-                        icon: Icons.calendar_month),
-                    StatCard(
-                        label: 'Total revenue',
-                        value: '\$${totalRevenue.toStringAsFixed(0)}',
-                        icon: Icons.payments),
-                    StatCard(
-                        label: 'Pending teachers',
-                        value:
-                            '${state.teachers.where((t) => t.status == TeacherStatus.pending).length}',
-                        icon: Icons.pending_actions),
-                    StatCard(
-                        label: 'Open complaints',
-                        value:
-                            '${state.complaints.where((c) => c.status != ComplaintStatus.resolved).length}',
-                        icon: Icons.report_problem),
-                  ],
-                ),
-              ],
-            );
-          case Role.hr:
-            roleSection = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle(title: 'HR overview'),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _infoRow('Pending approvals',
-                            '${state.pendingApplications.length}'),
-                        _infoRow('Approved teachers',
-                            '${state.teachers.where((t) => t.status == TeacherStatus.approved).length}'),
-                        _infoRow('Unassigned students',
-                            '${state.students.where((s) => s.teacherId == null).length}'),
-                        _infoRow('Active teacher subscriptions',
-                            '${state.teacherSubscriptions.where((s) => s.active).length}'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          case Role.ceo:
-            roleSection = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle(title: 'CEO overview'),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _infoRow('Monthly revenue',
-                            '\$${state.monthlyRevenue().toStringAsFixed(2)}'),
-                        _infoRow('Academy commission (month)',
-                            '\$${state.monthlyAcademyCommission().toStringAsFixed(2)}'),
-                        _infoRow('Teachers',
-                            '${state.teachers.length}'),
-                        _infoRow('Students',
-                            '${state.students.length}'),
-                        _infoRow('Saved cards',
-                            '${state.savedCards.length} (see CEO dashboard for details)'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-        }
-
-        return Scaffold(
-          appBar: AppBar(title: const Text('Profile')),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        AvatarCircle(
-                            name: user.name,
-                            color: user.avatarColor,
-                            radius: 32),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(user.name,
-                                  style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800)),
-                              Text(roleLabel(user.role),
-                                  style: const TextStyle(
-                                      color: HamnaColors.gold,
-                                      fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text(user.email),
-                              Text(
-                                  '${user.country} • ${user.timezone}',
-                                  style: const TextStyle(
-                                      color: Colors.grey, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                roleSection,
-                const SizedBox(height: 20),
-                GoldButton(
-                  label: 'Edit profile',
-                  icon: Icons.edit,
-                  onPressed: () => _editProfile(context, user),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const ZoomScreen())),
-                  icon: const Icon(Icons.video_call),
-                  label: const Text('Zoom Integration'),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const ZoomManagementScreen())),
-                  icon: const Icon(Icons.video_camera_front),
-                  label: const Text('Zoom Management'),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const AttendanceScreen())),
-                  icon: const Icon(Icons.fact_check),
-                  label: const Text('My Attendance'),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const SubscriptionsScreen())),
-                  icon: const Icon(Icons.subscriptions),
-                  label: const Text('Subscriptions & Plans'),
-                ),
-                if (!state.isEmailVerified(user.email)) ...[
-                  const SizedBox(height: 10),
-                  GoldButton(
-                    label: 'Verify my email (OTP)',
-                    icon: Icons.verified,
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => EmailVerificationScreen(
-                                initialEmail: user.email))),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const PrivacyPolicyScreen())),
-                  icon: const Icon(Icons.privacy_tip_outlined),
-                  label: const Text('Privacy Policy'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final ok = await showConfirm(context, 'Log out',
-                        'Are you sure you want to log out?');
-                    if (ok == true && context.mounted) {
-                      AppState.instance.logout();
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const LoginScreen()),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Logout'),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: HamnaColors.red,
-                      side: const BorderSide(color: HamnaColors.red)),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }

@@ -2,49 +2,27 @@
 import 'package:flutter/material.dart';
 import '../models.dart';
 import '../app_state.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import 'class_detail_screen.dart';
+import 'live_class_screen.dart';
+import 'student_cards_screen.dart';
+import 'support_chatbot_screen.dart';
 
 void showZoomDialog(BuildContext context, ClassSession c) {
-  showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Join Zoom Class'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(c.course, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          const Text('Zoom link', style: TextStyle(color: Colors.grey)),
-          SelectableText(c.zoomLink,
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          const Text('Meeting ID', style: TextStyle(color: Colors.grey)),
-          SelectableText(c.zoomMeetingId,
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          const Text(
-            'Demo mode — this opens no real meeting. Copy the link above to join in a real Zoom client.',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-      ],
-    ),
-  );
+  // Classes run inside the app (embedded Zoom when connected).
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => LiveClassScreen(classId: c.id)));
 }
 
 String _statusLabel(ClassStatus s) => switch (s) {
-      ClassStatus.scheduled => 'Scheduled',
-      ClassStatus.completed => 'Completed',
-      ClassStatus.cancelled => 'Cancelled',
-      ClassStatus.rescheduled => 'Rescheduled',
-      ClassStatus.notHeld => 'Not held',
-    };
+  ClassStatus.scheduled => 'Scheduled',
+  ClassStatus.completed => 'Completed',
+  ClassStatus.cancelled => 'Cancelled',
+  ClassStatus.rescheduled => 'Rescheduled',
+  ClassStatus.notHeld => 'Not held',
+};
 
 class ClassesScreen extends StatefulWidget {
   const ClassesScreen({super.key});
@@ -54,21 +32,13 @@ class ClassesScreen extends StatefulWidget {
 }
 
 class _ClassesScreenState extends State<ClassesScreen> {
-  int _tab = 0; // 0 Upcoming, 1 Completed, 2 Cancelled
+  int _tab = 1; // 0 Ongoing, 1 Upcoming, 2 Completed
 
   List<ClassSession> _classesFor(AppUser user) {
     final state = AppState.instance;
-    return switch (user.role) {
-      Role.teacher => state.classesForTeacher(user.id),
-      Role.student => state.classesForStudent(user.id),
-      Role.parent => state
-          .childrenOf(user.id)
-          .expand((s) => state.classesForStudent(s.userId))
-          .toList()
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
-      Role.admin || Role.hr || Role.ceo => [...state.classes]
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
-    };
+    return user.role == Role.teacher
+        ? state.classesForTeacher(user.id)
+        : state.classesForStudent(user.id);
   }
 
   @override
@@ -84,144 +54,306 @@ class _ClassesScreenState extends State<ClassesScreen> {
           );
         }
         final all = _classesFor(user);
+        final now = DateTime.now();
+        bool isToday(DateTime d) =>
+            d.year == now.year && d.month == now.month && d.day == now.day;
+        final ongoing = all
+            .where(
+              (c) =>
+                  (c.status == ClassStatus.scheduled ||
+                      c.status == ClassStatus.rescheduled) &&
+                  isToday(c.dateTime),
+            )
+            .toList();
         final upcoming = all
-            .where((c) =>
-                c.status == ClassStatus.scheduled ||
-                c.status == ClassStatus.rescheduled)
+            .where(
+              (c) =>
+                  (c.status == ClassStatus.scheduled ||
+                      c.status == ClassStatus.rescheduled) &&
+                  !isToday(c.dateTime) &&
+                  c.dateTime.isAfter(now),
+            )
             .toList();
         final completed = all
-            .where((c) =>
-                c.status == ClassStatus.completed ||
-                c.status == ClassStatus.notHeld)
-            .toList();
-        final cancelled = all
-            .where((c) => c.status == ClassStatus.cancelled)
+            .where(
+              (c) =>
+                  c.status == ClassStatus.completed ||
+                  c.status == ClassStatus.notHeld ||
+                  c.status == ClassStatus.cancelled,
+            )
             .toList();
         final shown = _tab == 0
-            ? upcoming
+            ? ongoing
             : _tab == 1
-                ? completed
-                : cancelled;
+            ? upcoming
+            : completed;
+        final isStudent = user.role == Role.student;
+        final cards = isStudent
+            ? AppState.instance.cardsForStudent(user.id)
+            : const [];
+
+        Widget tabPill(int index, String label) {
+          final selected = _tab == index;
+          return InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => setState(() => _tab = index),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              decoration: BoxDecoration(
+                color: selected ? HamnaColors.navyMid : Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: HamnaColors.cardBorder),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : HamnaColors.textDark,
+                ),
+              ),
+            ),
+          );
+        }
 
         return Scaffold(
           appBar: AppBar(title: const Text('My Classes')),
-          body: Column(
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(
-                        value: 0, label: Text('Upcoming (${upcoming.length})')),
-                    ButtonSegment(
-                        value: 1,
-                        label: Text('Completed (${completed.length})')),
-                    ButtonSegment(
-                        value: 2,
-                        label: Text('Cancelled (${cancelled.length})')),
-                  ],
-                  selected: {_tab},
-                  onSelectionChanged: (s) => setState(() => _tab = s.first),
-                ),
+              // Ongoing / Upcoming / Completed pills (design reference).
+              Row(
+                children: [
+                  tabPill(0, 'Ongoing'),
+                  const SizedBox(width: 8),
+                  tabPill(1, 'Upcoming'),
+                  const SizedBox(width: 8),
+                  tabPill(2, 'Completed'),
+                ],
               ),
-              Expanded(
-                child: shown.isEmpty
-                    ? Center(
-                        child: Text(
-                          _tab == 0
-                              ? 'No upcoming classes.'
-                              : _tab == 1
-                                  ? 'No completed classes yet.'
-                                  : 'No cancelled classes.',
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        itemCount: shown.length,
-                        itemBuilder: (context, i) {
-                          final c = shown[i];
-                          final student =
-                              AppState.instance.userById(c.studentId);
-                          final teacher =
-                              AppState.instance.userById(c.teacherId);
-                          final other = user.role == Role.teacher
-                              ? student.name
-                              : teacher.name;
-                          final otherLabel =
-                              user.role == Role.teacher ? 'Student' : 'Teacher';
-                          return Card(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      ClassDetailScreen(classId: c.id),
+              const SizedBox(height: 12),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  child: Center(
+                    child: Text(
+                      _tab == 0
+                          ? 'No ongoing classes today.'
+                          : _tab == 1
+                          ? 'No upcoming classes.'
+                          : 'No completed classes yet.',
+                      style: const TextStyle(color: HamnaColors.textMuted),
+                    ),
+                  ),
+                ),
+              for (final c in shown)
+                Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ClassDetailScreen(classId: c.id),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: const BoxDecoration(
+                                  color: HamnaColors.greenSoft,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.menu_book_outlined,
+                                  color: HamnaColors.navyMid,
                                 ),
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
+                              const SizedBox(width: 12),
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            c.course,
-                                            style: const TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800),
-                                          ),
-                                        ),
-                                        chip(_statusLabel(c.status)),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text('$otherLabel: $other'),
-                                    const SizedBox(height: 4),
+                                    Text(c.course, style: hamnaHeading(16)),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      '${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} • ${c.timezone}',
+                                      '${user.role == Role.teacher ? 'Student' : 'Teacher'}: '
+                                      '${AppState.instance.userById(user.role == Role.teacher ? c.studentId : c.teacherId).name}',
                                       style: const TextStyle(
-                                          color: Colors.grey),
+                                        color: HamnaColors.textMuted,
+                                      ),
                                     ),
-                                    Text('Duration: ${c.durationMin} minutes',
-                                        style: const TextStyle(
-                                            color: Colors.grey)),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: OutlinedButton.icon(
-                                            onPressed: () =>
-                                                showZoomDialog(context, c),
-                                            icon: const Icon(
-                                                Icons.video_call, size: 20),
-                                            label: const Text('Join Zoom'),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        TextButton(
-                                          onPressed: () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  ClassDetailScreen(
-                                                      classId: c.id),
-                                            ),
-                                          ),
-                                          child: const Text('Details'),
-                                        ),
-                                      ],
+                                    Text(
+                                      '${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} • ${c.durationMin} min',
+                                      style: const TextStyle(
+                                        color: HamnaColors.textMuted,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                          );
-                        },
+                              chip(_statusLabel(c.status)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => showZoomDialog(context, c),
+                                  icon: const Icon(
+                                    Icons.video_call_outlined,
+                                    size: 19,
+                                  ),
+                                  label: Text(
+                                    user.role == Role.teacher
+                                        ? 'Start Class'
+                                        : 'Join',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              OutlinedButton(
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ClassDetailScreen(classId: c.id),
+                                  ),
+                                ),
+                                child: const Text('Details'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
+                    ),
+                  ),
+                ),
+              if (isStudent) ...[
+                SectionTitle(
+                  title: 'My Cards',
+                  onSeeAll: () =>
+                      pushScreen(context, const StudentCardsScreen()),
+                ),
+                if (cards.isEmpty)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.credit_card_outlined,
+                        color: HamnaColors.navyMid,
+                      ),
+                      title: const Text('No card saved yet'),
+                      subtitle: const Text('Add your card to pay your fee.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          pushScreen(context, const StudentCardsScreen()),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 150,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: cards.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (context, i) {
+                        final card = cards[i];
+                        return Container(
+                          width: 240,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: i.isEven
+                                ? HamnaColors.heroGradient
+                                : HamnaColors.goldGradient,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'HAMNA',
+                                style: hamnaHeading(
+                                  18,
+                                  color: i.isEven
+                                      ? HamnaColors.goldLight
+                                      : HamnaColors.greenDeep,
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${card.brand} ${card.maskedNumber}',
+                                    style: TextStyle(
+                                      color: i.isEven
+                                          ? Colors.white
+                                          : HamnaColors.greenDeep,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Expires ${card.expiryLabel}',
+                                    style: TextStyle(
+                                      color: i.isEven
+                                          ? Colors.white70
+                                          : HamnaColors.greenDeep,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 18),
+              // Support & Help card (design reference).
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.headset_mic_outlined,
+                            color: HamnaColors.navyMid,
+                          ),
+                          SizedBox(width: 10),
+                          Text(
+                            'Support & Help',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Need any help?\nOur team is here for you.',
+                        style: TextStyle(color: HamnaColors.textMuted),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            pushScreen(context, const SupportChatbotScreen()),
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: const Text('Chat with Support'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

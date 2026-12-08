@@ -1,7 +1,9 @@
-// HAMNA Academy — Zoom Integration screen (simulated OAuth).
+// HAMNA Academy — Zoom Integration (teachers only). OAuth tokens
+// are held server-side; setup required until Zoom is configured.
 import 'package:flutter/material.dart';
 import '../models.dart';
 import '../app_state.dart';
+import '../config.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'classes_screen.dart' show showZoomDialog;
@@ -27,13 +29,7 @@ class _ZoomScreenState extends State<ZoomScreen> {
     final all = switch (user.role) {
       Role.teacher => state.classesForTeacher(user.id),
       Role.student => state.classesForStudent(user.id),
-      Role.parent => state
-          .childrenOf(user.id)
-          .expand((s) => state.classesForStudent(s.userId))
-          .toList()
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
-      Role.admin || Role.hr || Role.ceo => [...state.classes]
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
+
     };
     return all
         .where((c) =>
@@ -55,6 +51,21 @@ class _ZoomScreenState extends State<ZoomScreen> {
           );
         }
         final isTeacher = user.role == Role.teacher;
+        if (!isTeacher) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Live Classes')),
+            body: const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Zoom Integration is available to teachers only. '
+                  'Students join classes from Live Classes inside the app.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        }
         TeacherProfile? profile;
         if (isTeacher) {
           try {
@@ -108,9 +119,9 @@ class _ZoomScreenState extends State<ZoomScreen> {
                                     fontWeight: FontWeight.w600)),
                             const SizedBox(height: 6),
                             const Text(
-                                'Token active — auto-refresh enabled (simulated)'),
+                                'Zoom connected'),
                             const Text(
-                              'Your Zoom token is stored securely on the server (simulated). It refreshes automatically; you never need to paste it anywhere.',
+                              'Your Zoom connection is stored securely on the server. It refreshes automatically; you never need to paste it anywhere.',
                               style: TextStyle(
                                   fontSize: 12, color: Colors.grey),
                             ),
@@ -148,7 +159,7 @@ class _ZoomScreenState extends State<ZoomScreen> {
                             ),
                             const SizedBox(height: 12),
                             GoldButton(
-                              label: 'Connect Zoom (simulated OAuth)',
+                              label: 'Connect Zoom',
                               icon: Icons.video_call,
                               onPressed: () {
                                 final email = _emailCtrl.text.trim();
@@ -159,9 +170,16 @@ class _ZoomScreenState extends State<ZoomScreen> {
                                       error: true);
                                   return;
                                 }
+                                if (ServiceGateways.zoomClasses !=
+                                    ServiceStatus.connected) {
+                                  showSnack(context,
+                                      'Setup required: Zoom is not connected yet.',
+                                      error: true);
+                                  return;
+                                }
                                 AppState.instance.connectZoom(user.id, email);
                                 showSnack(context,
-                                    'Zoom connected (simulated).');
+                                    'Zoom connected.');
                               },
                             ),
                           ],
@@ -174,7 +192,7 @@ class _ZoomScreenState extends State<ZoomScreen> {
                     child: Padding(
                       padding: EdgeInsets.all(16),
                       child: Text(
-                        'Zoom accounts are connected by teachers. Below are your upcoming class meetings — tap one to see its Zoom link.',
+                        'Below are your scheduled classes. Start a class inside the app.',
                       ),
                     ),
                   ),
