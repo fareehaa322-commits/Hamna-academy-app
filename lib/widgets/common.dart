@@ -1,0 +1,159 @@
+// Shared UI widgets for HAMNA Academy.
+import 'package:flutter/material.dart';
+import '../theme.dart';
+
+class GoldButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  const GoldButton({super.key, required this.label, this.onPressed, this.icon});
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 20),
+        label: Text(label),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: HamnaColors.gold,
+          foregroundColor: HamnaColors.navy,
+        ),
+      ),
+    );
+  }
+}
+
+class StatCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color? color;
+  const StatCard(
+      {super.key, required this.label, required this.value, required this.icon, this.color});
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color ?? HamnaColors.navy, size: 22),
+            const SizedBox(height: 8),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w800, color: HamnaColors.navy)),
+            const SizedBox(height: 2),
+            Text(label,
+                style: const TextStyle(fontSize: 12, color: HamnaColors.textMuted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  final String title;
+  final VoidCallback? onSeeAll;
+  const SectionTitle({super.key, required this.title, this.onSeeAll});
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800, color: HamnaColors.navy)),
+          if (onSeeAll != null)
+            TextButton(onPressed: onSeeAll, child: const Text('See all')),
+        ],
+      ),
+    );
+  }
+}
+
+class StatusChip extends StatelessWidget {
+  final String label;
+  final Color color;
+  final Color bg;
+  const StatusChip({super.key, required this.label, required this.color, required this.bg});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Text(label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+    );
+  }
+}
+
+/// Returns a chip with the label (helper because const constructor needs label).
+StatusChip chip(String label) {
+  final l = label.toLowerCase();
+  if (['approved', 'succeeded', 'completed', 'confirmed', 'active', 'paid', 'resolved', 'attended'].contains(l)) {
+    return StatusChip(label: label, color: HamnaColors.green, bg: HamnaColors.greenSoft);
+  }
+  if (['pending', 'in review', 'scheduled', 'inreview', 'open'].contains(l)) {
+    return StatusChip(label: label, color: HamnaColors.amber, bg: HamnaColors.amberSoft);
+  }
+  return StatusChip(label: label, color: HamnaColors.red, bg: HamnaColors.redSoft);
+}
+
+class AvatarCircle extends StatelessWidget {
+  final String name;
+  final int color;
+  final double radius;
+  const AvatarCircle({super.key, required this.name, required this.color, this.radius = 24});
+  @override
+  Widget build(BuildContext context) {
+    final initials = name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join().toUpperCase();
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Color(color),
+      child: Text(initials,
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: radius * 0.7)),
+    );
+  }
+}
+
+void showSnack(BuildContext context, String message, {bool error = false}) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(message),
+    backgroundColor: error ? HamnaColors.red : HamnaColors.navy,
+  ));
+}
+
+Future<bool?> showConfirm(BuildContext context, String title, String body) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
+      ],
+    ),
+  );
+}
+
+String timeAgo(DateTime t) {
+  final diff = DateTime.now().difference(t);
+  if (diff.inMinutes < 1) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  return '${diff.inDays}d ago';
+}
+
+String fmtDate(DateTime t) =>
+    '${t.day}/${t.month}/${t.year}';
+String fmtTime(DateTime t) {
+  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  final ap = t.hour >= 12 ? 'PM' : 'AM';
+  return '$h:${t.minute.toString().padLeft(2, '0')} $ap';
+}
