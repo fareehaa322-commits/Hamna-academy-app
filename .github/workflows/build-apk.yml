@@ -78,7 +78,7 @@ jobs:
 
       - name: Create throwaway release keystore (TEST signing only)
         run: |
-          keytool -genkeypair -v -keystore android/test-release.keystore \
+          keytool -genkeypair -v -keystore android/app/test-release.keystore \
             -alias testkey -keyalg RSA -keysize 2048 -validity 365 \
             -storepass testpass123 -keypass testpass123 \
             -dname "CN=Test, OU=Test, O=Test, L=Lahore, ST=Punjab, C=PK"
