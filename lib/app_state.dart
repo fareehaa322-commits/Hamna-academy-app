@@ -2887,6 +2887,13 @@ class AppState extends ChangeNotifier {
         t.faceVerificationStatus == VerificationStatus.verified;
   }
 
+  /// Tick colour by plan: Starter/Basic ($10) = white tick,
+  /// Standard ($20) and above = blue tick.
+  bool isBlueTickTeacher(String teacherId) {
+    final sub = teacherAppSubscription(teacherId);
+    return sub != null && sub.active && sub.monthlyFee >= 20;
+  }
+
   /// Makes a referral code unique, appending -2, -3… on collision.
   String uniqueReferralCode(String base) {
     var code = base;

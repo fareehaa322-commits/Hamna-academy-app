@@ -65,6 +65,12 @@ class _TeachersScreenState extends State<TeachersScreen> {
           )
           .toList();
     }
+    // Rank by plan: $20+ (blue tick) first, then Starter, then others.
+    list.sort((a, b) {
+      double fee(TeacherProfile t) =>
+          state.teacherAppSubscription(t.userId)?.monthlyFee ?? 0;
+      return fee(b).compareTo(fee(a));
+    });
     return list;
   }
 
@@ -259,12 +265,14 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                               ),
                                               if (state
                                                   .isTeacherVerified(t.userId))
-                                                const Padding(
+                                                Padding(
                                                   padding:
-                                                      EdgeInsets.only(left: 4),
+                                                      const EdgeInsets.only(left: 4),
                                                   child: Icon(Icons.verified,
                                                       size: 18,
-                                                      color: Color(0xFF1D9BF0)),
+                                                      color: state.isBlueTickTeacher(t.userId)
+                                                          ? const Color(0xFF1D9BF0)
+                                                          : Colors.white),
                                                 ),
                                             ],
                                           ),

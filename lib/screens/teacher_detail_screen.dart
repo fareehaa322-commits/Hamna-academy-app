@@ -157,11 +157,13 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                                   ),
                                   if (state.isTeacherVerified(
                                       widget.teacherUserId))
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 6),
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 6),
                                       child: Icon(Icons.verified,
                                           size: 20,
-                                          color: Color(0xFF1D9BF0)),
+                                          color: state.isBlueTickTeacher(widget.teacherUserId)
+                                              ? const Color(0xFF1D9BF0)
+                                              : Colors.white),
                                     ),
                                 ],
                               ),
