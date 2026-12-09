@@ -5,6 +5,18 @@ import '../app_state.dart';
 import '../logo_asset.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
+import 'attendance_screen.dart';
+import 'bank_account_screen.dart';
+import 'contact_us_screen.dart';
+import 'earnings_screen.dart';
+import 'login_screen.dart';
+import 'payments_screen.dart';
+import 'policies_screen.dart';
+import 'security_settings_screen.dart';
+import 'student_cards_screen.dart';
+import 'teacher_documents_screen.dart';
+import 'teacher_subscription_screen.dart';
 import 'chat_list_screen.dart';
 import 'classes_screen.dart';
 import 'dashboards/student_dashboard.dart';
@@ -103,7 +115,15 @@ class _HomeShellState extends State<HomeShell> {
         ];
 
         return Scaffold(
+          drawer: _menuDrawer(context, me, isTeacher),
           appBar: AppBar(
+            leading: Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.menu),
+                tooltip: 'Menu',
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+              ),
+            ),
             title: const Row(
               children: [
                 HamnaLogo(size: 38),
@@ -229,6 +249,124 @@ class _HomeShellState extends State<HomeShell> {
           ),
         );
       },
+    );
+  }
+  // Three-lines (hamburger) menu: everything section-wise, role-aware.
+  Widget _menuDrawer(BuildContext context, AppUser me, bool isTeacher) {
+    Widget section(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+          child: Text(title,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: HamnaColors.textMuted)),
+        );
+    Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
+          leading: Icon(icon, color: HamnaColors.navyMid),
+          title: Text(label,
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          onTap: () {
+            Navigator.pop(context); // close drawer
+            onTap();
+          },
+        );
+    void push(Widget screen) => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => screen));
+    void tab(int i) => setState(() => _index = i);
+
+    return Drawer(
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              decoration:
+                  const BoxDecoration(gradient: HamnaColors.heroGradient),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const HamnaLogo(size: 52),
+                  const SizedBox(height: 10),
+                  Text(me.name,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800)),
+                  Text(me.email,
+                      style: const TextStyle(color: Colors.white70)),
+                  Text(isTeacher ? 'Teacher account' : 'Student account',
+                      style: const TextStyle(
+                          color: HamnaColors.goldLight,
+                          fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+            section('MY ACCOUNT'),
+            item(Icons.person_outline, 'My Profile', () => tab(4)),
+            item(Icons.notifications_outlined, 'Notifications',
+                () => push(const NotificationsScreen())),
+            if (isTeacher)
+              item(Icons.shield_outlined, 'Security / Authenticator App',
+                  () => push(const SecuritySettingsScreen())),
+            section('PAYMENTS'),
+            if (!isTeacher) ...[
+              item(Icons.payments_outlined, 'Pay Fee / My Payments',
+                  () => push(const PaymentsScreen())),
+              item(Icons.credit_card, 'My Cards',
+                  () => push(const StudentCardsScreen())),
+            ],
+            if (isTeacher) ...[
+              item(Icons.workspace_premium_outlined, 'Subscription Plans',
+                  () => push(const TeacherSubscriptionScreen())),
+              item(Icons.attach_money, 'My Earnings / Withdrawals',
+                  () => push(const EarningsScreen())),
+              item(Icons.account_balance_outlined, 'Bank Account Details',
+                  () => push(const BankAccountScreen())),
+            ],
+            section('CLASSES'),
+            item(Icons.menu_book_outlined, 'My Classes', () => tab(1)),
+            item(
+                isTeacher ? Icons.people_outline : Icons.groups_outlined,
+                isTeacher ? 'My Students' : 'Browse Teachers',
+                () => tab(2)),
+            item(Icons.fact_check_outlined, 'Attendance',
+                () => push(const AttendanceScreen())),
+            if (isTeacher) ...[
+              section('TEACHER'),
+              item(Icons.verified_user_outlined, 'Documents / Verification',
+                  () => push(const TeacherDocumentsScreen())),
+            ],
+            section('SUPPORT'),
+            item(Icons.support_agent_outlined, 'Support Chat', () => tab(3)),
+            item(Icons.contact_mail_outlined, 'Contact Us',
+                () => push(const ContactUsScreen())),
+            item(Icons.privacy_tip_outlined, 'Policies',
+                () => push(const PoliciesScreen())),
+            const Divider(height: 24),
+            ListTile(
+              leading: const Icon(Icons.logout, color: HamnaColors.red),
+              title: const Text('Logout',
+                  style: TextStyle(
+                      color: HamnaColors.red, fontWeight: FontWeight.w700)),
+              onTap: () async {
+                Navigator.pop(context);
+                final ok = await showConfirm(
+                    context, 'Logout', 'Are you sure you want to logout?');
+                if (ok == true && context.mounted) {
+                  AppState.instance.logout();
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false,
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
     );
   }
 }

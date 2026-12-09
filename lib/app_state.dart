@@ -883,6 +883,9 @@ class AppState extends ChangeNotifier {
       await _pushProfileDetails(user);
       user.backendSyncPending = false;
       user.emailConfirmationPending = false;
+      _notify(user.id, 'Welcome to HAMNA International Quran Academy',
+          'Your account is ready. Book a free trial class to get started.');
+      _sendAppEmail('welcome', name: user.name);
       notifyListeners();
       return RegistrationBackendResult.synced;
     } catch (e) {
@@ -2051,6 +2054,9 @@ class AppState extends ChangeNotifier {
           ? 'Your teacher profile is now public. Students can find and book you.'
           : 'Your profile was not approved. Please contact admin support.',
     );
+    _sendAppEmail(approve ? 'teacher_approved' : 'teacher_rejected',
+        to: userById(teacherUserId).email,
+        name: userById(teacherUserId).name);
     notifyListeners();
   }
 
@@ -2104,6 +2110,9 @@ class AppState extends ChangeNotifier {
           ? 'Your teacher profile is now public. Students can find and book you.'
           : 'Your profile was not approved. Please contact admin support.',
     );
+    _sendAppEmail(approve ? 'teacher_approved' : 'teacher_rejected',
+        to: userById(teacherUserId).email,
+        name: userById(teacherUserId).name);
     notifyListeners();
   }
 
@@ -2382,6 +2391,11 @@ class AppState extends ChangeNotifier {
       paidAmount: amountCents is num ? amountCents / 100 : fee,
     );
     unawaited(refreshSavedCards());
+    _sendAppEmail('payment_receipt',
+        name: userById(studentId).name,
+        amount: '\$${record.amount.toStringAsFixed(2)}',
+        detail:
+            'Plan: $planName. Receipt: ${record.receiptNumber}.');
     return record;
   }
 
@@ -2421,6 +2435,10 @@ class AppState extends ChangeNotifier {
         'Please contact the academy with your payment reference.',
       );
     }
+    _sendAppEmail('payment_receipt',
+        name: userById(old.studentId).name,
+        amount: '\$${record.amount.toStringAsFixed(2)}',
+        detail: '${old.course}. Receipt: ${record.receiptNumber}.');
     return record;
   }
 
@@ -2466,12 +2484,20 @@ class AppState extends ChangeNotifier {
     await StripeService.payWithClientSecret('${intent['client_secret']}');
     final paymentId = intent['payment_id'] as String?;
     final receipt = await _backendReceipt(paymentId);
-    return buyTeacherSubscription(
+    final ok = buyTeacherSubscription(
       teacherId,
       planName,
       backendPaymentId: paymentId,
       receiptNumber: receipt,
     );
+    if (ok) {
+      _sendAppEmail('subscription_receipt',
+          name: userById(teacherId).name,
+          amount: '\$${plan.monthlyFee.toStringAsFixed(2)}',
+          detail:
+              'Plan: $planName.${receipt == null ? '' : ' Receipt: $receipt.'}');
+    }
+    return ok;
   }
 
   /// Save a card for real: SetupIntent from the backend + PaymentSheet.
@@ -2594,6 +2620,10 @@ class AppState extends ChangeNotifier {
       'Trial booking received',
       'Your free trial with ${userById(b.teacherId).name} is ${b.status.name}. Confirmation: ${b.confirmationCode}',
     );
+    _sendAppEmail('trial_booked',
+        name: userById(b.studentId).name,
+        detail:
+            'Course: ${b.course}. Teacher: ${userById(b.teacherId).name}. Confirmation: ${b.confirmationCode}');
     _fireWrite('trial:${b.id}', () => _pushTrial(b));
     notifyListeners();
     return true;
@@ -3188,6 +3218,11 @@ class AppState extends ChangeNotifier {
       'Withdrawal requested',
       'Your withdrawal of \$${amount.toStringAsFixed(2)} to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref',
     );
+    _sendAppEmail('payout_status',
+        name: userById(teacherId).name,
+        amount: '\$${amount.toStringAsFixed(2)}',
+        detail:
+            'Your withdrawal to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref');
     notifyListeners();
     return true;
   }
@@ -3200,6 +3235,12 @@ class AppState extends ChangeNotifier {
       approve ? 'Payout completed' : 'Payout declined',
       'Your payout request of \$${w.amount.toStringAsFixed(2)} was ${approve ? 'completed to your bank account' : 'declined'}.',
     );
+    _sendAppEmail('payout_status',
+        to: userById(w.teacherId).email,
+        name: userById(w.teacherId).name,
+        amount: '\$${w.amount.toStringAsFixed(2)}',
+        detail:
+            'Your payout request was ${approve ? 'completed to your bank account' : 'declined'}.');
     notifyListeners();
   }
 
@@ -4395,6 +4436,23 @@ class AppState extends ChangeNotifier {
       t.dutySlots = entry.value;
       t.timings = dutyTimingLabels(entry.value);
     }
+  }
+
+  /// Best-effort app-event email via the send-app-email Edge Function
+  /// (welcome / receipts / trial / decisions / payout). The function
+  /// fails closed until RESEND_API_KEY + EMAIL_FROM secrets are set,
+  /// so a failure here never blocks the flow and never fakes a send;
+  /// the in-app notification is created separately by _notify.
+  void _sendAppEmail(String type,
+      {String? to, String name = '', String amount = '', String detail = ''}) {
+    if (!hasBackendSession) return;
+    supabase
+        .callFunction('send-app-email', {
+          'type': type,
+          if (to != null && to.isNotEmpty) 'to': to,
+          'data': {'name': name, 'amount': amount, 'detail': detail},
+        })
+        .then((_) {}, onError: (_) {});
   }
 
   void _notify(String userId, String title, String body) {
