@@ -79,10 +79,6 @@ class ProfileScreen extends StatelessWidget {
                         Text('${roleLabel(me.role)} • ${me.country}',
                             style:
                                 const TextStyle(color: HamnaColors.textMuted)),
-                        if (!isTeacher)
-                          Text(me.email,
-                              style: const TextStyle(
-                                  color: HamnaColors.textMuted)),
                         const SizedBox(height: 6),
                         chip(me.emailVerified
                             ? 'Email verified'
