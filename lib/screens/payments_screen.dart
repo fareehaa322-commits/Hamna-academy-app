@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
-import '../stripe_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'earnings_screen.dart';
+import 'checkout_screen.dart';
 import 'fee_payment_screen.dart';
 import 'save_card_screen.dart';
 import 'student_cards_screen.dart';
@@ -126,16 +126,26 @@ class PaymentsScreen extends StatelessWidget {
                           'Pending${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'} • Reminder: please pay your fee.'),
                       trailing: ElevatedButton(
                         onPressed: () async {
-                          try {
-                            final record =
-                                await state.payPendingPaymentWithStripe(p.id);
-                            if (!context.mounted) return;
-                            showSnack(context,
-                                'Payment confirmed. Receipt ${record.receiptNumber}.');
-                          } on StripePaymentException catch (e) {
-                            if (!context.mounted) return;
-                            showSnack(context, e.message, error: true);
-                          }
+                          final record =
+                              await Navigator.push<PaymentRecord>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  CheckoutScreen<PaymentRecord>(
+                                itemName: p.course,
+                                itemSubtitle:
+                                    'Pending fee${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'}',
+                                periodLabel: 'one-time',
+                                amount: p.amount,
+                                savedCards: cards,
+                                onPay: (_) =>
+                                    state.payPendingPaymentWithStripe(p.id),
+                              ),
+                            ),
+                          );
+                          if (!context.mounted || record == null) return;
+                          showSnack(context,
+                              'Payment confirmed. Receipt ${record.receiptNumber}.');
                         },
                         child: const Text('Pay now'),
                       ),

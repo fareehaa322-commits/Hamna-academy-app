@@ -1,6 +1,6 @@
 // Student fee payment flow (post-trial and monthly fee):
-// choose plan/amount -> pay with saved card or add card ->
-// confirmation -> receipt -> payment history.
+// choose plan/amount -> Numero-style checkout (summary + payment
+// method) -> Stripe PaymentSheet -> confirmation/receipt/history.
 // The student has NO subscription — this is fee payment of the decided
 // amount only. Teacher-set fees are respected where they exist.
 import 'package:flutter/material.dart';
@@ -8,9 +8,9 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
-import '../stripe_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'checkout_screen.dart';
 import 'save_card_screen.dart';
 
 class FeePaymentScreen extends StatefulWidget {
@@ -22,9 +22,7 @@ class FeePaymentScreen extends StatefulWidget {
 
 class _FeePaymentScreenState extends State<FeePaymentScreen> {
   String _plan = 'Standard';
-  String? _paymentMethodId; // null = provider checkout
   PaymentRecord? _receipt;
-  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -90,38 +88,6 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                     ],
                   ),
                 ),
-                const SectionTitle(title: '2. Pay with card'),
-                if (cards.isEmpty)
-                  const Text(
-                    'No saved card yet. Add your card first, or pay by provider checkout.',
-                    style: TextStyle(color: HamnaColors.textMuted),
-                  ),
-                RadioGroup<String?>(
-                  groupValue: _paymentMethodId,
-                  onChanged: (v) => setState(() => _paymentMethodId = v),
-                  child: Column(
-                    children: [
-                      for (final card in cards)
-                        Card(
-                          child: RadioListTile<String?>(
-                            value: card.stripePaymentMethodId,
-                      secondary: const Icon(Icons.credit_card,
-                          color: HamnaColors.navy),
-                      title: Text('${card.brand} ${card.maskedNumber}',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('Expires ${card.expiryLabel}'
-                          '${card.cardholderName.isEmpty ? '' : ' • ${card.cardholderName}'}'),
-                    ),
-                  ),
-                      Card(
-                        child: RadioListTile<String?>(
-                          value: null,
-                          title: const Text('Pay without saved card'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add_card),
@@ -131,40 +97,42 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                 ),
                 const SizedBox(height: 16),
                 GoldButton(
-                  label: _busy ? 'Processing…' : 'Pay ${money(fee)} now',
+                  label: 'Continue to checkout — ${money(fee)}',
                   icon: Icons.lock_outline,
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          if (ServiceGateways.stripePayments !=
-                              ServiceStatus.connected) {
-                            showSnack(context,
-                                'Setup required: payments are not connected yet. Your plan choice is saved; pay once Stripe is configured.',
-                                error: true);
-                            return;
-                          }
-                          setState(() => _busy = true);
-                          try {
-                            final record =
-                                await state.payStudentPlanWithStripe(
-                              studentId: me.id,
-                              teacherId: teacherId,
-                              planName: _plan,
-                              paymentMethodId: _paymentMethodId ?? '',
-                            );
-                            if (!context.mounted) return;
-                            setState(() => _receipt = record);
-                            showSnack(context, 'Payment confirmed.');
-                          } on StripePaymentException catch (e) {
-                            if (!context.mounted) return;
-                            showSnack(context, e.message, error: true);
-                          } finally {
-                            if (mounted) setState(() => _busy = false);
-                          }
-                        },
+                  onPressed: () async {
+                    if (ServiceGateways.stripePayments !=
+                        ServiceStatus.connected) {
+                      showSnack(context,
+                          'Setup required: payments are not connected yet. Your plan choice is saved; pay once Stripe is configured.',
+                          error: true);
+                      return;
+                    }
+                    final record = await Navigator.push<PaymentRecord>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CheckoutScreen<PaymentRecord>(
+                          itemName: '$_plan plan',
+                          itemSubtitle:
+                              '${plan.classesPerWeek} classes/week • Teacher: ${teacher.name}'
+                              '${profile.teacherSetFee != null ? ' • Fee decided by your teacher' : ''}',
+                          amount: fee,
+                          savedCards: cards,
+                          onPay: (pmId) => state.payStudentPlanWithStripe(
+                            studentId: me.id,
+                            teacherId: teacherId,
+                            planName: _plan,
+                            paymentMethodId: pmId ?? '',
+                          ),
+                        ),
+                      ),
+                    );
+                    if (!context.mounted || record == null) return;
+                    setState(() => _receipt = record);
+                    showSnack(context, 'Payment confirmed.');
+                  },
                 ),
                 if (_receipt != null) ...[
-                  const SectionTitle(title: '3. Confirmation & receipt'),
+                  const SectionTitle(title: '2. Confirmation & receipt'),
                   Card(
                     color: HamnaColors.greenSoft,
                     child: ListTile(

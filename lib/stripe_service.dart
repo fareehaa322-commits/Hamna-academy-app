@@ -44,6 +44,12 @@ class StripeService {
           paymentIntentClientSecret: paymentIntentClientSecret,
           setupIntentClientSecret: setupIntentClientSecret,
           merchantDisplayName: 'HAMNA International Quran Academy',
+          // Google Pay appears in the sheet when the device and the
+          // Stripe account support it; card entry always remains.
+          googlePay: const PaymentSheetGooglePay(
+            merchantCountryCode: 'US',
+            currencyCode: 'USD',
+          ),
         ),
       );
       await Stripe.instance.presentPaymentSheet();

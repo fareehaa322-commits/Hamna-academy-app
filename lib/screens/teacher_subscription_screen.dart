@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
-import '../stripe_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'checkout_screen.dart';
 
 class TeacherSubscriptionScreen extends StatefulWidget {
   const TeacherSubscriptionScreen({super.key});
@@ -19,7 +19,6 @@ class TeacherSubscriptionScreen extends StatefulWidget {
 
 class _TeacherSubscriptionScreenState
     extends State<TeacherSubscriptionScreen> {
-  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -95,9 +94,7 @@ class _TeacherSubscriptionScreenState
                                     ? 'Upgrade / change to ${plan.name}'
                                     : 'Select & pay ${plan.name}'),
                             icon: Icons.lock_outline,
-                            onPressed: _busy
-                                ? null
-                                : () async {
+                            onPressed: () async {
                                     if (ServiceGateways.stripePayments !=
                                         ServiceStatus.connected) {
                                       showSnack(context,
@@ -105,27 +102,29 @@ class _TeacherSubscriptionScreenState
                                           error: true);
                                       return;
                                     }
-                                    setState(() => _busy = true);
-                                    try {
-                                      final ok = await state
-                                          .buyTeacherSubscriptionWithStripe(
-                                              me.id, plan.name);
-                                      if (!context.mounted) return;
-                                      showSnack(
-                                          context,
-                                          ok
-                                              ? '${plan.name} plan active.'
-                                              : 'Could not activate plan.',
-                                          error: !ok);
-                                    } on StripePaymentException catch (e) {
-                                      if (!context.mounted) return;
-                                      showSnack(context, e.message,
-                                          error: true);
-                                    } finally {
-                                      if (mounted) {
-                                        setState(() => _busy = false);
-                                      }
+                                    final ok = await Navigator.push<bool>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            CheckoutScreen<bool>(
+                                          itemName: '${plan.name} plan',
+                                          itemSubtitle: plan.tagline,
+                                          amount: plan.monthlyFee,
+                                          onPay: (_) => state
+                                              .buyTeacherSubscriptionWithStripe(
+                                                  me.id, plan.name),
+                                        ),
+                                      ),
+                                    );
+                                    if (!context.mounted || ok == null) {
+                                      return;
                                     }
+                                    showSnack(
+                                        context,
+                                        ok
+                                            ? '${plan.name} plan active.'
+                                            : 'Could not activate plan.',
+                                        error: !ok);
                                   },
                           ),
                         ],
