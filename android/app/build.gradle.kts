@@ -71,7 +71,7 @@ val restoreHamnaLauncherIcon by tasks.registering {
             "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi",
         )
         for (dir in dirs) {
-            val b64 = file("hamna-icon-$dir.png.b64").readText()
+            val b64 = file("hamna-icon-${dir}.png.b64").readText()
             val bytes = java.util.Base64.getMimeDecoder().decode(b64)
             val outDir = file("src/main/res/mipmap-$dir")
             outDir.mkdirs()
