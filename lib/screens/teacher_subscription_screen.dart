@@ -5,11 +5,21 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
+import '../stripe_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-class TeacherSubscriptionScreen extends StatelessWidget {
+class TeacherSubscriptionScreen extends StatefulWidget {
   const TeacherSubscriptionScreen({super.key});
+
+  @override
+  State<TeacherSubscriptionScreen> createState() =>
+      _TeacherSubscriptionScreenState();
+}
+
+class _TeacherSubscriptionScreenState
+    extends State<TeacherSubscriptionScreen> {
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -85,23 +95,38 @@ class TeacherSubscriptionScreen extends StatelessWidget {
                                     ? 'Upgrade / change to ${plan.name}'
                                     : 'Select & pay ${plan.name}'),
                             icon: Icons.lock_outline,
-                            onPressed: () {
-                              if (ServiceGateways.stripePayments !=
-                                  ServiceStatus.connected) {
-                                showSnack(context,
-                                    'Setup required: subscription payments are not connected yet.',
-                                    error: true);
-                                return;
-                              }
-                              final ok = state.buyTeacherSubscription(
-                                  me.id, plan.name);
-                              showSnack(
-                                  context,
-                                  ok
-                                      ? '${plan.name} plan active.'
-                                      : 'Could not activate plan.',
-                                  error: !ok);
-                            },
+                            onPressed: _busy
+                                ? null
+                                : () async {
+                                    if (ServiceGateways.stripePayments !=
+                                        ServiceStatus.connected) {
+                                      showSnack(context,
+                                          'Setup required: subscription payments are not connected yet.',
+                                          error: true);
+                                      return;
+                                    }
+                                    setState(() => _busy = true);
+                                    try {
+                                      final ok = await state
+                                          .buyTeacherSubscriptionWithStripe(
+                                              me.id, plan.name);
+                                      if (!context.mounted) return;
+                                      showSnack(
+                                          context,
+                                          ok
+                                              ? '${plan.name} plan active.'
+                                              : 'Could not activate plan.',
+                                          error: !ok);
+                                    } on StripePaymentException catch (e) {
+                                      if (!context.mounted) return;
+                                      showSnack(context, e.message,
+                                          error: true);
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _busy = false);
+                                      }
+                                    }
+                                  },
                           ),
                         ],
                       ),

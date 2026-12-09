@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../stripe_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'earnings_screen.dart';
@@ -124,17 +125,17 @@ class PaymentsScreen extends StatelessWidget {
                       subtitle: Text(
                           'Pending${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'} • Reminder: please pay your fee.'),
                       trailing: ElevatedButton(
-                        onPressed: () {
-                          final record = state.payPendingPayment(p.id,
-                              paymentMethodId: cards.isEmpty
-                                  ? ''
-                                  : cards.first.stripePaymentMethodId);
-                          showSnack(
-                              context,
-                              record == null
-                                  ? 'Could not pay this payment.'
-                                  : 'Payment confirmed. Receipt ${record.receiptNumber}.',
-                              error: record == null);
+                        onPressed: () async {
+                          try {
+                            final record =
+                                await state.payPendingPaymentWithStripe(p.id);
+                            if (!context.mounted) return;
+                            showSnack(context,
+                                'Payment confirmed. Receipt ${record.receiptNumber}.');
+                          } on StripePaymentException catch (e) {
+                            if (!context.mounted) return;
+                            showSnack(context, e.message, error: true);
+                          }
                         },
                         child: const Text('Pay now'),
                       ),

@@ -11,6 +11,7 @@ import 'google_auth.dart';
 import 'links_service.dart';
 import 'mfa.dart';
 import 'models.dart';
+import 'stripe_service.dart';
 import 'teacher_documents.dart';
 import 'data/backend_sync.dart';
 import 'data/password_hasher.dart';
@@ -1582,6 +1583,8 @@ class AppState extends ChangeNotifier {
       );
     });
 
+    await section('cards', refreshSavedCards);
+
     if (me.role == Role.teacher) {
       await section('subscription', () async {
         final plans = _rows(
@@ -2127,7 +2130,8 @@ class AppState extends ChangeNotifier {
   /// provider/Edge Function first, recorded
   /// in our database first). Extends expiry by one month from the later of
   /// today or the current expiry when renewing the same plan.
-  bool buyTeacherSubscription(String teacherId, String planName) {
+  bool buyTeacherSubscription(String teacherId, String planName,
+      {String? backendPaymentId, String? receiptNumber}) {
     final plan = appPlanByName(planName);
     if (plan == null) return false;
     final now = DateTime.now();
@@ -2162,6 +2166,8 @@ class AppState extends ChangeNotifier {
       teacherId: '',
       amount: plan.monthlyFee,
       course: '$planName teacher app plan',
+      backendPaymentId: backendPaymentId,
+      receiptNumber: receiptNumber,
     );
     _notify(
       teacherId,
@@ -2263,6 +2269,272 @@ class AppState extends ChangeNotifier {
 
   List<SavedCard> cardsForStudent(String studentId) =>
       savedCards.where((c) => c.ownerUserId == studentId).toList();
+
+  // ---------- real Stripe payments (PaymentSheet) ----------
+  // These call the backend Edge Functions, which write the payment row
+  // first and create the Stripe PaymentIntent/SetupIntent. The local
+  // record/confirmation is created ONLY after PaymentSheet succeeds;
+  // cancel/failure throws and nothing is marked paid.
+
+  void _requireBackendSession() {
+    if (!hasBackendSession) {
+      throw const StripePaymentException(
+        'Please log in again before paying, so the payment can be '
+        'recorded to your account. No money was taken.',
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> _callPaymentFunction(
+    String name,
+    Map<String, Object?> body,
+  ) async {
+    _requireBackendSession();
+    dynamic res;
+    try {
+      res = await supabase.callFunction(name, body);
+    } catch (e) {
+      throw StripePaymentException(
+        'Payment could not be started. No money was taken. ($e)',
+      );
+    }
+    if (res is Map && res['client_secret'] is String) {
+      return Map<String, dynamic>.from(res);
+    }
+    final err = res is Map ? '${res['error'] ?? 'unknown'}' : 'unknown';
+    throw StripePaymentException(
+      'Payment could not be started ($err). No money was taken.',
+    );
+  }
+
+  /// Poll the backend payment row briefly for the webhook-written
+  /// receipt number; returns null if it has not landed yet.
+  Future<String?> _backendReceipt(String? paymentId) async {
+    if (paymentId == null) return null;
+    for (var i = 0; i < 5; i++) {
+      try {
+        final rows = _rows(
+          await supabase.select(
+            'payments',
+            query: 'select=receipt_number,status&id=eq.$paymentId&limit=1',
+          ),
+        );
+        if (rows.isNotEmpty && rows.first['receipt_number'] != null) {
+          return '${rows.first['receipt_number']}';
+        }
+      } catch (_) {
+        return null;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return null;
+  }
+
+  /// Student fee payment through real Stripe PaymentSheet.
+  Future<PaymentRecord> payStudentPlanWithStripe({
+    required String studentId,
+    required String teacherId,
+    required String planName,
+    String paymentMethodId = '',
+  }) async {
+    final plan = kStudentPlans.firstWhere(
+      (x) => x.name == planName,
+      orElse: () => kStudentPlans[1],
+    );
+    final student = studentByUserId(studentId);
+    final fee = student.teacherSetFee ?? plan.monthlyFee;
+    // Only pass a saved card that really exists in the backend; a stale
+    // local-only card must never be charged.
+    var savedPm = '';
+    if (paymentMethodId.isNotEmpty) {
+      await refreshSavedCards();
+      if (savedCards.any(
+        (c) =>
+            c.ownerUserId == studentId &&
+            c.stripePaymentMethodId == paymentMethodId,
+      )) {
+        savedPm = paymentMethodId;
+      }
+    }
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      {
+        'payment_type': 'student_fee',
+        'amount_cents': (fee * 100).round(),
+        if (backendIdFor(teacherId) != null)
+          'teacher_id': backendIdFor(teacherId),
+        'description': '$planName plan fee',
+        'save_card': true,
+        if (savedPm.isNotEmpty) 'saved_card_payment_method_id': savedPm,
+      },
+    );
+    await StripeService.payWithClientSecret('${intent['client_secret']}');
+    final paymentId = intent['payment_id'] as String?;
+    final amountCents = intent['amount_cents'];
+    final receipt = await _backendReceipt(paymentId);
+    final record = payStudentPlan(
+      studentId: studentId,
+      teacherId: teacherId,
+      planName: planName,
+      paymentMethodId: savedPm,
+      backendPaymentId: paymentId,
+      receiptNumber: receipt,
+      paidAmount: amountCents is num ? amountCents / 100 : fee,
+    );
+    unawaited(refreshSavedCards());
+    return record;
+  }
+
+  /// Pay a pending fee payment through real Stripe PaymentSheet.
+  Future<PaymentRecord> payPendingPaymentWithStripe(
+    String paymentId, {
+    String paymentMethodId = '',
+  }) async {
+    final matches = payments.where((x) => x.id == paymentId);
+    if (matches.isEmpty || matches.first.status != PaymentStatus.pending) {
+      throw const StripePaymentException('This payment is not pending.');
+    }
+    final old = matches.first;
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      {
+        'payment_type': 'student_fee',
+        'amount_cents': (old.amount * 100).round(),
+        if (backendIdFor(old.teacherId) != null)
+          'teacher_id': backendIdFor(old.teacherId),
+        'description': old.course,
+        'save_card': true,
+      },
+    );
+    await StripeService.payWithClientSecret('${intent['client_secret']}');
+    final backendId = intent['payment_id'] as String?;
+    final receipt = await _backendReceipt(backendId);
+    final record = payPendingPayment(
+      paymentId,
+      paymentMethodId: paymentMethodId,
+      backendPaymentId: backendId,
+      receiptNumber: receipt,
+    );
+    if (record == null) {
+      throw const StripePaymentException(
+        'Payment was taken by Stripe but could not be recorded locally. '
+        'Please contact the academy with your payment reference.',
+      );
+    }
+    return record;
+  }
+
+  /// Teacher subscription through real Stripe PaymentSheet. The plan
+  /// amount is resolved server-side from teacher_subscription_plans.
+  Future<bool> buyTeacherSubscriptionWithStripe(
+    String teacherId,
+    String planName,
+  ) async {
+    _requireBackendSession();
+    final plan = appPlanByName(planName);
+    if (plan == null) return false;
+    List<BackendRow> plans;
+    try {
+      plans = _rows(
+        await supabase.select(
+          'teacher_subscription_plans',
+          query: 'select=id,name&is_active=eq.true',
+        ),
+      );
+    } catch (e) {
+      throw StripePaymentException(
+        'Subscription could not be started. No money was taken. ($e)',
+      );
+    }
+    final match = plans
+        .where((r) => '${r['name']}'.toLowerCase() == planName.toLowerCase())
+        .firstOrNull;
+    if (match == null) {
+      throw const StripePaymentException(
+        'This subscription plan is not available yet. No money was taken.',
+      );
+    }
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      {
+        'payment_type': 'teacher_subscription',
+        'subscription_plan_id': '${match['id']}',
+        'description': '$planName teacher app plan',
+        'save_card': true,
+      },
+    );
+    await StripeService.payWithClientSecret('${intent['client_secret']}');
+    final paymentId = intent['payment_id'] as String?;
+    final receipt = await _backendReceipt(paymentId);
+    return buyTeacherSubscription(
+      teacherId,
+      planName,
+      backendPaymentId: paymentId,
+      receiptNumber: receipt,
+    );
+  }
+
+  /// Save a card for real: SetupIntent from the backend + PaymentSheet.
+  /// The stripe-webhook then writes the safe card record to saved_cards;
+  /// we poll briefly and refresh the local list from the backend.
+  /// Returns the saved card if it has appeared, else null (Stripe has
+  /// it; the record may take a moment to show).
+  Future<SavedCard?> saveCardWithStripe() async {
+    final me = currentUser;
+    if (me == null) {
+      throw const StripePaymentException('Please log in first.');
+    }
+    final setup = await _callPaymentFunction('stripe-save-card', {});
+    await StripeService.saveCardWithClientSecret(
+      '${setup['client_secret']}',
+    );
+    for (var i = 0; i < 6; i++) {
+      await refreshSavedCards();
+      final mine = cardsForStudent(me.id);
+      if (mine.isNotEmpty) return mine.last;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return null;
+  }
+
+  /// Replace the signed-in user's local saved cards with the backend
+  /// saved_cards rows (written by the Stripe webhook). Local-only cards
+  /// that Stripe never tokenised are dropped, as they cannot be charged.
+  Future<void> refreshSavedCards() async {
+    final me = currentUser;
+    final myBid = me?.backendId ?? supabase.authUserId;
+    if (me == null || myBid == null || !hasBackendSession) return;
+    try {
+      final rows = _rows(
+        await supabase.select(
+          'saved_cards',
+          query: 'select=*&user_id=eq.$myBid&order=created_at.asc',
+        ),
+      );
+      savedCards.removeWhere((c) => c.ownerUserId == me.id);
+      for (final r in rows) {
+        savedCards.add(
+          SavedCard(
+            id: '${r['id']}',
+            ownerUserId: me.id,
+            stripePaymentMethodId: '${r['stripe_payment_method_id']}',
+            brand: '${r['brand'] ?? 'Card'}',
+            last4: '${r['last4'] ?? ''}',
+            expiryMonth: (r['exp_month'] as num?)?.toInt() ?? 0,
+            expiryYear: (r['exp_year'] as num?)?.toInt() ?? 0,
+            cardholderName: '${r['cardholder_name'] ?? ''}',
+            country: '${r['country'] ?? ''}',
+            funding: '${r['funding'] ?? ''}',
+            fingerprint: '${r['fingerprint'] ?? ''}',
+            wallet: '${r['wallet_type'] ?? ''}',
+          ),
+        );
+      }
+      notifyListeners();
+    } catch (_) {
+      // Keep local list on failure; payment flow re-checks before use.
+    }
+  }
 
   // ---------- payment cutting settings (SPEC v2) ----------
   /// Updates the configurable bank + academy cutting percentages.
@@ -2378,6 +2650,8 @@ class AppState extends ChangeNotifier {
     required String course,
     String paymentMethodId = '',
     String? method,
+    String? backendPaymentId,
+    String? receiptNumber,
   }) {
     final card = paymentMethodId.isEmpty
         ? null
@@ -2405,7 +2679,9 @@ class AppState extends ChangeNotifier {
       method: methodLabel,
       course: course,
       paymentMethodId: paymentMethodId,
-      receiptNumber: 'RCPT-${DateTime.now().millisecondsSinceEpoch % 1000000}',
+      receiptNumber: receiptNumber ??
+          'RCPT-${DateTime.now().millisecondsSinceEpoch % 1000000}',
+      backendId: backendPaymentId,
     );
     payments.add(record);
     notifyListeners();
@@ -3681,6 +3957,9 @@ class AppState extends ChangeNotifier {
     required String teacherId,
     required String planName,
     String paymentMethodId = '',
+    String? backendPaymentId,
+    String? receiptNumber,
+    double? paidAmount,
   }) {
     final plan = kStudentPlans.firstWhere(
       (x) => x.name == planName,
@@ -3688,13 +3967,15 @@ class AppState extends ChangeNotifier {
     );
     final student = studentByUserId(studentId);
     // Respect a teacher-set fee where one exists.
-    final fee = student.teacherSetFee ?? plan.monthlyFee;
+    final fee = paidAmount ?? student.teacherSetFee ?? plan.monthlyFee;
     final record = recordPayment(
       studentId: studentId,
       teacherId: teacherId,
       amount: fee,
       course: student.course,
       paymentMethodId: paymentMethodId,
+      backendPaymentId: backendPaymentId,
+      receiptNumber: receiptNumber,
     );
     enrollments.add(
       StudentEnrollment(
@@ -3727,6 +4008,8 @@ class AppState extends ChangeNotifier {
   PaymentRecord? payPendingPayment(
     String paymentId, {
     String paymentMethodId = '',
+    String? backendPaymentId,
+    String? receiptNumber,
   }) {
     final matches = payments.where((x) => x.id == paymentId);
     if (matches.isEmpty) return null;
@@ -3738,6 +4021,8 @@ class AppState extends ChangeNotifier {
       amount: old.amount,
       course: old.course,
       paymentMethodId: paymentMethodId,
+      backendPaymentId: backendPaymentId,
+      receiptNumber: receiptNumber,
     );
     old.status = PaymentStatus.succeeded;
     _notify(

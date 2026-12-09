@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
+import '../stripe_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'save_card_screen.dart';
@@ -23,6 +24,7 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
   String _plan = 'Standard';
   String? _paymentMethodId; // null = provider checkout
   PaymentRecord? _receipt;
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -129,25 +131,37 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                 ),
                 const SizedBox(height: 16),
                 GoldButton(
-                  label: 'Pay ${money(fee)} now',
+                  label: _busy ? 'Processing…' : 'Pay ${money(fee)} now',
                   icon: Icons.lock_outline,
-                  onPressed: () {
-                    if (ServiceGateways.stripePayments !=
-                        ServiceStatus.connected) {
-                      showSnack(context,
-                          'Setup required: payments are not connected yet. Your plan choice is saved; pay once Stripe is configured.',
-                          error: true);
-                      return;
-                    }
-                    final record = state.payStudentPlan(
-                      studentId: me.id,
-                      teacherId: teacherId,
-                      planName: _plan,
-                      paymentMethodId: _paymentMethodId ?? '',
-                    );
-                    setState(() => _receipt = record);
-                    showSnack(context, 'Payment confirmed.');
-                  },
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          if (ServiceGateways.stripePayments !=
+                              ServiceStatus.connected) {
+                            showSnack(context,
+                                'Setup required: payments are not connected yet. Your plan choice is saved; pay once Stripe is configured.',
+                                error: true);
+                            return;
+                          }
+                          setState(() => _busy = true);
+                          try {
+                            final record =
+                                await state.payStudentPlanWithStripe(
+                              studentId: me.id,
+                              teacherId: teacherId,
+                              planName: _plan,
+                              paymentMethodId: _paymentMethodId ?? '',
+                            );
+                            if (!context.mounted) return;
+                            setState(() => _receipt = record);
+                            showSnack(context, 'Payment confirmed.');
+                          } on StripePaymentException catch (e) {
+                            if (!context.mounted) return;
+                            showSnack(context, e.message, error: true);
+                          } finally {
+                            if (mounted) setState(() => _busy = false);
+                          }
+                        },
                 ),
                 if (_receipt != null) ...[
                   const SectionTitle(title: '3. Confirmation & receipt'),
