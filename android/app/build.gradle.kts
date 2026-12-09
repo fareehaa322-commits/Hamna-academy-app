@@ -60,27 +60,8 @@ flutter {
     source = "../.."
 }
 
-// Launcher icon: the real HAMNA logo. The PNGs are binary and cannot be
-// stored in the GitHub repo (CI generates navy placeholders), so the logo
-// travels as base64 text (hamna-icon-*.png.b64, same pattern as the Gradle
-// wrapper jar) and is restored here before resources are merged — this
-// overwrites any placeholder icon generated earlier in the CI run.
-// Written at configuration time (not a task): a task writing into
-// src/main/res breaks Gradle implicit-dependency validation for the
-// other resource tasks.
-run {
-    val dirs = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
-    for (dir in dirs) {
-        val b64File = file("hamna-icon-${dir}.png.b64")
-        if (b64File.exists()) {
-            val bytes =
-                java.util.Base64.getMimeDecoder().decode(b64File.readText())
-            val outDir = file("src/main/res/mipmap-${dir}")
-            outDir.mkdirs()
-            java.io.File(outDir, "ic_launcher.png").writeBytes(bytes)
-            if (dir == "xxxhdpi") {
-                java.io.File(outDir, "launch_image.png").writeBytes(bytes)
-            }
-        }
-    }
-}
+// Launcher icon note: real HAMNA logo PNGs are in the local source
+// (mipmap-*/ic_launcher.png) and as hamna-icon-*.png.b64 text files.
+// Restoring them from Gradle broke the CI Android build (runs
+// 48234870342-48237962018), so CI still generates placeholder icons
+// until the workflow icon step is updated to decode the .b64 files.
