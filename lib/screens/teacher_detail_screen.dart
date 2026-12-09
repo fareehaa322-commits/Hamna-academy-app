@@ -209,7 +209,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                         )
                       else
                         const Text(
-                            'Intro video approved by admin and available on request.'),
+                            'Intro video approved and available on request.'),
                     ],
                   );
                 }),

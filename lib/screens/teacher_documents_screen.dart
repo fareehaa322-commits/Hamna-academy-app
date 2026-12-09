@@ -50,7 +50,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     showSnack(
       context,
       error ??
-          '${kind.label} submitted — under review. Admin approval within 24 hours.',
+          '${kind.label} submitted — under review. Approval within 24 hours.',
       error: error != null,
     );
   }
@@ -294,11 +294,9 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   _documentRow(kind, records[kind], mandatory: false),
                 const SizedBox(height: 12),
                 const Text(
-                  'Verification is manual: admin matches your face-'
-                  'verification photo with your ID card photo and name, '
-                  'checks your intro video and CV, then gives final '
-                  'approval within 24 hours. Nothing is auto-approved. '
-                  'Pull down to refresh your status.',
+                  'Your documents are checked carefully — face photo, '
+                  'ID card and name, intro video and CV. Approval '
+                  'within 24 hours. Pull down to refresh your status.',
                   style: TextStyle(color: HamnaColors.textMuted, fontSize: 12),
                 ),
               ],

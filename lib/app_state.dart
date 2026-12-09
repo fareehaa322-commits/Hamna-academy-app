@@ -3675,7 +3675,7 @@ class AppState extends ChangeNotifier {
     _notify(
       me.id,
       '${kind.label} submitted',
-      'Your ${kind.label.toLowerCase()} is under review. Admin approval within 24 hours.',
+      'Your ${kind.label.toLowerCase()} is under review. Approval within 24 hours.',
     );
     notifyListeners();
     return null;

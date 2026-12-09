@@ -181,9 +181,7 @@ class DocumentsSummary {
           'Please submit: ${missing.map((k) => k.label).join(', ')}.',
         DocumentsOverall.underReview =>
           'All mandatory documents are submitted and under review. '
-              'Admin checks your face photo against your ID card and name, '
-              'then gives final approval within 24 hours. Verification is '
-              'manual — never auto-approved.',
+              'Approval within 24 hours — you will be notified here.',
         DocumentsOverall.rejected =>
           'Please resubmit: ${rejected.map((k) => k.label).join(', ')}.',
         DocumentsOverall.verified =>
