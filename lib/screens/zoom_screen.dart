@@ -7,6 +7,7 @@ import '../config.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'classes_screen.dart' show showZoomDialog;
+import 'guide_screen.dart';
 
 class ZoomScreen extends StatefulWidget {
   const ZoomScreen({super.key});
@@ -196,6 +197,16 @@ class _ZoomScreenState extends State<ZoomScreen> {
                       ),
                     ),
                   ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text(
+                      'Zoom Setup Guide — step by step (English / اردو)'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const ZoomGuideScreen()),
+                  ),
+                ),
                 const SectionTitle(title: 'Upcoming meetings'),
                 if (meetings.isEmpty)
                   const Text('No upcoming meetings.',

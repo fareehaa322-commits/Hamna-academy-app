@@ -12,6 +12,7 @@ import '../models.dart';
 import '../mfa.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'guide_screen.dart';
 
 class SecuritySettingsScreen extends StatefulWidget {
   const SecuritySettingsScreen({super.key});
@@ -275,6 +276,17 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       subtitle: Text(enabled
                           ? 'Enabled — login asks for a 6-digit code after your password.'
                           : 'Not enabled. Add an authenticator app on top of your email login.'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: const Text(
+                        'Authenticator Guide — step by step (English / اردو)'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const AuthenticatorGuideScreen()),
                     ),
                   ),
                   const SizedBox(height: 12),
