@@ -17,7 +17,7 @@ class AppConfig {
   static const String stripePublishableKey = String.fromEnvironment(
       'STRIPE_PUBLISHABLE_KEY',
       defaultValue:
-          'pk_live_51UDDcl2z08sOQ32J5gswHBNCsvS48WSFx1Tfdgnk5xMVZZcZ7sEnRxoZqt4nsNogPqGzFmAZZq8AKVjkM6P0ZbuW00hcho4fpl');
+          'pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL');
   static const String zoomSdkKey = String.fromEnvironment('ZOOM_SDK_KEY');
   static const String playBillingProductPrefix =
       String.fromEnvironment('PLAY_BILLING_PREFIX', defaultValue: 'hamna_');
