@@ -58,9 +58,24 @@ class ProfileScreen extends StatelessWidget {
                         AvatarCircle(
                             name: me.name, color: me.avatarColor, radius: 40),
                         const SizedBox(height: 10),
-                        Text(me.name,
-                            style: const TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.w800)),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(me.name,
+                                style: const TextStyle(
+                                    fontSize: 20, fontWeight: FontWeight.w800)),
+                            if (isTeacher &&
+                                state.hasActiveAppSubscription(me.id))
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Icon(Icons.verified,
+                                    size: 22,
+                                    color: state.isBlueTickTeacher(me.id)
+                                        ? const Color(0xFF1D9BF0)
+                                        : Colors.white),
+                              ),
+                          ],
+                        ),
                         Text('${roleLabel(me.role)} • ${me.country}',
                             style:
                                 const TextStyle(color: HamnaColors.textMuted)),
