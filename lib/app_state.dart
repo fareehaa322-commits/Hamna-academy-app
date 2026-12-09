@@ -2060,6 +2060,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setPreviousExperience(String teacherUserId, String text) {
+    teacherByUserId(teacherUserId).previousExperience = text.trim();
+    notifyListeners();
+  }
+
   void setTeacherStatus(String teacherUserId, TeacherStatus st) {
     teacherByUserId(teacherUserId).status = st;
     notifyListeners();
@@ -3670,7 +3675,7 @@ class AppState extends ChangeNotifier {
     _notify(
       me.id,
       '${kind.label} submitted',
-      'Your ${kind.label.toLowerCase()} is under review. Approval within 1 day.',
+      'Your ${kind.label.toLowerCase()} is under review. Admin approval within 24 hours.',
     );
     notifyListeners();
     return null;

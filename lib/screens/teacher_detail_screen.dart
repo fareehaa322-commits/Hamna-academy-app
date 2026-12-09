@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../links_service.dart';
+import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'booking_screen.dart';
@@ -178,6 +180,39 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                   ),
                 const SectionTitle(title: 'About'),
                 Text(teacher.bio),
+                const SectionTitle(title: 'Previous experience'),
+                Text(
+                  teacher.previousExperience.trim().isNotEmpty
+                      ? teacher.previousExperience
+                      : '${teacher.experienceYears} years of teaching experience.',
+                ),
+                Builder(builder: (_) {
+                  final introRecord = teacher.documents
+                      .where((d) =>
+                          d.kind == TeacherDocumentKind.introVideo)
+                      .firstOrNull;
+                  final approved = teacher.status == TeacherStatus.approved &&
+                      (introRecord?.status ==
+                              VerificationStatus.verified ||
+                          (teacher.introVideoUrl ?? '').startsWith('http'));
+                  if (!approved) return const SizedBox.shrink();
+                  final url = teacher.introVideoUrl ?? '';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionTitle(title: 'Intro video'),
+                      if (url.startsWith('http'))
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.play_circle_outline),
+                          label: const Text('Watch intro video'),
+                          onPressed: () => LinksService.openUrl(url),
+                        )
+                      else
+                        const Text(
+                            'Intro video approved by admin and available on request.'),
+                    ],
+                  );
+                }),
                 const SectionTitle(title: 'Qualifications'),
                 ...teacher.qualifications
                     .map((q) => _bullet(q)),

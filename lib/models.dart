@@ -233,6 +233,7 @@ class TeacherProfile {
   List<String> qualifications;
   List<String> certificates; // e.g. "Hifz Certificate — Al-Azhar"
   int experienceYears;
+  String previousExperience; // where/what they taught before
   List<String> courses;
   double monthlyFee; // USD
   List<String> timings; // e.g. "Mon–Fri 4:00–6:00 PM PKT"
@@ -269,6 +270,7 @@ class TeacherProfile {
     required this.qualifications,
     required this.certificates,
     required this.experienceYears,
+    this.previousExperience = '',
     required this.courses,
     required this.monthlyFee,
     required this.timings,
@@ -810,7 +812,7 @@ class TeacherApplication {
     this.decision = TeacherStatus.pending,
   });
 
-  /// Approval SLA: a decision is due within 1 day of submission.
+  /// Approval SLA: a decision is due within 24 hours of submission.
   static const sla = Duration(hours: 24);
   DateTime get slaDueAt => submittedAt.add(sla);
 

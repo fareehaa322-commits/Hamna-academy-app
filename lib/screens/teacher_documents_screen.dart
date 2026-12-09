@@ -23,6 +23,8 @@ class TeacherDocumentsScreen extends StatefulWidget {
 
 class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
   TeacherDocumentKind? _busyKind;
+  final _experienceCtrl = TextEditingController();
+  bool _experienceLoaded = false;
 
   @override
   void initState() {
@@ -48,7 +50,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     showSnack(
       context,
       error ??
-          '${kind.label} submitted — under review. Approval within 1 day.',
+          '${kind.label} submitted — under review. Admin approval within 24 hours.',
       error: error != null,
     );
   }
@@ -237,15 +239,66 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 const SectionTitle(title: 'Required documents'),
                 for (final kind in mandatory.where((k) => !k.isIdentity))
                   _documentRow(kind, records[kind], mandatory: true),
+                const SectionTitle(title: 'Previous experience'),
+                const Text(
+                  'Mention your previous teaching experience — where you '
+                  'taught, for how long, and which courses. This is shown '
+                  'on your teacher profile after approval.',
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
+                const SizedBox(height: 8),
+                Builder(builder: (_) {
+                  if (!_experienceLoaded) {
+                    _experienceCtrl.text = teacher.previousExperience;
+                    _experienceLoaded = true;
+                  }
+                  return TextField(
+                    controller: _experienceCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Previous experience',
+                      hintText:
+                          'e.g. 3 years teaching Noorani Qaida and Nazra '
+                          'online to kids in the UK and USA',
+                    ),
+                  );
+                }),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Save previous experience'),
+                  onPressed: () {
+                    state.setPreviousExperience(me.id, _experienceCtrl.text);
+                    showSnack(context, 'Previous experience saved.');
+                  },
+                ),
+                const SectionTitle(title: 'CV template — what to include'),
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Text(
+                      'Your CV should contain:\n'
+                      '1. Full name (same as ID card) and country\n'
+                      '2. Qualifications (Hifz, Tajweed, Ijazah, degrees)\n'
+                      '3. Previous teaching experience (where, how long)\n'
+                      '4. Courses you can teach\n'
+                      '5. Languages you can teach in\n'
+                      '6. Certificates\n'
+                      'Do not write your phone number or email in the CV '
+                      'shown to students.'),
+                  ),
+                ),
                 const SectionTitle(title: 'Optional documents'),
                 for (final kind in TeacherDocumentKind.values
                     .where((k) => k.isOptional))
                   _documentRow(kind, records[kind], mandatory: false),
                 const SizedBox(height: 12),
                 const Text(
-                  'Documents are reviewed by admin/HR. Approval within '
-                  '1 day of submitting all mandatory documents. Pull '
-                  'down to refresh your status.',
+                  'Verification is manual: admin matches your face-'
+                  'verification photo with your ID card photo and name, '
+                  'checks your intro video and CV, then gives final '
+                  'approval within 24 hours. Nothing is auto-approved. '
+                  'Pull down to refresh your status.',
                   style: TextStyle(color: HamnaColors.textMuted, fontSize: 12),
                 ),
               ],

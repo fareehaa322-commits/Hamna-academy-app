@@ -33,12 +33,12 @@ void main() {
       expect(s.bannerBody, contains('CV'));
     });
 
-    test('all mandatory pending -> under review, approval within 1 day', () {
+    test('all mandatory pending -> under review, admin approval within 24 hours', () {
       final s = summarizeDocuments(
           all(VerificationStatus.pending, 'id_card'), 'id_card');
       expect(s.overall, DocumentsOverall.underReview);
       expect(s.bannerTitle, 'Documents under review');
-      expect(s.bannerBody, contains('within 1 day'));
+      expect(s.bannerBody, contains('within 24 hours'));
     });
 
     test('all mandatory approved -> verified', () {
