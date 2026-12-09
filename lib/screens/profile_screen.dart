@@ -13,6 +13,7 @@ import 'complaints_screen.dart';
 import 'earnings_screen.dart';
 import 'email_verification_screen.dart';
 import 'face_verification_screen.dart';
+import 'language_screen.dart';
 import 'live_support_screen.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
@@ -249,6 +250,17 @@ class ProfileScreen extends StatelessWidget {
                     ),
                 ],
                 const SectionTitle(title: 'More'),
+                MenuTile(
+                  icon: Icons.language,
+                  title: 'Change Language',
+                  onTap: () => pushScreen(context, const LanguageScreen()),
+                ),
+                MenuTile(
+                  icon: Icons.lock_outline,
+                  title: 'Change Password',
+                  onTap: () =>
+                      pushScreen(context, const SecuritySettingsScreen()),
+                ),
                 // Authenticator is teacher-only; students log in with
                 // email + password only.
                 if (isTeacher)
