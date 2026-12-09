@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import '../logo_asset.dart';
 import '../permissions_service.dart';
 import '../theme.dart';
-import 'login_screen.dart';
+import 'language_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
       }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => const LanguageScreen()),
       );
     });
   }
