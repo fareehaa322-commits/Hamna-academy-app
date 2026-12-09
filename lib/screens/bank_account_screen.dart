@@ -8,6 +8,27 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+/// True when the bank account title plausibly matches the teacher /
+/// ID-card name (case/punctuation-insensitive; extra middle names or
+/// initials tolerated). A false result only warns — final matching
+/// is checked during verification, minor spelling differences are
+/// not hard-blocked in the app.
+bool bankTitleMatchesName(String accountTitle, String teacherName) {
+  Set<String> tokens(String v) => v
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z ]'), ' ')
+      .split(' ')
+      .where((t) => t.length > 1)
+      .toSet();
+  final a = tokens(accountTitle);
+  final b = tokens(teacherName);
+  if (a.isEmpty || b.isEmpty) return true;
+  final shared = a.intersection(b).length;
+  // Match when most name parts are shared (allows an extra middle
+  // name or a missing one).
+  return shared >= 1 && shared * 2 >= b.length;
+}
+
 class BankAccountScreen extends StatefulWidget {
   const BankAccountScreen({super.key});
   @override
@@ -89,6 +110,22 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                   'again before withdrawals.',
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
+                const SizedBox(height: 12),
+                const Card(
+                  color: HamnaColors.amberSoft,
+                  child: ListTile(
+                    leading: Icon(Icons.badge_outlined,
+                        color: HamnaColors.amber),
+                    title: Text(
+                        'Bank account title must match your ID card name',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(
+                        'The account must be in your own name — the same '
+                        'name as on your ID card. If the account title '
+                        'does not match, approval and payout will not '
+                        'be done.'),
+                  ),
+                ),
                 const SizedBox(height: 14),
                 TextField(
                     controller: _bank,
@@ -96,8 +133,22 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                 const SizedBox(height: 12),
                 TextField(
                     controller: _holder,
-                    decoration:
-                        const InputDecoration(labelText: 'Account Holder Name')),
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                        labelText: 'Account Holder Name (as on ID card)')),
+                if (_holder.text.trim().isNotEmpty &&
+                    !bankTitleMatchesName(_holder.text, me.name))
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Warning: this account title does not look like '
+                      'your ID card name. Payout/approval will not be '
+                      'done if the names do not match.',
+                      style: TextStyle(
+                          color: HamnaColors.amber,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 TextField(
                     controller: _number,
@@ -119,7 +170,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                 GoldButton(
                   label: bank == null ? 'Add bank account' : 'Change bank account',
                   icon: Icons.save_outlined,
-                  onPressed: () {
+                  onPressed: () async {
                     if (_bank.text.trim().isEmpty ||
                         _holder.text.trim().isEmpty ||
                         _number.text.trim().length < 6 ||
@@ -128,6 +179,15 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                           'Please fill bank name, holder, account number/IBAN and country.',
                           error: true);
                       return;
+                    }
+                    if (!bankTitleMatchesName(_holder.text, me.name)) {
+                      final ok = await showConfirm(
+                          context,
+                          'Name does not match',
+                          'The bank account title must match your ID card '
+                              'name, otherwise approval and payout will '
+                              'not be done. Save anyway?');
+                      if (ok != true || !context.mounted) return;
                     }
                     final saved = state.saveBankAccount(
                       teacherId: me.id,
