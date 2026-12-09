@@ -103,12 +103,15 @@ void main() {
       expect(sessions.first.status, SupportSessionStatus.waiting);
     });
 
-    testWidgets('support chat entry pinned at bottom of home shell',
+    testWidgets('chat in bottom bar, support inside menu (2026-12-09)',
         (tester) async {
       state.login('teacher1@test.dev', 'teacher123');
       await tester.pumpWidget(const MaterialApp(home: HomeShell()));
       await tester.pump();
-      expect(find.text('Support chat'), findsOneWidget);
+      // Chat is a bottom-navigation tab; no floating Support button.
+      expect(find.text('Chat'), findsOneWidget);
+      expect(find.text('Support chat'), findsNothing);
+      expect(find.text('Classes'), findsWidgets);
     });
   });
 

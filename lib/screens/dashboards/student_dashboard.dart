@@ -7,17 +7,9 @@ import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../attendance_screen.dart';
-import '../chat_list_screen.dart';
 import '../classes_screen.dart';
-import '../complaints_screen.dart';
 import '../fee_payment_screen.dart';
 import '../live_class_screen.dart';
-import '../live_support_screen.dart';
-import '../notifications_screen.dart';
-import '../payments_screen.dart';
-import '../profile_screen.dart';
-import '../student_cards_screen.dart';
-import '../teachers_screen.dart';
 
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({super.key});
@@ -73,36 +65,6 @@ class StudentDashboard extends StatelessWidget {
             .classesWithAttendanceFor(me)
             .where((c) => c.attendance == AttendanceStatus.attended)
             .length;
-
-        Widget quickAccess(IconData icon, String label, VoidCallback onTap) {
-          return InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: HamnaColors.cardBorder),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, color: HamnaColors.navyMid, size: 24),
-                  const SizedBox(height: 6),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -261,57 +223,6 @@ class StudentDashboard extends StatelessWidget {
                       icon: Icons.local_fire_department_outlined,
                       color: HamnaColors.amber,
                     ),
-                  ),
-                ],
-              ),
-              const SectionTitle(title: 'Quick Access'),
-              GridView.count(
-                crossAxisCount: 4,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.82,
-                children: [
-                  quickAccess(
-                    Icons.groups_outlined,
-                    'My Classes',
-                    () => pushScreen(context, const ClassesScreen()),
-                  ),
-                  quickAccess(
-                    Icons.credit_card_outlined,
-                    'My Cards',
-                    () => pushScreen(context, const StudentCardsScreen()),
-                  ),
-                  quickAccess(
-                    Icons.school_outlined,
-                    'Browse Teachers',
-                    () => pushScreen(context, const TeachersScreen(standalone: true)),
-                  ),
-                  quickAccess(
-                    Icons.calendar_today_outlined,
-                    'Free Trial',
-                    () => pushScreen(context, const TeachersScreen(standalone: true)),
-                  ),
-                  quickAccess(
-                    Icons.play_circle_outline,
-                    'Recordings',
-                    () => pushScreen(context, const ClassesScreen()),
-                  ),
-                  quickAccess(
-                    Icons.bar_chart_outlined,
-                    'Progress',
-                    () => pushScreen(context, const AttendanceScreen()),
-                  ),
-                  quickAccess(
-                    Icons.payments_outlined,
-                    'Payments',
-                    () => pushScreen(context, const PaymentsScreen()),
-                  ),
-                  quickAccess(
-                    Icons.more_horiz,
-                    'More',
-                    () => pushScreen(context, const ProfileScreen()),
                   ),
                 ],
               ),
@@ -509,64 +420,6 @@ class StudentDashboard extends StatelessWidget {
                   ),
                 ),
 
-              const SectionTitle(title: 'Student portal'),
-              MenuTile(
-                icon: Icons.credit_card,
-                title: 'My Cards / Save Card',
-                subtitle: state.cardsForStudent(me.id).isEmpty
-                    ? 'Add your card to pay your fee'
-                    : state
-                          .cardsForStudent(me.id)
-                          .map((c) => '${c.brand} ${c.maskedNumber}')
-                          .join(' • '),
-                onTap: () => pushScreen(context, const StudentCardsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.payments_outlined,
-                title: 'Pay Fee / Payment History',
-                subtitle: 'Choose plan, pay with card, receipts',
-                onTap: () => pushScreen(context, const PaymentsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.person_outline,
-                title: 'My Profile',
-                onTap: () => pushScreen(context, const ProfileScreen()),
-              ),
-              MenuTile(
-                icon: Icons.school_outlined,
-                title: 'Browse Teachers / Book Free Trial',
-                onTap: () => pushScreen(context, const TeachersScreen(standalone: true)),
-              ),
-              MenuTile(
-                icon: Icons.video_call_outlined,
-                title: 'My Classes / Live Classes / Join Class',
-                onTap: () => pushScreen(context, const ClassesScreen()),
-              ),
-              MenuTile(
-                icon: Icons.fact_check_outlined,
-                title: 'Attendance',
-                onTap: () => pushScreen(context, const AttendanceScreen()),
-              ),
-              MenuTile(
-                icon: Icons.chat_bubble_outline,
-                title: 'Messages',
-                onTap: () => pushScreen(context, const ChatListScreen()),
-              ),
-              MenuTile(
-                icon: Icons.notifications_outlined,
-                title: 'Notifications',
-                onTap: () => pushScreen(context, const NotificationsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.report_problem_outlined,
-                title: 'Complaints',
-                onTap: () => pushScreen(context, const ComplaintsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.support_agent,
-                title: 'Live Support',
-                onTap: () => pushScreen(context, const LiveSupportScreen()),
-              ),
               const SizedBox(height: 16),
             ],
           ),

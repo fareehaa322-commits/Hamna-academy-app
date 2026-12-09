@@ -104,13 +104,14 @@ class _HomeShellState extends State<HomeShell> {
           unreadMessages += state.unreadCount(c.id, me.id);
         }
 
-        // Bottom navigation exactly as the design reference:
-        // Home, Classes, Teachers, Support, Profile.
+        // Bottom navigation: Home, Classes, Students/Teachers, Chat,
+        // Profile. Chat sits in the bottom bar; Support lives inside
+        // the three-lines menu (not a bottom tab, no floating button).
         final tabs = <Widget>[
           _homeTab(role),
           const ClassesScreen(),
           isTeacher ? const StudentsScreen() : const TeachersScreen(),
-          const SupportChatbotScreen(),
+          const ChatListScreen(),
           const ProfileScreen(),
         ];
 
@@ -132,15 +133,6 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             actions: [
-              IconButton(
-                icon: _badgeIcon(Icons.chat_bubble_outline, unreadMessages),
-                tooltip: 'Messages',
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ChatListScreen()),
-                  );
-                },
-              ),
               Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -207,13 +199,6 @@ class _HomeShellState extends State<HomeShell> {
               Expanded(child: tabs[_index]),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            icon: const Icon(Icons.support_agent),
-            label: const Text('Support chat'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SupportChatbotScreen()),
-            ),
-          ),
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _index,
             onTap: (i) => setState(() => _index = i),
@@ -235,10 +220,10 @@ class _HomeShellState extends State<HomeShell> {
                 activeIcon: Icon(isTeacher ? Icons.people : Icons.groups),
                 label: teachersLabel,
               ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.support_agent_outlined),
-                activeIcon: Icon(Icons.support_agent),
-                label: 'Support',
+              BottomNavigationBarItem(
+                icon: _badgeIcon(Icons.chat_bubble_outline, unreadMessages),
+                activeIcon: _badgeIcon(Icons.chat_bubble, unreadMessages),
+                label: 'Chat',
               ),
               const BottomNavigationBarItem(
                 icon: Icon(Icons.person_outline),
@@ -329,7 +314,7 @@ class _HomeShellState extends State<HomeShell> {
             item(Icons.menu_book_outlined, 'My Classes', () => tab(1)),
             item(
                 isTeacher ? Icons.people_outline : Icons.groups_outlined,
-                isTeacher ? 'My Students' : 'Browse Teachers',
+                isTeacher ? 'My Students / New Students' : 'Browse Teachers',
                 () => tab(2)),
             item(Icons.fact_check_outlined, 'Attendance',
                 () => push(const AttendanceScreen())),
@@ -339,7 +324,8 @@ class _HomeShellState extends State<HomeShell> {
                   () => push(const TeacherDocumentsScreen())),
             ],
             section('SUPPORT'),
-            item(Icons.support_agent_outlined, 'Support Chat', () => tab(3)),
+            item(Icons.support_agent_outlined, 'Support Chat',
+                () => push(const SupportChatbotScreen())),
             item(Icons.contact_mail_outlined, 'Contact Us',
                 () => push(const ContactUsScreen())),
             item(Icons.privacy_tip_outlined, 'Policies',

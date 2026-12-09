@@ -429,10 +429,10 @@ class StudentsScreen extends StatelessWidget {
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final st in mine) _studentCard(context, state, me, st),
-              const SectionTitle(title: 'Trial booking requests'),
+              const SectionTitle(title: 'New students (trial requests)'),
               if (trials.isEmpty)
                 const Text(
-                  'No trial requests.',
+                  'No new student requests.',
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final t in trials)

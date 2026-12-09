@@ -1,5 +1,6 @@
 // Splash / start screen: academy logo on WHITE background.
-// First launch then asks permissions first; later launches go to login.
+// No custom permissions page: on first launch only the phone's own
+// system Allow popups are shown, then the app continues to login.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,7 +9,6 @@ import '../logo_asset.dart';
 import '../permissions_service.dart';
 import '../theme.dart';
 import 'login_screen.dart';
-import 'permissions_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -24,11 +24,15 @@ class _SplashScreenState extends State<SplashScreen> {
     Timer(const Duration(seconds: 2), () async {
       if (!mounted) return;
       final done = await PermissionsService.firstLaunchDone();
+      if (!done) {
+        // System Allow popups only — no in-app permissions list page.
+        await PermissionsService.request(
+            kAppPermissions.map((p) => p.key).toList());
+        await PermissionsService.setFirstLaunchDone();
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-            builder: (_) =>
-                done ? const LoginScreen() : const PermissionsScreen()),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
     });
   }

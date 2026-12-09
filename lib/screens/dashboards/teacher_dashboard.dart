@@ -7,19 +7,7 @@ import '../../app_state.dart';
 import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import '../attendance_screen.dart';
-import '../bank_account_screen.dart';
-import '../classes_screen.dart';
-import '../complaints_screen.dart';
-import '../courses_screen.dart';
-import '../earnings_screen.dart';
-import '../live_support_screen.dart';
-import '../notifications_screen.dart';
-import '../payments_screen.dart';
-import '../profile_screen.dart';
 import '../teacher_documents_screen.dart';
-import '../teacher_subscription_screen.dart';
-import '../teachers_screen.dart';
 import '../zoom_screen.dart';
 
 class TeacherDashboard extends StatelessWidget {
@@ -232,10 +220,10 @@ class TeacherDashboard extends StatelessWidget {
                     trailing: chip(c.status.name),
                   ),
                 ),
-              const SectionTitle(title: 'Pending trial bookings'),
+              const SectionTitle(title: 'New students'),
               if (pendingTrials.isEmpty)
                 const Text(
-                  'No pending trial bookings.',
+                  'No new student requests.',
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final t in pendingTrials)
@@ -415,98 +403,6 @@ class TeacherDashboard extends StatelessWidget {
                 ),
               ),
 
-              const SectionTitle(title: 'Teacher portal'),
-              MenuTile(
-                icon: Icons.person_outline,
-                title: 'My Profile',
-                subtitle:
-                    'Profile picture, experience, qualifications, courses, languages',
-                onTap: () => pushScreen(context, const ProfileScreen()),
-              ),
-              MenuTile(
-                icon: Icons.folder_open_outlined,
-                title: 'My Documents / Verification',
-                subtitle:
-                    'ID card / B-Form, CV, intro video — ${state.documentsSummaryFor(me.id).bannerTitle}',
-                onTap: () =>
-                    pushScreen(context, const TeacherDocumentsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.menu_book_outlined,
-                title: 'Courses',
-                onTap: () => pushScreen(context, const CoursesScreen()),
-              ),
-              MenuTile(
-                icon: Icons.workspace_premium_outlined,
-                title: 'Subscription Plans / My Plan',
-                subtitle: state.teacherAppSubscription(me.id) == null
-                    ? 'No active teacher subscription'
-                    : '${state.teacherAppSubscription(me.id)!.planName} until ${fmtDate(state.teacherAppSubscription(me.id)!.expiryDate)}',
-                onTap: () =>
-                    pushScreen(context, const TeacherSubscriptionScreen()),
-              ),
-              MenuTile(
-                icon: Icons.people_outline,
-                title: 'My Students',
-                subtitle: '${myStudents.length} assigned students',
-                onTap: () => pushScreen(context, const StudentsScreen(standalone: true)),
-              ),
-              MenuTile(
-                icon: Icons.video_call_outlined,
-                title: 'Live Classes / Start Class',
-                onTap: () => pushScreen(context, const ClassesScreen()),
-              ),
-              MenuTile(
-                icon: Icons.fact_check_outlined,
-                title: 'Attendance',
-                onTap: () => pushScreen(context, const AttendanceScreen()),
-              ),
-              MenuTile(
-                icon: Icons.attach_money,
-                title: 'My Earnings',
-                subtitle:
-                    'Total ${money(state.teacherEarnings(me.id))} • Withdrawable ${money(state.teacherWithdrawableBalance(me.id))}',
-                onTap: () => pushScreen(context, const EarningsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.payments_outlined,
-                title: 'My Withdrawals',
-                onTap: () => pushScreen(context, const EarningsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.receipt_long_outlined,
-                title: 'Payment History',
-                onTap: () => pushScreen(context, const PaymentsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.account_balance_outlined,
-                title: 'Bank Account Details',
-                subtitle: state.bankAccountFor(me.id) == null
-                    ? 'Add your bank account'
-                    : '${state.bankAccountFor(me.id)!.bankName} ${state.bankAccountFor(me.id)!.maskedAccountNumber}',
-                onTap: () => pushScreen(context, const BankAccountScreen()),
-              ),
-              MenuTile(
-                icon: Icons.video_settings_outlined,
-                title: 'Zoom Integration',
-                subtitle: profile.zoomConnected ? 'Connected' : 'Not connected',
-                onTap: () => pushScreen(context, const ZoomScreen()),
-              ),
-              MenuTile(
-                icon: Icons.notifications_outlined,
-                title: 'Notifications',
-                onTap: () => pushScreen(context, const NotificationsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.report_problem_outlined,
-                title: 'Complaints',
-                onTap: () => pushScreen(context, const ComplaintsScreen()),
-              ),
-              MenuTile(
-                icon: Icons.support_agent,
-                title: 'Live Support',
-                onTap: () => pushScreen(context, const LiveSupportScreen()),
-              ),
               const SizedBox(height: 16),
             ],
           ),

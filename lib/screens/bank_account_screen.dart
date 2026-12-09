@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../bank_directory.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -36,16 +37,21 @@ class BankAccountScreen extends StatefulWidget {
 }
 
 class _BankAccountScreenState extends State<BankAccountScreen> {
-  final _bank = TextEditingController();
+  final _bankOther = TextEditingController();
   final _holder = TextEditingController();
   final _number = TextEditingController();
-  final _country = TextEditingController();
-  final _swift = TextEditingController();
+  final _code = TextEditingController();
+  String _countryName = 'Pakistan';
+  String _bankName = kBankCountries.first.banks.first;
   bool _loaded = false;
+
+  BankCountry get _country => bankCountryByName(_countryName);
+  String get _effectiveBank =>
+      _bankName == kOtherBank ? _bankOther.text.trim() : _bankName;
 
   @override
   void dispose() {
-    for (final c in [_bank, _holder, _number, _country, _swift]) {
+    for (final c in [_bankOther, _holder, _number, _code]) {
       c.dispose();
     }
     super.dispose();
@@ -64,10 +70,15 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
         }
         final bank = state.bankAccountFor(me.id);
         if (!_loaded && bank != null) {
-          _bank.text = bank.bankName;
+          _countryName = bankCountryByName(bank.bankCountry).name;
+          if (_country.banks.contains(bank.bankName)) {
+            _bankName = bank.bankName;
+          } else {
+            _bankName = kOtherBank;
+            _bankOther.text = bank.bankName;
+          }
           _holder.text = bank.accountHolderName;
-          _country.text = bank.bankCountry;
-          _swift.text = bank.swiftBic;
+          _code.text = bank.swiftBic;
           _loaded = true;
         }
         return Scaffold(
@@ -86,7 +97,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           '${bank.accountHolderName} • ${bank.bankCountry}'
-                          '${bank.swiftBic.isEmpty ? '' : ' • SWIFT/BIC ${bank.swiftBic}'}\n'
+                          '${bank.swiftBic.isEmpty ? '' : ' • ${bank.swiftBic}'}\n'
                           'Verification: ${verificationStatusLabel(bank.verificationStatus)}'),
                       trailing: chip(
                           bank.verificationStatus == VerificationStatus.verified
@@ -127,9 +138,45 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                TextField(
-                    controller: _bank,
-                    decoration: const InputDecoration(labelText: 'Bank Name')),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('bank-country'),
+                  initialValue: _countryName,
+                  decoration:
+                      const InputDecoration(labelText: 'Bank Country'),
+                  items: [
+                    for (final c in kBankCountries)
+                      DropdownMenuItem(value: c.name, child: Text(c.name)),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      _countryName = v;
+                      _bankName = _country.banks.first;
+                      _code.clear();
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('bank-name-$_countryName'),
+                  initialValue: _bankName,
+                  decoration: InputDecoration(
+                      labelText: 'Bank Name ($_countryName)'),
+                  items: [
+                    for (final b in _country.banks)
+                      DropdownMenuItem(value: b, child: Text(b)),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _bankName = v);
+                  },
+                ),
+                if (_bankName == kOtherBank) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                      controller: _bankOther,
+                      decoration: const InputDecoration(
+                          labelText: 'Write your bank name')),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                     controller: _holder,
@@ -152,31 +199,30 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                 const SizedBox(height: 12),
                 TextField(
                     controller: _number,
-                    decoration: const InputDecoration(
-                        labelText: 'Account Number / IBAN',
+                    decoration: InputDecoration(
+                        labelText: _country.accountLabel,
                         helperText:
                             'Enter the full number to save or change it. It is only ever shown masked.')),
-                const SizedBox(height: 12),
-                TextField(
-                    controller: _country,
-                    decoration:
-                        const InputDecoration(labelText: 'Bank Country')),
-                const SizedBox(height: 12),
-                TextField(
-                    controller: _swift,
-                    decoration: const InputDecoration(
-                        labelText: 'SWIFT / BIC Code (if applicable)')),
+                if (_country.codeLabel.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                      controller: _code,
+                      decoration:
+                          InputDecoration(labelText: _country.codeLabel)),
+                ],
                 const SizedBox(height: 18),
                 GoldButton(
                   label: bank == null ? 'Add bank account' : 'Change bank account',
                   icon: Icons.save_outlined,
                   onPressed: () async {
-                    if (_bank.text.trim().isEmpty ||
+                    if (_effectiveBank.isEmpty ||
                         _holder.text.trim().isEmpty ||
                         _number.text.trim().length < 6 ||
-                        _country.text.trim().isEmpty) {
+                        (_country.codeRequired &&
+                            _code.text.trim().isEmpty)) {
                       showSnack(context,
-                          'Please fill bank name, holder, account number/IBAN and country.',
+                          'Please fill country, bank, holder, ${_country.accountLabel}'
+                          '${_country.codeRequired ? ' and ${_country.codeLabel}' : ''}.',
                           error: true);
                       return;
                     }
@@ -191,11 +237,16 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                     }
                     final saved = state.saveBankAccount(
                       teacherId: me.id,
-                      bankName: _bank.text.trim(),
+                      bankName: _effectiveBank,
                       accountHolderName: _holder.text.trim(),
                       accountNumber: _number.text.trim(),
-                      bankCountry: _country.text.trim(),
-                      swiftBic: _swift.text.trim(),
+                      bankCountry: _countryName,
+                      // Branch/routing code (IFSC, sort code, ABA, BSB…)
+                      // is stored in the existing swift_bic column with
+                      // its label, so it reaches the backend unchanged.
+                      swiftBic: _code.text.trim().isEmpty
+                          ? ''
+                          : '${_country.codeLabel}: ${_code.text.trim()}',
                     );
                     _number.clear();
                     showSnack(context,
