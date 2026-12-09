@@ -146,11 +146,32 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(user.name,
-                                  style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: HamnaColors.navy)),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(user.name,
+                                        style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            color: HamnaColors.navy)),
+                                  ),
+                                  if (state.isTeacherVerified(
+                                      widget.teacherUserId))
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 6),
+                                      child: Icon(Icons.verified,
+                                          size: 20,
+                                          color: Color(0xFF1D9BF0)),
+                                    ),
+                                ],
+                              ),
+                              if (state
+                                  .isTeacherVerified(widget.teacherUserId))
+                                const Text('Verified teacher',
+                                    style: TextStyle(
+                                        color: Color(0xFF1D9BF0),
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12)),
                               const SizedBox(height: 4),
                               Row(
                                 children: [

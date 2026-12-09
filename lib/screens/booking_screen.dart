@@ -131,7 +131,7 @@ class _BookingScreenState extends State<BookingScreen> {
             Text('Course: $_course'),
             Text('Teacher: ${state.userById(widget.teacherUserId).name}'),
             Text('Date: ${fmtDate(dateTime)}'),
-            Text('Time: $_slot'),
+            Text('Time: $_slot (your local time)'),
             const SizedBox(height: 12),
             Text('Status: pending confirmation'),
             Text(
@@ -286,6 +286,13 @@ class _BookingScreenState extends State<BookingScreen> {
               children: [for (final c in kAllCourses) courseTile(c)],
             ),
             const SectionTitle(title: 'Select Date'),
+            Text(
+              'Times are shown in your own country time'
+              '${me == null ? '' : ' (${me.timezone})'}. '
+              'Your teacher sees the same class converted to their local time.',
+              style: const TextStyle(color: HamnaColors.textMuted),
+            ),
+            const SizedBox(height: 8),
             SizedBox(
               height: 64,
               child: ListView.separated(

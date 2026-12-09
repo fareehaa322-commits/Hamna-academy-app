@@ -48,6 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _preferredLanguage = 'English';
   String _preferredTiming = 'Evening';
   final _budgetCtrl = TextEditingController(text: '40');
+  final _referralCtrl = TextEditingController();
   final Set<String> _selectedLanguages = {'English', 'Urdu'};
   final _skillsCtrl = TextEditingController();
 
@@ -95,6 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _teacherMobileCtrl.dispose();
     _previousProofCtrl.dispose();
     _budgetCtrl.dispose();
+    _referralCtrl.dispose();
     _skillsCtrl.dispose();
     super.dispose();
   }
@@ -219,6 +221,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
         showSnack(context, 'Please enter a valid age (4–100).', error: true);
         return;
       }
+      final refCode = _referralCtrl.text.trim();
+      final refTeacher = refCode.isEmpty
+          ? null
+          : AppState.instance.teacherByReferralCode(refCode);
+      if (refCode.isNotEmpty && refTeacher == null) {
+        showSnack(context,
+            'Reference code not found. Please check the code or leave it empty.',
+            error: true);
+        return;
+      }
       setState(() => _busy = true);
       final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
       final user = AppUser(
@@ -238,6 +250,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         userId: id,
         age: age,
         level: 'Beginner',
+        // Reference student belongs to that same teacher.
+        teacherId: refTeacher?.userId,
+        source: refTeacher == null
+            ? StudentSource.academy
+            : StudentSource.teacherReferral,
+        referredByTeacherId: refTeacher?.userId,
         course: _wantedCourse,
         teacherGenderPreference: _genderPreference,
         preferredLanguage: _preferredLanguage,
@@ -310,9 +328,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     setState(() => _busy = true);
     final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
-    final baseReferral =
-        'HAMNA-${name.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '')}';
-    final referral = AppState.instance.uniqueReferralCode(baseReferral);
+    final referral = AppState.instance.shortReferralCode(name);
     final user = AppUser(
       id: id,
       name: name,
@@ -631,6 +647,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   labelText: 'Monthly budget (USD)',
                 ),
               ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _referralCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Teacher reference code (optional)',
+                  helperText:
+                      'If a teacher gave you a reference code, enter it '
+                      'here — you will be assigned to that teacher.',
+                  prefixIcon: Icon(Icons.qr_code_2_outlined),
+                ),
+              ),
             ],
             if (isTeacher) ...[
               const SectionTitle(title: 'Teacher details'),
@@ -809,7 +837,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onPressed: _busy ? null : _submit,
             ),
             const SizedBox(height: 10),
-            GoogleSignInButton(preferredRole: _role),
+            GoogleSignInButton(
+                preferredRole: _role, label: 'Sign up with Google'),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {

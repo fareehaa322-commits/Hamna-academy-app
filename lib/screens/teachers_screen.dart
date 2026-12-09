@@ -244,13 +244,29 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            user.name,
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w700,
-                                              color: HamnaColors.navy,
-                                            ),
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  user.name,
+                                                  style: const TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight:
+                                                        FontWeight.w700,
+                                                    color: HamnaColors.navy,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (state
+                                                  .isTeacherVerified(t.userId))
+                                                const Padding(
+                                                  padding:
+                                                      EdgeInsets.only(left: 4),
+                                                  child: Icon(Icons.verified,
+                                                      size: 18,
+                                                      color: Color(0xFF1D9BF0)),
+                                                ),
+                                            ],
                                           ),
                                           Text(
                                             t.courses.join(' • '),

@@ -188,7 +188,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} • ${c.durationMin} min',
+                                      '${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} (your local time) • ${c.durationMin} min',
                                       style: const TextStyle(
                                         color: HamnaColors.textMuted,
                                       ),

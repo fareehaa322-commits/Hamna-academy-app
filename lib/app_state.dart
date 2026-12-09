@@ -2850,6 +2850,43 @@ class AppState extends ChangeNotifier {
   bool isReferralCodeUnique(String code) =>
       !teachers.any((t) => t.referralCode == code);
 
+  /// Short 6-character referral code for new teachers, e.g. HB4821.
+  /// Existing longer codes keep working unchanged.
+  String shortReferralCode(String name) {
+    final letters =
+        name.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
+    final prefix = '${letters}HA'.substring(0, 2);
+    var n = 1000 + (name.hashCode.abs() % 9000);
+    var code = '$prefix$n';
+    while (!isReferralCodeUnique(code)) {
+      n = 1000 + ((n + 1) % 9000);
+      code = '$prefix$n';
+    }
+    return code;
+  }
+
+  /// Teacher who owns a referral/reference code, if any.
+  TeacherProfile? teacherByReferralCode(String code) {
+    final c = code.trim().toUpperCase();
+    if (c.isEmpty) return null;
+    return teachers
+        .where((t) => t.referralCode.toUpperCase() == c)
+        .firstOrNull;
+  }
+
+  /// Blue-tick verified: documents approved (or identity + face
+  /// verification both approved). Never shown before approval.
+  bool isTeacherVerified(String teacherId) {
+    final t = teachers.where((x) => x.userId == teacherId).firstOrNull;
+    if (t == null) return false;
+    if (documentsSummaryFor(teacherId).overall ==
+        DocumentsOverall.verified) {
+      return true;
+    }
+    return t.identityVerificationStatus == VerificationStatus.verified &&
+        t.faceVerificationStatus == VerificationStatus.verified;
+  }
+
   /// Makes a referral code unique, appending -2, -3… on collision.
   String uniqueReferralCode(String base) {
     var code = base;

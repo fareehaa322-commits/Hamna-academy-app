@@ -11,7 +11,9 @@ import 'common.dart';
 class GoogleSignInButton extends StatefulWidget {
   /// Role pre-selected on the Register screen, if any.
   final Role? preferredRole;
-  const GoogleSignInButton({super.key, this.preferredRole});
+  final String label;
+  const GoogleSignInButton(
+      {super.key, this.preferredRole, this.label = 'Continue with Google'});
 
   @override
   State<GoogleSignInButton> createState() => _GoogleSignInButtonState();
@@ -45,7 +47,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       icon: const Icon(Icons.account_circle_outlined),
-      label: Text(_busy ? 'Please wait…' : 'Continue with Google'),
+      label: Text(_busy ? 'Please wait…' : widget.label),
       onPressed: _busy ? null : _tap,
     );
   }
