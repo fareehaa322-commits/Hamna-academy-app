@@ -55,7 +55,8 @@ jobs:
           channel: stable
           cache: true
 
-      -        - name: Restore HAMNA logo launcher icons
+    
+          - name: Restore HAMNA logo launcher icons
           mkdir -p android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
           base64 -d android/app/hamna-icon-mdpi.png.b64 > android/app/src/main/res/mipmap-mdpi/ic_launcher.png
           base64 -d android/app/hamna-icon-hdpi.png.b64 > android/app/src/main/res/mipmap-hdpi/ic_launcher.png
