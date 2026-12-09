@@ -65,26 +65,22 @@ flutter {
 // travels as base64 text (hamna-icon-*.png.b64, same pattern as the Gradle
 // wrapper jar) and is restored here before resources are merged — this
 // overwrites any placeholder icon generated earlier in the CI run.
-val restoreHamnaLauncherIcon by tasks.registering {
-    doLast {
-        val dirs = listOf(
-            "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi",
-        )
-        for (dir in dirs) {
-            val b64 = file("hamna-icon-${dir}.png.b64").readText()
-            val bytes = java.util.Base64.getMimeDecoder().decode(b64)
-            val outDir = file("src/main/res/mipmap-$dir")
+// Written at configuration time (not a task): a task writing into
+// src/main/res breaks Gradle implicit-dependency validation for the
+// other resource tasks.
+run {
+    val dirs = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
+    for (dir in dirs) {
+        val b64File = file("hamna-icon-${dir}.png.b64")
+        if (b64File.exists()) {
+            val bytes =
+                java.util.Base64.getMimeDecoder().decode(b64File.readText())
+            val outDir = file("src/main/res/mipmap-${dir}")
             outDir.mkdirs()
             java.io.File(outDir, "ic_launcher.png").writeBytes(bytes)
+            if (dir == "xxxhdpi") {
+                java.io.File(outDir, "launch_image.png").writeBytes(bytes)
+            }
         }
-        val launchB64 = file("hamna-icon-xxxhdpi.png.b64").readText()
-        java.io.File(
-            file("src/main/res/mipmap-xxxhdpi"), "launch_image.png"
-        ).writeBytes(java.util.Base64.getMimeDecoder().decode(launchB64))
-    }
-}
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Resources")) {
-        dependsOn(restoreHamnaLauncherIcon)
     }
 }
