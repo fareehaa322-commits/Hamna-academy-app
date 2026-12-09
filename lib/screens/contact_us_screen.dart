@@ -1,33 +1,36 @@
-// Contact Us page: UK number + academy email, tap-to-call / email.
+// Contact Us page (2026-12-09): only support@ and info@ emails;
+// Pakistan / UK / USA numbers; WhatsApp is the UK number.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../links_service.dart';
 import '../policies.dart';
-import '../support_chatbot.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'support_chatbot_screen.dart';
 
-/// Contact emails by purpose (no CEO email, per academy direction).
+/// Contact emails — only these two (2026-12-09 direction).
 const List<({String email, String purpose})> kContactEmails = [
-  (
-    email: 'info@hamnainternationalquranacademy.com',
-    purpose: 'General enquiries & admissions',
-  ),
   (
     email: 'support@hamnainternationalquranacademy.com',
     purpose: 'Student & parent support',
   ),
   (
-    email: 'admin@hamnainternationalquranacademy.com',
-    purpose: 'Administration & accounts',
-  ),
-  (
-    email: 'hr@hamnainternationalquranacademy.com',
-    purpose: 'Teacher applications & HR',
+    email: 'info@hamnainternationalquranacademy.com',
+    purpose: 'General enquiries & admissions',
   ),
 ];
+
+/// Contact numbers by country. WhatsApp is the UK number.
+const List<({String country, String display, String dial})>
+    kContactNumbers = [
+  (country: 'Pakistan', display: '+92 316 6306682', dial: '+923166306682'),
+  (country: 'United Kingdom', display: '+44 7453 421819', dial: '+447453421819'),
+  (country: 'United States', display: '+1 409 995 1037', dial: '+14099951037'),
+];
+
+const String kWhatsAppDisplay = '+44 7453 421819';
+const String kWhatsAppUrl = 'https://wa.me/447453421819';
 
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({super.key});
@@ -54,27 +57,53 @@ class ContactUsScreen extends StatelessWidget {
               style: TextStyle(color: HamnaColors.textMuted),
             ),
             const SizedBox(height: 16),
+            const SectionTitle(title: 'Call us'),
+            for (final n in kContactNumbers)
+              Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.call_outlined,
+                    color: HamnaColors.navy,
+                  ),
+                  title: Text(n.display,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${n.country} — tap to call'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    final ok = await LinksService.dial(n.dial);
+                    if (!ok && context.mounted) {
+                      showSnack(
+                        context,
+                        'Could not open the dialer. Please call ${n.display}.',
+                        error: true,
+                      );
+                    }
+                  },
+                ),
+              ),
             Card(
               child: ListTile(
                 leading: const Icon(
-                  Icons.call_outlined,
-                  color: HamnaColors.navy,
+                  Icons.chat_outlined,
+                  color: HamnaColors.green,
                 ),
-                title: const Text(kSupportCallNumberDisplay),
-                subtitle: const Text('UK — tap to call'),
+                title: const Text(kWhatsAppDisplay,
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('WhatsApp (UK) — tap to message'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
-                  final ok = await LinksService.dial(kSupportCallNumberDial);
+                  final ok = await LinksService.openUrl(kWhatsAppUrl);
                   if (!ok && context.mounted) {
                     showSnack(
                       context,
-                      'Could not open the dialer. Please call $kSupportCallNumberDisplay.',
+                      'Could not open WhatsApp. Please message $kWhatsAppDisplay.',
                       error: true,
                     );
                   }
                 },
               ),
             ),
+            const SectionTitle(title: 'Email us'),
             for (final entry in kContactEmails)
               Card(
                 child: ListTile(

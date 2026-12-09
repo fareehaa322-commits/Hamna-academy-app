@@ -263,10 +263,8 @@ void main() {
       expect(
         kContactEmails.map((e) => e.email),
         [
-          'info@hamnainternationalquranacademy.com',
           'support@hamnainternationalquranacademy.com',
-          'admin@hamnainternationalquranacademy.com',
-          'hr@hamnainternationalquranacademy.com',
+          'info@hamnainternationalquranacademy.com',
         ],
       );
       expect(
@@ -286,9 +284,11 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: ContactUsScreen()));
       expect(find.textContaining('+44 7453 421819'), findsWidgets);
       expect(
-        find.text('hr@hamnainternationalquranacademy.com'),
+        find.text('support@hamnainternationalquranacademy.com'),
         findsOneWidget,
       );
+      expect(find.textContaining('+92 316 6306682'), findsWidgets);
+      expect(find.textContaining('+1 409 995 1037'), findsWidgets);
     });
   });
 }
