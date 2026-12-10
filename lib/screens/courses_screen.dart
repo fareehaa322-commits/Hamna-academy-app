@@ -24,6 +24,22 @@ const Map<String, String> _courseDescriptions = {
       'Essential daily duas and supplications with meanings, for kids and families.',
   'Basic Arabic':
       'Foundations of Arabic — vocabulary, simple sentences and reading, to support Quran learning.',
+  'Quran Translation (Tarjuma)':
+      'Word-by-word and full translation of the Holy Quran. Taught by Aalim teachers only.',
+  'Tafseer':
+      'Explanation and commentary of the Holy Quran. Taught by Aalim teachers only.',
+  'Hadith':
+      'Study of the sayings and Sunnah of the Prophet Muhammad ﷺ. Taught by Aalim teachers only.',
+  'Fiqh':
+      'Islamic jurisprudence — prayer, fasting, zakat and daily rulings. Taught by Aalim teachers only.',
+  'Seerah':
+      'Life of the Prophet Muhammad ﷺ. Taught by Aalim teachers only.',
+  'Aqeedah':
+      'Islamic beliefs and creed. Taught by Aalim teachers only.',
+  'Arabic Grammar (Sarf & Nahw)':
+      'Arabic morphology and syntax to understand the Quran. Taught by Aalim teachers only.',
+  'Uloom-ul-Quran':
+      'Quranic sciences — revelation, compilation and principles of Tafseer. Taught by Aalim teachers only.',
 };
 
 class CoursesScreen extends StatelessWidget {

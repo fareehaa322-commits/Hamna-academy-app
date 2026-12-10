@@ -1251,7 +1251,32 @@ const List<String> kCourses = [
   'Islamic Studies',
   'Daily Duas',
   'Basic Arabic',
+  'Quran Translation (Tarjuma)',
+  'Tafseer',
+  'Hadith',
+  'Fiqh',
+  'Seerah',
+  'Aqeedah',
+  'Arabic Grammar (Sarf & Nahw)',
+  'Uloom-ul-Quran',
 ];
+
+/// Advanced Islamic sciences: only an Aalim teacher may teach these,
+/// and their Aalim certificate must be uploaded in
+/// My Documents / Verification.
+const List<String> kAalimCourses = [
+  'Quran Translation (Tarjuma)',
+  'Tafseer',
+  'Hadith',
+  'Fiqh',
+  'Seerah',
+  'Aqeedah',
+  'Arabic Grammar (Sarf & Nahw)',
+  'Uloom-ul-Quran',
+];
+
+bool requiresAalimCertificate(String course) =>
+    kAalimCourses.contains(course);
 
 /// General (non-Quran) subjects students can also take in the app.
 const List<String> kGeneralSubjects = [

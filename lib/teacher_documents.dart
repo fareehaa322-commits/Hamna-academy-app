@@ -21,6 +21,7 @@ enum TeacherDocumentKind {
   introVideo,
   faceVerification,
   priorTeachingProof,
+  aalimCertificate,
   other,
 }
 
@@ -37,6 +38,7 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
         TeacherDocumentKind.introVideo => 'intro_video',
         TeacherDocumentKind.faceVerification => 'face_verification',
         TeacherDocumentKind.priorTeachingProof => 'prior_teaching_proof',
+        TeacherDocumentKind.aalimCertificate => 'aalim_certificate',
         TeacherDocumentKind.other => 'other',
       };
 
@@ -50,6 +52,7 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
         TeacherDocumentKind.bForm ||
         TeacherDocumentKind.faceVerification ||
         TeacherDocumentKind.priorTeachingProof ||
+        TeacherDocumentKind.aalimCertificate ||
         TeacherDocumentKind.other =>
           'identity-documents',
         TeacherDocumentKind.profilePicture => 'teacher-profile-pictures',
@@ -69,6 +72,8 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
         TeacherDocumentKind.faceVerification => 'Face verification',
         TeacherDocumentKind.priorTeachingProof =>
           'Prior teaching proof / certificates',
+        TeacherDocumentKind.aalimCertificate =>
+          'Aalim certificate (required for Tarjuma, Tafseer and other Islamic sciences)',
         TeacherDocumentKind.other => 'Other document',
       };
 
@@ -162,7 +167,9 @@ class TeacherDocumentRecord {
 /// Mandatory kinds for the teacher's chosen identity document:
 /// ID card front+back OR B-Form, plus profile photo, CV, intro
 /// video and face verification.
-List<TeacherDocumentKind> mandatoryDocumentKinds(String? identityType) => [
+List<TeacherDocumentKind> mandatoryDocumentKinds(String? identityType,
+        {List<String> courses = const []}) =>
+    [
       if (identityType == 'b_form')
         TeacherDocumentKind.bForm
       else if (identityType == 'passport')
@@ -177,6 +184,8 @@ List<TeacherDocumentKind> mandatoryDocumentKinds(String? identityType) => [
       TeacherDocumentKind.cv,
       TeacherDocumentKind.introVideo,
       TeacherDocumentKind.faceVerification,
+      if (courses.any(requiresAalimCertificate))
+        TeacherDocumentKind.aalimCertificate,
     ];
 
 enum DocumentsOverall { actionNeeded, underReview, rejected, verified }
@@ -216,9 +225,10 @@ class DocumentsSummary {
 /// Overall verification state from per-document records.
 DocumentsSummary summarizeDocuments(
   Map<TeacherDocumentKind, TeacherDocumentRecord> records,
-  String? identityType,
-) {
-  final mandatory = mandatoryDocumentKinds(identityType);
+  String? identityType, {
+  List<String> courses = const [],
+}) {
+  final mandatory = mandatoryDocumentKinds(identityType, courses: courses);
   VerificationStatus statusOf(TeacherDocumentKind k) =>
       records[k]?.status ?? VerificationStatus.notSubmitted;
   final missing = mandatory

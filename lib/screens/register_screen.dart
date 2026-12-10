@@ -722,6 +722,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   );
                 }).toList(),
               ),
+              if (_selectedCourses.any(requiresAalimCertificate)) ...[
+                const SizedBox(height: 8),
+                Text(
+                  tr('Tarjuma, Tafseer and other Islamic sciences can only be taught by an Aalim. Please upload your Aalim certificate in My Documents / Verification after registration.'),
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ],
               const SizedBox(height: 14),
               Text(tr('Teaching languages'),
                 style: TextStyle(fontWeight: FontWeight.w700),

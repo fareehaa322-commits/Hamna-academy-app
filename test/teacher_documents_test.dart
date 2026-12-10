@@ -91,6 +91,21 @@ void main() {
           'Under review');
     });
 
+    test('Aalim courses require Aalim certificate document', () {
+      expect(kCourses, contains('Quran Translation (Tarjuma)'));
+      expect(kCourses, contains('Tafseer'));
+      expect(kAllCourses, contains('Uloom-ul-Quran'));
+      expect(requiresAalimCertificate('Tafseer'), isTrue);
+      expect(requiresAalimCertificate('Noorani Qaida'), isFalse);
+      expect(mandatoryDocumentKinds('id_card'),
+          isNot(contains(TeacherDocumentKind.aalimCertificate)));
+      expect(
+          mandatoryDocumentKinds('id_card', courses: ['Tafseer']),
+          contains(TeacherDocumentKind.aalimCertificate));
+      expect(TeacherDocumentKind.aalimCertificate.backendType,
+          'aalim_certificate');
+    });
+
     test('record JSON round-trip keeps rejection reason', () {
       final r = TeacherDocumentRecord(
         kind: TeacherDocumentKind.cv,

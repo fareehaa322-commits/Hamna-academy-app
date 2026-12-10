@@ -1025,10 +1025,15 @@ class AppState extends ChangeNotifier {
         for (final course in t.courses) {
           final cid = _courseIdFor(course);
           if (cid != null) {
-            await supabase.upsert('teacher_courses', {
-              'teacher_id': bid,
-              'course_id': cid,
-            }, onConflict: 'teacher_id,course_id');
+            try {
+              await supabase.upsert('teacher_courses', {
+                'teacher_id': bid,
+                'course_id': cid,
+              }, onConflict: 'teacher_id,course_id');
+            } catch (_) {
+              // Aalim courses link only after the Aalim certificate
+              // is approved (backend guard); other courses still sync.
+            }
           }
         }
       }
@@ -4651,6 +4656,7 @@ class AppState extends ChangeNotifier {
   DocumentsSummary documentsSummaryFor(String teacherId) => summarizeDocuments(
     teacherDocumentsFor(teacherId),
     teacherByUserId(teacherId).identityDocumentType,
+    courses: teacherByUserId(teacherId).courses,
   );
 
   void _upsertDocumentRecord(String teacherId, TeacherDocumentRecord rec) {

@@ -182,7 +182,8 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
         final records = state.teacherDocumentsFor(me.id);
         final summary = state.documentsSummaryFor(me.id);
         final identityType = teacher.identityDocumentType ?? 'id_card';
-        final mandatory = mandatoryDocumentKinds(identityType);
+        final mandatory =
+            mandatoryDocumentKinds(identityType, courses: teacher.courses);
         final bannerColor = switch (summary.overall) {
           DocumentsOverall.verified => HamnaColors.greenSoft,
           DocumentsOverall.rejected => HamnaColors.redSoft,
