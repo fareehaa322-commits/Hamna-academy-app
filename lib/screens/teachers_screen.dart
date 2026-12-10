@@ -701,28 +701,60 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 ),
               for (final t in trials)
                 Card(
-                  child: ListTile(
-                    leading: const Icon(
-                      Icons.calendar_today,
-                      color: HamnaColors.navy,
-                    ),
-                    title: Text(
-                      '${state.userById(t.studentId).name} \u2022 ${t.course}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} \u2022 ${t.confirmationCode}',
-                    ),
-                    trailing: t.status == BookingStatus.pending
-                        ? ElevatedButton(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.calendar_today,
+                              color: HamnaColors.navy,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${state.userById(t.studentId).name} \u2022 ${t.course}',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} \u2022 ${t.confirmationCode}',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: HamnaColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (t.status == BookingStatus.pending)
+                          ElevatedButton(
                             onPressed: () {
                               state.confirmTrial(t.id);
                               showSnack(context, 'Trial confirmed.');
                             },
                             child: Text(tr('Confirm')),
                           )
-                        : t.status == BookingStatus.confirmed
-                        ? ElevatedButton(
+                        else if (t.status == BookingStatus.confirmed)
+                          ElevatedButton(
                             onPressed: () async {
                               final err = await state.completeTrial(t.id);
                               if (context.mounted) {
@@ -734,7 +766,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
                             },
                             child: Text(tr('Trial completed')),
                           )
-                        : chip(t.status.name),
+                        else
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: chip(t.status.name),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
             ],
