@@ -1022,18 +1022,36 @@ class AppState extends ChangeNotifier {
             'code': t.referralCode,
           }, onConflict: 'teacher_id');
         }
+        final selectedCourseIds = <String>{};
+        var allCoursesResolved = true;
         for (final course in t.courses) {
           final cid = _courseIdFor(course);
-          if (cid != null) {
-            try {
-              await supabase.upsert('teacher_courses', {
-                'teacher_id': bid,
-                'course_id': cid,
-              }, onConflict: 'teacher_id,course_id');
-            } catch (_) {
-              // Aalim courses link only after the Aalim certificate
-              // is approved (backend guard); other courses still sync.
-            }
+          if (cid == null) {
+            allCoursesResolved = false;
+            continue;
+          }
+          selectedCourseIds.add(cid);
+          try {
+            await supabase.upsert('teacher_courses', {
+              'teacher_id': bid,
+              'course_id': cid,
+            }, onConflict: 'teacher_id,course_id');
+          } catch (_) {
+            // Aalim courses link only after the Aalim certificate
+            // is approved (backend guard); other courses still sync.
+          }
+        }
+        // Multi-select edits: remove courses the teacher deselected.
+        // Skipped if any selected course could not be resolved, so a
+        // failed course load can never wipe existing links.
+        if (allCoursesResolved && selectedCourseIds.isNotEmpty) {
+          try {
+            await supabase.delete(
+              'teacher_courses',
+              'teacher_id=eq.$bid&course_id=not.in.(${selectedCourseIds.join(',')})',
+            );
+          } catch (_) {
+            // Best-effort; links re-sync on the next profile push.
           }
         }
       }

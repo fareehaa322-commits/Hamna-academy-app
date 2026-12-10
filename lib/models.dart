@@ -1251,6 +1251,7 @@ const List<String> kCourses = [
   'Islamic Studies',
   'Daily Duas',
   'Basic Arabic',
+  'Arabic Language',
   'Quran Translation (Tarjuma)',
   'Tafseer',
   'Hadith',

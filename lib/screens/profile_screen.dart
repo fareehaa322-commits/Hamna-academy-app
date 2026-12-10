@@ -361,6 +361,12 @@ class ProfileScreen extends StatelessWidget {
         text: me.role == Role.student && state.studentByUserId(me.id).age > 0
             ? '${state.studentByUserId(me.id).age}'
             : '');
+    final selectedCourses = me.role == Role.teacher
+        ? state.teacherByUserId(me.id).courses.toSet()
+        : <String>{};
+    final selectedLanguages = me.role == Role.teacher
+        ? state.teacherByUserId(me.id).languages.toSet()
+        : <String>{};
     var countryCode = '+92';
     final numberCtrl = TextEditingController();
     final existing = me.phoneNumber ?? '';
@@ -372,7 +378,8 @@ class ProfileScreen extends StatelessWidget {
     }
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
         title: Text(tr('Edit profile')),
         content: SingleChildScrollView(
           child: Column(
@@ -400,6 +407,70 @@ class ProfileScreen extends StatelessWidget {
                       labelText: me.role == Role.teacher
                           ? 'Bio / teaching experience'
                           : 'Preferred class timing')),
+              if (me.role == Role.teacher) ...[
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(tr('Courses I can teach'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tr('Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.'),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: kAllCourses.map((c) {
+                    return FilterChip(
+                      label: Text(tr(c)),
+                      selected: selectedCourses.contains(c),
+                      onSelected: (v) => setDialogState(() {
+                        if (v) {
+                          selectedCourses.add(c);
+                        } else {
+                          selectedCourses.remove(c);
+                        }
+                      }),
+                    );
+                  }).toList(),
+                ),
+                if (selectedCourses.any(requiresAalimCertificate)) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('Tarjuma, Tafseer and other Islamic sciences can only be taught by an Aalim. Please upload your Aalim certificate in My Documents / Verification after registration.'),
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(tr('Teaching languages'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: kTeachingLanguages.map((l) {
+                    return FilterChip(
+                      label: Text(tr(l)),
+                      selected: selectedLanguages.contains(l),
+                      onSelected: (v) => setDialogState(() {
+                        if (v) {
+                          selectedLanguages.add(l);
+                        } else {
+                          selectedLanguages.remove(l);
+                        }
+                      }),
+                    );
+                  }).toList(),
+                ),
+              ],
               Row(
                 children: [
                   SizedBox(
@@ -436,11 +507,18 @@ class ProfileScreen extends StatelessWidget {
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(tr('Save'))),
         ],
+        ),
       ),
     );
     if (ok == true) {
+      var saved = false;
       final studentAge = int.tryParse(ageCtrl.text.trim());
-      if (me.role == Role.student &&
+      if (me.role == Role.teacher && selectedCourses.isEmpty) {
+        if (context.mounted) {
+          showSnack(context, 'Please select at least one course.',
+              error: true);
+        }
+      } else if (me.role == Role.student &&
           (studentAge == null || studentAge < 4 || studentAge > 100)) {
         if (context.mounted) {
           showSnack(context, 'Please enter a valid age (4–100).',
@@ -457,15 +535,23 @@ class ProfileScreen extends StatelessWidget {
         state.updateTeacherProfile(me.id,
             name: nameCtrl.text,
             country: countryCtrl.text,
-            bio: extraCtrl.text);
+            bio: extraCtrl.text,
+            courses:
+                kAllCourses.where(selectedCourses.contains).toList(),
+            languages:
+                kTeachingLanguages.where(selectedLanguages.contains).toList());
+        saved = true;
       } else {
         state.updateStudentProfile(me.id,
             name: nameCtrl.text,
             country: countryCtrl.text,
             preferredTiming: extraCtrl.text,
             age: studentAge);
+        saved = true;
       }
-      if (context.mounted) showSnack(context, 'Profile updated.');
+      if (saved && context.mounted) {
+        showSnack(context, 'Profile updated.');
+      }
     }
     nameCtrl.dispose();
     countryCtrl.dispose();

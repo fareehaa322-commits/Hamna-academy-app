@@ -62,6 +62,8 @@ const _extraArabic = {
   'Voice message could not be played.': 'تعذر تشغيل الرسالة الصوتية.',
   'Send message': 'إرسال الرسالة', 'No file selected.': 'لم يتم اختيار ملف.',
   'Photo sent.': 'تم إرسال الصورة.', 'File sent.': 'تم إرسال الملف.',
+  'Arabic Language': 'اللغة العربية',
+  'Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.': 'اختر كل ما ينطبق — يمكن لمعلمي الترجمة والتفسير اختيار القرآن واللغة العربية أيضاً.',
 };
 const _extraChinese = {
   'MY ACCOUNT': '我的账户', 'PAYMENTS': '付款', 'CLASSES': '课程',
@@ -89,6 +91,8 @@ const _extraChinese = {
   'Voice message could not be played.': '无法播放语音消息。',
   'Send message': '发送消息', 'No file selected.': '未选择文件。',
   'Photo sent.': '照片已发送。', 'File sent.': '文件已发送。',
+  'Arabic Language': '阿拉伯语',
+  'Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.': '选择所有适用项——翻译/经注教师也可以选择古兰经和阿拉伯语。',
 };
 const _extraMalay = {
   'MY ACCOUNT': 'AKAUN SAYA', 'PAYMENTS': 'PEMBAYARAN', 'CLASSES': 'KELAS',
@@ -116,6 +120,8 @@ const _extraMalay = {
   'Voice message could not be played.': 'Mesej suara tidak dapat dimainkan.',
   'Send message': 'Hantar mesej', 'No file selected.': 'Tiada fail dipilih.',
   'Photo sent.': 'Foto dihantar.', 'File sent.': 'Fail dihantar.',
+  'Arabic Language': 'Bahasa Arab',
+  'Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.': 'Pilih semua yang berkenaan — guru Tarjuma/Tafseer juga boleh memilih Quran dan Bahasa Arab.',
 };
 
 /// Translate an English UI string into the selected language.

@@ -701,6 +701,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Text(tr('Courses I can teach'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
+              Text(
+                tr('Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.'),
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,

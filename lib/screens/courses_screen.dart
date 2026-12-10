@@ -24,6 +24,8 @@ const Map<String, String> _courseDescriptions = {
       'Essential daily duas and supplications with meanings, for kids and families.',
   'Basic Arabic':
       'Foundations of Arabic — vocabulary, simple sentences and reading, to support Quran learning.',
+  'Arabic Language':
+      'Learn to speak, read and write Arabic — vocabulary, conversation and grammar for all levels.',
   'Quran Translation (Tarjuma)':
       'Word-by-word and full translation of the Holy Quran. Taught by Aalim teachers only.',
   'Tafseer':

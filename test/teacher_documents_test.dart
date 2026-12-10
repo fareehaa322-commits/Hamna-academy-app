@@ -104,6 +104,11 @@ void main() {
           contains(TeacherDocumentKind.aalimCertificate));
       expect(TeacherDocumentKind.aalimCertificate.backendType,
           'aalim_certificate');
+      // Tarjuma/Tafseer teachers can also teach Quran + Arabic Language,
+      // and Arabic is a selectable teaching language.
+      expect(kAllCourses, contains('Arabic Language'));
+      expect(requiresAalimCertificate('Arabic Language'), isFalse);
+      expect(kTeachingLanguages, contains('Arabic'));
     });
 
     test('record JSON round-trip keeps rejection reason', () {
