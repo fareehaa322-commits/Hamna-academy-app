@@ -1189,8 +1189,9 @@ class AppState extends ChangeNotifier {
           me.timezone = '${r['timezone']}';
         }
         me.gender = genderFromBackend(r['gender']);
-        if ('${r['public_id'] ?? ''}'.isNotEmpty)
+        if ('${r['public_id'] ?? ''}'.isNotEmpty) {
           me.publicId = '${r['public_id']}';
+        }
         me.lastSeenAt = DateTime.tryParse('${r['last_seen_at'] ?? ''}');
         me.suspended = accountStatusBlocksLogin(r['account_status']);
         if (r['email_verified_at'] != null) me.emailVerified = true;
@@ -4931,8 +4932,9 @@ class AppState extends ChangeNotifier {
       return 'Backend sign-in required. Please log in again.';
     }
     final authId = supabase.authUserId;
-    if (authId == null)
+    if (authId == null) {
       return 'Backend session incomplete. Please log in again.';
+    }
     final path =
         '$authId/${kind.backendType}-scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
     try {
