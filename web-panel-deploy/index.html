@@ -30,7 +30,7 @@ h1,h2,h3{font-weight:600;margin:0}.muted{color:var(--muted);font-size:14px}
 .login-right h1{font-size:27px;color:var(--green)}
 .login-right .sub{color:var(--muted);margin:7px 0 28px;font-size:14.5px}
 label.flabel{display:block;font-size:14px;margin:16px 0 7px;color:var(--ink)}
-.field{position:relative}.field input{width:100%;padding:13px 42px 13px 14px;border:1px solid #d9d2bd;border-radius:9px;font-size:15px;background:#fffdf7}
+.field{position:relative}.field input,.field select{width:100%;padding:13px 42px 13px 14px;border:1px solid #d9d2bd;border-radius:9px;font-size:15px;background:#fffdf7}
 .field input:focus{outline:2px solid rgba(201,162,39,.45);border-color:var(--gold)}
 .eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);font-size:17px}
 .row-between{display:flex;justify-content:space-between;align-items:center;margin:16px 0 20px;font-size:14px}
@@ -143,10 +143,79 @@ function login(msg='',ok=false){
   <button class="btn" onclick="signIn()">Login →</button>
   <div class="divider">or</div>
   <button class="btn ghost" onclick="google()">Continue with Google</button>
-  <p class="center-note">Don't have an account?<br><a href="mailto:info@hamnainternationalquranacademy.com">Contact Academy</a></p>
+  <p class="center-note">Don't have an account?<br><a href="#" onclick="signup(event)"><b>Create account</b></a></p>
   <p class="secure">🔒 Secure Login • SSL Protected</p>
  </section></div></div>`;
 }
+
+let pendingSignup=null;
+function authShell(inner){return `<div class="login-wrap"><div class="login-card">
+ <section class="login-left">
+  <div class="brand">${mark}<div><b>HAMNA</b><span>International Quran Academy</span></div></div>
+  <h2 class="welcome">Welcome to<br><em>HAMNA International<br>Quran Academy</em></h2>
+  <p class="tagline">Your Journey of Learning the Holy Quran Begins Here</p>
+  <div class="feats"><div>${icon('cal')}Daily Classes</div><div>${icon('users')}Expert Tutors</div><div>${icon('chart')}Progress Reports</div></div>
+  ${mosque}
+ </section><section class="login-right">${inner}
+  <p class="secure">🔒 Secure Login • SSL Protected</p></section></div></div>`;}
+function signup(e,msg='',ok=false){if(e)e.preventDefault();
+ document.getElementById('app').innerHTML=authShell(`
+  <h1>Create Account</h1><p class="sub">Register as a teacher or student</p>
+  <label class="flabel" for="sname">Full name</label>
+  <div class="field"><input id="sname" type="text" autocomplete="name" placeholder="Your full name"></div>
+  <label class="flabel" for="srole">I am a</label>
+  <div class="field"><select id="srole" onchange="document.getElementById('agewrap').style.display=this.value==='student'?'block':'none'">
+   <option value="student">Student</option><option value="teacher">Teacher</option></select></div>
+  <div id="agewrap"><label class="flabel" for="sage">Student age (required)</label>
+  <div class="field"><input id="sage" type="number" min="4" max="100" placeholder="Age"></div></div>
+  <label class="flabel" for="semail">Email</label>
+  <div class="field"><input id="semail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+  <label class="flabel" for="spass">Password</label>
+  <div class="field"><input id="spass" type="password" autocomplete="new-password" placeholder="At least 6 characters"></div>
+  <label class="flabel" for="spass2">Confirm password</label>
+  <div class="field"><input id="spass2" type="password" autocomplete="new-password" placeholder="Repeat password"
+    onkeydown="if(event.key==='Enter')createAccount()"></div>
+  <div class="err ${ok?'ok':''}">${esc(msg)}</div>
+  <button class="btn" onclick="createAccount()">Create account →</button>
+  <p class="center-note">Already have an account?<br><a href="#" onclick="login();return false"><b>Login</b></a></p>`);}
+async function saveStudentAge(age){if(!age)return;
+ const {data:{user}}=await sb.auth.getUser();if(!user)return;
+ await sb.from('student_profiles').update({age_years:age}).eq('user_id',user.id);}
+async function createAccount(){
+ const name=sname.value.trim(),role=srole.value,em=semail.value.trim();
+ const age=role==='student'?parseInt(sage.value,10):null;
+ if(!name)return signup(null,'Please enter your full name.');
+ if(role==='student'&&(!age||age<4||age>100))return signup(null,'Please enter a valid student age (4–100).');
+ if(!em)return signup(null,'Please enter your email.');
+ if(spass.value.length<6)return signup(null,'Password must be at least 6 characters.');
+ if(spass.value!==spass2.value)return signup(null,'Passwords do not match.');
+ const {data,error}=await sb.auth.signUp({email:em,password:spass.value,
+  options:{data:{role:role,full_name:name},emailRedirectTo:location.origin}});
+ if(error)return signup(null,error.message);
+ if(data.session){await saveStudentAge(age);return boot();}
+ pendingSignup={email:em,age:age};
+ otpView('We sent a 6-digit verification code to '+em+'. Enter it below.',true);}
+function otpView(msg='',ok=false){
+ document.getElementById('app').innerHTML=authShell(`
+  <h1>Verify Email</h1><p class="sub">Enter the 6-digit code sent to ${esc(pendingSignup?pendingSignup.email:'your email')}</p>
+  <label class="flabel" for="otp">Verification code</label>
+  <div class="field"><input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"
+    onkeydown="if(event.key==='Enter')verifySignupOtp()"></div>
+  <div class="err ${ok?'ok':''}">${esc(msg)}</div>
+  <button class="btn" onclick="verifySignupOtp()">Verify →</button>
+  <p class="center-note">Did not receive the code?<br><a href="#" onclick="resendSignupOtp(event)"><b>Resend code</b></a>
+  &nbsp;•&nbsp;<a href="#" onclick="login();return false"><b>Back to Login</b></a></p>`);}
+async function verifySignupOtp(){if(!pendingSignup)return login();
+ const code=otp.value.trim();
+ if(!/^\d{6}$/.test(code))return otpView('Please enter the 6-digit code.');
+ const {error}=await sb.auth.verifyOtp({email:pendingSignup.email,token:code,type:'signup'});
+ if(error)return otpView(error.message);
+ await saveStudentAge(pendingSignup.age);pendingSignup=null;boot();}
+async function resendSignupOtp(e){e.preventDefault();if(!pendingSignup)return login();
+ const {error}=await sb.auth.resend({type:'signup',email:pendingSignup.email,
+  options:{emailRedirectTo:location.origin}});
+ otpView(error?error.message:'A new code has been sent. Check your inbox.',!error);}
+
 async function signIn(){const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
  if(error)login(error.message);else boot();}
 async function google(){const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});
