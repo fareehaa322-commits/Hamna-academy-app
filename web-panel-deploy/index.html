@@ -23,7 +23,7 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let profile=null,page='overview';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function login(msg=''){document.getElementById('app').innerHTML=`<div class="login"><div class="card">
-<img src="logo.png" alt="HAMNA"><h1>HAMNA Quran Academy</h1><p>Sign in with the same account as the mobile app.</p>
+<div style="font-size:44px">🕌</div><h1>HAMNA Quran Academy</h1><p>Sign in with the same account as the mobile app.</p>
 <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password">
 <div class="err">${esc(msg)}</div><button style="width:100%" onclick="signIn()">Sign in</button>
 <p><button class="gold" style="width:100%" onclick="google()">Continue with Google</button></p></div></div>`}
@@ -35,7 +35,7 @@ async function boot(){const {data:{session}}=await sb.auth.getSession();if(!sess
  profile=data;render()}
 const pages=[['overview','Overview'],['teachers','Teachers'],['students','Students'],['new','New Students'],['classes','Classes'],['trials','Trials'],['tickets','Support Tickets'],['notifications','Notifications']];
 function render(){document.getElementById('app').innerHTML=`<div class="layout"><aside>
-<img src="logo.png"><h2>HAMNA</h2><p>${esc(profile.full_name||'User')}<br><span class="badge">${esc(profile.role)}</span></p>
+<h2>HAMNA</h2><p>${esc(profile.full_name||'User')}<br><span class="badge">${esc(profile.role)}</span></p>
 <nav>${pages.map(p=>`<button class="${page===p[0]?'active':''}" onclick="page='${p[0]}';render()">${p[1]}</button>`).join('')}</nav>
 <button onclick="sb.auth.signOut().then(()=>login())">Sign out</button></aside>
 <main><h1>${pages.find(p=>p[0]===page)[1]}</h1><div id="content">Loading…</div></main></div>`;load()}
