@@ -112,7 +112,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
                 children: [
                   Text(tr('Browse Teachers'), style: hamnaHeading(24)),
                   const SizedBox(height: 2),
-                  Text(tr('Choose a qualified tutor for you'),
+                  Text(
+                    tr('Choose a qualified tutor for you'),
                     style: TextStyle(color: HamnaColors.textMuted),
                   ),
                 ],
@@ -221,7 +222,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
             Expanded(
               child: teachers.isEmpty
                   ? Center(
-                      child: Text(tr('No teachers match your search.'),
+                      child: Text(
+                        tr('No teachers match your search.'),
                         style: TextStyle(color: HamnaColors.textMuted),
                       ),
                     )
@@ -259,23 +261,23 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                                   user.name,
                                                   style: const TextStyle(
                                                     fontSize: 16,
-                                                    fontWeight:
-                                                        FontWeight.w700,
+                                                    fontWeight: FontWeight.w700,
                                                     color: HamnaColors.navy,
                                                   ),
                                                 ),
                                               ),
-                                              if (state
-                                                  .isBlueTickTeacher(t.userId))
+                                              if (state.isBlueTickTeacher(
+                                                t.userId,
+                                              ))
                                                 const Padding(
-                                                  padding:
-                                                      EdgeInsets.only(left: 4),
+                                                  padding: EdgeInsets.only(
+                                                    left: 4,
+                                                  ),
                                                   child: BlueTick(size: 18),
                                                 ),
                                             ],
                                           ),
-                                          if ((user.publicId ?? '')
-                                              .isNotEmpty)
+                                          if ((user.publicId ?? '').isNotEmpty)
                                             Text(
                                               '${tr('Teacher ID')}: ${user.publicId}',
                                               style: const TextStyle(
@@ -299,7 +301,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                                 color: HamnaColors.gold,
                                               ),
                                               const SizedBox(width: 4),
-                                              Text(tr('${t.rating.toStringAsFixed(1)} (${t.reviewsCount})'),
+                                              Text(
+                                                tr(
+                                                  '${t.rating.toStringAsFixed(1)} (${t.reviewsCount})',
+                                                ),
                                                 style: const TextStyle(
                                                   fontSize: 12.5,
                                                   fontWeight: FontWeight.w600,
@@ -318,7 +323,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                         ],
                                       ),
                                     ),
-                                    Text(tr('\$${t.monthlyFee.toStringAsFixed(0)}/mo'),
+                                    Text(
+                                      tr(
+                                        '\$${t.monthlyFee.toStringAsFixed(0)}/mo',
+                                      ),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
                                         color: HamnaColors.navy,
@@ -335,7 +343,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                       .toList(),
                                 ),
                                 const SizedBox(height: 8),
-                                Text(tr('${user.country} • ${user.gender} • ${t.experienceYears} years experience • ${t.languages.join(', ')}'),
+                                Text(
+                                  tr(
+                                    '${user.country} • ${user.gender} • ${t.experienceYears} years experience • ${t.languages.join(', ')}',
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: HamnaColors.textMuted,
@@ -411,7 +422,11 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
 // --- StudentsScreen: My Students and New Students are separate pages. ---
 class StudentsScreen extends StatefulWidget {
-  const StudentsScreen({super.key, this.standalone = false, this.initialTab = 0});
+  const StudentsScreen({
+    super.key,
+    this.standalone = false,
+    this.initialTab = 0,
+  });
   final bool standalone;
   final int initialTab; // 0 = My Students, 1 = New Students
   @override
@@ -425,19 +440,44 @@ class _StudentsScreenState extends State<StudentsScreen> {
   String _teacherType = 'All';
   String _country = 'All';
 
-  List<String> _options(Iterable<String> values) =>
-      ['All', ...{for (final v in values) if (v.trim().isNotEmpty) v.trim()}];
+  List<String> _options(Iterable<String> values) => [
+    'All',
+    ...{
+      for (final v in values)
+        if (v.trim().isNotEmpty) v.trim(),
+    },
+  ];
 
-  Widget _filter(String label, String value, List<String> options,
-      ValueChanged<String> onChanged) {
+  Widget _filter(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
     final v = options.contains(value) ? value : 'All';
     return Expanded(
       child: DropdownButtonFormField<String>(
         initialValue: v,
         isExpanded: true,
-        decoration: InputDecoration(labelText: tr(label), isDense: true),
+        decoration: InputDecoration(
+          labelText: tr(label),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
+        ),
         items: options
-            .map((o) => DropdownMenuItem(value: o, child: Text(tr(o))))
+            .map(
+              (o) => DropdownMenuItem(
+                value: o,
+                child: Text(
+                  tr(o),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            )
             .toList(),
         onChanged: (x) => onChanged(x ?? 'All'),
       ),
@@ -454,8 +494,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
         if (me == null || me.role != Role.teacher) {
           return Center(child: Text(tr('Teacher account required.')));
         }
-        final mine =
-            state.students.where((st) => st.teacherId == me.id).toList();
+        final mine = state.students
+            .where((st) => st.teacherId == me.id)
+            .toList();
         final trials = state.trialsForTeacher(me.id);
         final filtered = state.newStudents.where((ns) {
           if (_course != 'All' && ns.courseName != _course) return false;
@@ -478,8 +519,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
             children: [
               const SectionTitle(title: 'My Students'),
               if (mine.isEmpty)
-                Text(tr('No students assigned yet.'),
-                    style: TextStyle(color: HamnaColors.textMuted)),
+                Text(
+                  tr('No students assigned yet.'),
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
               for (final st in mine) _studentCard(context, state, me, st),
             ],
           ),
@@ -491,91 +534,185 @@ class _StudentsScreenState extends State<StudentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SectionTitle(title: 'New Students'),
-              Row(children: [
-                _filter('Course', _course,
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _filter(
+                    'Course',
+                    _course,
                     _options(state.newStudents.map((e) => e.courseName)),
-                    (v) => setState(() => _course = v)),
-                const SizedBox(width: 8),
-                _filter(
+                    (v) => setState(() => _course = v),
+                  ),
+                  const SizedBox(width: 8),
+                  _filter(
                     'Language',
                     _language,
-                    _options(
-                        state.newStudents.map((e) => e.preferredLanguage)),
-                    (v) => setState(() => _language = v)),
-              ]),
+                    _options(state.newStudents.map((e) => e.preferredLanguage)),
+                    (v) => setState(() => _language = v),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
-              Row(children: [
-                _filter('Preferred teacher type', _teacherType,
+              Row(
+                children: [
+                  _filter(
+                    'Preferred teacher type',
+                    _teacherType,
                     const ['All', 'Male', 'Female'],
-                    (v) => setState(() => _teacherType = v)),
-                const SizedBox(width: 8),
-                _filter('Country / time', _country,
+                    (v) => setState(() => _teacherType = v),
+                  ),
+                  const SizedBox(width: 8),
+                  _filter(
+                    'Country / time',
+                    _country,
                     _options(state.newStudents.map((e) => e.country)),
-                    (v) => setState(() => _country = v)),
-              ]),
+                    (v) => setState(() => _country = v),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               if (filtered.isEmpty)
-                Text(tr('No new students available right now.'),
-                    style: TextStyle(color: HamnaColors.textMuted)),
+                Text(
+                  tr('No new students available right now.'),
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
               for (final ns in filtered)
                 Card(
-                  child: ListTile(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => NewStudentDetailScreen(student: ns))),
-                    leading: StudentAvatar(student: ns),
-                    title: Row(children: [
-                      Flexible(
-                        child: Text(ns.displayName,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => NewStudentDetailScreen(student: ns),
                       ),
-                      const SizedBox(width: 4),
-                      const BlueTick(size: 17),
-                    ]),
-                    subtitle: Text([
-                      if (ns.publicId.isNotEmpty)
-                        '${tr('Student ID')}: ${ns.publicId}',
-                      if (ns.ageYears != null)
-                        '${tr('Age')}: ${ns.ageYears}',
-                      if (ns.courseName.isNotEmpty) ns.courseName,
-                      if (ns.preferredLanguage.isNotEmpty)
-                        ns.preferredLanguage,
-                      if (ns.country.isNotEmpty) ns.country,
-                      if (ns.localTime.isNotEmpty)
-                        '${tr('Student local time')}: ${ns.localTime}',
-                      if (ns.pakistanTime.isNotEmpty)
-                        '${tr('Pakistan time')}: ${ns.pakistanTime}',
-                    ].join(' \u2022 ')),
-                    trailing: ElevatedButton(
-                      onPressed: ns.alreadyRequested ||
-                              state.studentRequestsRemainingToday <= 0
-                          ? null
-                          : () async {
-                              final err = await state.sendStudentRequest(ns);
-                              if (!context.mounted) return;
-                              showSnack(context,
-                                  err ?? 'Request sent to ${ns.displayName}.',
-                                  error: err != null);
-                            },
-                      child: Text(
-                          tr(ns.alreadyRequested ? 'Requested' : 'Send request')),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              StudentAvatar(student: ns),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            ns.displayName,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const BlueTick(size: 17),
+                                      ],
+                                    ),
+                                    if (ns.publicId.isNotEmpty)
+                                      Text(
+                                        '${tr('Student ID')}: ${ns.publicId}',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: HamnaColors.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            [
+                              if (ns.ageYears != null)
+                                '${tr('Age')}: ${ns.ageYears}',
+                              if (ns.courseName.isNotEmpty) ns.courseName,
+                              if (ns.preferredLanguage.isNotEmpty)
+                                ns.preferredLanguage,
+                              if (ns.country.isNotEmpty) ns.country,
+                            ].join(' \u2022 '),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: HamnaColors.textMuted,
+                            ),
+                          ),
+                          if (ns.localTime.isNotEmpty ||
+                              ns.pakistanTime.isNotEmpty)
+                            Text(
+                              [
+                                if (ns.localTime.isNotEmpty)
+                                  '${tr('Student local time')}: ${ns.localTime}',
+                                if (ns.pakistanTime.isNotEmpty)
+                                  '${tr('Pakistan time')}: ${ns.pakistanTime}',
+                              ].join(' \u2022 '),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: HamnaColors.textMuted,
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                          ElevatedButton(
+                            onPressed:
+                                ns.alreadyRequested ||
+                                    state.studentRequestsRemainingToday <= 0
+                                ? null
+                                : () async {
+                                    final err = await state.sendStudentRequest(
+                                      ns,
+                                    );
+                                    if (!context.mounted) return;
+                                    showSnack(
+                                      context,
+                                      err ??
+                                          'Request sent to ${ns.displayName}.',
+                                      error: err != null,
+                                    );
+                                  },
+                            child: Text(
+                              tr(
+                                ns.alreadyRequested
+                                    ? 'Requested'
+                                    : 'Send request',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               const SectionTitle(title: 'New students (trial requests)'),
               if (trials.isEmpty)
-                Text(tr('No new student requests.'),
-                    style: TextStyle(color: HamnaColors.textMuted)),
+                Text(
+                  tr('No new student requests.'),
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
               for (final t in trials)
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.calendar_today,
-                        color: HamnaColors.navy),
+                    leading: const Icon(
+                      Icons.calendar_today,
+                      color: HamnaColors.navy,
+                    ),
                     title: Text(
-                        '${state.userById(t.studentId).name} \u2022 ${t.course}',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                      '${state.userById(t.studentId).name} \u2022 ${t.course}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
-                        '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} \u2022 ${t.confirmationCode}'),
+                      '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} \u2022 ${t.confirmationCode}',
+                    ),
                     trailing: t.status == BookingStatus.pending
                         ? ElevatedButton(
                             onPressed: () {
@@ -585,44 +722,46 @@ class _StudentsScreenState extends State<StudentsScreen> {
                             child: Text(tr('Confirm')),
                           )
                         : t.status == BookingStatus.confirmed
-                            ? ElevatedButton(
-                                onPressed: () async {
-                                  final err =
-                                      await state.completeTrial(t.id);
-                                  if (context.mounted) {
-                                    showSnack(
-                                        context,
-                                        err ??
-                                            'Trial completed. Admin notified.');
-                                  }
-                                },
-                                child: Text(tr('Trial completed')),
-                              )
-                            : chip(t.status.name),
+                        ? ElevatedButton(
+                            onPressed: () async {
+                              final err = await state.completeTrial(t.id);
+                              if (context.mounted) {
+                                showSnack(
+                                  context,
+                                  err ?? 'Trial completed. Admin notified.',
+                                );
+                              }
+                            },
+                            child: Text(tr('Trial completed')),
+                          )
+                        : chip(t.status.name),
                   ),
                 ),
             ],
           ),
         );
 
-        final body = Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment(value: 0, label: Text(tr('My Students'))),
-                ButtonSegment(value: 1, label: Text(tr('New Students'))),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (v) => setState(() => _tab = v.first),
+        final body = Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SegmentedButton<int>(
+                segments: [
+                  ButtonSegment(value: 0, label: Text(tr('My Students'))),
+                  ButtonSegment(value: 1, label: Text(tr('New Students'))),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (v) => setState(() => _tab = v.first),
+              ),
             ),
-          ),
-          Expanded(child: _tab == 0 ? myPage : newPage),
-        ]);
+            Expanded(child: _tab == 0 ? myPage : newPage),
+          ],
+        );
         if (!widget.standalone) return body;
         return Scaffold(
           appBar: AppBar(
-              title: Text(tr(_tab == 0 ? 'My Students' : 'New Students'))),
+            title: Text(tr(_tab == 0 ? 'My Students' : 'New Students')),
+          ),
           body: SafeArea(child: body),
         );
       },
@@ -647,17 +786,22 @@ class _StudentsScreenState extends State<StudentsScreen> {
     return Card(
       child: ExpansionTile(
         leading: AvatarCircle(name: user.name, color: user.avatarColor),
-        title: Row(children: [
-          Flexible(
-            child: Text(
-              user.name,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                user.name,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
+            const SizedBox(width: 4),
+            const BlueTick(size: 17),
+          ],
+        ),
+        subtitle: Text(
+          tr(
+            '${st.course} • ${st.level} • Progress ${st.progressPercent.toStringAsFixed(0)}%',
           ),
-          const SizedBox(width: 4),
-          const BlueTick(size: 17),
-        ]),
-        subtitle: Text(tr('${st.course} • ${st.level} • Progress ${st.progressPercent.toStringAsFixed(0)}%'),
         ),
         children: [
           ListTile(
@@ -746,7 +890,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text(tr('Feedback — ${AppState.instance.userById(st.userId).name}'),
+          title: Text(
+            tr('Feedback — ${AppState.instance.userById(st.userId).name}'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
