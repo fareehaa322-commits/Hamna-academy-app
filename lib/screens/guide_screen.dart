@@ -2,6 +2,7 @@
 // 2026-12-09): Authenticator OTP setup and Zoom setup. Guidance
 // only — no secret keys are stored or shown in the app.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../theme.dart';
 
@@ -43,7 +44,7 @@ class GuideScreen extends StatelessWidget {
                     CircleAvatar(
                       radius: 16,
                       backgroundColor: HamnaColors.green,
-                      child: Text('${i + 1}',
+                      child: Text(tr('${i + 1}'),
                           style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w800)),

@@ -1,5 +1,6 @@
 // Teachers list (approved teachers only) + StudentsScreen for teachers.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -108,10 +109,9 @@ class _TeachersScreenState extends State<TeachersScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Browse Teachers', style: hamnaHeading(24)),
+                  Text(tr('Browse Teachers'), style: hamnaHeading(24)),
                   const SizedBox(height: 2),
-                  const Text(
-                    'Choose a qualified tutor for you',
+                  Text(tr('Choose a qualified tutor for you'),
                     style: TextStyle(color: HamnaColors.textMuted),
                   ),
                 ],
@@ -121,8 +121,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               child: TextField(
                 controller: _searchCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Search by name or subject...',
+                decoration: InputDecoration(
+                  hintText: tr('Search by name or subject...'),
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (v) => setState(() => _query = v),
@@ -135,7 +135,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                 spacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('All'),
+                    label: Text(tr('All')),
                     selected: _genderFilter == 'All' && !_kidsOnly,
                     onSelected: (_) => setState(() {
                       _genderFilter = 'All';
@@ -143,7 +143,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                     }),
                   ),
                   ChoiceChip(
-                    label: const Text('Male'),
+                    label: Text(tr('Male')),
                     selected: _genderFilter == 'Male' && !_kidsOnly,
                     onSelected: (_) => setState(() {
                       _genderFilter = 'Male';
@@ -151,7 +151,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                     }),
                   ),
                   ChoiceChip(
-                    label: const Text('Female'),
+                    label: Text(tr('Female')),
                     selected: _genderFilter == 'Female' && !_kidsOnly,
                     onSelected: (_) => setState(() {
                       _genderFilter = 'Female';
@@ -159,7 +159,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                     }),
                   ),
                   ChoiceChip(
-                    label: const Text('Kids'),
+                    label: Text(tr('Kids')),
                     selected: _kidsOnly,
                     onSelected: (_) => setState(() => _kidsOnly = true),
                   ),
@@ -219,9 +219,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
             ),
             Expanded(
               child: teachers.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No teachers match your search.',
+                  ? Center(
+                      child: Text(tr('No teachers match your search.'),
                         style: TextStyle(color: HamnaColors.textMuted),
                       ),
                     )
@@ -292,8 +291,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                                 color: HamnaColors.gold,
                                               ),
                                               const SizedBox(width: 4),
-                                              Text(
-                                                '${t.rating.toStringAsFixed(1)} (${t.reviewsCount})',
+                                              Text(tr('${t.rating.toStringAsFixed(1)} (${t.reviewsCount})'),
                                                 style: const TextStyle(
                                                   fontSize: 12.5,
                                                   fontWeight: FontWeight.w600,
@@ -312,8 +310,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                         ],
                                       ),
                                     ),
-                                    Text(
-                                      '\$${t.monthlyFee.toStringAsFixed(0)}/mo',
+                                    Text(tr('\$${t.monthlyFee.toStringAsFixed(0)}/mo'),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
                                         color: HamnaColors.navy,
@@ -330,8 +327,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                       .toList(),
                                 ),
                                 const SizedBox(height: 8),
-                                Text(
-                                  '${user.country} • ${user.gender} • ${t.experienceYears} years experience • ${t.languages.join(', ')}',
+                                Text(tr('${user.country} • ${user.gender} • ${t.experienceYears} years experience • ${t.languages.join(', ')}'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: HamnaColors.textMuted,
@@ -359,7 +355,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                             ),
                                           );
                                         },
-                                        child: const Text('View profile'),
+                                        child: Text(tr('View profile')),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
@@ -381,7 +377,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                             ),
                                           );
                                         },
-                                        child: const Text('Book Trial'),
+                                        child: Text(tr('Book Trial')),
                                       ),
                                     ),
                                   ],
@@ -397,7 +393,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
         );
         if (!widget.standalone) return body;
         return Scaffold(
-          appBar: AppBar(title: const Text('Browse Teachers')),
+          appBar: AppBar(title: Text(tr('Browse Teachers'))),
           body: SafeArea(child: body),
         );
       },
@@ -419,7 +415,7 @@ class StudentsScreen extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.teacher) {
-          return const Center(child: Text('Teacher account required.'));
+          return Center(child: Text(tr('Teacher account required.')));
         }
         final mine = state.students
             .where((st) => st.teacherId == me.id)
@@ -432,15 +428,13 @@ class StudentsScreen extends StatelessWidget {
             children: [
               const SectionTitle(title: 'My Students'),
               if (mine.isEmpty)
-                const Text(
-                  'No students assigned yet.',
+                Text(tr('No students assigned yet.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final st in mine) _studentCard(context, state, me, st),
               const SectionTitle(title: 'New students (trial requests)'),
               if (trials.isEmpty)
-                const Text(
-                  'No new student requests.',
+                Text(tr('No new student requests.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final t in trials)
@@ -450,12 +444,10 @@ class StudentsScreen extends StatelessWidget {
                       Icons.calendar_today,
                       color: HamnaColors.navy,
                     ),
-                    title: Text(
-                      '${state.userById(t.studentId).name} • ${t.course}',
+                    title: Text(tr('${state.userById(t.studentId).name} • ${t.course}'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} • ${t.confirmationCode}',
+                    subtitle: Text(tr('${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} • ${t.confirmationCode}'),
                     ),
                     trailing: t.status == BookingStatus.pending
                         ? ElevatedButton(
@@ -463,7 +455,7 @@ class StudentsScreen extends StatelessWidget {
                               state.confirmTrial(t.id);
                               showSnack(context, 'Trial confirmed.');
                             },
-                            child: const Text('Confirm'),
+                            child: Text(tr('Confirm')),
                           )
                         : chip(t.status.name),
                   ),
@@ -473,7 +465,7 @@ class StudentsScreen extends StatelessWidget {
         );
         if (!standalone) return body;
         return Scaffold(
-          appBar: AppBar(title: const Text('My Students')),
+          appBar: AppBar(title: Text(tr('My Students'))),
           body: SafeArea(child: body),
         );
       },
@@ -502,8 +494,7 @@ class StudentsScreen extends StatelessWidget {
           user.name,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        subtitle: Text(
-          '${st.course} • ${st.level} • Progress ${st.progressPercent.toStringAsFixed(0)}%',
+        subtitle: Text(tr('${st.course} • ${st.level} • Progress ${st.progressPercent.toStringAsFixed(0)}%'),
         ),
         children: [
           ListTile(
@@ -522,7 +513,7 @@ class StudentsScreen extends StatelessWidget {
           ),
           if (feedback.isNotEmpty)
             ListTile(
-              title: const Text('Your feedback on this student'),
+              title: Text(tr('Your feedback on this student')),
               subtitle: Text(
                 feedback
                     .map((f) => '★ ${f.stars.toStringAsFixed(0)} — ${f.text}')
@@ -536,7 +527,7 @@ class StudentsScreen extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.chat_bubble_outline),
-                    label: const Text('Message'),
+                    label: Text(tr('Message')),
                     onPressed: () async {
                       final ok = await showConfirm(
                         context,
@@ -570,7 +561,7 @@ class StudentsScreen extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.rate_review_outlined),
-                    label: const Text('Give feedback'),
+                    label: Text(tr('Give feedback')),
                     onPressed: () => _feedbackDialog(context, me, st),
                   ),
                 ),
@@ -593,8 +584,7 @@ class StudentsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text(
-            'Feedback — ${AppState.instance.userById(st.userId).name}',
+          title: Text(tr('Feedback — ${AppState.instance.userById(st.userId).name}'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -615,8 +605,8 @@ class StudentsScreen extends StatelessWidget {
               TextField(
                 controller: ctrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Written feedback (no contact details)',
+                decoration: InputDecoration(
+                  labelText: tr('Written feedback (no contact details)'),
                 ),
               ),
             ],
@@ -624,11 +614,11 @@ class StudentsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save feedback'),
+              child: Text(tr('Save feedback')),
             ),
           ],
         ),

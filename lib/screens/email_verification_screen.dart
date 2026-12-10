@@ -2,6 +2,7 @@
 // backend and never shown in the app. Until Supabase is configured this
 // screen shows an honest setup-required state.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../widgets/common.dart';
@@ -76,14 +77,13 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     final alreadyVerified =
         AppState.instance.isEmailVerified(_emailCtrl.text.trim());
     return Scaffold(
-      appBar: AppBar(title: const Text('Verify your email')),
+      appBar: AppBar(title: Text(tr('Verify your email'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'We will send a 6-digit code to your email. Enter it below to verify your email.',
+            Text(tr('We will send a 6-digit code to your email. Enter it below to verify your email.'),
               style: TextStyle(fontSize: 15),
             ),
             if (!connected) ...[
@@ -104,8 +104,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             TextField(
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email address',
+              decoration: InputDecoration(
+                labelText: tr('Email address'),
                 prefixIcon: Icon(Icons.email_outlined),
               ),
               onChanged: (_) => setState(() {}),
@@ -126,29 +126,29 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                 controller: _codeCtrl,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(
-                  labelText: '6-digit code',
+                decoration: InputDecoration(
+                  labelText: tr('6-digit code'),
                   prefixIcon: Icon(Icons.lock_outline),
-                  counterText: '',
+                  counterText: tr(''),
                 ),
                 onSubmitted: (_) => _verify(),
               ),
               const SizedBox(height: 14),
               GoldButton(
-                  label: 'Verify code',
+                  label: tr('Verify code'),
                   icon: Icons.verified,
                   onPressed: _verify),
             ],
             if (alreadyVerified) ...[
               const SizedBox(height: 16),
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
                   child: Row(
                     children: [
                       Icon(Icons.check_circle, color: Colors.green),
                       SizedBox(width: 8),
-                      Expanded(child: Text('This email is already verified.')),
+                      Expanded(child: Text(tr('This email is already verified.'))),
                     ],
                   ),
                 ),

@@ -1,5 +1,6 @@
 // Home shell: Teacher/Student navigation (FINAL spec — mobile app only).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../logo_asset.dart';
@@ -69,8 +70,7 @@ class _HomeShellState extends State<HomeShell> {
               shape: BoxShape.circle,
             ),
             constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-            child: Text(
-              count > 9 ? '9+' : '$count',
+            child: Text(tr(count > 9 ? '9+' : '$count'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
@@ -92,7 +92,7 @@ class _HomeShellState extends State<HomeShell> {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Scaffold(body: Center(child: Text('Please sign in.')));
+          return Scaffold(body: Center(child: Text(tr('Please sign in.'))));
         }
         final role = me.role;
         final isTeacher = role == Role.teacher;
@@ -121,15 +121,15 @@ class _HomeShellState extends State<HomeShell> {
             leading: Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.menu),
-                tooltip: 'Menu',
+                tooltip: tr('Menu'),
                 onPressed: () => Scaffold.of(ctx).openDrawer(),
               ),
             ),
-            title: const Row(
+            title: Row(
               children: [
                 HamnaLogo(size: 38),
                 SizedBox(width: 10),
-                Text('Hamna International'),
+                Text(tr('Hamna International')),
               ],
             ),
             actions: [
@@ -163,8 +163,7 @@ class _HomeShellState extends State<HomeShell> {
                           minWidth: 16,
                           minHeight: 16,
                         ),
-                        child: Text(
-                          unreadNotifs > 9 ? '9+' : '$unreadNotifs',
+                        child: Text(tr(unreadNotifs > 9 ? '9+' : '$unreadNotifs'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: HamnaColors.navy,
@@ -178,19 +177,19 @@ class _HomeShellState extends State<HomeShell> {
               ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
-                tooltip: 'More options',
+                tooltip: tr('More options'),
                 onSelected: (value) {
                   if (value == 'settings') {
                     Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => const SettingsScreen()));
                   }
                 },
-                itemBuilder: (context) => const [
+                itemBuilder: (context) => [
                   PopupMenuItem<String>(
                     value: 'settings',
                     child: ListTile(
                       leading: Icon(Icons.settings_outlined),
-                      title: Text('Settings'),
+                      title: Text(tr('Settings')),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -212,7 +211,7 @@ class _HomeShellState extends State<HomeShell> {
                       onPressed: state.hasBackendSession
                           ? () => state.refreshFromBackend()
                           : null,
-                      child: const Text('Retry sync'),
+                      child: Text(tr('Retry sync')),
                     ),
                   ],
                 ),
@@ -223,32 +222,32 @@ class _HomeShellState extends State<HomeShell> {
             currentIndex: _index,
             onTap: (i) => setState(() => _index = i),
             items: [
-              const BottomNavigationBarItem(
+              BottomNavigationBarItem(
                 icon: Icon(Icons.home_outlined),
                 activeIcon: Icon(Icons.home),
-                label: 'Home',
+                label: tr('Home'),
               ),
-              const BottomNavigationBarItem(
+              BottomNavigationBarItem(
                 icon: Icon(Icons.menu_book_outlined),
                 activeIcon: Icon(Icons.menu_book),
-                label: 'Classes',
+                label: tr('Classes'),
               ),
               BottomNavigationBarItem(
                 icon: Icon(
                   isTeacher ? Icons.people_outline : Icons.groups_outlined,
                 ),
                 activeIcon: Icon(isTeacher ? Icons.people : Icons.groups),
-                label: teachersLabel,
+                label: tr(teachersLabel),
               ),
               BottomNavigationBarItem(
                 icon: _badgeIcon(Icons.chat_bubble_outline, unreadMessages),
                 activeIcon: _badgeIcon(Icons.chat_bubble, unreadMessages),
-                label: 'Chat',
+                label: tr('Chat'),
               ),
-              const BottomNavigationBarItem(
+              BottomNavigationBarItem(
                 icon: Icon(Icons.person_outline),
                 activeIcon: Icon(Icons.person),
-                label: 'Profile',
+                label: tr('Profile'),
               ),
             ],
           ),
@@ -260,7 +259,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _menuDrawer(BuildContext context, AppUser me, bool isTeacher) {
     Widget section(String title) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-          child: Text(title,
+          child: Text(tr(title),
               style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
@@ -269,7 +268,7 @@ class _HomeShellState extends State<HomeShell> {
         );
     Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
           leading: Icon(icon, color: HamnaColors.navyMid),
-          title: Text(label,
+          title: Text(tr(label),
               style: const TextStyle(fontWeight: FontWeight.w600)),
           onTap: () {
             Navigator.pop(context); // close drawer
@@ -299,7 +298,7 @@ class _HomeShellState extends State<HomeShell> {
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w800)),
-                  Text(isTeacher ? 'Teacher account' : 'Student account',
+                  Text(tr(isTeacher ? 'Teacher account' : 'Student account'),
                       style: const TextStyle(
                           color: HamnaColors.goldLight,
                           fontWeight: FontWeight.w700)),
@@ -350,7 +349,7 @@ class _HomeShellState extends State<HomeShell> {
             const Divider(height: 24),
             ListTile(
               leading: const Icon(Icons.logout, color: HamnaColors.red),
-              title: const Text('Logout',
+              title: Text(tr('Logout'),
                   style: TextStyle(
                       color: HamnaColors.red, fontWeight: FontWeight.w700)),
               onTap: () async {

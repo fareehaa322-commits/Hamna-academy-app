@@ -1,6 +1,7 @@
 // Teacher duty hours: set availability per weekday. Saved to
 // teacher_availability and shown on the teacher profile.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -105,7 +106,7 @@ class _TeacherDutyScreenState extends State<TeacherDutyScreen> {
   Widget build(BuildContext context) {
     final me = AppState.instance.currentUser;
     return Scaffold(
-      appBar: AppBar(title: const Text('My Duty Hours')),
+      appBar: AppBar(title: Text(tr('My Duty Hours'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -138,7 +139,7 @@ class _TeacherDutyScreenState extends State<TeacherDutyScreen> {
                           onPressed: () => _pickTime(weekday, true),
                           child: Text(_days[weekday].start.format(context)),
                         ),
-                        const Text('–'),
+                        Text(tr('–')),
                         TextButton(
                           onPressed: () => _pickTime(weekday, false),
                           child: Text(_days[weekday].end.format(context)),
@@ -155,7 +156,7 @@ class _TeacherDutyScreenState extends State<TeacherDutyScreen> {
               ),
             const SizedBox(height: 16),
             GoldButton(
-              label: 'Save duty hours',
+              label: tr('Save duty hours'),
               icon: Icons.schedule,
               onPressed: _save,
             ),

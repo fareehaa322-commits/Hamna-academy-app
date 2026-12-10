@@ -1,5 +1,6 @@
 // HAMNA Academy — Class detail screen.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../widgets/common.dart';
@@ -32,14 +33,14 @@ class ClassDetailScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Mark attendance'),
+          title: Text(tr('Mark attendance')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Attended')),
-                  ButtonSegment(value: false, label: Text('Not held')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(tr('Attended'))),
+                  ButtonSegment(value: false, label: Text(tr('Not held'))),
                 ],
                 selected: {attended},
                 onSelectionChanged: (s) =>
@@ -48,7 +49,7 @@ class ClassDetailScreen extends StatelessWidget {
               TextField(
                 controller: notesCtrl,
                 decoration:
-                    const InputDecoration(labelText: 'Notes (optional)'),
+                    InputDecoration(labelText: tr('Notes (optional)')),
                 maxLines: 3,
               ),
             ],
@@ -56,10 +57,10 @@ class ClassDetailScreen extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text(tr('Cancel'))),
             ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Save')),
+                child: Text(tr('Save'))),
           ],
         ),
       ),
@@ -113,8 +114,8 @@ class ClassDetailScreen extends StatelessWidget {
         final c = _find();
         if (c == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Class details')),
-            body: const Center(child: Text('Class not found.')),
+            appBar: AppBar(title: Text(tr('Class details'))),
+            body: Center(child: Text(tr('Class not found.'))),
           );
         }
         final user = AppState.instance.currentUser;
@@ -188,12 +189,12 @@ class ClassDetailScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Class meeting (embedded in app)',
+                        Text(tr('Class meeting (embedded in app)'),
                             style: TextStyle(color: Colors.grey)),
                         SelectableText(c.zoomLink,
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 10),
-                        const Text('Meeting ID',
+                        Text(tr('Meeting ID'),
                             style: TextStyle(color: Colors.grey)),
                         SelectableText(c.zoomMeetingId,
                             style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -212,14 +213,14 @@ class ClassDetailScreen extends StatelessWidget {
                   for (final inv in AppState.instance.invitationsForClass(c.id))
                     Card(child: ListTile(
                       leading: const Icon(Icons.outgoing_mail),
-                      title: Text('Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)}'),
-                      subtitle: Text('Outcome: ${inv.outcome} • Meeting ${inv.meetingId}'),
+                      title: Text(tr('Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)}')),
+                      subtitle: Text(tr('Outcome: ${inv.outcome} • Meeting ${inv.meetingId}')),
                     )),
                 ],
                 if (isTeacher) ...[
                   const SectionTitle(title: 'Teacher actions'),
                   GoldButton(
-                    label: 'Student absent — Call Student (in-app invitation)',
+                    label: tr('Student absent — Call Student (in-app invitation)'),
                     icon: Icons.person_search_outlined,
                     onPressed: () {
                       AppState.instance.inviteAbsentStudent(c.id);
@@ -229,7 +230,7 @@ class ClassDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   GoldButton(
-                    label: 'Mark attendance',
+                    label: tr('Mark attendance'),
                     icon: Icons.check_circle,
                     onPressed: () => _markAttendance(context, c),
                   ),
@@ -239,7 +240,7 @@ class ClassDetailScreen extends StatelessWidget {
                         ? null
                         : () => _reschedule(context, c),
                     icon: const Icon(Icons.schedule),
-                    label: const Text('Reschedule'),
+                    label: Text(tr('Reschedule')),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -247,16 +248,15 @@ class ClassDetailScreen extends StatelessWidget {
                         ? null
                         : () => _cancel(context, c),
                     icon: const Icon(Icons.cancel),
-                    label: const Text('Cancel class'),
+                    label: Text(tr('Cancel class')),
                     style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.red,
                         side: const BorderSide(color: Colors.red)),
                   ),
                 ] else
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 12),
-                    child: Text(
-                      'Read-only view. Your teacher manages attendance and scheduling.',
+                    child: Text(tr('Read-only view. Your teacher manages attendance and scheduling.'),
                       style: TextStyle(color: Colors.grey),
                     ),
                   ),

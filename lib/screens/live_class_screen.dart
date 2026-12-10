@@ -3,6 +3,7 @@
 // until Zoom/backend credentials are configured).
 // ever live in the app, and users are not redirected to the Zoom app.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -45,7 +46,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
         final me = state.currentUser;
         final matches = state.classes.where((c) => c.id == widget.classId);
         if (me == null || matches.isEmpty) {
-          return const Scaffold(body: Center(child: Text('Class not found.')));
+          return Scaffold(body: Center(child: Text(tr('Class not found.'))));
         }
         final c = matches.first;
         final isTeacher = me.role == Role.teacher;
@@ -54,7 +55,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
         return Scaffold(
           backgroundColor: HamnaColors.navy,
           appBar: AppBar(
-            title: Text(isTeacher ? 'Start Class' : 'Join Class'),
+            title: Text(tr(isTeacher ? 'Start Class' : 'Join Class')),
             backgroundColor: HamnaColors.navy,
             foregroundColor: Colors.white,
           ),
@@ -83,15 +84,14 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                               color: Colors.white,
                               fontSize: 20,
                               fontWeight: FontWeight.w800)),
-                      Text(
-                          _camera
+                      Text(tr(_camera
                               ? 'Camera on'
-                              : 'Camera off',
+                              : 'Camera off'),
                           style: const TextStyle(color: Colors.white70)),
                       const SizedBox(height: 8),
-                      Text('${c.course} • ${c.durationMin} min',
+                      Text(tr('${c.course} • ${c.durationMin} min'),
                           style: const TextStyle(color: HamnaColors.goldLight)),
-                      Text('Meeting ID: ${c.zoomMeetingId}',
+                      Text(tr('Meeting ID: ${c.zoomMeetingId}'),
                           style: const TextStyle(color: Colors.white54)),
                     ],
                   ),
@@ -112,7 +112,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                     ),
                     _control(
                       icon: Icons.call_end,
-                      label: 'End class',
+                      label: tr('End class'),
                       danger: true,
                       onTap: () {
                         state.endClass(c.id);
@@ -125,7 +125,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                 ),
                 if (isTeacher) ...[
                   const SizedBox(height: 18),
-                  const Text('Attendance',
+                  Text(tr('Attendance'),
                       style: TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
@@ -134,7 +134,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                     children: [
                       ElevatedButton.icon(
                         icon: const Icon(Icons.check_circle_outline),
-                        label: const Text('Mark attended'),
+                        label: Text(tr('Mark attended')),
                         onPressed: () {
                           state.recordAttendance(
                               c.id, AttendanceStatus.attended);
@@ -143,7 +143,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                       ),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.person_off_outlined),
-                        label: const Text('Student absent — Call Student'),
+                        label: Text(tr('Student absent — Call Student')),
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white),
                         onPressed: () {
@@ -156,18 +156,17 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                   ),
                   if (invitations.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    const Text('Invitation history',
+                    Text(tr('Invitation history'),
                         style: TextStyle(
                             color: Colors.white, fontWeight: FontWeight.w700)),
                     for (final inv in invitations)
-                      Text(
-                        '• Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} — ${inv.outcome}',
+                      Text(tr('• Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} — ${inv.outcome}'),
                         style: const TextStyle(color: Colors.white70),
                       ),
                   ],
                 ],
                 const SizedBox(height: 18),
-                const Text('In-class chat',
+                Text(tr('In-class chat'),
                     style: TextStyle(
                         color: Colors.white, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
@@ -181,7 +180,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_chat.isEmpty)
-                        const Text('No messages yet.',
+                        Text(tr('No messages yet.'),
                             style: TextStyle(color: HamnaColors.textMuted)),
                       for (final m in _chat) Text(m),
                       const SizedBox(height: 10),
@@ -190,8 +189,8 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                           Expanded(
                             child: TextField(
                               controller: _chatCtrl,
-                              decoration: const InputDecoration(
-                                  hintText: 'Message in class…'),
+                              decoration: InputDecoration(
+                                  hintText: tr('Message in class…')),
                               onSubmitted: (_) => _sendChat(),
                             ),
                           ),

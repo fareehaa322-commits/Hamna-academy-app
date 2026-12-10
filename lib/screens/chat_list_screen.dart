@@ -1,5 +1,6 @@
 // HAMNA Academy — Chat list screen (names only, no contact details).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../theme.dart';
@@ -24,13 +25,13 @@ class ChatListScreen extends StatelessWidget {
         final user = AppState.instance.currentUser;
         if (user == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Chats')),
-            body: const Center(child: Text('Please log in to see chats.')),
+            appBar: AppBar(title: Text(tr('Chats'))),
+            body: Center(child: Text(tr('Please log in to see chats.'))),
           );
         }
         final convs = AppState.instance.conversationsFor(user.id);
         return Scaffold(
-          appBar: AppBar(title: const Text('Chats')),
+          appBar: AppBar(title: Text(tr('Chats'))),
           body: Column(
             children: [
               Container(
@@ -42,13 +43,12 @@ class ChatListScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: HamnaColors.gold),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.privacy_tip, color: HamnaColors.navy),
                     SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        'Chats show names only. Never share phone numbers or emails.',
+                      child: Text(tr('Chats show names only. Never share phone numbers or emails.'),
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -57,8 +57,8 @@ class ChatListScreen extends StatelessWidget {
               ),
               Expanded(
                 child: convs.isEmpty
-                    ? const Center(
-                        child: Text('No chats yet.',
+                    ? Center(
+                        child: Text(tr('No chats yet.'),
                             style: TextStyle(color: Colors.grey)))
                     : ListView.builder(
                         itemCount: convs.length,
@@ -111,7 +111,7 @@ class ChatListScreen extends StatelessWidget {
                                         color: HamnaColors.gold,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: Text('$unread',
+                                      child: Text(tr('$unread'),
                                           style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,

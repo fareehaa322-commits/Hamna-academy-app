@@ -5,6 +5,7 @@
 // private storage and reviewed by admin/HR; the app never approves
 // identity itself.
 import 'dart:io';
+import '../localization.dart';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -229,26 +230,25 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm your password'),
+        title: Text(tr('Confirm your password')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-                'Needed once to upload your verification photo securely.'),
+            Text(tr('Needed once to upload your verification photo securely.')),
             TextField(
               controller: ctrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password'),
+              decoration: InputDecoration(labelText: tr('Password')),
             ),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Continue')),
+              child: Text(tr('Continue'))),
         ],
       ),
     );
@@ -260,7 +260,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Face Verification')),
+      appBar: AppBar(title: Text(tr('Face Verification'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -299,7 +299,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
           ),
           const SizedBox(height: 16),
           GoldButton(
-              label: 'Allow camera / اجازت دیں',
+              label: tr('Allow camera / اجازت دیں'),
               icon: Icons.camera_alt_outlined,
               onPressed: _start),
         ],
@@ -317,8 +317,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'All liveness steps passed. Submit this photo for review?',
+          Text(tr('All liveness steps passed. Submit this photo for review?'),
             textAlign: TextAlign.center,
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
@@ -330,15 +329,15 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
           ),
           TextButton(
             onPressed: _submitting ? null : _retake,
-            child: const Text('Retake / دوبارہ کریں'),
+            child: Text(tr('Retake / دوبارہ کریں')),
           ),
         ],
       );
     }
     final controller = _camera;
     if (controller == null || !controller.value.isInitialized) {
-      return const Center(
-          child: Text('Camera unavailable on this device.'));
+      return Center(
+          child: Text(tr('Camera unavailable on this device.')));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

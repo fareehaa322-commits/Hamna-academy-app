@@ -1,6 +1,7 @@
 // After Google sign-up: choose Teacher/Student and give the required
 // contact number (country code + number, admin-only record).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -78,7 +79,7 @@ class _GoogleCompleteProfileScreenState
   Widget build(BuildContext context) {
     final pending = AppState.instance.pendingGoogleProfile;
     return Scaffold(
-      appBar: AppBar(title: const Text('Complete your profile')),
+      appBar: AppBar(title: Text(tr('Complete your profile'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -114,8 +115,8 @@ class _GoogleCompleteProfileScreenState
             const SizedBox(height: 16),
             TextField(
               controller: _countryCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Country',
+              decoration: InputDecoration(
+                labelText: tr('Country'),
                 prefixIcon: Icon(Icons.public),
               ),
             ),
@@ -126,8 +127,8 @@ class _GoogleCompleteProfileScreenState
                   width: 110,
                   child: DropdownButtonFormField<String>(
                     initialValue: _countryCode,
-                    decoration: const InputDecoration(
-                      labelText: 'Country code',
+                    decoration: InputDecoration(
+                      labelText: tr('Country code'),
                     ),
                     items: kCountryCodes
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -141,16 +142,15 @@ class _GoogleCompleteProfileScreenState
                   child: TextField(
                     controller: _numberCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Contact number (required)',
+                    decoration: InputDecoration(
+                      labelText: tr('Contact number (required)'),
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                   ),
                 ),
               ],
             ),
-            const Text(
-              'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.',
+            Text(tr('Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.'),
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 20),
@@ -167,7 +167,7 @@ class _GoogleCompleteProfileScreenState
                   (route) => false,
                 );
               },
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ],
         ),

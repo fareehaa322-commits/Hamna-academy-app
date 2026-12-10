@@ -1,5 +1,6 @@
 // HAMNA Academy — Notifications screen.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -23,16 +24,16 @@ class NotificationsScreen extends StatelessWidget {
         final user = AppState.instance.currentUser;
         if (user == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Notifications')),
-            body: const Center(
-                child: Text('Please log in to see notifications.')),
+            appBar: AppBar(title: Text(tr('Notifications'))),
+            body: Center(
+                child: Text(tr('Please log in to see notifications.'))),
           );
         }
         final list = AppState.instance.notificationsFor(user.id);
         final unread = list.where((n) => !n.read).length;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Notifications'),
+            title: Text(tr('Notifications')),
             actions: [
               if (unread > 0)
                 TextButton(
@@ -40,14 +41,14 @@ class NotificationsScreen extends StatelessWidget {
                     AppState.instance.markNotificationsRead(user.id);
                     showSnack(context, 'All notifications marked as read.');
                   },
-                  child: const Text('Mark all read',
+                  child: Text(tr('Mark all read'),
                       style: TextStyle(color: Colors.white)),
                 ),
             ],
           ),
           body: list.isEmpty
-              ? const Center(
-                  child: Text('No notifications yet.',
+              ? Center(
+                  child: Text(tr('No notifications yet.'),
                       style: TextStyle(color: Colors.grey)))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),

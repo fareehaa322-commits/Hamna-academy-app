@@ -1,6 +1,7 @@
 // HAMNA Academy — Zoom Integration (teachers only). OAuth tokens
 // are held server-side; setup required until Zoom is configured.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../config.dart';
@@ -47,14 +48,14 @@ class _ZoomScreenState extends State<ZoomScreen> {
         final user = AppState.instance.currentUser;
         if (user == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Zoom Integration')),
-            body: const Center(child: Text('Please log in.')),
+            appBar: AppBar(title: Text(tr('Zoom Integration'))),
+            body: Center(child: Text(tr('Please log in.'))),
           );
         }
         final isTeacher = user.role == Role.teacher;
         if (!isTeacher) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Live Classes')),
+            appBar: AppBar(title: Text(tr('Live Classes'))),
             body: const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
@@ -78,7 +79,7 @@ class _ZoomScreenState extends State<ZoomScreen> {
         final meetings = _upcomingMeetings(user);
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Zoom Integration')),
+          appBar: AppBar(title: Text(tr('Zoom Integration'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -119,10 +120,8 @@ class _ZoomScreenState extends State<ZoomScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600)),
                             const SizedBox(height: 6),
-                            const Text(
-                                'Zoom connected'),
-                            const Text(
-                              'Your Zoom connection is stored securely on the server. It refreshes automatically; you never need to paste it anywhere.',
+                            Text(tr('Zoom connected')),
+                            Text(tr('Your Zoom connection is stored securely on the server. It refreshes automatically; you never need to paste it anywhere.'),
                               style: TextStyle(
                                   fontSize: 12, color: Colors.grey),
                             ),
@@ -140,27 +139,26 @@ class _ZoomScreenState extends State<ZoomScreen> {
                                 }
                               },
                               icon: const Icon(Icons.link_off),
-                              label: const Text('Disconnect Zoom'),
+                              label: Text(tr('Disconnect Zoom')),
                               style: OutlinedButton.styleFrom(
                                   foregroundColor: HamnaColors.red,
                                   side: const BorderSide(
                                       color: HamnaColors.red)),
                             ),
                           ] else ...[
-                            const Text(
-                              'Connect your Zoom account so class meetings are created under your account.',
+                            Text(tr('Connect your Zoom account so class meetings are created under your account.'),
                               style: TextStyle(color: Colors.grey),
                             ),
                             const SizedBox(height: 12),
                             TextField(
                               controller: _emailCtrl,
-                              decoration: const InputDecoration(
-                                  labelText: 'Zoom account email'),
+                              decoration: InputDecoration(
+                                  labelText: tr('Zoom account email')),
                               keyboardType: TextInputType.emailAddress,
                             ),
                             const SizedBox(height: 12),
                             GoldButton(
-                              label: 'Connect Zoom',
+                              label: tr('Connect Zoom'),
                               icon: Icons.video_call,
                               onPressed: () {
                                 final email = _emailCtrl.text.trim();
@@ -189,19 +187,17 @@ class _ZoomScreenState extends State<ZoomScreen> {
                     ),
                   ),
                 ] else
-                  const Card(
+                  Card(
                     child: Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text(
-                        'Below are your scheduled classes. Start a class inside the app.',
+                      child: Text(tr('Below are your scheduled classes. Start a class inside the app.'),
                       ),
                     ),
                   ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: const Text(
-                      'Zoom Setup Guide — step by step (English / اردو)'),
+                  label: Text(tr('Zoom Setup Guide — step by step (English / اردو)')),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
                         builder: (_) => const ZoomGuideScreen()),
@@ -209,7 +205,7 @@ class _ZoomScreenState extends State<ZoomScreen> {
                 ),
                 const SectionTitle(title: 'Upcoming meetings'),
                 if (meetings.isEmpty)
-                  const Text('No upcoming meetings.',
+                  Text(tr('No upcoming meetings.'),
                       style: TextStyle(color: Colors.grey))
                 else
                   for (final c in meetings)
@@ -223,15 +219,13 @@ class _ZoomScreenState extends State<ZoomScreen> {
                         title: Text(c.course,
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                            '${AppState.instance.userById(c.studentId).name} • ${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)}'),
+                        subtitle: Text(tr('${AppState.instance.userById(c.studentId).name} • ${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)}')),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => showZoomDialog(context, c),
                       ),
                     ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Meetings are auto-created when classes are scheduled. No duplicates.',
+                Text(tr('Meetings are auto-created when classes are scheduled. No duplicates.'),
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],

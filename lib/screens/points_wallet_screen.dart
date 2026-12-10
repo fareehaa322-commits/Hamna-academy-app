@@ -1,6 +1,7 @@
 // Teacher Points Wallet — balance, Stripe packages, history, refund request.
 // Points are credited only after verified Stripe webhook confirmation.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -89,7 +90,7 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
       builder: (context, _) {
         final state = AppState.instance;
         return Scaffold(
-          appBar: AppBar(title: const Text('Points Wallet')),
+          appBar: AppBar(title: Text(tr('Points Wallet'))),
           body: RefreshIndicator(
             onRefresh: () => state.refreshFromBackend(),
             child: ListView(
@@ -102,9 +103,9 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Points balance',
+                        Text(tr('Points balance'),
                             style: TextStyle(color: Colors.white70)),
-                        Text('${state.pointsBalance ?? 0} points',
+                        Text(tr('${state.pointsBalance ?? 0} points'),
                             style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 32,
@@ -126,40 +127,39 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.card_giftcard,
                         color: HamnaColors.gold),
-                    title: Text(
-                        'Daily free reward: ${state.dailyRewardPoints} points'),
-                    subtitle: Text(state.dailyRewardClaimedToday
+                    title: Text(tr('Daily free reward: ${state.dailyRewardPoints} points')),
+                    subtitle: Text(tr(state.dailyRewardClaimedToday
                         ? 'Claimed today. Come back tomorrow for more.'
-                        : 'Claim your free points for today.'),
+                        : 'Claim your free points for today.')),
                     trailing: ElevatedButton(
                       onPressed: _busy || state.dailyRewardClaimedToday
                           ? null
                           : _claimDaily,
-                      child: Text(state.dailyRewardClaimedToday
+                      child: Text(tr(state.dailyRewardClaimedToday
                           ? 'Claimed'
-                          : 'Claim'),
+                          : 'Claim')),
                     ),
                   ),
                 ),
                 const SectionTitle(title: 'Buy points'),
                 if (state.pointsPackages.isEmpty)
-                  const Text('Packages are loading from the academy server.'),
+                  Text(tr('Packages are loading from the academy server.')),
                 for (final pkg in state.pointsPackages)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.stars,
                           color: HamnaColors.gold),
-                      title: Text('${pkg.points} points'),
+                      title: Text(tr('${pkg.points} points')),
                       subtitle: Text(pkg.name),
                       trailing: ElevatedButton(
                         onPressed: _busy ? null : () => _buy(pkg),
-                        child: Text('\$${pkg.amount.toStringAsFixed(2)}'),
+                        child: Text(tr('\$${pkg.amount.toStringAsFixed(2)}')),
                       ),
                     ),
                   ),
                 const SectionTitle(title: 'Points history'),
                 if (state.pointsTransactions.isEmpty)
-                  const Text('No points transactions yet.'),
+                  Text(tr('No points transactions yet.')),
                 for (final txn in state.pointsTransactions)
                   Card(
                     child: ListTile(
@@ -179,7 +179,7 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
                       trailing: txn.type == 'purchase' && txn.paymentId != null
                           ? TextButton(
                               onPressed: _busy ? null : () => _refund(txn),
-                              child: const Text('Refund'),
+                              child: Text(tr('Refund')),
                             )
                           : null,
                     ),

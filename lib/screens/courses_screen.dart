@@ -1,5 +1,6 @@
 // HAMNA Academy — Courses screen.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../theme.dart';
@@ -51,11 +52,11 @@ class CoursesScreen extends StatelessWidget {
               Text(_courseDescriptions[course] ?? '',
                   style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 12),
-              const Text('Approved teachers for this course',
+              Text(tr('Approved teachers for this course'),
                   style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               if (teachers.isEmpty)
-                const Text('No approved teachers for this course yet.',
+                Text(tr('No approved teachers for this course yet.'),
                     style: TextStyle(color: Colors.grey))
               else
                 for (final t in teachers)
@@ -70,8 +71,7 @@ class CoursesScreen extends StatelessWidget {
                           AppState.instance.userById(t.userId).name,
                           style: const TextStyle(
                               fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${t.experienceYears} yrs experience • \$${t.monthlyFee.toStringAsFixed(0)}/month • ${t.rating} ★'),
+                      subtitle: Text(tr('${t.experienceYears} yrs experience • \$${t.monthlyFee.toStringAsFixed(0)}/month • ${t.rating} ★')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
                         Navigator.pop(ctx);
@@ -98,7 +98,7 @@ class CoursesScreen extends StatelessWidget {
       animation: AppState.instance,
       builder: (context, _) {
         return Scaffold(
-          appBar: AppBar(title: const Text('Courses')),
+          appBar: AppBar(title: Text(tr('Courses'))),
           body: ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: kCourses.length,

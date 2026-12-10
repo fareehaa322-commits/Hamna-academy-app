@@ -1,6 +1,7 @@
 // Student dashboard: progress, teacher, next class, trials,
 // subscription and recent payments.
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 
 import '../../app_state.dart';
 import '../../models.dart';
@@ -24,7 +25,7 @@ class StudentDashboard extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Center(child: Text('Please sign in.'));
+          return Center(child: Text(tr('Please sign in.')));
         }
         final profile = state.studentByUserId(me.id);
         final teacherUser = profile.teacherId == null
@@ -85,8 +86,7 @@ class StudentDashboard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Assalamu Alaikum,',
+                          Text(tr('Assalamu Alaikum,'),
                             style: TextStyle(color: HamnaColors.goldLight),
                           ),
                           const SizedBox(height: 2),
@@ -95,8 +95,7 @@ class StudentDashboard extends StatelessWidget {
                             style: hamnaHeading(24, color: Colors.white),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            '${profile.course} • ${profile.level}',
+                          Text(tr('${profile.course} • ${profile.level}'),
                             style: const TextStyle(color: Colors.white70),
                           ),
                           const SizedBox(height: 8),
@@ -109,10 +108,9 @@ class StudentDashboard extends StatelessWidget {
                               color: HamnaColors.gold,
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: Text(
-                              activeEnrollment.isEmpty
+                            child: Text(tr(activeEnrollment.isEmpty
                                   ? 'Free Trial Student'
-                                  : '${activeEnrollment.first.planName} Student',
+                                  : '${activeEnrollment.first.planName} Student'),
                               style: const TextStyle(
                                 color: HamnaColors.greenDeep,
                                 fontSize: 12,
@@ -143,8 +141,7 @@ class StudentDashboard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Continue Learning',
+                    Text(tr('Continue Learning'),
                       style: TextStyle(color: HamnaColors.goldLight),
                     ),
                     const SizedBox(height: 4),
@@ -155,8 +152,7 @@ class StudentDashboard extends StatelessWidget {
                       style: hamnaHeading(22, color: Colors.white),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '${profile.course} • ${profile.lessonsCompleted} lessons completed',
+                    Text(tr('${profile.course} • ${profile.lessonsCompleted} lessons completed'),
                       style: const TextStyle(color: Colors.white70),
                     ),
                     const SizedBox(height: 12),
@@ -173,8 +169,7 @@ class StudentDashboard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '${profile.progressPercent.toStringAsFixed(0)}% Completed',
+                        Text(tr('${profile.progressPercent.toStringAsFixed(0)}% Completed'),
                           style: const TextStyle(color: Colors.white70),
                         ),
                         ElevatedButton(
@@ -188,7 +183,7 @@ class StudentDashboard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          child: const Text('Continue ›'),
+                          child: Text(tr('Continue ›')),
                         ),
                       ],
                     ),
@@ -201,7 +196,7 @@ class StudentDashboard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: StatCard(
-                      label: 'Classes This Month',
+                      label: tr('Classes This Month'),
                       value: '$classesThisMonth',
                       icon: Icons.menu_book_outlined,
                     ),
@@ -209,7 +204,7 @@ class StudentDashboard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: StatCard(
-                      label: 'Lessons Completed',
+                      label: tr('Lessons Completed'),
                       value: '${profile.lessonsCompleted}',
                       icon: Icons.star_outline,
                       color: HamnaColors.gold,
@@ -218,7 +213,7 @@ class StudentDashboard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: StatCard(
-                      label: 'Classes Attended',
+                      label: tr('Classes Attended'),
                       value: '$attendedCount',
                       icon: Icons.local_fire_department_outlined,
                       color: HamnaColors.amber,
@@ -228,14 +223,14 @@ class StudentDashboard extends StatelessWidget {
               ),
               const SectionTitle(title: 'Upcoming Class'),
               if (nextClass == null)
-                const Card(
+                Card(
                   child: ListTile(
                     leading: Icon(
                       Icons.calendar_today_outlined,
                       color: HamnaColors.navyMid,
                     ),
-                    title: Text('No upcoming class scheduled.'),
-                    subtitle: Text('Book a free trial to get started.'),
+                    title: Text(tr('No upcoming class scheduled.')),
+                    subtitle: Text(tr('Book a free trial to get started.')),
                   ),
                 )
               else
@@ -253,7 +248,7 @@ class StudentDashboard extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         GoldButton(
-                          label: 'Join Now',
+                          label: tr('Join Now'),
                           icon: Icons.video_call_outlined,
                           onPressed: () => pushScreen(
                             context,
@@ -266,11 +261,11 @@ class StudentDashboard extends StatelessWidget {
                 ),
               const SectionTitle(title: 'My teacher'),
               if (teacherUser == null || teacherProfile == null)
-                const Card(
+                Card(
                   child: ListTile(
                     leading: Icon(Icons.school, color: HamnaColors.navy),
-                    title: Text('No teacher assigned yet'),
-                    subtitle: Text('Browse teachers to book a free trial.'),
+                    title: Text(tr('No teacher assigned yet')),
+                    subtitle: Text(tr('Browse teachers to book a free trial.')),
                   ),
                 )
               else
@@ -284,11 +279,9 @@ class StudentDashboard extends StatelessWidget {
                       teacherUser.name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      '${teacherProfile.courses.join(', ')} • ${teacherProfile.rating.toStringAsFixed(1)}★ • Monthly fee set by your teacher${profile.teacherSetFee != null ? ' — agreed in chat, live now' : ''}',
+                    subtitle: Text(tr('${teacherProfile.courses.join(', ')} • ${teacherProfile.rating.toStringAsFixed(1)}★ • Monthly fee set by your teacher${profile.teacherSetFee != null ? ' — agreed in chat, live now' : ''}'),
                     ),
-                    trailing: Text(
-                      '\$${state.effectiveFeeFor(me.id, profile.teacherId!).toStringAsFixed(0)}/mo',
+                    trailing: Text(tr('\$${state.effectiveFeeFor(me.id, profile.teacherId!).toStringAsFixed(0)}/mo'),
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -309,11 +302,9 @@ class StudentDashboard extends StatelessWidget {
                         Icons.fact_check,
                         color: HamnaColors.green,
                       ),
-                      title: Text(
-                        'Classes attended: $attended • Not held: $notHeld',
+                      title: Text(tr('Classes attended: $attended • Not held: $notHeld'),
                       ),
-                      subtitle: const Text(
-                        'See which classes happened and which did not.',
+                      subtitle: Text(tr('See which classes happened and which did not.'),
                       ),
                       trailing: TextButton(
                         onPressed: () {
@@ -323,7 +314,7 @@ class StudentDashboard extends StatelessWidget {
                             ),
                           );
                         },
-                        child: const Text('View'),
+                        child: Text(tr('View')),
                       ),
                     ),
                   );
@@ -331,8 +322,7 @@ class StudentDashboard extends StatelessWidget {
               ),
               const SectionTitle(title: 'My trial bookings'),
               if (myTrials.isEmpty)
-                const Text(
-                  'No trial bookings yet.',
+                Text(tr('No trial bookings yet.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final t in myTrials)
@@ -346,15 +336,14 @@ class StudentDashboard extends StatelessWidget {
                       t.course,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      '${state.userById(t.teacherId).name} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}',
+                    subtitle: Text(tr('${state.userById(t.teacherId).name} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}'),
                     ),
                     trailing: chip(t.status.name),
                   ),
                 ),
               if (myTrials.isNotEmpty)
                 GoldButton(
-                  label: 'After trial: choose plan & pay fee',
+                  label: tr('After trial: choose plan & pay fee'),
                   icon: Icons.payments_outlined,
                   onPressed: () => pushScreen(
                     context,
@@ -363,8 +352,7 @@ class StudentDashboard extends StatelessWidget {
                 ),
               const SectionTitle(title: 'My fee plan'),
               if (activeEnrollment.isEmpty)
-                const Text(
-                  'No fee plan paid yet. Book a free trial, then choose a plan and pay the fee.',
+                Text(tr('No fee plan paid yet. Book a free trial, then choose a plan and pay the fee.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 )
               else
@@ -375,12 +363,10 @@ class StudentDashboard extends StatelessWidget {
                         Icons.payments_outlined,
                         color: HamnaColors.green,
                       ),
-                      title: Text(
-                        '${s.planName} fee plan — ${s.course}',
+                      title: Text(tr('${s.planName} fee plan — ${s.course}'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        'Since ${fmtDate(s.startDate)} • ${state.userById(s.teacherId).name}',
+                      subtitle: Text(tr('Since ${fmtDate(s.startDate)} • ${state.userById(s.teacherId).name}'),
                       ),
                       trailing: Text(
                         _money(s.feeAmount),
@@ -390,8 +376,7 @@ class StudentDashboard extends StatelessWidget {
                   ),
               const SectionTitle(title: 'Recent payments'),
               if (recentPayments.isEmpty)
-                const Text(
-                  'No payments yet.',
+                Text(tr('No payments yet.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final p in recentPayments.take(5))
@@ -405,7 +390,7 @@ class StudentDashboard extends StatelessWidget {
                       p.course,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text('${fmtDate(p.date)} • ${p.method}'),
+                    subtitle: Text(tr('${fmtDate(p.date)} • ${p.method}')),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,

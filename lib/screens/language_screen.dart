@@ -1,9 +1,15 @@
 // Language first: ask language before anything else, then Next.
+// Selecting a language translates the whole app UI (see localization.dart)
+// and the choice is persisted across restarts.
 import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../localization.dart';
 import 'login_screen.dart';
 
-const kAppLanguages = ['English', 'Arabic', 'Chinese', 'Malay'];
-String selectedAppLanguage = 'English';
+export '../localization.dart' show kAppLanguages;
+
+String get selectedAppLanguage => appLanguage.value;
 
 class LanguageScreen extends StatefulWidget {
   final bool fromSettings;
@@ -13,7 +19,13 @@ class LanguageScreen extends StatefulWidget {
 }
 
 class _LanguageScreenState extends State<LanguageScreen> {
-  String _selected = selectedAppLanguage;
+  String _selected = appLanguage.value;
+
+  void _apply(String language) {
+    setState(() => _selected = language);
+    AppState.instance.setAppLanguage(language);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -23,19 +35,23 @@ class _LanguageScreenState extends State<LanguageScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Choose your language',
+            Text(tr('Choose your language'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                style:
+                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
             const SizedBox(height: 24),
             RadioGroup<String>(
               groupValue: _selected,
-              onChanged: (v) => setState(() => _selected = v!),
+              onChanged: (v) {
+                if (v != null) _apply(v);
+              },
               child: Column(
                 children: [
                   for (final lang in kAppLanguages)
                     Card(
                       child: RadioListTile<String>(
-                        title: Text(lang),
+                        title: Text(kLanguageNativeNames[lang] ?? lang),
+                        subtitle: Text(lang),
                         value: lang,
                       ),
                     ),
@@ -45,7 +61,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () {
-                selectedAppLanguage = _selected;
+                AppState.instance.setAppLanguage(_selected);
                 if (widget.fromSettings) {
                   Navigator.of(context).pop();
                 } else {
@@ -54,7 +70,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
                   );
                 }
               },
-              child: Text(widget.fromSettings ? 'Save' : 'Next'),
+              child: Text(tr(widget.fromSettings ? 'Save' : 'Next')),
             ),
           ],
         ),

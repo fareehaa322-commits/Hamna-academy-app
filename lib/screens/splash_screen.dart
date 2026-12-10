@@ -2,6 +2,7 @@
 // No custom permissions page: on first launch only the phone's own
 // system Allow popups are shown, then the app continues to login.
 import 'dart:async';
+import '../localization.dart';
 
 import 'package:flutter/material.dart';
 
@@ -39,7 +40,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: Colors.white,
       body: Center(
         child: Column(
@@ -47,8 +48,7 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             HamnaLogo(size: 260),
             SizedBox(height: 20),
-            Text(
-              'HAMNA International Quran Academy',
+            Text(tr('HAMNA International Quran Academy'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 20,
@@ -57,8 +57,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
             SizedBox(height: 8),
-            Text(
-              'Learn Quran. Teach Quran. Grow Together.',
+            Text(tr('Learn Quran. Teach Quran. Grow Together.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: HamnaColors.textMuted),
             ),

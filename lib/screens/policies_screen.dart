@@ -4,6 +4,7 @@
 // separate page too. Linked from login, registration and
 // profile/settings.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../policies.dart';
 import '../theme.dart';
@@ -18,12 +19,11 @@ class PoliciesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Policies')),
+      appBar: AppBar(title: Text(tr('Policies'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'HAMNA International Quran Academy',
+          Text(tr('HAMNA International Quran Academy'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,

@@ -5,6 +5,7 @@
 // Phone numbers are NEVER allowed in chat — the privacy filter blocks them
 // in message text, captions and file names (hard limit).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -40,13 +41,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             Icon(Icons.warning_amber, color: HamnaColors.amber),
             const SizedBox(width: 8),
-            Text(quota ? 'Messaging locked' : 'Message blocked'),
+            Text(tr(quota ? 'Messaging locked' : 'Message blocked')),
           ],
         ),
-        content: Text(
-          quota
+        content: Text(tr(quota
               ? '$reason\n\nTeachers can buy points from the Points Wallet. A new chat costs the configured points.'
-              : '$reason\n\nFor everyone\'s safety, chats show names only. Please remove any phone numbers, email addresses or links and try again.',
+              : '$reason\n\nFor everyone\'s safety, chats show names only. Please remove any phone numbers, email addresses or links and try again.'),
         ),
         actions: [
           if (quota)
@@ -56,11 +56,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const PointsWalletScreen()));
               },
-              child: const Text('Points Wallet'),
+              child: Text(tr('Points Wallet')),
             ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(quota ? 'Later' : 'Edit message'),
+            child: Text(tr(quota ? 'Later' : 'Edit message')),
           ),
         ],
       ),
@@ -150,12 +150,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final minutes = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Share live location'),
+        title: Text(tr('Share live location')),
         children: [
           for (final m in [15, 60, 480])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, m),
-              child: Text(m == 480 ? '8 hours' : '$m minutes'),
+              child: Text(tr(m == 480 ? '8 hours' : '$m minutes')),
             ),
         ],
       ),
@@ -195,20 +195,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Set fee agreed in chat'),
+        title: Text(tr('Set fee agreed in chat')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-                'Agree a monthly fee with ${student.name} here. It goes live immediately and you can change it any time from your portal.'),
+            Text(tr('Agree a monthly fee with ${student.name} here. It goes live immediately and you can change it any time from your portal.')),
             const SizedBox(height: 12),
             TextField(
               controller: feeCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Monthly fee (USD \$)',
-                prefixText: '\$ ',
+              decoration: InputDecoration(
+                labelText: tr('Monthly fee (USD \$)'),
+                prefixText: tr('\$ '),
               ),
             ),
           ],
@@ -216,10 +215,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Set fee — live now')),
+              child: Text(tr('Set fee — live now'))),
         ],
       ),
     );
@@ -254,9 +253,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.flag, color: HamnaColors.red),
-              title: const Text('Report message'),
+              title: Text(tr('Report message')),
               subtitle:
-                  const Text('Flag this message for academy review.'),
+                  Text(tr('Flag this message for academy review.')),
               onTap: () async {
                 Navigator.pop(ctx);
                 final ok = await showConfirm(
@@ -274,7 +273,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.close),
-              title: const Text('Cancel'),
+              title: Text(tr('Cancel')),
               onTap: () => Navigator.pop(ctx),
             ),
           ],
@@ -348,8 +347,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   ],
                 ),
               if (m.kind == ChatMessageKind.location)
-                Text(
-                    'Lat ${m.latitude?.toStringAsFixed(4)}, Lng ${m.longitude?.toStringAsFixed(4)}',
+                Text(tr('Lat ${m.latitude?.toStringAsFixed(4)}, Lng ${m.longitude?.toStringAsFixed(4)}'),
                     style: TextStyle(
                         fontSize: 12,
                         color: mine ? Colors.white70 : Colors.grey)),
@@ -397,8 +395,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             .firstOrNull;
         if (user == null || conv == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Chat')),
-            body: const Center(child: Text('Chat not found.')),
+            appBar: AppBar(title: Text(tr('Chat'))),
+            body: Center(child: Text(tr('Chat not found.'))),
           );
         }
         final others =
@@ -434,7 +432,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             actions: [
               if (isTeacherChat)
                 IconButton(
-                  tooltip: 'Set fee agreed in chat',
+                  tooltip: tr('Set fee agreed in chat'),
                   icon: const Icon(Icons.attach_money),
                   onPressed: () => _agreeFeeInChat(user, other),
                 ),
@@ -476,7 +474,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                 builder: (_) =>
                                     const PointsWalletScreen()));
                           },
-                          child: const Text('Points',
+                          child: Text(tr('Points'),
                               style: TextStyle(color: Colors.white)),
                         ),
                     ],
@@ -494,12 +492,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(Icons.schedule,
                               size: 16, color: HamnaColors.navy),
                           SizedBox(width: 6),
-                          Text('Upcoming classes',
+                          Text(tr('Upcoming classes'),
                               style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   color: HamnaColors.navy)),
@@ -509,8 +507,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       for (final c in upcoming)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            '${c.course} — ${fmtDate(c.dateTime)} at ${fmtTime(c.dateTime)} (${c.timezone})',
+                          child: Text(tr('${c.course} — ${fmtDate(c.dateTime)} at ${fmtTime(c.dateTime)} (${c.timezone})'),
                             style: const TextStyle(fontSize: 13),
                           ),
                         ),
@@ -519,8 +516,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 ),
               Expanded(
                 child: msgs.isEmpty
-                    ? const Center(
-                        child: Text('No messages yet. Say Assalamu Alaikum!',
+                    ? Center(
+                        child: Text(tr('No messages yet. Say Assalamu Alaikum!'),
                             style: TextStyle(color: Colors.grey)))
                     : ListView.builder(
                         padding: const EdgeInsets.all(12),
@@ -535,7 +532,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Attach photo, file or voice message',
+                      tooltip: tr('Attach photo, file or voice message'),
                       icon: const Icon(Icons.attach_file),
                       onPressed: () {
                         showModalBottomSheet<void>(
@@ -546,9 +543,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                               children: [
                                 ListTile(
                                   leading: const Icon(Icons.photo),
-                                  title: const Text('Photo from gallery'),
-                                  subtitle: const Text(
-                                      'Choose a picture from your gallery.'),
+                                  title: Text(tr('Photo from gallery')),
+                                  subtitle: Text(tr('Choose a picture from your gallery.')),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _sendAttachment(ChatMessageKind.image);
@@ -556,9 +552,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                 ),
                                 ListTile(
                                   leading: const Icon(Icons.insert_drive_file),
-                                  title: const Text('File / attachment'),
-                                  subtitle: const Text(
-                                      'Homework, notes, PDFs.'),
+                                  title: Text(tr('File / attachment')),
+                                  subtitle: Text(tr('Homework, notes, PDFs.')),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _sendAttachment(ChatMessageKind.file);
@@ -566,9 +561,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                 ),
                                 ListTile(
                                   leading: const Icon(Icons.mic),
-                                  title: const Text('Voice message'),
-                                  subtitle: const Text(
-                                      'Tap to record, tap again to send.'),
+                                  title: Text(tr('Voice message')),
+                                  subtitle: Text(tr('Tap to record, tap again to send.')),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     setState(() => _recording = true);
@@ -583,9 +577,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                 ),
                                 ListTile(
                                   leading: const Icon(Icons.location_on),
-                                  title: const Text('Share live location'),
-                                  subtitle: const Text(
-                                      'Share your device location.'),
+                                  title: Text(tr('Share live location')),
+                                  subtitle: Text(tr('Share your device location.')),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _shareLiveLocation();
@@ -600,8 +593,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     Expanded(
                       child: TextField(
                         controller: _ctrl,
-                        decoration: const InputDecoration(
-                            hintText: 'Type a message…'),
+                        decoration: InputDecoration(
+                            hintText: tr('Type a message…')),
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
                       ),

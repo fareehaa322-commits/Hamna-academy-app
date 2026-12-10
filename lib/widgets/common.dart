@@ -1,5 +1,6 @@
 // Shared UI widgets for HAMNA Academy.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../theme.dart';
 
 class GoldButton extends StatelessWidget {
@@ -29,7 +30,7 @@ class GoldButton extends StatelessWidget {
       child: ElevatedButton.icon(
         onPressed: onPressed,
         icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 20),
-        label: Text(label),
+        label: Text(tr(label)),
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
@@ -73,7 +74,7 @@ class StatCard extends StatelessWidget {
             Text(value, style: hamnaHeading(20)),
             const SizedBox(height: 2),
             Text(
-              label,
+              tr(label),
               style: const TextStyle(
                 fontSize: 12,
                 color: HamnaColors.textMuted,
@@ -97,9 +98,9 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: hamnaHeading(18)),
+          Text(tr(title), style: hamnaHeading(18)),
           if (onSeeAll != null)
-            TextButton(onPressed: onSeeAll, child: const Text('See All')),
+            TextButton(onPressed: onSeeAll, child: Text(tr('See All'))),
         ],
       ),
     );
@@ -125,7 +126,7 @@ class StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label,
+        tr(label),
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
@@ -206,7 +207,7 @@ class AvatarCircle extends StatelessWidget {
 void showSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(message),
+      content: Text(tr(message)),
       backgroundColor: error ? HamnaColors.red : HamnaColors.navyMid,
     ),
   );
@@ -216,16 +217,16 @@ Future<bool?> showConfirm(BuildContext context, String title, String body) {
   return showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
+      title: Text(tr(title)),
+      content: Text(tr(body)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         ElevatedButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Confirm'),
+          child: Text(tr('Confirm')),
         ),
       ],
     ),
@@ -274,8 +275,8 @@ class MenuTile extends StatelessWidget {
           ),
           child: Icon(icon, color: HamnaColors.navyMid, size: 20),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: subtitle == null ? null : Text(subtitle!),
+        title: Text(tr(title), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: subtitle == null ? null : Text(tr(subtitle!)),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),

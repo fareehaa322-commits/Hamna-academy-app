@@ -1,6 +1,7 @@
 // Contact Us page (2026-12-09): only support@ and info@ emails;
 // Pakistan / UK / USA numbers; WhatsApp is the UK number.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import 'package:flutter/services.dart';
 
 import '../links_service.dart';
@@ -38,22 +39,20 @@ class ContactUsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Contact Us')),
+      appBar: AppBar(title: Text(tr('Contact Us'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'HAMNA International Quran Academy',
+            Text(tr('HAMNA International Quran Academy'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: HamnaColors.navy,
               ),
             ),
-            const Text(
-              'Live 1-on-1 Quran classes online for kids and adults.',
+            Text(tr('Live 1-on-1 Quran classes online for kids and adults.'),
               style: TextStyle(color: HamnaColors.textMuted),
             ),
             const SizedBox(height: 16),
@@ -67,7 +66,7 @@ class ContactUsScreen extends StatelessWidget {
                   ),
                   title: Text(n.display,
                       style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${n.country} — tap to call'),
+                  subtitle: Text(tr('${n.country} — tap to call')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
                     final ok = await LinksService.dial(n.dial);
@@ -89,7 +88,7 @@ class ContactUsScreen extends StatelessWidget {
                 ),
                 title: const Text(kWhatsAppDisplay,
                     style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('WhatsApp (UK) — tap to message'),
+                subtitle: Text(tr('WhatsApp (UK) — tap to message')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   final ok = await LinksService.openUrl(kWhatsAppUrl);
@@ -131,7 +130,7 @@ class ContactUsScreen extends StatelessWidget {
               ),
             const SizedBox(height: 12),
             GoldButton(
-              label: 'Support chat',
+              label: tr('Support chat'),
               icon: Icons.support_agent,
               onPressed: () =>
                   pushScreen(context, const SupportChatbotScreen()),

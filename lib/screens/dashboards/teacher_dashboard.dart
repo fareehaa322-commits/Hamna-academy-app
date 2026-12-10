@@ -2,6 +2,7 @@
 // referral code, Zoom and withdrawal request.
 // ZoomScreen is built by the other agent.
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 
 import '../../app_state.dart';
 import '../../models.dart';
@@ -29,33 +30,33 @@ class TeacherDashboard extends StatelessWidget {
     final amount = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Request withdrawal'),
+        title: Text(tr('Request withdrawal')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Available balance: ${_money(pendingPayout)}'),
+            Text(tr('Available balance: ${_money(pendingPayout)}')),
             const SizedBox(height: 12),
             TextField(
               controller: amountCtrl,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(labelText: 'Amount (\$)'),
+              decoration: InputDecoration(labelText: tr('Amount (\$)')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           ElevatedButton(
             onPressed: () {
               final v = double.tryParse(amountCtrl.text.trim());
               Navigator.pop(ctx, v);
             },
-            child: const Text('Submit'),
+            child: Text(tr('Submit')),
           ),
         ],
       ),
@@ -89,7 +90,7 @@ class TeacherDashboard extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Center(child: Text('Please sign in.'));
+          return Center(child: Text(tr('Please sign in.')));
         }
         final profile = state.teacherByUserId(me.id);
         final earnings = state.teacherEarnings(me.id);
@@ -137,8 +138,7 @@ class TeacherDashboard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Assalamu Alaikum,',
+                          Text(tr('Assalamu Alaikum,'),
                             style: TextStyle(color: HamnaColors.goldLight),
                           ),
                           const SizedBox(height: 2),
@@ -147,10 +147,9 @@ class TeacherDashboard extends StatelessWidget {
                             style: hamnaHeading(24, color: Colors.white),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            profile.status == TeacherStatus.approved
+                          Text(tr(profile.status == TeacherStatus.approved
                                 ? 'Your teaching dashboard'
-                                : 'Your profile is ${profile.status.name} — approval pending',
+                                : 'Your profile is ${profile.status.name} — approval pending'),
                             style: const TextStyle(color: Colors.white70),
                           ),
                         ],
@@ -176,24 +175,24 @@ class TeacherDashboard extends StatelessWidget {
                 childAspectRatio: 1.6,
                 children: [
                   StatCard(
-                    label: 'Total earnings',
+                    label: tr('Total earnings'),
                     value: _money(earnings),
                     icon: Icons.attach_money,
                     color: HamnaColors.green,
                   ),
                   StatCard(
-                    label: 'Pending payout',
+                    label: tr('Pending payout'),
                     value: _money(pendingPayout),
                     icon: Icons.account_balance_wallet,
                     color: HamnaColors.amber,
                   ),
                   StatCard(
-                    label: 'This month',
+                    label: tr('This month'),
                     value: _money(thisMonth),
                     icon: Icons.calendar_month,
                   ),
                   StatCard(
-                    label: 'My students',
+                    label: tr('My students'),
                     value: '${myStudents.length}',
                     icon: Icons.people,
                   ),
@@ -201,8 +200,7 @@ class TeacherDashboard extends StatelessWidget {
               ),
               const SectionTitle(title: "Today's classes"),
               if (todaysClasses.isEmpty)
-                const Text(
-                  'No classes scheduled for today.',
+                Text(tr('No classes scheduled for today.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final c in todaysClasses)
@@ -216,14 +214,13 @@ class TeacherDashboard extends StatelessWidget {
                       state.userById(c.studentId).name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text('${c.course} • ${fmtTime(c.dateTime)}'),
+                    subtitle: Text(tr('${c.course} • ${fmtTime(c.dateTime)}')),
                     trailing: chip(c.status.name),
                   ),
                 ),
               const SectionTitle(title: 'New students'),
               if (pendingTrials.isEmpty)
-                const Text(
-                  'No new student requests.',
+                Text(tr('No new student requests.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final t in pendingTrials)
@@ -237,22 +234,20 @@ class TeacherDashboard extends StatelessWidget {
                       state.userById(t.studentId).name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      '${t.course} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}',
+                    subtitle: Text(tr('${t.course} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}'),
                     ),
                     trailing: ElevatedButton(
                       onPressed: () {
                         state.confirmTrial(t.id);
                         showSnack(context, 'Trial confirmed.');
                       },
-                      child: const Text('Confirm'),
+                      child: Text(tr('Confirm')),
                     ),
                   ),
                 ),
               const SectionTitle(title: 'My students & fees'),
               if (myStudents.isEmpty)
-                const Text(
-                  'No students assigned yet.',
+                Text(tr('No students assigned yet.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final s in myStudents)
@@ -279,14 +274,12 @@ class TeacherDashboard extends StatelessWidget {
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: Text(
-                              'Set fee — ${state.userById(s.userId).name}',
+                            title: Text(tr('Set fee — ${state.userById(s.userId).name}'),
                             ),
                             content: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text(
-                                  'You decide this student\'s fee. It goes live immediately and you can change it any time.',
+                                Text(tr('You decide this student\'s fee. It goes live immediately and you can change it any time.'),
                                 ),
                                 const SizedBox(height: 12),
                                 TextField(
@@ -295,9 +288,9 @@ class TeacherDashboard extends StatelessWidget {
                                       const TextInputType.numberWithOptions(
                                         decimal: true,
                                       ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Monthly fee (USD \$)',
-                                    prefixText: '\$ ',
+                                  decoration: InputDecoration(
+                                    labelText: tr('Monthly fee (USD \$)'),
+                                    prefixText: tr('\$ '),
                                   ),
                                 ),
                               ],
@@ -305,11 +298,11 @@ class TeacherDashboard extends StatelessWidget {
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel'),
+                                child: Text(tr('Cancel')),
                               ),
                               ElevatedButton(
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Set fee — live now'),
+                                child: Text(tr('Set fee — live now')),
                               ),
                             ],
                           ),
@@ -337,7 +330,7 @@ class TeacherDashboard extends StatelessWidget {
                           );
                         }
                       },
-                      child: const Text('Edit fee'),
+                      child: Text(tr('Edit fee')),
                     ),
                   ),
                 ),
@@ -355,8 +348,7 @@ class TeacherDashboard extends StatelessWidget {
                       color: HamnaColors.navy,
                     ),
                   ),
-                  subtitle: Text(
-                    'Referred students: ${state.referredStudents(me.id).length} • Referral reward earned: ${_money(state.referralRewardEarned(me.id))} (${state.commission.referralRewardPct.toStringAsFixed(0)}% share on referred students). Share your code — students you refer earn you a higher share. Long-press to copy.',
+                  subtitle: Text(tr('Referred students: ${state.referredStudents(me.id).length} • Referral reward earned: ${_money(state.referralRewardEarned(me.id))} (${state.commission.referralRewardPct.toStringAsFixed(0)}% share on referred students). Share your code — students you refer earn you a higher share. Long-press to copy.'),
                   ),
                 ),
               ),
@@ -373,8 +365,7 @@ class TeacherDashboard extends StatelessWidget {
                         state.userById(s.userId).name,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        '${s.course} • Your share: ${state.commission.referralRewardPct.toStringAsFixed(0)}%',
+                      subtitle: Text(tr('${s.course} • Your share: ${state.commission.referralRewardPct.toStringAsFixed(0)}%'),
                       ),
                     ),
                   ),
@@ -399,7 +390,7 @@ class TeacherDashboard extends StatelessWidget {
                       ? () => _withdrawDialog(context, me.id, pendingPayout)
                       : null,
                   icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Request Withdrawal'),
+                  label: Text(tr('Request Withdrawal')),
                 ),
               ),
 

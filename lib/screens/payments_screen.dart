@@ -3,6 +3,7 @@
 // pending payments, receipts, payment history.
 // Teacher: payment history / earnings summary.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -25,12 +26,12 @@ class PaymentsScreen extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Scaffold(body: Center(child: Text('Please log in.')));
+          return Scaffold(body: Center(child: Text(tr('Please log in.'))));
         }
         if (me.role == Role.teacher) {
           final payments = state.paymentsForTeacher(me.id);
           return Scaffold(
-            appBar: AppBar(title: const Text('Payment History')),
+            appBar: AppBar(title: Text(tr('Payment History'))),
             body: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -45,7 +46,7 @@ class PaymentsScreen extends StatelessWidget {
                   ),
                   const SectionTitle(title: 'Payment history'),
                   if (payments.isEmpty)
-                    const Text('No payments yet.',
+                    Text(tr('No payments yet.'),
                         style: TextStyle(color: HamnaColors.textMuted)),
                   for (final p in payments) _paymentTile(state, p, teacher: true),
                 ],
@@ -61,7 +62,7 @@ class PaymentsScreen extends StatelessWidget {
         final enrollments =
             state.enrollments.where((e) => e.studentId == me.id).toList();
         return Scaffold(
-          appBar: AppBar(title: const Text('Pay Fee / My Payments')),
+          appBar: AppBar(title: Text(tr('Pay Fee / My Payments'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -79,8 +80,7 @@ class PaymentsScreen extends StatelessWidget {
                       pushScreen(context, const StudentCardsScreen()),
                 ),
                 const SectionTitle(title: 'Fee plans'),
-                const Text(
-                  'You simply pay the decided fee — there is no student subscription.',
+                Text(tr('You simply pay the decided fee — there is no student subscription.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
                 const SizedBox(height: 8),
@@ -89,8 +89,7 @@ class PaymentsScreen extends StatelessWidget {
                     child: ListTile(
                       leading: const Icon(Icons.payments_outlined,
                           color: HamnaColors.navy),
-                      title: Text(
-                          '${plan.name} — ${money(profile.teacherSetFee ?? plan.monthlyFee)}/month',
+                      title: Text(tr('${plan.name} — ${money(profile.teacherSetFee ?? plan.monthlyFee)}/month'),
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           '${plan.classesPerWeek} classes/week'
@@ -102,25 +101,24 @@ class PaymentsScreen extends StatelessWidget {
                                 context,
                                 FeePaymentScreen(
                                     teacherId: profile.teacherId!)),
-                        child: const Text('Pay fee'),
+                        child: Text(tr('Pay fee')),
                       ),
                     ),
                   ),
                 if (profile.teacherId == null)
-                  const Text(
-                    'Browse teachers and book a free trial first; after the trial you choose a plan and pay here.',
+                  Text(tr('Browse teachers and book a free trial first; after the trial you choose a plan and pay here.'),
                     style: TextStyle(color: HamnaColors.textMuted),
                   ),
                 const SectionTitle(title: 'Pending payments'),
                 if (pending.isEmpty)
-                  const Text('No pending payments.',
+                  Text(tr('No pending payments.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final p in pending)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.hourglass_bottom,
                           color: HamnaColors.amber),
-                      title: Text('${p.course} — ${money(p.amount)}',
+                      title: Text(tr('${p.course} — ${money(p.amount)}'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(
                           'Pending${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'} • Reminder: please pay your fee.'),
@@ -147,36 +145,35 @@ class PaymentsScreen extends StatelessWidget {
                           showSnack(context,
                               'Payment confirmed. Receipt ${record.receiptNumber}.');
                         },
-                        child: const Text('Pay now'),
+                        child: Text(tr('Pay now')),
                       ),
                     ),
                   ),
                 const SectionTitle(title: 'My fee plan'),
                 if (enrollments.isEmpty)
-                  const Text('No fee plan paid yet.',
+                  Text(tr('No fee plan paid yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final e in enrollments)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.school_outlined,
                           color: HamnaColors.green),
-                      title: Text('${e.planName} fee plan — ${e.course}',
+                      title: Text(tr('${e.planName} fee plan — ${e.course}'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          'Since ${fmtDate(e.startDate)} • ${state.userById(e.teacherId).name}'),
+                      subtitle: Text(tr('Since ${fmtDate(e.startDate)} • ${state.userById(e.teacherId).name}')),
                       trailing: Text(money(e.feeAmount),
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
                 const SectionTitle(title: 'Payment history & receipts'),
                 if (history.isEmpty)
-                  const Text('No payments yet.',
+                  Text(tr('No payments yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final p in history) _paymentTile(state, p),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add_card),
-                  label: const Text('Add Card / Save Card'),
+                  label: Text(tr('Add Card / Save Card')),
                   onPressed: () =>
                       pushScreen(context, const SaveCardScreen()),
                 ),
@@ -194,10 +191,9 @@ class PaymentsScreen extends StatelessWidget {
       child: ListTile(
         leading:
             const Icon(Icons.receipt_long_outlined, color: HamnaColors.navy),
-        title: Text(
-            teacher
+        title: Text(tr(teacher
                 ? '${money(p.teacherShare)} (your share of ${money(p.amount)})'
-                : '${p.course} — ${money(p.amount)}',
+                : '${p.course} — ${money(p.amount)}'),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(
             '${fmtDate(p.date)} • ${p.method} • ${p.status.name}'

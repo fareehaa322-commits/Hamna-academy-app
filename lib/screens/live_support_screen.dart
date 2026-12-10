@@ -2,6 +2,7 @@
 // Agent replies come from the backend/web portals when connected;
 // until then sessions are recorded and shown honestly.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../file_picker_service.dart';
@@ -40,14 +41,14 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Scaffold(body: Center(child: Text('Please log in.')));
+          return Scaffold(body: Center(child: Text(tr('Please log in.'))));
         }
         final sessions = state.supportSessionsFor(me.id);
         final active = _activeId == null
             ? null
             : sessions.where((x) => x.id == _activeId).firstOrNull;
         return Scaffold(
-          appBar: AppBar(title: const Text('Live Support')),
+          appBar: AppBar(title: Text(tr('Live Support'))),
           body: Column(
             children: [
               Expanded(
@@ -56,15 +57,14 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Chat with a support agent. This is separate from Complaints.',
+                      Text(tr('Chat with a support agent. This is separate from Complaints.'),
                         style: TextStyle(color: HamnaColors.textMuted),
                       ),
                       const SizedBox(height: 12),
                       if (active == null ||
                           active.status == SupportSessionStatus.ended)
                         GoldButton(
-                          label: 'Request live support agent',
+                          label: tr('Request live support agent'),
                           icon: Icons.support_agent,
                           onPressed: () {
                             final s = state.requestLiveSupport(me.id);
@@ -103,7 +103,7 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                                           color: HamnaColors.textMuted)),
                                   Text(m.text),
                                   if (m.attachmentName != null)
-                                    Text('📎 ${m.attachmentName}',
+                                    Text(tr('📎 ${m.attachmentName}'),
                                         style: const TextStyle(
                                             color: HamnaColors.textMuted)),
                                   Text(fmtTime(m.time),
@@ -117,25 +117,24 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                         if (active.status != SupportSessionStatus.ended)
                           OutlinedButton.icon(
                             icon: const Icon(Icons.call_end_outlined),
-                            label: const Text('End support session'),
+                            label: Text(tr('End support session')),
                             onPressed: () => _endWithRating(active.id),
                           )
                         else if (active.rating != null)
-                          Text('You rated this support: ${active.rating}/5',
+                          Text(tr('You rated this support: ${active.rating}/5'),
                               style:
                                   const TextStyle(fontWeight: FontWeight.w700)),
                       ],
                       const SectionTitle(title: 'Chat history'),
                       if (sessions.isEmpty)
-                        const Text('No support sessions yet.',
+                        Text(tr('No support sessions yet.'),
                             style: TextStyle(color: HamnaColors.textMuted)),
                       for (final s in sessions)
                         Card(
                           child: ListTile(
                             leading: const Icon(Icons.support_agent,
                                 color: HamnaColors.navy),
-                            title: Text(
-                                '${fmtDate(s.startedAt)} ${fmtTime(s.startedAt)}'),
+                            title: Text(tr('${fmtDate(s.startedAt)} ${fmtTime(s.startedAt)}')),
                             subtitle: Text(
                                 '${s.messages.length} messages${s.rating != null ? ' • Rated ${s.rating}/5' : ''}'),
                             trailing: chip(s.status.name),
@@ -155,7 +154,7 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.image_outlined),
-                          tooltip: 'Send screenshot',
+                          tooltip: tr('Send screenshot'),
                           onPressed: () async {
                             final picked =
                                 await FilePickerService.pickFile();
@@ -168,8 +167,8 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                         Expanded(
                           child: TextField(
                             controller: _ctrl,
-                            decoration: const InputDecoration(
-                                hintText: 'Message support…'),
+                            decoration: InputDecoration(
+                                hintText: tr('Message support…')),
                             onSubmitted: (_) => _send(active.id),
                           ),
                         ),
@@ -201,11 +200,11 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('End support session'),
+          title: Text(tr('End support session')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Rate the support service:'),
+              Text(tr('Rate the support service:')),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -222,10 +221,10 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text(tr('Cancel'))),
             ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('End & rate')),
+                child: Text(tr('End & rate'))),
           ],
         ),
       ),

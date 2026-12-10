@@ -8,6 +8,7 @@
 // admin records only). Accounts persist in the data layer;
 // email-OTP verification uses Supabase Auth when connected.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -136,11 +137,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 );
               },
-              child: const Text('Verify email now'),
+              child: Text(tr('Verify email now')),
             ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
+            child: Text(tr('OK')),
           ),
         ],
       ),
@@ -441,7 +442,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(width: 8),
         OutlinedButton(
           onPressed: () => _attach(ctrl, label),
-          child: const Text('Attach'),
+          child: Text(tr('Attach')),
         ),
       ],
     );
@@ -452,7 +453,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final isTeacher = _role == Role.teacher;
     final isStudent = _role == Role.student;
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(title: Text(tr('Create Account'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -473,8 +474,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 16),
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Full name',
+              decoration: InputDecoration(
+                labelText: tr('Full name'),
                 prefixIcon: Icon(Icons.person_outline),
               ),
             ),
@@ -482,8 +483,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextField(
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Gmail address',
+              decoration: InputDecoration(
+                labelText: tr('Gmail address'),
                 prefixIcon: Icon(Icons.email_outlined),
               ),
             ),
@@ -491,16 +492,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextField(
               controller: _passwordCtrl,
               obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Password',
+              decoration: InputDecoration(
+                labelText: tr('Password'),
                 prefixIcon: Icon(Icons.lock_outline),
               ),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _countryCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Country',
+              decoration: InputDecoration(
+                labelText: tr('Country'),
                 prefixIcon: Icon(Icons.public),
               ),
             ),
@@ -511,8 +512,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   width: 110,
                   child: DropdownButtonFormField<String>(
                     initialValue: _countryCode,
-                    decoration: const InputDecoration(
-                      labelText: 'Country code',
+                    decoration: InputDecoration(
+                      labelText: tr('Country code'),
                     ),
                     items: kCountryCodes
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -525,33 +526,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: TextField(
                     controller: isTeacher ? _teacherMobileCtrl : _mobileCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Contact number (required)',
+                    decoration: InputDecoration(
+                      labelText: tr('Contact number (required)'),
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                   ),
                 ),
               ],
             ),
-            const Text(
-              'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.',
+            Text(tr('Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.'),
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _gender,
-              decoration: const InputDecoration(labelText: 'Gender'),
-              items: const [
-                DropdownMenuItem(value: 'Male', child: Text('Male')),
-                DropdownMenuItem(value: 'Female', child: Text('Female')),
+              decoration: InputDecoration(labelText: tr('Gender')),
+              items: [
+                DropdownMenuItem(value: 'Male', child: Text(tr('Male'))),
+                DropdownMenuItem(value: 'Female', child: Text(tr('Female'))),
               ],
               onChanged: (v) => setState(() => _gender = v ?? 'Female'),
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _timezone,
-              decoration: const InputDecoration(
-                labelText: 'Timezone',
+              decoration: InputDecoration(
+                labelText: tr('Timezone'),
                 prefixIcon: Icon(Icons.access_time),
               ),
               items: _timezones
@@ -566,23 +566,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _ageCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Age',
+                decoration: InputDecoration(
+                  labelText: tr('Age'),
                   prefixIcon: Icon(Icons.cake_outlined),
                 ),
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _wantedCourse,
-                decoration: const InputDecoration(
-                  labelText: 'Course / subject wanted',
+                decoration: InputDecoration(
+                  labelText: tr('Course / subject wanted'),
                   prefixIcon: Icon(Icons.book_outlined),
                 ),
                 items: kAllCourses
                     .map(
                       (c) => DropdownMenuItem(
                         value: c,
-                        child: Text('$c (${courseCategoryLabel(c)})'),
+                        child: Text(tr('$c (${courseCategoryLabel(c)})')),
                       ),
                     )
                     .toList(),
@@ -591,11 +591,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 },
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Teacher gender preference',
+              Text(tr('Teacher gender preference'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children: _genderPreferences
@@ -609,11 +608,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     )
                     .toList(),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _preferredLanguage,
-                decoration: const InputDecoration(
-                  labelText: 'Preferred language',
+                decoration: InputDecoration(
+                  labelText: tr('Preferred language'),
                 ),
                 items: kTeachingLanguages
                     .map((l) => DropdownMenuItem(value: l, child: Text(l)))
@@ -621,20 +620,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onChanged: (v) =>
                     setState(() => _preferredLanguage = v ?? 'English'),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _preferredTiming,
-                decoration: const InputDecoration(
-                  labelText: 'Preferred class timing',
+                decoration: InputDecoration(
+                  labelText: tr('Preferred class timing'),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'Morning', child: Text('Morning')),
+                items: [
+                  DropdownMenuItem(value: 'Morning', child: Text(tr('Morning'))),
                   DropdownMenuItem(
                     value: 'Afternoon',
-                    child: Text('Afternoon'),
+                    child: Text(tr('Afternoon')),
                   ),
-                  DropdownMenuItem(value: 'Evening', child: Text('Evening')),
-                  DropdownMenuItem(value: 'Night', child: Text('Night')),
+                  DropdownMenuItem(value: 'Evening', child: Text(tr('Evening'))),
+                  DropdownMenuItem(value: 'Night', child: Text(tr('Night'))),
                 ],
                 onChanged: (v) =>
                     setState(() => _preferredTiming = v ?? 'Evening'),
@@ -643,19 +642,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _budgetCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Monthly budget (USD)',
+                decoration: InputDecoration(
+                  labelText: tr('Monthly budget (USD)'),
                 ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _referralCtrl,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Teacher reference code (optional)',
-                  helperText:
-                      'If a teacher gave you a reference code, enter it '
-                      'here — you will be assigned to that teacher.',
+                decoration: InputDecoration(
+                  labelText: tr('Teacher reference code (optional)'),
+                  helperText: tr('If a teacher gave you a reference code, enter it here — you will be assigned to that teacher.'),
                   prefixIcon: Icon(Icons.qr_code_2_outlined),
                 ),
               ),
@@ -665,8 +662,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _bioCtrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Short bio',
+                decoration: InputDecoration(
+                  labelText: tr('Short bio'),
                   prefixIcon: Icon(Icons.description_outlined),
                 ),
               ),
@@ -677,8 +674,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: TextField(
                       controller: _experienceCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Experience (years)',
+                      decoration: InputDecoration(
+                        labelText: tr('Experience (years)'),
                       ),
                     ),
                   ),
@@ -689,8 +686,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Monthly fee (\$)',
+                      decoration: InputDecoration(
+                        labelText: tr('Monthly fee (\$)'),
                       ),
                     ),
                   ),
@@ -699,14 +696,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 14),
               TextField(
                 controller: _timingsCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Timings (e.g. Mon–Fri 4:00–6:00 PM)',
+                decoration: InputDecoration(
+                  labelText: tr('Timings (e.g. Mon–Fri 4:00–6:00 PM)'),
                   prefixIcon: Icon(Icons.schedule),
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Courses I can teach',
+              Text(tr('Courses I can teach'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
@@ -731,8 +727,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Teaching languages',
+              Text(tr('Teaching languages'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
@@ -757,13 +752,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 14),
               TextField(
                 controller: _skillsCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Skills (comma separated)',
+                decoration: InputDecoration(
+                  labelText: tr('Skills (comma separated)'),
                 ),
               ),
               const SectionTitle(title: 'Identity documents (mandatory)'),
-              const Text(
-                'ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.',
+              Text(tr('ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.'),
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 8),
@@ -771,12 +765,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 spacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('ID card'),
+                    label: Text(tr('ID card')),
                     selected: _idDocType == 'id_card',
                     onSelected: (_) => setState(() => _idDocType = 'id_card'),
                   ),
                   ChoiceChip(
-                    label: const Text('B-Form'),
+                    label: Text(tr('B-Form')),
                     selected: _idDocType == 'b_form',
                     onSelected: (_) => setState(() => _idDocType = 'b_form'),
                   ),
@@ -784,30 +778,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 12),
               if (_idDocType == 'id_card') ...[
-                _attachRow(label: 'ID card — front photo', ctrl: _idFrontCtrl),
+                _attachRow(label: tr('ID card — front photo'), ctrl: _idFrontCtrl),
                 const SizedBox(height: 12),
-                _attachRow(label: 'ID card — back photo', ctrl: _idBackCtrl),
+                _attachRow(label: tr('ID card — back photo'), ctrl: _idBackCtrl),
               ] else
-                _attachRow(label: 'B-Form photo', ctrl: _bFormCtrl),
+                _attachRow(label: tr('B-Form photo'), ctrl: _bFormCtrl),
               const SizedBox(height: 12),
-              _attachRow(label: 'Profile photo', ctrl: _profilePhotoCtrl),
+              _attachRow(label: tr('Profile photo'), ctrl: _profilePhotoCtrl),
               const SizedBox(height: 12),
-              _attachRow(label: 'CV', ctrl: _cvCtrl),
+              _attachRow(label: tr('CV'), ctrl: _cvCtrl),
               const SizedBox(height: 12),
               _attachRow(
-                label: 'Intro video (mandatory)',
+                label: tr('Intro video (mandatory)'),
                 ctrl: _introVideoCtrl,
               ),
               const SizedBox(height: 12),
               _attachRow(
-                label: 'Previous teaching proof (optional)',
+                label: tr('Previous teaching proof (optional)'),
                 ctrl: _previousProofCtrl,
               ),
               const SizedBox(height: 12),
-              const Card(
+              Card(
                 child: ListTile(
                   leading: Icon(Icons.face_retouching_natural_outlined),
-                  title: Text('Face verification'),
+                  title: Text(tr('Face verification')),
                   subtitle: Text(
                     'After registration, complete the real face '
                     'verification (liveness steps with camera) from '
@@ -816,11 +810,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(14),
-                  child: Text(
-                    'Approval SLA: you will get a decision within 24 hours of submitting your application.',
+                  child: Text(tr('Approval SLA: you will get a decision within 24 hours of submitting your application.'),
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -838,7 +831,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             const SizedBox(height: 10),
             GoogleSignInButton(
-                preferredRole: _role, label: 'Sign up with Google'),
+                preferredRole: _role, label: tr('Sign up with Google')),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {
@@ -846,11 +839,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   MaterialPageRoute(builder: (_) => const LoginScreen()),
                 );
               },
-              child: const Text('Already have an account? Login'),
+              child: Text(tr('Already have an account? Login')),
             ),
             TextButton(
               onPressed: () => pushScreen(context, const PoliciesScreen()),
-              child: const Text('Policies (Privacy, Refund, Terms & Conditions)'),
+              child: Text(tr('Policies (Privacy, Refund, Terms & Conditions)')),
             ),
           ],
         ),

@@ -4,6 +4,7 @@
 // enabled, every login requires the authenticator code after the
 // password. Codes are verified by the backend only.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -60,26 +61,25 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm your password'),
+        title: Text(tr('Confirm your password')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-                'Needed once to manage authenticator security on your account.'),
+            Text(tr('Needed once to manage authenticator security on your account.')),
             TextField(
               controller: ctrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password'),
+              decoration: InputDecoration(labelText: tr('Password')),
             ),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Continue')),
+              child: Text(tr('Continue'))),
         ],
       ),
     );
@@ -154,25 +154,24 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-                'Enter the current 6-digit code from your authenticator app to confirm.'),
+            Text(tr('Enter the current 6-digit code from your authenticator app to confirm.')),
             TextField(
               controller: ctrl,
               keyboardType: TextInputType.number,
               maxLength: 6,
               autofocus: true,
               decoration:
-                  const InputDecoration(labelText: '6-digit code'),
+                  InputDecoration(labelText: tr('6-digit code')),
             ),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirm')),
+              child: Text(tr('Confirm'))),
         ],
       ),
     );
@@ -238,15 +237,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     // password only and never see enrollment.
     if (me != null && me.role != Role.teacher) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Security')),
-        body: const Padding(
+        appBar: AppBar(title: Text(tr('Security'))),
+        body: Padding(
           padding: EdgeInsets.all(16),
           child: Card(
             child: ListTile(
               leading: Icon(Icons.shield_outlined, color: HamnaColors.green),
-              title: Text('No authenticator needed'),
-              subtitle: Text(
-                  'Students log in with email and password only. The authenticator app is for teachers.'),
+              title: Text(tr('No authenticator needed')),
+              subtitle: Text(tr('Students log in with email and password only. The authenticator app is for teachers.')),
             ),
           ),
         ),
@@ -255,7 +253,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     final verified = verifiedTotpFactor(_factors);
     final enabled = verified != null || (me?.mfaEnrolled ?? false);
     return Scaffold(
-      appBar: AppBar(title: const Text('Security')),
+      appBar: AppBar(title: Text(tr('Security'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -272,17 +270,16 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         color:
                             enabled ? HamnaColors.green : HamnaColors.amber,
                       ),
-                      title: const Text('Authenticator app (2-step login)'),
-                      subtitle: Text(enabled
+                      title: Text(tr('Authenticator app (2-step login)')),
+                      subtitle: Text(tr(enabled
                           ? 'Enabled — login asks for a 6-digit code after your password.'
-                          : 'Not enabled. Add an authenticator app on top of your email login.'),
+                          : 'Not enabled. Add an authenticator app on top of your email login.')),
                     ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.menu_book_outlined),
-                    label: const Text(
-                        'Authenticator Guide — step by step (English / اردو)'),
+                    label: Text(tr('Authenticator Guide — step by step (English / اردو)')),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
                           builder: (_) =>
@@ -316,7 +313,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       ),
                       TextButton.icon(
                         icon: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy secret'),
+                        label: Text(tr('Copy secret')),
                         onPressed: () {
                           Clipboard.setData(
                               ClipboardData(text: _enrollSecret!));
@@ -329,8 +326,8 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       controller: _codeCtrl,
                       keyboardType: TextInputType.number,
                       maxLength: 6,
-                      decoration: const InputDecoration(
-                        labelText: '6-digit authenticator code',
+                      decoration: InputDecoration(
+                        labelText: tr('6-digit authenticator code'),
                         prefixIcon: Icon(Icons.pin_outlined),
                       ),
                     ),
@@ -347,7 +344,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                 _enrollSecret = null;
                                 _enrollUri = null;
                               }),
-                      child: const Text('Cancel setup'),
+                      child: Text(tr('Cancel setup')),
                     ),
                   ] else if (verified != null) ...[
                     GoldButton(
@@ -359,7 +356,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     OutlinedButton.icon(
                       icon: const Icon(Icons.remove_moderator_outlined,
                           color: HamnaColors.red),
-                      label: const Text('Disable authenticator',
+                      label: Text(tr('Disable authenticator'),
                           style: TextStyle(color: HamnaColors.red)),
                       onPressed: _busy ? null : () => _disable(verified),
                     ),

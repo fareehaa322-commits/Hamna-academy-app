@@ -3,8 +3,10 @@
 // Production app: persistent local repository + Supabase backend
 // (configured via --dart-define; see README.md).
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_state.dart';
 import 'links_service.dart';
+import 'localization.dart';
 import 'stripe_service.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -83,13 +85,31 @@ class _HamnaAppState extends State<HamnaApp> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: AppState.instance,
+      animation: Listenable.merge([AppState.instance, appLanguage]),
       builder: (context, _) {
         return MaterialApp(
           navigatorKey: _navigatorKey,
           title: 'HAMNA International Quran Academy',
           debugShowCheckedModeBanner: false,
           theme: hamnaTheme(),
+          locale: localeForLanguage(appLanguage.value),
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('en'),
+            Locale('ar'),
+            Locale('zh'),
+            Locale('ms'),
+          ],
+          builder: (context, child) => Directionality(
+            textDirection: isRtlLanguage(appLanguage.value)
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: AppState.instance.currentUser == null
               ? const SplashScreen()
               : const HomeShell(),

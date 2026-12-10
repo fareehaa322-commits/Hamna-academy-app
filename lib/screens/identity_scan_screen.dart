@@ -2,6 +2,7 @@
 // licence, B-Form). The picture is collected from the camera scan
 // itself — gallery upload is not offered for identity documents.
 import 'package:camera/camera.dart';
+import '../localization.dart';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -104,7 +105,7 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
   Widget build(BuildContext context) {
     final controller = _camera;
     return Scaffold(
-      appBar: AppBar(title: Text('Scan — ${widget.kind.label}')),
+      appBar: AppBar(title: Text(tr('Scan — ${widget.kind.label}'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -123,8 +124,8 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
                   : _error != null
                       ? Center(child: Text(_error!))
                       : controller == null || !controller.value.isInitialized
-                          ? const Center(
-                              child: Text('Camera unavailable on this device.'))
+                          ? Center(
+                              child: Text(tr('Camera unavailable on this device.')))
                           : ClipRRect(
                               borderRadius: BorderRadius.circular(16),
                               child: CameraPreview(controller),

@@ -1,5 +1,6 @@
 // Support Tickets — HAM-YYYY-000001, department/category/status/history.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -25,14 +26,14 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('New support ticket'),
+          title: Text(tr('New support ticket')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: department,
-                  decoration: const InputDecoration(labelText: 'Department'),
+                  decoration: InputDecoration(labelText: tr('Department')),
                   items: kSupportDepartments
                       .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                       .toList(),
@@ -41,7 +42,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
+                  decoration: InputDecoration(labelText: tr('Category')),
                   items: kSupportTicketCategories
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),
@@ -49,7 +50,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: priority,
-                  decoration: const InputDecoration(labelText: 'Priority'),
+                  decoration: InputDecoration(labelText: tr('Priority')),
                   items: const ['low', 'normal', 'high', 'urgent']
                       .map((p) => DropdownMenuItem(value: p, child: Text(p)))
                       .toList(),
@@ -57,12 +58,12 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                 ),
                 TextField(
                   controller: subject,
-                  decoration: const InputDecoration(labelText: 'Subject'),
+                  decoration: InputDecoration(labelText: tr('Subject')),
                 ),
                 TextField(
                   controller: description,
                   maxLines: 4,
-                  decoration: const InputDecoration(labelText: 'Description'),
+                  decoration: InputDecoration(labelText: tr('Description')),
                 ),
               ],
             ),
@@ -70,10 +71,10 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text(tr('Cancel'))),
             ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Submit ticket')),
+                child: Text(tr('Submit ticket'))),
           ],
         ),
       ),
@@ -108,19 +109,19 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(reopen ? 'Reopen ticket' : 'Add reply'),
+        title: Text(tr(reopen ? 'Reopen ticket' : 'Add reply')),
         content: TextField(
           controller: ctrl,
           maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Message'),
+          decoration: InputDecoration(labelText: tr('Message')),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(reopen ? 'Reopen' : 'Send')),
+              child: Text(tr(reopen ? 'Reopen' : 'Send'))),
         ],
       ),
     );
@@ -147,21 +148,20 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
       builder: (context, _) {
         final state = AppState.instance;
         return Scaffold(
-          appBar: AppBar(title: const Text('Support Tickets')),
+          appBar: AppBar(title: Text(tr('Support Tickets'))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _busy ? null : _create,
             icon: const Icon(Icons.add),
-            label: const Text('New ticket'),
+            label: Text(tr('New ticket')),
           ),
           body: RefreshIndicator(
             onRefresh: () => state.refreshFromBackend(),
             child: state.supportTickets.isEmpty
                 ? ListView(
-                    children: const [
+                    children: [
                       Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text(
-                            'No support tickets yet. Tap New ticket to contact the academy.'),
+                        child: Text(tr('No support tickets yet. Tap New ticket to contact the academy.')),
                       ),
                     ],
                   )
@@ -173,14 +173,13 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                           child: ExpansionTile(
                             leading: const Icon(Icons.confirmation_number_outlined,
                                 color: HamnaColors.navyMid),
-                            title: Text('${t.ticketNumber} — ${t.subject}'),
-                            subtitle: Text(
-                                '${t.department} • ${t.category} • ${t.statusLabel} • ${fmtDate(t.date)}'),
+                            title: Text(tr('${t.ticketNumber} — ${t.subject}')),
+                            subtitle: Text(tr('${t.department} • ${t.category} • ${t.statusLabel} • ${fmtDate(t.date)}')),
                             children: [
                               ListTile(title: Text(t.description)),
                               if (t.resolutionNotes != null)
                                 ListTile(
-                                  title: const Text('Resolution'),
+                                  title: Text(tr('Resolution')),
                                   subtitle: Text(t.resolutionNotes!),
                                 ),
                               for (final h in t.history)
@@ -194,7 +193,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                                   TextButton(
                                     onPressed:
                                         _busy ? null : () => _comment(t),
-                                    child: const Text('Reply'),
+                                    child: Text(tr('Reply')),
                                   ),
                                   if (t.status == 'resolved' ||
                                       t.status == 'closed')
@@ -202,7 +201,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                                       onPressed: _busy
                                           ? null
                                           : () => _comment(t, reopen: true),
-                                      child: const Text('Reopen'),
+                                      child: Text(tr('Reopen')),
                                     ),
                                 ],
                               ),

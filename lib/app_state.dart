@@ -9,6 +9,7 @@ import 'config.dart';
 import 'file_picker_service.dart';
 import 'google_auth.dart';
 import 'links_service.dart';
+import 'localization.dart';
 import 'mfa.dart';
 import 'models.dart';
 import 'stripe_service.dart';
@@ -162,6 +163,13 @@ class AppState extends ChangeNotifier {
     _loaded = true;
   }
 
+  /// Set + persist UI language and rebuild the whole app.
+  void setAppLanguage(String language) {
+    if (!kAppLanguages.contains(language)) return;
+    appLanguage.value = language;
+    notifyListeners();
+  }
+
   @override
   void notifyListeners() {
     super.notifyListeners();
@@ -197,6 +205,7 @@ class AppState extends ChangeNotifier {
     'freeMessagesSent': freeMessagesSent,
     'messagingSubscribers': messagingSubscribers.toList(),
     'pendingBackendWrites': pendingBackendWrites.toList(),
+    'appLanguage': appLanguage.value,
   };
 
   void _applySnapshot(Map<String, dynamic> j) {
@@ -242,6 +251,10 @@ class AppState extends ChangeNotifier {
     }
     final ms = j['messagingSubscribers'];
     if (ms is List) messagingSubscribers.addAll(ms.map((e) => '$e'));
+    final lang = j['appLanguage'];
+    if (lang is String && kAppLanguages.contains(lang)) {
+      appLanguage.value = lang;
+    }
     final pw = j['pendingBackendWrites'];
     if (pw is List) {
       pendingBackendWrites
@@ -260,6 +273,7 @@ class AppState extends ChangeNotifier {
   void disablePersistenceForTest() => _loaded = false;
 
   void resetForTest() {
+    appLanguage.value = 'English';
     _applySnapshot(const {});
     currentUser = null;
     supabase.clearSession();

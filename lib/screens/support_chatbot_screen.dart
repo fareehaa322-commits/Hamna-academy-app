@@ -2,6 +2,7 @@
 // English + Urdu), then live-agent escalation, then ONE calling
 // number — UK only — pinned at the bottom.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../links_service.dart';
@@ -98,7 +99,7 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Support Chat')),
+      appBar: AppBar(title: Text(tr('Support Chat'))),
       body: Column(
         children: [
           Expanded(
@@ -125,8 +126,7 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            line.fromBot ? 'HAMNA Support' : 'You',
+                          Text(tr(line.fromBot ? 'HAMNA Support' : 'You'),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -163,8 +163,8 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                       Expanded(
                         child: TextField(
                           controller: _ctrl,
-                          decoration: const InputDecoration(
-                            hintText: 'Ask a question… / سوال پوچھیں…',
+                          decoration: InputDecoration(
+                            hintText: tr('Ask a question… / سوال پوچھیں…'),
                           ),
                           onSubmitted: _ask,
                         ),
@@ -177,7 +177,7 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                   ),
                   const SizedBox(height: 8),
                   GoldButton(
-                    label: 'Talk to live agent',
+                    label: tr('Talk to live agent'),
                     icon: Icons.support_agent,
                     onPressed: _talkToLiveAgent,
                   ),
@@ -185,11 +185,11 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                   TextButton(
                     onPressed: () =>
                         pushScreen(context, const ContactUsScreen()),
-                    child: const Text('Contact Us'),
+                    child: Text(tr('Contact Us')),
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.call_outlined),
-                    label: const Text('Call $kSupportCallNumberDisplay (UK)'),
+                    label: Text(tr('Call $kSupportCallNumberDisplay (UK)')),
                     onPressed: _callUk,
                   ),
                 ],

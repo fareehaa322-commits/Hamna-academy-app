@@ -1,5 +1,6 @@
 // Login screen. FINAL spec: ONLY Teacher and Student sign in.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../logo_asset.dart';
@@ -92,28 +93,28 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Authenticator code'),
+        title: Text(tr('Authenticator code')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Enter the 6-digit code from your authenticator app.'),
+            Text(tr('Enter the 6-digit code from your authenticator app.')),
             TextField(
               controller: ctrl,
               keyboardType: TextInputType.number,
               maxLength: 6,
               autofocus: true,
-              decoration: const InputDecoration(labelText: '6-digit code'),
+              decoration: InputDecoration(labelText: tr('6-digit code')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Verify'),
+            child: Text(tr('Verify')),
           ),
         ],
       ),
@@ -161,14 +162,12 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 12),
               const Center(child: HamnaLogo(size: 150)),
               const SizedBox(height: 20),
-              Text(
-                'Welcome Back',
+              Text(tr('Welcome Back'),
                 textAlign: TextAlign.center,
                 style: hamnaHeading(30),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Login to continue your\nQuran journey',
+              Text(tr('Login to continue your\nQuran journey'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: HamnaColors.textMuted, height: 1.4),
               ),
@@ -176,8 +175,8 @@ class _LoginScreenState extends State<LoginScreen> {
               TextField(
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email Address',
+                decoration: InputDecoration(
+                  labelText: tr('Email Address'),
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
               ),
@@ -186,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _passwordCtrl,
                 obscureText: _obscure,
                 decoration: InputDecoration(
-                  labelText: 'Password',
+                  labelText: tr('Password'),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -203,7 +202,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     value: _remember,
                     onChanged: (v) => setState(() => _remember = v ?? true),
                   ),
-                  const Text('Remember me'),
+                  Text(tr('Remember me')),
                   const Spacer(),
                   TextButton(
                     onPressed: () {
@@ -213,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       );
                     },
-                    child: const Text('Forgot Password?'),
+                    child: Text(tr('Forgot Password?')),
                   ),
                 ],
               ),
@@ -224,13 +223,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _busy ? null : _login,
               ),
               const SizedBox(height: 18),
-              const Row(
+              Row(
                 children: [
                   Expanded(child: Divider()),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'or continue with',
+                    child: Text(tr('or continue with'),
                       style: TextStyle(color: HamnaColors.textMuted),
                     ),
                   ),
@@ -240,8 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 14),
               const GoogleSignInButton(),
               const SizedBox(height: 20),
-              const Text(
-                "Don't have an account?",
+              Text(tr("Don't have an account?"),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: HamnaColors.textMuted),
               ),
@@ -251,8 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     MaterialPageRoute(builder: (_) => const RegisterScreen()),
                   );
                 },
-                child: const Text(
-                  'Create Account',
+                child: Text(tr('Create Account'),
                   style: TextStyle(fontSize: 16),
                 ),
               ),
@@ -264,7 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   );
                 },
-                child: const Text('Verify your email (OTP)'),
+                child: Text(tr('Verify your email (OTP)')),
               ),
               TextButton(
                 onPressed: () {
@@ -272,13 +268,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     MaterialPageRoute(builder: (_) => const PoliciesScreen()),
                   );
                 },
-                child: const Text(
-                  'Policies (Privacy, Refund, Terms & Conditions)',
+                child: Text(tr('Policies (Privacy, Refund, Terms & Conditions)'),
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Learn  •  Recite  •  Reflect',
+              Text(tr('Learn  •  Recite  •  Reflect'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: HamnaColors.gold,

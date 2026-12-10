@@ -1,6 +1,7 @@
 // Forgot password / password reset with email OTP (Supabase Auth).
 // Until the backend is configured, sending shows setup required.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../config.dart';
@@ -31,14 +32,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final connected = AppState.instance.emailOtpConnected;
     return Scaffold(
-      appBar: AppBar(title: const Text('Forgot Password')),
+      appBar: AppBar(title: Text(tr('Forgot Password'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Enter your account email. We will send a 6-digit reset code.',
+            Text(tr('Enter your account email. We will send a 6-digit reset code.'),
             ),
             if (!connected) ...[
               const SizedBox(height: 16),
@@ -58,8 +58,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email',
+              decoration: InputDecoration(
+                labelText: tr('Email'),
                 prefixIcon: Icon(Icons.email_outlined),
               ),
             ),
@@ -93,8 +93,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               TextField(
                 controller: _code,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '6-digit code',
+                decoration: InputDecoration(
+                  labelText: tr('6-digit code'),
                   prefixIcon: Icon(Icons.pin_outlined),
                 ),
               ),
@@ -102,14 +102,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               TextField(
                 controller: _password,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'New password (min 6 characters)',
+                decoration: InputDecoration(
+                  labelText: tr('New password (min 6 characters)'),
                   prefixIcon: Icon(Icons.lock_outline),
                 ),
               ),
               const SizedBox(height: 16),
               GoldButton(
-                label: 'Reset password',
+                label: tr('Reset password'),
                 icon: Icons.lock_reset,
                 onPressed: () async {
                   final ok = await AppState.instance

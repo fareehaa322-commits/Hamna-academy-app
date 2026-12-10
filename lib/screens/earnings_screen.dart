@@ -1,5 +1,6 @@
 // Teacher earnings & withdrawals (FINAL spec section 9).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -25,30 +26,30 @@ class EarningsScreen extends StatelessWidget {
     final amount = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Request withdrawal'),
+        title: Text(tr('Request withdrawal')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Withdrawable balance: ${money(withdrawable)}'),
-            Text('To: ${bank.bankName} ${bank.maskedAccountNumber}'),
+            Text(tr('Withdrawable balance: ${money(withdrawable)}')),
+            Text(tr('To: ${bank.bankName} ${bank.maskedAccountNumber}')),
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Amount (\$)'),
+              decoration: InputDecoration(labelText: tr('Amount (\$)')),
             ),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(ctx, double.tryParse(ctrl.text.trim())),
-            child: const Text('Submit'),
+            child: Text(tr('Submit')),
           ),
         ],
       ),
@@ -74,14 +75,14 @@ class EarningsScreen extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.teacher) {
-          return const Scaffold(
-              body: Center(child: Text('Teacher account required.')));
+          return Scaffold(
+              body: Center(child: Text(tr('Teacher account required.'))));
         }
         final withdrawals = state.withdrawalsFor(me.id);
         final payments = state.paymentsForTeacher(me.id);
         final bank = state.bankAccountFor(me.id);
         return Scaffold(
-          appBar: AppBar(title: const Text('My Earnings & Withdrawals')),
+          appBar: AppBar(title: Text(tr('My Earnings & Withdrawals'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -96,21 +97,21 @@ class EarningsScreen extends StatelessWidget {
                   childAspectRatio: 1.55,
                   children: [
                     StatCard(
-                        label: 'Total earnings',
+                        label: tr('Total earnings'),
                         value: money(state.teacherEarnings(me.id)),
                         icon: Icons.attach_money,
                         color: HamnaColors.green),
                     StatCard(
-                        label: 'Available balance',
+                        label: tr('Available balance'),
                         value: money(state.teacherAvailableBalance(me.id)),
                         icon: Icons.account_balance_wallet),
                     StatCard(
-                        label: 'Pending earnings',
+                        label: tr('Pending earnings'),
                         value: money(state.teacherPendingEarnings(me.id)),
                         icon: Icons.hourglass_bottom,
                         color: HamnaColors.amber),
                     StatCard(
-                        label: 'Withdrawable balance',
+                        label: tr('Withdrawable balance'),
                         value: money(state.teacherWithdrawableBalance(me.id)),
                         icon: Icons.payments_outlined,
                         color: HamnaColors.green),
@@ -118,7 +119,7 @@ class EarningsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 GoldButton(
-                  label: 'Request withdrawal to bank account',
+                  label: tr('Request withdrawal to bank account'),
                   icon: Icons.account_balance,
                   onPressed: () => _withdraw(context, me.id),
                 ),
@@ -133,31 +134,29 @@ class EarningsScreen extends StatelessWidget {
                 ),
                 const SectionTitle(title: 'Withdrawal requests'),
                 if (withdrawals.isEmpty)
-                  const Text('No withdrawal requests yet.',
+                  Text(tr('No withdrawal requests yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final w in withdrawals)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.payments_outlined,
                           color: HamnaColors.navy),
-                      title: Text('${money(w.amount)} • ${w.statusLabel}',
+                      title: Text(tr('${money(w.amount)} • ${w.statusLabel}'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${fmtDate(w.date)} • To ${w.destinationMasked}\nRef: ${w.transactionReference}'),
+                      subtitle: Text(tr('${fmtDate(w.date)} • To ${w.destinationMasked}\nRef: ${w.transactionReference}')),
                       trailing: chip(w.statusLabel),
                     ),
                   ),
                 const SectionTitle(title: 'Payment history'),
                 if (payments.isEmpty)
-                  const Text('No payments yet.',
+                  Text(tr('No payments yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final p in payments)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.receipt_long_outlined,
                           color: HamnaColors.navy),
-                      title: Text(
-                          '${money(p.teacherShare)} (your share of ${money(p.amount)})',
+                      title: Text(tr('${money(p.teacherShare)} (your share of ${money(p.amount)})'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(
                           '${p.course} • ${fmtDate(p.date)} • ${p.status.name}'

@@ -2,6 +2,7 @@
 // Submit with category/subject/description/attachment/related user/priority;
 // a unique ticket number is generated. Status + history are visible.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../file_picker_service.dart';
@@ -38,7 +39,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Scaffold(body: Center(child: Text('Please log in.')));
+          return Scaffold(body: Center(child: Text(tr('Please log in.'))));
         }
         final related = me.role == Role.student
             ? state.teachers
@@ -51,7 +52,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 .toList();
         final mine = state.complaintsFor(me.id);
         return Scaffold(
-          appBar: AppBar(title: const Text('Complaints')),
+          appBar: AppBar(title: Text(tr('Complaints'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -60,7 +61,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 const SectionTitle(title: 'Submit a complaint'),
                 DropdownButtonFormField<String>(
                   initialValue: _category,
-                  decoration: const InputDecoration(labelText: 'Category'),
+                  decoration: InputDecoration(labelText: tr('Category')),
                   items: kComplaintCategories
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),
@@ -69,14 +70,14 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _subject,
-                  decoration: const InputDecoration(labelText: 'Subject'),
+                  decoration: InputDecoration(labelText: tr('Subject')),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _description,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                      labelText: 'Description', alignLabelWithHint: true),
+                  decoration: InputDecoration(
+                      labelText: tr('Description'), alignLabelWithHint: true),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
@@ -86,15 +87,15 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                           ? 'Related teacher (optional)'
                           : 'Related student (optional)'),
                   items: [
-                    const DropdownMenuItem<String?>(
-                        value: null, child: Text('None')),
+                    DropdownMenuItem<String?>(
+                        value: null, child: Text(tr('None'))),
                     ...related.map((u) => DropdownMenuItem<String?>(
                         value: u.id, child: Text(u.name))),
                   ],
                   onChanged: (v) => setState(() => _relatedId = v),
                 ),
                 const SizedBox(height: 12),
-                const Text('Priority',
+                Text(tr('Priority'),
                     style: TextStyle(fontWeight: FontWeight.w700)),
                 Wrap(
                   spacing: 8,
@@ -119,7 +120,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                   },
                 ),
                 GoldButton(
-                  label: 'Submit complaint',
+                  label: tr('Submit complaint'),
                   icon: Icons.report_problem_outlined,
                   onPressed: () {
                     if (_subject.text.trim().isEmpty ||
@@ -146,17 +147,16 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 ),
                 const SectionTitle(title: 'My complaints'),
                 if (mine.isEmpty)
-                  const Text('No complaints yet.',
+                  Text(tr('No complaints yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final c in mine)
                   Card(
                     child: ExpansionTile(
                       leading: const Icon(Icons.confirmation_number_outlined,
                           color: HamnaColors.navy),
-                      title: Text('${c.ticketNumber} • ${c.subject}',
+                      title: Text(tr('${c.ticketNumber} • ${c.subject}'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${c.category} • Priority: ${c.priority.name} • ${fmtDate(c.date)}'),
+                      subtitle: Text(tr('${c.category} • Priority: ${c.priority.name} • ${fmtDate(c.date)}')),
                       trailing: chip(complaintStatusLabel(c.status)),
                       children: [
                         ListTile(

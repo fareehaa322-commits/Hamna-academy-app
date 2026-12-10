@@ -1,6 +1,7 @@
 // My Profile / My Account (FINAL spec sections 4 & 12).
 // Profile picture upload and identity document upload are separate.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -39,13 +40,13 @@ class ProfileScreen extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Scaffold(body: Center(child: Text('Please log in.')));
+          return Scaffold(body: Center(child: Text(tr('Please log in.'))));
         }
         final isTeacher = me.role == Role.teacher;
         final teacher = isTeacher ? state.teacherByUserId(me.id) : null;
         final student = isTeacher ? null : state.studentByUserId(me.id);
         return Scaffold(
-          appBar: AppBar(title: const Text('My Profile')),
+          appBar: AppBar(title: Text(tr('My Profile'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -77,7 +78,7 @@ class ProfileScreen extends StatelessWidget {
                               ),
                           ],
                         ),
-                        Text('${roleLabel(me.role)} • ${me.country}',
+                        Text(tr('${roleLabel(me.role)} • ${me.country}'),
                             style:
                                 const TextStyle(color: HamnaColors.textMuted)),
                         const SizedBox(height: 6),
@@ -85,7 +86,7 @@ class ProfileScreen extends StatelessWidget {
                             ? 'Email verified'
                             : 'Email not verified'),
                         if (me.profilePhoto != null)
-                          Text('Profile picture: ${me.profilePhoto}',
+                          Text(tr('Profile picture: ${me.profilePhoto}'),
                               style: const TextStyle(
                                   color: HamnaColors.textMuted, fontSize: 12)),
                       ],
@@ -97,9 +98,8 @@ class ProfileScreen extends StatelessWidget {
                     color: const Color(0xFFFFF8E1),
                     child: ListTile(
                       leading: const Icon(Icons.phone_outlined),
-                      title: const Text('Contact number required'),
-                      subtitle: const Text(
-                          'Add your country code + number to complete your profile. It is never shown to the other party.'),
+                      title: Text(tr('Contact number required')),
+                      subtitle: Text(tr('Add your country code + number to complete your profile. It is never shown to the other party.')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _editProfile(context, me),
                     ),
@@ -220,12 +220,12 @@ class ProfileScreen extends StatelessWidget {
                 if (!isTeacher) ...[
                   const SectionTitle(title: 'Teacher feedback for me'),
                   if (state.feedbackForStudent(me.id).isEmpty)
-                    const Text('No teacher feedback yet.'),
+                    Text(tr('No teacher feedback yet.')),
                   for (final f in state.feedbackForStudent(me.id))
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.star, color: HamnaColors.gold),
-                        title: Text('${f.stars.toStringAsFixed(0)} / 5'),
+                        title: Text(tr('${f.stars.toStringAsFixed(0)} / 5')),
                         subtitle: Text(f.text),
                       ),
                     ),
@@ -296,7 +296,7 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.logout, color: HamnaColors.red),
-                  label: const Text('Logout',
+                  label: Text(tr('Logout'),
                       style: TextStyle(color: HamnaColors.red)),
                   onPressed: () async {
                     final ok = await showConfirm(
@@ -355,17 +355,17 @@ class ProfileScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Edit profile'),
+        title: Text(tr('Edit profile')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name')),
+                  decoration: InputDecoration(labelText: tr('Name'))),
               TextField(
                   controller: countryCtrl,
-                  decoration: const InputDecoration(labelText: 'Country')),
+                  decoration: InputDecoration(labelText: tr('Country'))),
               TextField(
                   controller: extraCtrl,
                   decoration: InputDecoration(
@@ -379,7 +379,7 @@ class ProfileScreen extends StatelessWidget {
                     child: DropdownButtonFormField<String>(
                       initialValue: countryCode,
                       decoration:
-                          const InputDecoration(labelText: 'Code'),
+                          InputDecoration(labelText: tr('Code')),
                       items: kCountryCodes
                           .map((c) =>
                               DropdownMenuItem(value: c, child: Text(c)))
@@ -392,8 +392,8 @@ class ProfileScreen extends StatelessWidget {
                     child: TextField(
                         controller: numberCtrl,
                         keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                            labelText: 'Contact number (required)')),
+                        decoration: InputDecoration(
+                            labelText: tr('Contact number (required)'))),
                   ),
                 ],
               ),
@@ -401,18 +401,18 @@ class ProfileScreen extends StatelessWidget {
                 TextField(
                     controller: budgetCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                        labelText: 'Monthly budget (USD)')),
+                    decoration: InputDecoration(
+                        labelText: tr('Monthly budget (USD)'))),
             ],
           ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save')),
+              child: Text(tr('Save'))),
         ],
       ),
     );

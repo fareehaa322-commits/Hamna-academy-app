@@ -4,6 +4,7 @@
 // The student has NO subscription — this is fee payment of the decided
 // amount only. Teacher-set fees are respected where they exist.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../config.dart';
@@ -32,18 +33,17 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.student) {
-          return const Scaffold(
-              body: Center(child: Text('Student account required.')));
+          return Scaffold(
+              body: Center(child: Text(tr('Student account required.'))));
         }
         final profile0 = state.studentByUserId(me.id);
         final teacherId = widget.teacherId ??
             profile0.teacherId ??
             (state.teachers.isNotEmpty ? state.teachers.first.userId : null);
         if (teacherId == null) {
-          return const Scaffold(
+          return Scaffold(
               body: Center(
-                  child: Text(
-                      'No teacher assigned yet. Book a free trial first.')));
+                  child: Text(tr('No teacher assigned yet. Book a free trial first.'))));
         }
         final teacher = state.userById(teacherId);
         final profile = state.studentByUserId(me.id);
@@ -51,7 +51,7 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
         final plan = kStudentPlans.firstWhere((p) => p.name == _plan);
         final fee = profile.teacherSetFee ?? plan.monthlyFee;
         return Scaffold(
-          appBar: AppBar(title: const Text('Pay Fee')),
+          appBar: AppBar(title: Text(tr('Pay Fee'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -61,10 +61,9 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                   child: ListTile(
                     leading: AvatarCircle(
                         name: teacher.name, color: teacher.avatarColor),
-                    title: Text('Teacher: ${teacher.name}',
+                    title: Text(tr('Teacher: ${teacher.name}'),
                         style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text(
-                        '${profile.course} • After your free trial, choose a plan and pay the fee.'),
+                    subtitle: Text(tr('${profile.course} • After your free trial, choose a plan and pay the fee.')),
                   ),
                 ),
                 const SectionTitle(title: '1. Choose your plan'),
@@ -77,8 +76,7 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                         Card(
                           child: RadioListTile<String>(
                             value: p.name,
-                      title: Text(
-                          '${p.name} — ${money(profile.teacherSetFee ?? p.monthlyFee)}/month',
+                      title: Text(tr('${p.name} — ${money(profile.teacherSetFee ?? p.monthlyFee)}/month'),
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           '${p.classesPerWeek} classes/week'
@@ -91,13 +89,13 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add_card),
-                  label: const Text('Add Card / Save Card'),
+                  label: Text(tr('Add Card / Save Card')),
                   onPressed: () =>
                       pushScreen(context, const SaveCardScreen()),
                 ),
                 const SizedBox(height: 16),
                 GoldButton(
-                  label: 'Continue to checkout — ${money(fee)}',
+                  label: tr('Continue to checkout — ${money(fee)}'),
                   icon: Icons.lock_outline,
                   onPressed: () async {
                     if (ServiceGateways.stripePayments !=
@@ -138,7 +136,7 @@ class _FeePaymentScreenState extends State<FeePaymentScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.check_circle,
                           color: HamnaColors.green, size: 32),
-                      title: const Text('Payment confirmed',
+                      title: Text(tr('Payment confirmed'),
                           style: TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                         'Plan: $_plan\n'

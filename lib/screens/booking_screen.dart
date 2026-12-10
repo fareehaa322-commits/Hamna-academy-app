@@ -2,6 +2,7 @@
 // Creates a TrialBooking via AppState.bookTrial and shows the auto-created
 // Zoom link. Duplicate bookings for the same teacher + slot are blocked.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -123,28 +124,25 @@ class _BookingScreenState extends State<BookingScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Trial booked!'),
+        title: Text(tr('Trial booked!')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Course: $_course'),
-            Text('Teacher: ${state.userById(widget.teacherUserId).name}'),
-            Text('Date: ${fmtDate(dateTime)}'),
-            Text('Time: $_slot (your local time)'),
+            Text(tr('Course: $_course')),
+            Text(tr('Teacher: ${state.userById(widget.teacherUserId).name}')),
+            Text(tr('Date: ${fmtDate(dateTime)}')),
+            Text(tr('Time: $_slot (your local time)')),
             const SizedBox(height: 12),
-            Text('Status: pending confirmation'),
-            Text(
-              'Confirmation: $code',
+            Text(tr('Status: pending confirmation')),
+            Text(tr('Confirmation: $code'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.',
+            Text(tr('Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.'),
             ),
             // ignore: unused_local_variable
-            Text(
-              'Meeting: $zoomLink',
+            Text(tr('Meeting: $zoomLink'),
               style: const TextStyle(
                 color: HamnaColors.textMuted,
                 fontSize: 12,
@@ -158,7 +156,7 @@ class _BookingScreenState extends State<BookingScreen> {
               Navigator.pop(ctx);
               Navigator.pop(context);
             },
-            child: const Text('Done'),
+            child: Text(tr('Done')),
           ),
           ElevatedButton(
             onPressed: () {
@@ -168,7 +166,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 FeePaymentScreen(teacherId: widget.teacherUserId),
               );
             },
-            child: const Text('Choose plan & pay fee'),
+            child: Text(tr('Choose plan & pay fee')),
           ),
         ],
       ),
@@ -226,7 +224,7 @@ class _BookingScreenState extends State<BookingScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Book Free Trial')),
+      appBar: AppBar(title: Text(tr('Book Free Trial'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -239,7 +237,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: HamnaColors.goldLight),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.card_giftcard_outlined,
@@ -247,8 +245,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     size: 20,
                   ),
                   SizedBox(width: 8),
-                  Text(
-                    '1 Free Class • No Payment Needed',
+                  Text(tr('1 Free Class • No Payment Needed'),
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -327,8 +324,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                   : HamnaColors.textMuted,
                             ),
                           ),
-                          Text(
-                            '${d.day}',
+                          Text(tr('${d.day}'),
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
@@ -349,7 +345,7 @@ class _BookingScreenState extends State<BookingScreen> {
               child: TextButton.icon(
                 onPressed: _pickDate,
                 icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                label: Text('Pick another date (${fmtDate(_date)})'),
+                label: Text(tr('Pick another date (${fmtDate(_date)})')),
               ),
             ),
             const SectionTitle(title: 'Available Time'),
@@ -375,7 +371,7 @@ class _BookingScreenState extends State<BookingScreen> {
             TextFormField(
               initialValue: me?.name ?? '',
               readOnly: true,
-              decoration: const InputDecoration(labelText: 'Student Name'),
+              decoration: InputDecoration(labelText: tr('Student Name')),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -383,7 +379,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   ? ''
                   : '${myProfile.level} • ${myProfile.course}',
               readOnly: true,
-              decoration: const InputDecoration(labelText: 'Age / Level'),
+              decoration: InputDecoration(labelText: tr('Age / Level')),
             ),
             const SizedBox(height: 24),
             GoldButton(

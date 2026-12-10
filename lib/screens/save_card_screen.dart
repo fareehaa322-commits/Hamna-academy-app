@@ -6,6 +6,7 @@
 // writes the safe record (brand/last4/expiry/cardholder) to our
 // saved_cards table — dual save: Stripe vault + our database record.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../config.dart';
@@ -40,7 +41,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          title: const Text('Card saved'),
+          title: Text(tr('Card saved')),
           content: Text(
             card == null
                 ? 'Your card was saved securely with Stripe. It may take '
@@ -56,7 +57,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
                 Navigator.pop(ctx);
                 Navigator.pop(context);
               },
-              child: const Text('Done'),
+              child: Text(tr('Done')),
             ),
           ],
         ),
@@ -72,13 +73,13 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Save Card')),
+      appBar: AppBar(title: Text(tr('Save Card'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Card(
+            Card(
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Column(
@@ -89,8 +90,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
                         Icon(Icons.lock, color: HamnaColors.green),
                         SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            'Secured by Stripe',
+                          child: Text(tr('Secured by Stripe'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -119,8 +119,7 @@ class _SaveCardScreenState extends State<SaveCardScreen> {
               onPressed: _busy ? null : _save,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Your card is saved in Stripe\'s vault (for charging) and in our database (for academy records). The full card number is never stored.',
+            Text(tr('Your card is saved in Stripe\'s vault (for charging) and in our database (for academy records). The full card number is never stored.'),
               style: TextStyle(fontSize: 12, color: Colors.grey),
               textAlign: TextAlign.center,
             ),

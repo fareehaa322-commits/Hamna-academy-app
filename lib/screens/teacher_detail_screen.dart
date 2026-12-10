@@ -1,5 +1,6 @@
 // Teacher detail: profile, reviews, free-trial booking and fee payment.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -61,7 +62,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Review this teacher'),
+          title: Text(tr('Review this teacher')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -79,18 +80,18 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
               TextField(
                 controller: ctrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                    labelText: 'Written review (no contact details)'),
+                decoration: InputDecoration(
+                    labelText: tr('Written review (no contact details)')),
               ),
             ],
           ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text(tr('Cancel'))),
             ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Save review')),
+                child: Text(tr('Save review'))),
           ],
         ),
       ),
@@ -170,7 +171,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                               ),
                               if (state
                                   .isTeacherVerified(widget.teacherUserId))
-                                const Text('Verified teacher',
+                                Text(tr('Verified teacher'),
                                     style: TextStyle(
                                         color: Color(0xFF1D9BF0),
                                         fontWeight: FontWeight.w700,
@@ -180,13 +181,11 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                                 children: [
                                   _stars(state.averageTeacherRating(widget.teacherUserId)),
                                   const SizedBox(width: 6),
-                                  Text(
-                                      '${state.averageTeacherRating(widget.teacherUserId).toStringAsFixed(1)} (${reviews.length} reviews)'),
+                                  Text(tr('${state.averageTeacherRating(widget.teacherUserId).toStringAsFixed(1)} (${reviews.length} reviews)')),
                                 ],
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                '${user.country} • ${user.gender} • ${teacher.experienceYears} years experience • ${teacher.studentsCount} students',
+                              Text(tr('${user.country} • ${user.gender} • ${teacher.experienceYears} years experience • ${teacher.studentsCount} students'),
                                 style: const TextStyle(
                                     color: HamnaColors.textMuted),
                               ),
@@ -228,12 +227,11 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                       if (url.startsWith('http'))
                         OutlinedButton.icon(
                           icon: const Icon(Icons.play_circle_outline),
-                          label: const Text('Watch intro video'),
+                          label: Text(tr('Watch intro video')),
                           onPressed: () => LinksService.openUrl(url),
                         )
                       else
-                        const Text(
-                            'Intro video approved and available on request.'),
+                        Text(tr('Intro video approved and available on request.')),
                     ],
                   );
                 }),
@@ -255,16 +253,14 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                 const SectionTitle(title: 'Available timings'),
                 ...teacher.timings.map((t) => _bullet(t)),
                 const SectionTitle(title: 'Monthly fee'),
-                Text(
-                  '\$${teacher.monthlyFee.toStringAsFixed(2)} / month',
+                Text(tr('\$${teacher.monthlyFee.toStringAsFixed(2)} / month'),
                   style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: HamnaColors.navy),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'The fee is set by the teacher — it can be agreed in chat and goes live immediately.',
+                Text(tr('The fee is set by the teacher — it can be agreed in chat and goes live immediately.'),
                   style: TextStyle(
                       fontSize: 12, color: HamnaColors.textMuted),
                 ),
@@ -286,8 +282,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                           color: HamnaColors.goldSoft,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(
-                          'Your agreed fee: \$${agreed.teacherSetFee!.toStringAsFixed(2)}/month — set in chat, live now.',
+                        child: Text(tr('Your agreed fee: \$${agreed.teacherSetFee!.toStringAsFixed(2)}/month — set in chat, live now.'),
                           style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: HamnaColors.navy),
@@ -301,14 +296,13 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                   style: const TextStyle(
                       fontWeight: FontWeight.w700, color: HamnaColors.navy),
                 ),
-                const Text(
-                  'Long-press to copy.',
+                Text(tr('Long-press to copy.'),
                   style:
                       TextStyle(fontSize: 12, color: HamnaColors.textMuted),
                 ),
                 const SectionTitle(title: 'Reviews'),
                 if (reviews.isEmpty)
-                  const Text('No reviews yet.',
+                  Text(tr('No reviews yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final r in reviews)
                   Card(
@@ -343,13 +337,13 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.rate_review_outlined),
-                    label: const Text('Write a review'),
+                    label: Text(tr('Write a review')),
                     onPressed: () => _writeReview(context),
                   ),
                 ],
                 const SizedBox(height: 20),
                 GoldButton(
-                  label: 'Book Free Trial',
+                  label: tr('Book Free Trial'),
                   icon: Icons.calendar_today,
                   onPressed: () {
                     Navigator.of(context).push(
@@ -385,7 +379,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                         }
                       },
                       icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text('Message teacher'),
+                      label: Text(tr('Message teacher')),
                     ),
                   ),
                 const SizedBox(height: 10),
@@ -394,14 +388,13 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => _payFee(context),
                     icon: const Icon(Icons.payments_outlined),
-                    label: const Text('Choose plan & pay fee'),
+                    label: Text(tr('Choose plan & pay fee')),
                   ),
                 ),
                 if (!isStudent)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 10),
-                    child: Text(
-                      'Note: only students book trials and pay the fee.',
+                    child: Text(tr('Note: only students book trials and pay the fee.'),
                       style: TextStyle(
                           fontSize: 12, color: HamnaColors.textMuted),
                     ),
@@ -421,7 +414,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('•  ', style: TextStyle(color: HamnaColors.gold)),
+          Text(tr('•  '), style: TextStyle(color: HamnaColors.gold)),
           Expanded(child: Text(text)),
         ],
       ),

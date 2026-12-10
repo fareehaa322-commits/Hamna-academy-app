@@ -1,6 +1,7 @@
 // Teacher subscription plans (FINAL spec section 5).
 // ONLY teachers have a subscription. Students pay the decided fee.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../config.dart';
@@ -28,14 +29,14 @@ class _TeacherSubscriptionScreenState
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.teacher) {
-          return const Scaffold(
-              body: Center(child: Text('Teacher account required.')));
+          return Scaffold(
+              body: Center(child: Text(tr('Teacher account required.'))));
         }
         final sub = state.teacherAppSubscription(me.id);
         final active = state.hasActiveAppSubscription(me.id);
         final history = state.teacherSubscriptionPayments(me.id);
         return Scaffold(
-          appBar: AppBar(title: const Text('Subscription Plans')),
+          appBar: AppBar(title: Text(tr('Subscription Plans'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -46,10 +47,9 @@ class _TeacherSubscriptionScreenState
                   child: ListTile(
                     leading: const Icon(Icons.workspace_premium,
                         color: HamnaColors.gold, size: 32),
-                    title: Text(
-                        sub == null
+                    title: Text(tr(sub == null
                             ? 'No teacher subscription'
-                            : '${sub.planName} — ${money(sub.monthlyFee)}/month',
+                            : '${sub.planName} — ${money(sub.monthlyFee)}/month'),
                         style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(sub == null
                         ? 'Subscribe to get priority students.'
@@ -73,7 +73,7 @@ class _TeacherSubscriptionScreenState
                                   style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w800)),
-                              Text('${money(plan.monthlyFee)}/month',
+                              Text(tr('${money(plan.monthlyFee)}/month'),
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                       color: HamnaColors.navy)),
@@ -83,7 +83,7 @@ class _TeacherSubscriptionScreenState
                               style: const TextStyle(
                                   color: HamnaColors.textMuted)),
                           const SizedBox(height: 8),
-                          for (final f in plan.features) Text('• $f'),
+                          for (final f in plan.features) Text(tr('• $f')),
                           const SizedBox(height: 12),
                           GoldButton(
                             label: sub != null &&
@@ -133,14 +133,14 @@ class _TeacherSubscriptionScreenState
                   ),
                 const SectionTitle(title: 'Subscription payment history'),
                 if (history.isEmpty)
-                  const Text('No subscription payments yet.',
+                  Text(tr('No subscription payments yet.'),
                       style: TextStyle(color: HamnaColors.textMuted)),
                 for (final p in history)
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.receipt_long_outlined,
                           color: HamnaColors.navy),
-                      title: Text('${p.course} — ${money(p.amount)}',
+                      title: Text(tr('${p.course} — ${money(p.amount)}'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(
                           '${fmtDate(p.date)} • ${p.method}'

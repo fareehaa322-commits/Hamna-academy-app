@@ -2,6 +2,7 @@
 // not held. Teacher and student see the same record — which
 // classes happened and which did not.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -26,8 +27,8 @@ class AttendanceScreen extends StatelessWidget {
         final user = state.currentUser;
         if (user == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Attendance')),
-            body: const Center(child: Text('Please log in.')),
+            appBar: AppBar(title: Text(tr('Attendance'))),
+            body: Center(child: Text(tr('Please log in.'))),
           );
         }
         final classes = state.classesWithAttendanceFor(user);
@@ -44,7 +45,7 @@ class AttendanceScreen extends StatelessWidget {
             classes.where((c) => c.dateTime.isBefore(DateTime.now())).toList();
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Attendance (Hazri)')),
+          appBar: AppBar(title: Text(tr('Attendance (Hazri)'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -57,17 +58,17 @@ class AttendanceScreen extends StatelessWidget {
                   childAspectRatio: 1.4,
                   children: [
                     StatCard(
-                        label: 'Attended',
+                        label: tr('Attended'),
                         value: '$attended',
                         icon: Icons.check_circle,
                         color: HamnaColors.green),
                     StatCard(
-                        label: 'Not held',
+                        label: tr('Not held'),
                         value: '$notHeld',
                         icon: Icons.cancel,
                         color: HamnaColors.red),
                     StatCard(
-                        label: 'Not marked',
+                        label: tr('Not marked'),
                         value: '$pending',
                         icon: Icons.pending_actions,
                         color: HamnaColors.amber),
@@ -75,7 +76,7 @@ class AttendanceScreen extends StatelessWidget {
                 ),
                 const SectionTitle(title: 'Class history'),
                 if (past.isEmpty)
-                  const Text('No past classes yet.',
+                  Text(tr('No past classes yet.'),
                       style: TextStyle(color: Colors.grey))
                 else
                   for (final c in past)
@@ -97,8 +98,7 @@ class AttendanceScreen extends StatelessWidget {
                         title: Text(c.course,
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                            '${state.userById(c.studentId).name} • ${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} • ${courseCategoryLabel(c.course)}'),
+                        subtitle: Text(tr('${state.userById(c.studentId).name} • ${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} • ${courseCategoryLabel(c.course)}')),
                         trailing: user.role == Role.teacher &&
                                 c.attendance != AttendanceStatus.attended
                             ? TextButton(
@@ -107,7 +107,7 @@ class AttendanceScreen extends StatelessWidget {
                                   showSnack(context,
                                       'In-app class invitation sent (not a phone call).');
                                 },
-                                child: const Text('Call Student'),
+                                child: Text(tr('Call Student')),
                               )
                             : chip(_attendanceLabel(c.attendance)),
                       ),
@@ -118,16 +118,13 @@ class AttendanceScreen extends StatelessWidget {
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.outgoing_mail),
-                        title: Text(
-                            'Invitation to ${state.userById(inv.studentId).name}'),
-                        subtitle: Text(
-                            '${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} • ${inv.outcome}'),
+                        title: Text(tr('Invitation to ${state.userById(inv.studentId).name}')),
+                        subtitle: Text(tr('${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} • ${inv.outcome}')),
                       ),
                     ),
                 ],
                 const SizedBox(height: 12),
-                const Text(
-                  'Teachers mark attendance after each class. Students see the same record here.',
+                Text(tr('Teachers mark attendance after each class. Students see the same record here.'),
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],

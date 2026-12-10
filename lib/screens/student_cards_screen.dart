@@ -3,6 +3,7 @@
 // brand / last4 / expiry / cardholder are stored —
 // NEVER the full card number anywhere.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -21,12 +22,12 @@ class StudentCardsScreen extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.student) {
-          return const Scaffold(
-              body: Center(child: Text('Student account required.')));
+          return Scaffold(
+              body: Center(child: Text(tr('Student account required.'))));
         }
         final cards = state.cardsForStudent(me.id);
         return Scaffold(
-          appBar: AppBar(title: const Text('My Cards')),
+          appBar: AppBar(title: Text(tr('My Cards'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -40,19 +41,18 @@ class StudentCardsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 GoldButton(
-                  label: 'Add Card / Save Card',
+                  label: tr('Add Card / Save Card'),
                   icon: Icons.add_card,
                   onPressed: () =>
                       pushScreen(context, const SaveCardScreen()),
                 ),
                 const SectionTitle(title: 'Saved cards'),
                 if (cards.isEmpty)
-                  const Card(
+                  Card(
                     child: ListTile(
                       leading: Icon(Icons.credit_card_off_outlined),
-                      title: Text('No card saved yet'),
-                      subtitle: Text(
-                          'Tap "Add Card / Save Card" above to add your card.'),
+                      title: Text(tr('No card saved yet')),
+                      subtitle: Text(tr('Tap "Add Card / Save Card" above to add your card.')),
                     ),
                   ),
                 for (final card in cards)
@@ -60,7 +60,7 @@ class StudentCardsScreen extends StatelessWidget {
                     child: ListTile(
                       leading: const Icon(Icons.credit_card,
                           color: HamnaColors.navy, size: 32),
-                      title: Text('${card.brand} ${card.maskedNumber}',
+                      title: Text(tr('${card.brand} ${card.maskedNumber}'),
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           'Expires ${card.expiryLabel}'

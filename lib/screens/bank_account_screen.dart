@@ -2,6 +2,7 @@
 // Bank accounts only. Account number is always shown masked; changing
 // details requires re-verification (done from the web portals).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../bank_directory.dart';
@@ -65,8 +66,8 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.teacher) {
-          return const Scaffold(
-              body: Center(child: Text('Teacher account required.')));
+          return Scaffold(
+              body: Center(child: Text(tr('Teacher account required.'))));
         }
         final bank = state.bankAccountFor(me.id);
         if (!_loaded && bank != null) {
@@ -82,7 +83,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
           _loaded = true;
         }
         return Scaffold(
-          appBar: AppBar(title: const Text('Bank Account Details')),
+          appBar: AppBar(title: Text(tr('Bank Account Details'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -93,7 +94,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.account_balance,
                           color: HamnaColors.navy),
-                      title: Text('${bank.bankName} • ${bank.maskedAccountNumber}',
+                      title: Text(tr('${bank.bankName} • ${bank.maskedAccountNumber}'),
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           '${bank.accountHolderName} • ${bank.bankCountry}'
@@ -106,12 +107,12 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                     ),
                   )
                 else
-                  const Card(
+                  Card(
                     child: ListTile(
                       leading: Icon(Icons.account_balance_outlined),
-                      title: Text('No bank account added yet'),
+                      title: Text(tr('No bank account added yet')),
                       subtitle:
-                          Text('Add your bank account to receive withdrawals.'),
+                          Text(tr('Add your bank account to receive withdrawals.')),
                     ),
                   ),
                 const SectionTitle(title: 'Add / change bank account'),
@@ -122,13 +123,12 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
                 const SizedBox(height: 12),
-                const Card(
+                Card(
                   color: HamnaColors.amberSoft,
                   child: ListTile(
                     leading: Icon(Icons.badge_outlined,
                         color: HamnaColors.amber),
-                    title: Text(
-                        'Bank account title must match your ID card name',
+                    title: Text(tr('Bank account title must match your ID card name'),
                         style: TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(
                         'The account must be in your own name — the same '
@@ -142,7 +142,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                   key: const ValueKey('bank-country'),
                   initialValue: _countryName,
                   decoration:
-                      const InputDecoration(labelText: 'Bank Country'),
+                      InputDecoration(labelText: tr('Bank Country')),
                   items: [
                     for (final c in kBankCountries)
                       DropdownMenuItem(value: c.name, child: Text(c.name)),
@@ -161,7 +161,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                   key: ValueKey('bank-name-$_countryName'),
                   initialValue: _bankName,
                   decoration: InputDecoration(
-                      labelText: 'Bank Name ($_countryName)'),
+                      labelText: tr('Bank Name ($_countryName)')),
                   items: [
                     for (final b in _country.banks)
                       DropdownMenuItem(value: b, child: Text(b)),
@@ -174,15 +174,15 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                   const SizedBox(height: 12),
                   TextField(
                       controller: _bankOther,
-                      decoration: const InputDecoration(
-                          labelText: 'Write your bank name')),
+                      decoration: InputDecoration(
+                          labelText: tr('Write your bank name'))),
                 ],
                 const SizedBox(height: 12),
                 TextField(
                     controller: _holder,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                        labelText: 'Account Holder Name (as on ID card)')),
+                    decoration: InputDecoration(
+                        labelText: tr('Account Holder Name (as on ID card)'))),
                 if (_holder.text.trim().isNotEmpty &&
                     !bankTitleMatchesName(_holder.text, me.name))
                   const Padding(
@@ -201,8 +201,7 @@ class _BankAccountScreenState extends State<BankAccountScreen> {
                     controller: _number,
                     decoration: InputDecoration(
                         labelText: _country.accountLabel,
-                        helperText:
-                            'Enter the full number to save or change it. It is only ever shown masked.')),
+                        helperText: tr('Enter the full number to save or change it. It is only ever shown masked.'))),
                 if (_country.codeLabel.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   TextField(

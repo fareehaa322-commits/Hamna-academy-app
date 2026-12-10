@@ -2,6 +2,7 @@
 // Profile picture / DP, password, language and related account
 // settings live only here.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../file_picker_service.dart';
@@ -23,11 +24,11 @@ class SettingsScreen extends StatelessWidget {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null) {
-          return const Scaffold(body: Center(child: Text('Please log in.')));
+          return Scaffold(body: Center(child: Text(tr('Please log in.'))));
         }
         final isTeacher = me.role == Role.teacher;
         return Scaffold(
-          appBar: AppBar(title: const Text('Settings')),
+          appBar: AppBar(title: Text(tr('Settings'))),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -106,30 +107,30 @@ class SettingsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Change Password'),
+        title: Text(tr('Change Password')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: newCtrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
+              decoration: InputDecoration(labelText: tr('New password')),
             ),
             TextField(
               controller: confirmCtrl,
               obscureText: true,
               decoration:
-                  const InputDecoration(labelText: 'Confirm new password'),
+                  InputDecoration(labelText: tr('Confirm new password')),
             ),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save')),
+              child: Text(tr('Save'))),
         ],
       ),
     );

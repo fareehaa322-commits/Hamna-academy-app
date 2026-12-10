@@ -5,6 +5,7 @@
 // Approved / Rejected (with reason). Approval is admin/HR on the web
 // portals; the app never approves its own documents.
 import 'package:flutter/material.dart';
+import '../localization.dart';
 
 import '../app_state.dart';
 import '../file_picker_service.dart';
@@ -99,17 +100,16 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              mandatory ? 'Mandatory' : 'Optional',
+            Text(tr(mandatory ? 'Mandatory' : 'Optional'),
               style:
                   const TextStyle(color: HamnaColors.textMuted, fontSize: 12),
             ),
             if (record?.fileName != null)
-              Text('File: ${record!.fileName}',
+              Text(tr('File: ${record!.fileName}'),
                   style: const TextStyle(
                       color: HamnaColors.textMuted, fontSize: 12)),
             if (record?.submittedAt != null)
-              Text('Submitted: ${fmtDate(record!.submittedAt!)}',
+              Text(tr('Submitted: ${fmtDate(record!.submittedAt!)}'),
                   style: const TextStyle(
                       color: HamnaColors.textMuted, fontSize: 12)),
             if (status == VerificationStatus.rejected &&
@@ -117,7 +117,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 record!.rejectionReason!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Reason: ${record.rejectionReason}',
+                child: Text(tr('Reason: ${record.rejectionReason}'),
                     style: const TextStyle(
                         color: HamnaColors.red, fontSize: 12)),
               ),
@@ -175,8 +175,8 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
         final state = AppState.instance;
         final me = state.currentUser;
         if (me == null || me.role != Role.teacher) {
-          return const Scaffold(
-              body: Center(child: Text('Teachers only. Please log in.')));
+          return Scaffold(
+              body: Center(child: Text(tr('Teachers only. Please log in.'))));
         }
         final teacher = state.teacherByUserId(me.id);
         final records = state.teacherDocumentsFor(me.id);
@@ -190,7 +190,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
           DocumentsOverall.actionNeeded => const Color(0xFFFFF8E1),
         };
         return Scaffold(
-          appBar: AppBar(title: const Text('My Documents / Verification')),
+          appBar: AppBar(title: Text(tr('My Documents / Verification'))),
           body: RefreshIndicator(
             onRefresh: state.refreshTeacherDocuments,
             child: ListView(
@@ -277,18 +277,16 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   return TextField(
                     controller: _experienceCtrl,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Previous experience',
-                      hintText:
-                          'e.g. 3 years teaching Noorani Qaida and Nazra '
-                          'online to kids in the UK and USA',
+                    decoration: InputDecoration(
+                      labelText: tr('Previous experience'),
+                      hintText: tr('e.g. 3 years teaching Noorani Qaida and Nazra online to kids in the UK and USA'),
                     ),
                   );
                 }),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save previous experience'),
+                  label: Text(tr('Save previous experience')),
                   onPressed: () {
                     state.setPreviousExperience(me.id, _experienceCtrl.text);
                     showSnack(context, 'Previous experience saved.');
@@ -352,7 +350,7 @@ class DocumentsBanner extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.folder_open_outlined,
             color: HamnaColors.navy),
-        title: Text('My Documents — ${summary.bannerTitle}',
+        title: Text(tr('My Documents — ${summary.bannerTitle}'),
             style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(summary.bannerBody),
         trailing: const Icon(Icons.chevron_right),

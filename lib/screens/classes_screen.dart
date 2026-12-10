@@ -1,5 +1,6 @@
 // HAMNA Academy — Classes screen (tabbed list of the current user's classes).
 import 'package:flutter/material.dart';
+import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../theme.dart';
@@ -49,8 +50,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
         final user = AppState.instance.currentUser;
         if (user == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('My Classes')),
-            body: const Center(child: Text('Please log in to see classes.')),
+            appBar: AppBar(title: Text(tr('My Classes'))),
+            body: Center(child: Text(tr('Please log in to see classes.'))),
           );
         }
         final all = _classesFor(user);
@@ -116,7 +117,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
         }
 
         return Scaffold(
-          appBar: AppBar(title: const Text('My Classes')),
+          appBar: AppBar(title: Text(tr('My Classes'))),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
@@ -187,8 +188,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                         color: HamnaColors.textMuted,
                                       ),
                                     ),
-                                    Text(
-                                      '${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} (your local time) • ${c.durationMin} min',
+                                    Text(tr('${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} (your local time) • ${c.durationMin} min'),
                                       style: const TextStyle(
                                         color: HamnaColors.textMuted,
                                       ),
@@ -209,10 +209,9 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                     Icons.video_call_outlined,
                                     size: 19,
                                   ),
-                                  label: Text(
-                                    user.role == Role.teacher
+                                  label: Text(tr(user.role == Role.teacher
                                         ? 'Start Class'
-                                        : 'Join',
+                                        : 'Join'),
                                   ),
                                 ),
                               ),
@@ -225,7 +224,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                         ClassDetailScreen(classId: c.id),
                                   ),
                                 ),
-                                child: const Text('Details'),
+                                child: Text(tr('Details')),
                               ),
                             ],
                           ),
@@ -247,8 +246,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                         Icons.credit_card_outlined,
                         color: HamnaColors.navyMid,
                       ),
-                      title: const Text('No card saved yet'),
-                      subtitle: const Text('Add your card to pay your fee.'),
+                      title: Text(tr('No card saved yet')),
+                      subtitle: Text(tr('Add your card to pay your fee.')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () =>
                           pushScreen(context, const StudentCardsScreen()),
@@ -276,8 +275,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'HAMNA',
+                              Text(tr('HAMNA'),
                                 style: hamnaHeading(
                                   18,
                                   color: i.isEven
@@ -288,8 +286,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    '${card.brand} ${card.maskedNumber}',
+                                  Text(tr('${card.brand} ${card.maskedNumber}'),
                                     style: TextStyle(
                                       color: i.isEven
                                           ? Colors.white
@@ -298,8 +295,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                       fontSize: 16,
                                     ),
                                   ),
-                                  Text(
-                                    'Expires ${card.expiryLabel}',
+                                  Text(tr('Expires ${card.expiryLabel}'),
                                     style: TextStyle(
                                       color: i.isEven
                                           ? Colors.white70
@@ -323,15 +319,14 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(
                             Icons.headset_mic_outlined,
                             color: HamnaColors.navyMid,
                           ),
                           SizedBox(width: 10),
-                          Text(
-                            'Support & Help',
+                          Text(tr('Support & Help'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -340,8 +335,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Need any help?\nOur team is here for you.',
+                      Text(tr('Need any help?\nOur team is here for you.'),
                         style: TextStyle(color: HamnaColors.textMuted),
                       ),
                       const SizedBox(height: 12),
@@ -349,7 +343,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                         onPressed: () =>
                             pushScreen(context, const SupportChatbotScreen()),
                         icon: const Icon(Icons.chat_bubble_outline),
-                        label: const Text('Chat with Support'),
+                        label: Text(tr('Chat with Support')),
                       ),
                     ],
                   ),
