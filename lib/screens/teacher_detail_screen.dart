@@ -8,6 +8,7 @@ import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'booking_screen.dart';
+import 'chat_detail_screen.dart';
 import 'fee_payment_screen.dart';
 
 class TeacherDetailScreen extends StatefulWidget {
@@ -359,6 +360,34 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                     );
                   },
                 ),
+                const SizedBox(height: 10),
+                if (isStudent)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final conv =
+                              await AppState.instance.openConversationBackend(
+                            widget.teacherUserId,
+                            user.name,
+                          );
+                          if (context.mounted) {
+                            pushScreen(
+                              context,
+                              ChatDetailScreen(conversationId: conv.id),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            showSnack(context, '$e', error: true);
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: const Text('Message teacher'),
+                    ),
+                  ),
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,

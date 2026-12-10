@@ -18,6 +18,8 @@ import 'live_support_screen.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'payments_screen.dart';
+import 'points_wallet_screen.dart';
+import 'support_tickets_screen.dart';
 import 'contact_us_screen.dart';
 import 'policies_screen.dart';
 import 'support_chatbot_screen.dart';
@@ -283,6 +285,21 @@ class ProfileScreen extends StatelessWidget {
                   title: 'Notifications',
                   onTap: () =>
                       pushScreen(context, const NotificationsScreen()),
+                ),
+                if (isTeacher)
+                  MenuTile(
+                    icon: Icons.stars_outlined,
+                    title: 'Points Wallet',
+                    subtitle:
+                        'Balance: ${state.pointsBalance ?? 0} points • New chat: ${state.chatOpeningCost} points',
+                    onTap: () =>
+                        pushScreen(context, const PointsWalletScreen()),
+                  ),
+                MenuTile(
+                  icon: Icons.confirmation_number_outlined,
+                  title: 'Support Tickets',
+                  onTap: () =>
+                      pushScreen(context, const SupportTicketsScreen()),
                 ),
                 MenuTile(
                   icon: Icons.report_problem_outlined,

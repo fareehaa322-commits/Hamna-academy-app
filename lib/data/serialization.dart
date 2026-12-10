@@ -291,6 +291,11 @@ Map<String, Object?> conversationToJson(Conversation c) => {
   'title': c.title,
   'kind': c.kind,
   'backendId': c.backendId,
+  'status': c.status,
+  'messageLimit': c.messageLimit,
+  'pointsCharged': c.pointsCharged,
+  'lastStudentReplyAt': _d(c.lastStudentReplyAt),
+  'closedAt': _d(c.closedAt),
 };
 Conversation conversationFromJson(Map<String, dynamic> j) => Conversation(
   id: _s(j['id']),
@@ -298,6 +303,11 @@ Conversation conversationFromJson(Map<String, dynamic> j) => Conversation(
   title: _s(j['title']),
   kind: _s(j['kind']),
   backendId: _sn(j['backendId']),
+  status: _s(j['status']).isEmpty ? 'open' : _s(j['status']),
+  messageLimit: j['messageLimit'] is num ? _i(j['messageLimit']) : 6,
+  pointsCharged: j['pointsCharged'] is num ? _i(j['pointsCharged']) : 0,
+  lastStudentReplyAt: _p(j['lastStudentReplyAt']),
+  closedAt: _p(j['closedAt']),
 );
 
 Map<String, Object?> notificationToJson(AppNotification n) => {

@@ -10,8 +10,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../file_picker_service.dart';
-import 'fee_payment_screen.dart';
-import 'teacher_subscription_screen.dart';
+import 'points_wallet_screen.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String conversationId;
@@ -32,7 +31,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Future<void> _showBlocked(String reason) async {
-    final quota = reason.contains('Free messaging limit');
+    final quota = reason.contains('Insufficient points') ||
+        reason.contains('Message limit');
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -45,7 +45,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ),
         content: Text(
           quota
-              ? '$reason\n\nTeachers subscribe to a plan (\$10/\$20/\$30). Students pay the decided fee. Then messaging unlocks.'
+              ? '$reason\n\nTeachers can buy points from the Points Wallet. A new chat costs the configured points.'
               : '$reason\n\nFor everyone\'s safety, chats show names only. Please remove any phone numbers, email addresses or links and try again.',
         ),
         actions: [
@@ -53,13 +53,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                final me = AppState.instance.currentUser;
                 Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => me?.role == Role.teacher
-                        ? const TeacherSubscriptionScreen()
-                        : const FeePaymentScreen()));
+                    builder: (_) => const PointsWalletScreen()));
               },
-              child: const Text('Unlock messaging'),
+              child: const Text('Points Wallet'),
             ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
@@ -74,8 +71,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final user = AppState.instance.currentUser;
     final text = _ctrl.text.trim();
     if (user == null || text.isEmpty) return;
-    final check =
-        AppState.instance.sendMessage(widget.conversationId, user.id, text);
+    final check = await AppState.instance
+        .sendMessageBackend(widget.conversationId, user.id, text);
     if (check.blocked) {
       await _showBlocked(check.reason);
       return;
@@ -123,7 +120,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         return;
       }
     }
-    final check = AppState.instance.sendAttachment(
+    final check = await AppState.instance.sendAttachmentBackend(
       widget.conversationId,
       user.id,
       kind,
@@ -173,7 +170,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
       return;
     }
-    final check = AppState.instance.sendLiveLocation(
+    final check = await AppState.instance.sendLiveLocationBackend(
       widget.conversationId,
       user.id,
       latitude: loc['lat'] ?? 0,
@@ -410,8 +407,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ? conv.title
             : state.userById(others.first).name;
         final msgs = state.messagesFor(widget.conversationId);
-        final remaining = state.messagesRemaining(user.id);
-        final locked = !state.canMessage(user.id);
+        final remaining =
+            state.messagesRemainingInConversation(widget.conversationId);
+        final locked = conv.status != 'open' || remaining <= 0;
         final other = others.isEmpty ? null : state.userById(others.first);
         final isTeacherChat = user.role == Role.teacher &&
             other != null &&
@@ -444,7 +442,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           ),
           body: Column(
             children: [
-              if (remaining >= 0)
+              if (true)
                 Container(
                   width: double.infinity,
                   color: locked ? HamnaColors.red : HamnaColors.goldSoft,
@@ -459,9 +457,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          locked
-                              ? 'Free messages used up — subscribe to keep messaging.'
-                              : 'Free messages left: $remaining',
+                          conv.status != 'open'
+                              ? 'This chat is ${conv.status}. Start a new chat to continue.'
+                              : locked
+                                  ? 'Message limit reached (${conv.messageLimit} messages).'
+                                  : 'Messages left in this chat: $remaining of ${conv.messageLimit}',
                           style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: locked
@@ -472,13 +472,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       if (locked)
                         TextButton(
                           onPressed: () {
-                            final me = AppState.instance.currentUser;
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => me?.role == Role.teacher
-                                    ? const TeacherSubscriptionScreen()
-                                    : const FeePaymentScreen()));
+                                        Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) =>
+                                    const PointsWalletScreen()));
                           },
-                          child: const Text('Unlock',
+                          child: const Text('Points',
                               style: TextStyle(color: Colors.white)),
                         ),
                     ],

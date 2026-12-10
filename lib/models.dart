@@ -457,13 +457,87 @@ class Conversation {
   final String title; // display name only
   final String kind; // 'teacher-student'
   String? backendId; // Supabase row id once synced (dedupe key)
+  String status; // open / closed / restricted / suspended
+  int messageLimit;
+  int pointsCharged;
+  DateTime? lastStudentReplyAt;
+  DateTime? closedAt;
   Conversation({
     required this.id,
     required this.participantIds,
     required this.title,
     required this.kind,
     this.backendId,
+    this.status = 'open',
+    this.messageLimit = 6,
+    this.pointsCharged = 0,
+    this.lastStudentReplyAt,
+    this.closedAt,
   });
+  bool get isOpen => status == 'open';
+}
+
+class PointsPackage {
+  final String id;
+  final String slug;
+  final String name;
+  final int amountCents;
+  final String currency;
+  final int points;
+  final bool isActive;
+  const PointsPackage({
+    required this.id, required this.slug, required this.name,
+    required this.amountCents, this.currency = 'USD',
+    required this.points, this.isActive = true,
+  });
+  double get amount => amountCents / 100;
+}
+
+class PointsTransaction {
+  final String id;
+  final String type;
+  final int pointsDelta;
+  final int balanceAfter;
+  final String? reason;
+  final String? paymentId;
+  final DateTime date;
+  const PointsTransaction({
+    required this.id, required this.type, required this.pointsDelta,
+    required this.balanceAfter, this.reason, this.paymentId,
+    required this.date,
+  });
+}
+
+const List<String> kSupportTicketCategories = [
+  'Payment Issue', 'Stripe Transaction Issue', 'Points Wallet Issue',
+  'Teacher Account Issue', 'Student Admission Issue', 'Chat Issue',
+  'Technical Error', 'Attendance Issue', 'Notification Issue',
+  'Refund Request', 'Account Verification', 'Other Complaints',
+];
+const List<String> kSupportDepartments = [
+  'Support', 'Finance', 'Admissions', 'Teaching', 'Technical', 'HR', 'Admin',
+];
+
+class SupportTicket {
+  final String id;
+  final String ticketNumber;
+  final String department;
+  final String category;
+  final String subject;
+  final String description;
+  final String priority;
+  String status;
+  final String? assignedTo;
+  final String? resolutionNotes;
+  final DateTime date;
+  final List<String> history;
+  SupportTicket({
+    required this.id, required this.ticketNumber, required this.department,
+    required this.category, required this.subject, required this.description,
+    this.priority = 'normal', this.status = 'open', this.assignedTo,
+    this.resolutionNotes, required this.date, List<String>? history,
+  }) : history = history ?? [];
+  String get statusLabel => status.replaceAll('_', ' ');
 }
 
 class AppNotification {

@@ -537,16 +537,32 @@ class StudentsScreen extends StatelessWidget {
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.chat_bubble_outline),
                     label: const Text('Message'),
-                    onPressed: () {
-                      final conv = state.getOrCreateConversation(
-                        me.id,
-                        st.userId,
-                        user.name,
-                      );
-                      pushScreen(
+                    onPressed: () async {
+                      final ok = await showConfirm(
                         context,
-                        ChatDetailScreen(conversationId: conv.id),
+                        'Start chat',
+                        'Starting a new chat costs ${state.chatOpeningCost} points. '
+                            'Your balance is ${state.pointsBalance ?? 0} points. '
+                            'If this chat is already open, no points are charged. '
+                            'Each chat allows ${state.chatMessageLimit} messages.',
                       );
+                      if (ok != true || !context.mounted) return;
+                      try {
+                        final conv = await state.openConversationBackend(
+                          st.userId,
+                          user.name,
+                        );
+                        if (context.mounted) {
+                          pushScreen(
+                            context,
+                            ChatDetailScreen(conversationId: conv.id),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          showSnack(context, '$e', error: true);
+                        }
+                      }
                     },
                   ),
                 ),

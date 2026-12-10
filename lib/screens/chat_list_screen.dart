@@ -87,10 +87,9 @@ class ChatListScreen extends StatelessWidget {
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w700)),
                               subtitle: Text(
-                                last == null
-                                    ? 'No messages yet'
-                                    : last.text,
-                                maxLines: 1,
+                                '${conv.status} • ${AppState.instance.messagesRemainingInConversation(conv.id)} messages left'
+                                '${last == null ? '' : '\n${last.text}'}',
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               trailing: Column(

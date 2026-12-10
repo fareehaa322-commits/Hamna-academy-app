@@ -26,15 +26,21 @@ class _LanguageScreenState extends State<LanguageScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
             const SizedBox(height: 24),
-            for (final lang in kAppLanguages)
-              Card(
-                child: RadioListTile<String>(
-                  title: Text(lang),
-                  value: lang,
-                  groupValue: _selected,
-                  onChanged: (v) => setState(() => _selected = v!),
-                ),
+            RadioGroup<String>(
+              groupValue: _selected,
+              onChanged: (v) => setState(() => _selected = v!),
+              child: Column(
+                children: [
+                  for (final lang in kAppLanguages)
+                    Card(
+                      child: RadioListTile<String>(
+                        title: Text(lang),
+                        value: lang,
+                      ),
+                    ),
+                ],
               ),
+            ),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () {

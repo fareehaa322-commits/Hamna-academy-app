@@ -24,12 +24,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('Login screen appears after splash', (tester) async {
+  testWidgets('Language first, then login after splash', (tester) async {
     await tester.pumpWidget(const HamnaApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
+    expect(find.text('Choose your language'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Login'), findsWidgets);
     expect(find.textContaining('Demo'), findsNothing);
   });

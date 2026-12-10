@@ -240,16 +240,13 @@ void main() {
     });
   });
 
-  group('Messaging quota + attachments + location', () {
-    test('free quota locks, fee payment unlocks student', () {
-      for (var i = 0; i < 3; i++) {
+  group('Chat points limit + attachments + location', () {
+    test('per-chat message limit (default 6) blocks the next message', () {
+      for (var i = 0; i < 6; i++) {
         expect(state.sendMessage('cv1', 's1', 'hello $i').blocked, isFalse);
       }
-      expect(state.sendMessage('cv1', 's1', 'fourth').blocked, isTrue);
-      state.payStudentPlan(
-          studentId: 's1', teacherId: 't1', planName: 'Basic');
-      expect(state.sendMessage('cv1', 's1', 'after payment').blocked,
-          isFalse);
+      expect(state.messagesRemainingInConversation('cv1'), 0);
+      expect(state.sendMessage('cv1', 's1', 'seventh').blocked, isTrue);
     });
     test('attachments and live location with real coordinates', () {
       state.payStudentPlan(

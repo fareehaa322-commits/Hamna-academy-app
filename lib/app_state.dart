@@ -125,6 +125,9 @@ class AppState extends ChangeNotifier {
     enrollments = [];
     withdrawals = [];
     complaints = [];
+    pointsPackages = [];
+    pointsTransactions = [];
+    supportTickets = [];
     reviews = [];
     reportedChats = [];
     teacherApplications = [];
@@ -285,6 +288,14 @@ class AppState extends ChangeNotifier {
   late List<StudentEnrollment> enrollments;
   late List<WithdrawalRequest> withdrawals;
   late List<Complaint> complaints;
+  late List<PointsPackage> pointsPackages;
+  late List<PointsTransaction> pointsTransactions;
+  late List<SupportTicket> supportTickets;
+  int? pointsBalance;
+  int chatOpeningCost = 10;
+  int chatMessageLimit = 6;
+  int chatAutoCloseHours = 24;
+  int freeTeacherPoints = 100;
   late List<Review> reviews;
   late List<ReportedChat> reportedChats;
   late List<TeacherApplication> teacherApplications;
@@ -1487,6 +1498,48 @@ class AppState extends ChangeNotifier {
       }
     });
 
+    await section('pointsTickets', () async {
+      final settings = _rows(await supabase.select('chat_settings',
+          query: 'select=*&id=eq.1&limit=1'));
+      if (settings.isNotEmpty) {
+        final r = settings.first;
+        freeTeacherPoints = (r['free_points'] as num?)?.toInt() ?? 100;
+        chatOpeningCost = (r['chat_opening_cost'] as num?)?.toInt() ?? 10;
+        chatMessageLimit = (r['message_limit'] as num?)?.toInt() ?? 6;
+        chatAutoCloseHours = (r['auto_close_hours'] as num?)?.toInt() ?? 24;
+      }
+      final pkgs = _rows(await supabase.select('points_packages',
+          query: 'select=*&is_active=eq.true&order=sort_order.asc'));
+      pointsPackages
+        ..clear()
+        ..addAll(pkgs.map(pointsPackageFromRow));
+      if (currentUser?.role == Role.teacher) {
+        final wallet = _rows(await supabase.select('teacher_points_wallets',
+            query: 'select=balance&teacher_id=eq.$myBid&limit=1'));
+        pointsBalance = wallet.isEmpty
+            ? 0
+            : (wallet.first['balance'] as num?)?.toInt() ?? 0;
+        final txns = _rows(await supabase.select('points_transactions',
+            query:
+                'select=*&teacher_id=eq.$myBid&order=created_at.desc&limit=200'));
+        pointsTransactions
+          ..clear()
+          ..addAll(txns.map(pointsTransactionFromRow));
+      }
+      final tickets = _rows(await supabase.select('support_tickets',
+          query: 'select=*&order=created_at.desc&limit=200'));
+      final history = _rows(await supabase.select('support_ticket_history',
+          query: 'select=*&order=created_at.asc&limit=500'));
+      supportTickets
+        ..clear()
+        ..addAll(tickets.map((r) => supportTicketFromRow(r,
+            history: history
+                .where((h) => '${h['ticket_id']}' == '${r['id']}')
+                .map((h) =>
+                    '${h['action']}${h['note'] == null ? '' : ': ${h['note']}'}')
+                .toList())));
+    });
+
     await section('reviews', () async {
       final published = _rows(
         await supabase.select(
@@ -1816,42 +1869,36 @@ class AppState extends ChangeNotifier {
 
   Future<void> _ensureBackendConversation(Conversation conv) async {
     if (conv.backendId != null) return;
-    String? teacherBid;
-    String? studentBid;
-    for (final pid in conv.participantIds) {
-      final u = users.where((x) => x.id == pid).firstOrNull;
-      if (u?.role == Role.teacher) teacherBid = backendIdFor(pid);
-      if (u?.role == Role.student) studentBid = backendIdFor(pid);
-    }
-    if (teacherBid == null || studentBid == null) {
-      throw StateError('Conversation participants not synced yet.');
-    }
-    final rows = _rows(
-      await supabase.upsert('conversations', {
-        'teacher_id': teacherBid,
-        'student_id': studentBid,
-      }, onConflict: 'teacher_id,student_id'),
+    final me = currentUser;
+    if (me == null) throw StateError('Please log in again.');
+    final otherId = conv.participantIds.firstWhere(
+      (id) => id != me.id,
+      orElse: () => '',
     );
-    if (rows.isNotEmpty) conv.backendId = '${rows.first['id']}';
+    final opened = await openConversationBackend(otherId, conv.title);
+    conv.backendId = opened.backendId;
+    conv.status = opened.status;
+    conv.messageLimit = opened.messageLimit;
+    conv.pointsCharged = opened.pointsCharged;
   }
 
   Future<void> _pushChatMessage(Conversation conv, ChatMessage m) async {
     await _ensureBackendConversation(conv);
-    final senderBid = backendIdFor(m.senderId);
-    if (conv.backendId == null || senderBid == null) {
+    if (conv.backendId == null) {
       throw StateError('Conversation not synced yet.');
     }
-    final rows = _rows(
-      await supabase.insertReturning(
-        'messages',
-        chatMessageRow(
-          conversationBackendId: conv.backendId!,
-          senderBackendId: senderBid,
-          m: m,
-        ),
-      ),
-    );
-    if (rows.isNotEmpty) m.backendId = '${rows.first['id']}';
+    final res = await supabase.rpc('send_chat_message', {
+      'p_conversation_id': conv.backendId,
+      'p_body': m.text.isEmpty ? null : m.text,
+      'p_message_type': messageKindToBackend(m.kind),
+      'p_attachment_path': m.attachmentName,
+      'p_location_lat': m.latitude,
+      'p_location_lng': m.longitude,
+      'p_location_expires_at': m.liveUntil?.toUtc().toIso8601String(),
+    });
+    if (res is Map && res['message'] is Map) {
+      m.backendId = '${(res['message'] as Map)['id']}';
+    }
   }
 
   Future<void> _pushAttendance(ClassSession c) async {
@@ -2978,18 +3025,28 @@ class AppState extends ChangeNotifier {
     return messagingSubscribers.contains(userId);
   }
 
-  /// Free messages left for a user, or -1 when messaging is unlimited.
-  int messagesRemaining(String userId) {
-    if (hasMessagingAccess(userId)) return -1;
-    final used = freeMessagesSent[userId] ?? 0;
-    return (settings.freeMessageQuota - used).clamp(
-      0,
-      settings.freeMessageQuota,
-    );
+  int messagesUsedIn(String convId) =>
+      messages.where((m) => m.conversationId == convId).length;
+
+  int messagesRemainingInConversation(String convId) {
+    final conv = conversations.where((c) => c.id == convId).firstOrNull;
+    final limit = conv?.messageLimit ?? chatMessageLimit;
+    return (limit - messagesUsedIn(convId)).clamp(0, limit);
   }
 
-  bool canMessage(String userId) =>
-      hasMessagingAccess(userId) || messagesRemaining(userId) > 0;
+  PrivacyCheck? _chatBlock(String convId) {
+    final conv = conversations.where((c) => c.id == convId).firstOrNull;
+    if (conv == null) return const PrivacyCheck(true, 'Chat not found.');
+    if (conv.status != 'open') {
+      return PrivacyCheck(true,
+          'This chat is ${conv.status}. Start a new chat to continue.');
+    }
+    if (messagesRemainingInConversation(convId) <= 0) {
+      return PrivacyCheck(true,
+          'Message limit reached (${conv.messageLimit} messages in this chat). Start a new chat to continue.');
+    }
+    return null;
+  }
 
   /// Teacher subscription purchase (Basic $10 / Standard $20 / Unlimited
   /// $30) — teachers only. Students never buy a subscription; they pay
@@ -3067,12 +3124,8 @@ class AppState extends ChangeNotifier {
   PrivacyCheck sendMessage(String convId, String senderId, String text) {
     // Free-messaging quota (SPEC v2): once the free messages are used up
     // and the fee/subscription is not paid, messaging locks.
-    if (!canMessage(senderId)) {
-      return PrivacyCheck(
-        true,
-        'Free messaging limit reached (${settings.freeMessageQuota} free messages). Teachers: subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30). Students: pay your decided fee. Then messaging unlocks.',
-      );
-    }
+    final block = _chatBlock(convId);
+    if (block != null) return block;
     final check = checkPrivacy(text);
     if (check.blocked) return check;
     final msg = ChatMessage(
@@ -3086,9 +3139,6 @@ class AppState extends ChangeNotifier {
     final convForPush = conversations.where((c) => c.id == convId).firstOrNull;
     if (convForPush != null) {
       _fireWrite('chat:${msg.id}', () => _pushChatMessage(convForPush, msg));
-    }
-    if (!hasMessagingAccess(senderId)) {
-      freeMessagesSent[senderId] = (freeMessagesSent[senderId] ?? 0) + 1;
     }
     final conv = conversations.firstWhere((c) => c.id == convId);
     for (final p in conv.participantIds) {
@@ -3115,12 +3165,8 @@ class AppState extends ChangeNotifier {
     String caption = '',
     int? durationSeconds,
   }) {
-    if (!canMessage(senderId)) {
-      return PrivacyCheck(
-        true,
-        'Free messaging limit reached (${settings.freeMessageQuota} free messages). Teachers: subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30). Students: pay your decided fee. Then messaging unlocks.',
-      );
-    }
+    final block = _chatBlock(convId);
+    if (block != null) return block;
     if (caption.trim().isNotEmpty) {
       final captionCheck = checkPrivacy(caption);
       if (captionCheck.blocked) return captionCheck;
@@ -3141,9 +3187,6 @@ class AppState extends ChangeNotifier {
     final convForPush = conversations.where((c) => c.id == convId).firstOrNull;
     if (convForPush != null) {
       _fireWrite('chat:${msg.id}', () => _pushChatMessage(convForPush, msg));
-    }
-    if (!hasMessagingAccess(senderId)) {
-      freeMessagesSent[senderId] = (freeMessagesSent[senderId] ?? 0) + 1;
     }
     final conv = conversations.firstWhere((c) => c.id == convId);
     final label = switch (kind) {
@@ -3172,12 +3215,8 @@ class AppState extends ChangeNotifier {
     required double longitude,
     int minutes = 60,
   }) {
-    if (!canMessage(senderId)) {
-      return PrivacyCheck(
-        true,
-        'Free messaging limit reached (${settings.freeMessageQuota} free messages). Teachers: subscribe to a plan (Basic \$10 / Standard \$20 / Unlimited \$30). Students: pay your decided fee. Then messaging unlocks.',
-      );
-    }
+    final block = _chatBlock(convId);
+    if (block != null) return block;
     final until = DateTime.now().add(Duration(minutes: minutes));
     final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
@@ -3195,9 +3234,6 @@ class AppState extends ChangeNotifier {
     if (convForPush != null) {
       _fireWrite('chat:${msg.id}', () => _pushChatMessage(convForPush, msg));
     }
-    if (!hasMessagingAccess(senderId)) {
-      freeMessagesSent[senderId] = (freeMessagesSent[senderId] ?? 0) + 1;
-    }
     final conv = conversations.firstWhere((c) => c.id == convId);
     for (final p in conv.participantIds) {
       if (p != senderId) {
@@ -3210,6 +3246,274 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     return const PrivacyCheck(false, '');
+  }
+
+
+  String _backendError(Object e) {
+    final text = '$e';
+    final m = RegExp(r'"message"\s*:\s*"([^"]+)"').firstMatch(text);
+    return m?.group(1) ?? text;
+  }
+
+  /// Opens (or reuses) a teacher-student chat through the backend RPC.
+  /// A teacher starting a NEW chat is charged the configured points
+  /// (default 10) atomically in Postgres; reopening an active chat and
+  /// student-started chats charge nothing.
+  Future<Conversation> openConversationBackend(
+    String otherLocalId,
+    String title,
+  ) async {
+    final me = currentUser;
+    if (me == null || !hasBackendSession) {
+      throw StateError('Please log in again to open chat.');
+    }
+    final otherBid = backendIdFor(otherLocalId);
+    if (otherBid == null) {
+      throw StateError('This user is not synced to the backend yet.');
+    }
+    dynamic res;
+    try {
+      res = me.role == Role.teacher
+          ? await supabase.rpc('open_teacher_chat', {'p_student_id': otherBid})
+          : await supabase.rpc('open_student_chat', {'p_teacher_id': otherBid});
+    } catch (e) {
+      throw StateError(_backendError(e));
+    }
+    if (res is! Map || res['conversation'] is! Map) {
+      throw StateError('Chat could not be opened.');
+    }
+    final row = Map<String, dynamic>.from(res['conversation'] as Map);
+    final conv = conversationFromRow(row, localIdForBackend, title);
+    final idx = conversations.indexWhere(
+      (c) => c.backendId == conv.backendId || c.id == conv.id,
+    );
+    if (idx >= 0) {
+      conversations[idx] = conv;
+    } else {
+      conversations.add(conv);
+    }
+    if (res['balance'] is num) {
+      pointsBalance = (res['balance'] as num).toInt();
+    }
+    notifyListeners();
+    return conv;
+  }
+
+  Future<PrivacyCheck> sendMessageBackend(
+    String convId,
+    String senderId,
+    String text,
+  ) async {
+    final block = _chatBlock(convId);
+    if (block != null) return block;
+    final check = checkPrivacy(text);
+    if (check.blocked) return check;
+    final conv = conversations.firstWhere((c) => c.id == convId);
+    if (!hasBackendSession || conv.backendId == null) {
+      return const PrivacyCheck(
+          true, 'Please log in again so the message can be delivered.');
+    }
+    final msg = ChatMessage(
+      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+      conversationId: convId,
+      senderId: senderId,
+      text: text,
+      time: DateTime.now(),
+    );
+    try {
+      await _pushChatMessage(conv, msg);
+    } catch (e) {
+      return PrivacyCheck(true, _backendError(e));
+    }
+    messages.add(msg);
+    if (userById(senderId).role == Role.student) {
+      conv.lastStudentReplyAt = DateTime.now();
+    }
+    notifyListeners();
+    return check;
+  }
+
+  Future<PrivacyCheck> sendAttachmentBackend(
+    String convId,
+    String senderId,
+    ChatMessageKind kind,
+    String attachmentName, {
+    String caption = '',
+    int? durationSeconds,
+  }) async {
+    final block = _chatBlock(convId);
+    if (block != null) return block;
+    if (caption.trim().isNotEmpty) {
+      final c = checkPrivacy(caption);
+      if (c.blocked) return c;
+    }
+    final nameCheck = checkPrivacy(attachmentName);
+    if (nameCheck.blocked) return nameCheck;
+    final conv = conversations.firstWhere((c) => c.id == convId);
+    if (!hasBackendSession || conv.backendId == null) {
+      return const PrivacyCheck(
+          true, 'Please log in again so the message can be delivered.');
+    }
+    final msg = ChatMessage(
+      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+      conversationId: convId,
+      senderId: senderId,
+      text: caption,
+      time: DateTime.now(),
+      kind: kind,
+      attachmentName: attachmentName,
+      durationSeconds: durationSeconds,
+    );
+    try {
+      await _pushChatMessage(conv, msg);
+    } catch (e) {
+      return PrivacyCheck(true, _backendError(e));
+    }
+    messages.add(msg);
+    notifyListeners();
+    return const PrivacyCheck(false, '');
+  }
+
+  Future<PrivacyCheck> sendLiveLocationBackend(
+    String convId,
+    String senderId, {
+    required double latitude,
+    required double longitude,
+    int minutes = 60,
+  }) async {
+    final block = _chatBlock(convId);
+    if (block != null) return block;
+    final conv = conversations.firstWhere((c) => c.id == convId);
+    if (!hasBackendSession || conv.backendId == null) {
+      return const PrivacyCheck(
+          true, 'Please log in again so the message can be delivered.');
+    }
+    final msg = ChatMessage(
+      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+      conversationId: convId,
+      senderId: senderId,
+      text: 'Live location',
+      time: DateTime.now(),
+      kind: ChatMessageKind.location,
+      latitude: latitude,
+      longitude: longitude,
+      liveUntil: DateTime.now().add(Duration(minutes: minutes)),
+    );
+    try {
+      await _pushChatMessage(conv, msg);
+    } catch (e) {
+      return PrivacyCheck(true, _backendError(e));
+    }
+    messages.add(msg);
+    notifyListeners();
+    return const PrivacyCheck(false, '');
+  }
+
+  /// Buy a points package through Stripe PaymentSheet. Points are
+  /// credited only by the verified Stripe webhook (complete_payment),
+  /// never by the PaymentSheet result alone; we poll the wallet.
+  Future<bool> buyPointsWithStripe(PointsPackage pkg) async {
+    _requireBackendSession();
+    if (currentUser?.role != Role.teacher) {
+      throw const StripePaymentException('Only teachers buy points.');
+    }
+    final before = pointsBalance ?? 0;
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      {
+        'payment_type': 'teacher_points',
+        'points_package_id': pkg.id,
+        'description': '${pkg.points} teacher chat points',
+        'save_card': true,
+      },
+    );
+    await StripeService.payWithClientSecret('${intent['client_secret']}');
+    for (var i = 0; i < 8; i++) {
+      await refreshFromBackend();
+      if ((pointsBalance ?? 0) >= before + pkg.points) return true;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return false;
+  }
+
+  /// Teacher/user refund request for a successful payment. Admin
+  /// executes the Stripe refund; points are adjusted by webhook.
+  Future<String> requestRefund(
+    String backendPaymentId, {
+    int? amountCents,
+    String? reason,
+  }) async {
+    if (!hasBackendSession) {
+      throw StateError('Please log in again to request a refund.');
+    }
+    try {
+      final res = await supabase.rpc('request_refund', {
+        'p_payment_id': backendPaymentId,
+        'p_amount_cents': amountCents,
+        'p_reason': reason,
+      });
+      await refreshFromBackend();
+      if (res is Map && res['ticket'] is Map) {
+        return '${(res['ticket'] as Map)['ticket_number'] ?? ''}';
+      }
+      return '';
+    } catch (e) {
+      throw StateError(_backendError(e));
+    }
+  }
+
+  Future<SupportTicket> createSupportTicketBackend({
+    required String department,
+    required String category,
+    required String subject,
+    required String description,
+    String priority = 'normal',
+    String? conversationBackendId,
+  }) async {
+    if (!hasBackendSession) {
+      throw StateError('Please log in again to create a support ticket.');
+    }
+    try {
+      final res = await supabase.rpc('create_support_ticket', {
+        'p_department': department,
+        'p_category': category,
+        'p_subject': subject,
+        'p_description': description,
+        'p_priority': priority,
+        'p_related_conversation_id': conversationBackendId,
+      });
+      await refreshFromBackend();
+      final number = res is Map ? '${res['ticket_number'] ?? ''}' : '';
+      return supportTickets.firstWhere(
+        (t) => t.ticketNumber == number,
+        orElse: () => supportTickets.first,
+      );
+    } catch (e) {
+      throw StateError(_backendError(e));
+    }
+  }
+
+  Future<void> updateSupportTicketBackend(
+    String ticketId, {
+    String? status,
+    String? note,
+  }) async {
+    if (!hasBackendSession) {
+      throw StateError('Please log in again.');
+    }
+    try {
+      await supabase.rpc('update_support_ticket', {
+        'p_ticket_id': ticketId,
+        'p_status': status,
+        'p_note': note,
+        'p_assigned_to': null,
+        'p_escalated_to': null,
+        'p_resolution_notes': null,
+      });
+      await refreshFromBackend();
+    } catch (e) {
+      throw StateError(_backendError(e));
+    }
   }
 
   void reportMessage(
