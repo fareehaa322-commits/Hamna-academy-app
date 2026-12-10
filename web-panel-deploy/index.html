@@ -101,6 +101,7 @@ main{padding:26px 30px 40px;min-width:0}
 .toggle button{border:0;background:transparent;padding:8px 20px;border-radius:999px;font-size:14.5px;color:var(--muted)}
 .toggle button.active{background:var(--green2);color:#fff;font-weight:700}
 .footer{margin-top:26px;background:linear-gradient(90deg,#042b1b,#07452c,#042b1b);color:var(--gold2);text-align:center;letter-spacing:2.5px;font-size:12px;padding:13px;border-radius:12px;text-transform:uppercase}
+.tick{color:#1d9bf0;font-weight:900}.formgrid{display:grid;gap:12px}.formgrid input,.formgrid select,.formgrid textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fffdf7;font-family:inherit}.msg{white-space:pre-wrap}.plan{border:1px solid var(--line);border-radius:14px;padding:16px}.plan ul{margin:10px 0;padding-left:18px;color:var(--muted);font-size:13.5px;line-height:1.6}
 @media(max-width:1020px){.stats{grid-template-columns:repeat(2,1fr)}.cols,.cols3{grid-template-columns:1fr}}
 @media(max-width:820px){.login-card{grid-template-columns:1fr}.login-left{padding-bottom:0}.welcome{margin-top:30px}.layout{grid-template-columns:1fr}aside{position:static;height:auto}nav{display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}.help{display:none}main{padding:20px 16px 32px}.search{margin-left:0}.search input{width:170px}}
 </style></head><body><div id="app"></div>
@@ -160,12 +161,12 @@ async function safe(table,cols='*',limit=500){try{const {data,error}=await sb.fr
  return error?[]:(data||[]);}catch(e){return[];}}
 async function boot(){
  const {data:{session}}=await sb.auth.getSession();if(!session)return login();
- const {data,error}=await sb.from('profiles').select('id,role,full_name,country,timezone,preferred_language,account_status,created_at')
+ const {data,error}=await sb.from('profiles').select('id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at')
   .eq('id',session.user.id).maybeSingle();
  if(error||!data)return login('Profile not found for this account. Complete registration in the app first.');
  profile=data;page='dashboard';
- const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave]=await Promise.all([
-  safe('profiles','id,role,full_name,country,timezone,preferred_language,account_status,created_at'),
+ const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles]=await Promise.all([
+  safe('profiles','id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
   safe('courses','id,name,slug,is_active'),
   safe('teacher_student_assignments','id,teacher_id,student_id,course_id,status,started_at,created_at'),
   safe('class_sessions','id,teacher_id,student_id,course_id,status,scheduled_start,created_at'),
@@ -174,29 +175,46 @@ async function boot(){
   safe('support_tickets','id,ticket_number,category,subject,description,priority,status,created_at'),
   safe('attendance_records','id,teacher_id,student_id,status,marked_at'),
   safe('teacher_profiles','user_id,application_status,identity_status,face_verification_status,is_live,created_at'),
-  safe('leave_requests','id,employee_id,start_date,end_date,reason,status,created_at')]);
- D={profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave};
+  safe('leave_requests','id,employee_id,start_date,end_date,reason,status,created_at'),
+  safe('conversations','id,teacher_id,student_id,status,created_at'),
+  safe('messages','id,conversation_id,sender_id,body,message_type,duration_seconds,created_at,read_at'),
+  safe('teacher_points_wallets','teacher_id,balance,updated_at'),
+  safe('points_transactions','id,teacher_id,transaction_type,points_delta,balance_after,reason,created_at'),
+  safe('teacher_request_wallets','teacher_id,balance,updated_at'),
+  safe('request_points_transactions','id,teacher_id,transaction_type,points_delta,balance_after,reason,created_at'),
+  safe('teacher_subscription_plans','id,slug,name,description,amount_cents,currency,billing_period,monthly_chat_points,monthly_student_requests,blue_tick_eligible,features,is_active,sort_order'),
+  safe('teacher_subscriptions','id,teacher_id,plan_id,status,starts_at,expires_at,auto_renew,created_at'),
+  safe('blue_tick_applications','id,teacher_id,status,review_reason,created_at,reviewed_at'),
+  safe('teacher_documents','id,teacher_id,document_type,verification_status,rejection_reason,created_at,verified_at'),
+  safe('teacher_student_requests','id,teacher_id,student_id,status,allowance_source,plan_slug,created_at'),
+  safe('student_profiles','user_id,age_years,preferred_course_id,preferred_teacher_gender,preferred_timing,preferred_language,country,timezone')]);
+ D={profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles};
  render();
 }
 const byId=id=>(D.profiles.find(p=>p.id===id)||{});
 const courseName=id=>(D.courses.find(c=>c.id===id)||{}).name||'Quran Class';
 const role=()=>profile.role;
 const isMgmt=()=>['admin','ceo','hr','super_admin'].includes(role());
+const planName=id=>(D.plans.find(x=>x.id===id)||{}).name||'Plan';
+const hasTick=id=>D.blueTicks.some(b=>b.teacher_id===id&&b.status==='approved')||D.profiles.find(p=>p.id===id&&p.role==='student');
+const tick=id=>hasTick(id)?' <span class="tick" title="Verified">✔</span>':'';
+const myWallet=()=>D.pointsWallets.find(w=>w.teacher_id===profile.id)||{balance:0};
+const myReqWallet=()=>D.requestWallets.find(w=>w.teacher_id===profile.id)||{balance:0};
 
 /* ================= SHELL ================= */
 function navItems(){
  const r=role();
- if(r==='student')return[['dashboard','Dashboard','home'],['classes','My Classes','book'],['trials','Trials','clock'],['reports','Reports','chart'],['notifications','Notifications','bell'],['settings','Settings','gear']];
- if(r==='teacher')return[['dashboard','Dashboard','home'],['classes','My Classes','book'],['students','Students','users'],['new','New Students','users'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
- if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['teachers','Teachers','users'],['leave','Leave Management','leave'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
+ if(r==='student')return[['dashboard','Dashboard','home'],['classes','My Classes','book'],['chat','Chat','ticket'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
+ if(r==='teacher')return[['dashboard','Dashboard','home'],['classes','My Classes','book'],['students','Students','users'],['new','New Students','users'],['chat','Points Chat','ticket'],['points','Points Wallet','star'],['subscriptions','Subscription','check'],['documents','My Documents','book'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
+ if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['teachers','Teachers','users'],['documents','Documents','book'],['leave','Leave Management','leave'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
  /* admin / ceo / super_admin / support */
- return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['classes','Classes','book'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
+ return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['classes','Classes','book'],['chat','Chat Monitoring','ticket'],['points','Points','star'],['subscriptions','Subscriptions','check'],['documents','Documents','book'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
 }
 function render(){
  const unread=D.notifications.filter(n=>!n.read_at).length;
  const titles={dashboard:role()==='ceo'?'CEO Dashboard':role()==='hr'?'HR Dashboard':isMgmt()?'Admin Overview':'Dashboard',
   classes:'Classes',students:'Students',teachers:'Teachers',employees:'Employees',new:'New Students',trials:'Trials',
-  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings'};
+  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents'};
  document.getElementById('app').innerHTML=`<div class="layout">
  <aside><div class="brand">${mark}<div><b>HAMNA</b><span>Quran Academy</span></div></div>
  <nav>${navItems().map(p=>`<button class="${page===p[0]?'active':''}" onclick="page='${p[0]}';render()">${icon(p[2])}${p[1]}</button>`).join('')}</nav>
@@ -219,6 +237,7 @@ const stat=(ic,lbl,num,sub,pct)=>`<div class="stat"><div class="ic">${icon(ic)}<
  <div class="sub">${sub||''}</div></div>`;
 const row=(title,meta,badge)=>`<div class="listrow" data-search="${esc(title+' '+meta)}"><div><b>${esc(title)}</b>
  <div class="meta">${esc(meta)}</div></div>${badge?`<span class="badge">${esc(badge)}</span>`:''}</div>`;
+const rowH=(title,meta,badge)=>`<div class="listrow" data-search="${esc(title+' '+meta)}"><div><b>${title}</b><div class="meta">${esc(meta)}</div></div>${badge?`<span class="badge">${esc(badge)}</span>`:''}</div>`;
 const listOr=(html,empty)=>html||`<div class="empty">${empty}</div>`;
 function bars(items){const max=Math.max(1,...items.map(x=>x[1]));
  return `<div class="chart">${items.map(x=>`<div class="col" title="${esc(x[0])}: ${x[1]}"><i style="height:${Math.max(4,x[1]/max*118)}px"></i><span>${esc(x[0])}</span></div>`).join('')}</div>`;}
@@ -310,7 +329,7 @@ async function load(){
   const list=page==='students'?students:page==='teachers'?teachers
    :D.profiles.filter(p=>['admin','ceo','hr','super_admin','support_manager','support_agent'].includes(p.role));
   el.innerHTML=`<div class="panel"><h3>${page==='employees'?'Employees':page==='students'?'Students':'Teachers'} (${list.length})</h3>
-  ${listOr(list.map(p=>row(p.full_name||'User',[p.country,p.timezone,p.preferred_language].filter(Boolean).join(' • '),p.account_status)).join(''),'No records visible for your account.')}</div>`;
+  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language].filter(Boolean).join(' • '),p.account_status);}).join(''),'No records visible for your account.')}</div>`;
  }
  else if(page==='new'){
   el.innerHTML='<div class="panel"><h3>New Students</h3><div class="empty">Loading…</div></div>';
@@ -336,10 +355,10 @@ async function load(){
  }
  else if(page==='tickets'){
   el.innerHTML=`<div class="panel"><h3>Support Tickets (${D.tickets.length})</h3>
-  ${listOr(D.tickets.map(t=>row(t.ticket_number||'Ticket',[t.category,t.subject||t.description,fmtDay(t.created_at)].filter(Boolean).join(' • '),t.status)).join(''),'No support tickets visible.')}</div>`;
+  ${listOr(D.tickets.map(t=>row(t.ticket_number||'Ticket',[t.category,t.subject||t.description,t.priority,fmtDay(t.created_at)].filter(Boolean).join(' • '),t.status)).join(''),'No support tickets visible.')}</div><div class="panel" style="margin-top:16px;max-width:640px"><h3>Create Support Ticket</h3><div class="formgrid"><select id="tcat"><option>Technical Error</option><option>Payment</option><option>Points Wallet</option><option>Chat</option><option>Teacher Account</option><option>Student Admission</option><option>Attendance</option><option>Notification</option><option>Refund Request</option><option>Account Verification</option><option>Other Complaints</option></select><input id="tsub" placeholder="Subject"><textarea id="tdesc" rows="3" placeholder="Describe the issue"></textarea><button class="btn small" onclick="createTicket()">Submit Ticket</button><div class="err ok" id="tmsg"></div></div></div>`;
  }
  else if(page==='notifications'){
-  el.innerHTML=`<div class="panel"><h3>Notifications (${D.notifications.length})</h3>
+  el.innerHTML=`<div class="panel"><h3>Notifications (${D.notifications.length})</h3><p><button class="btn small" onclick="markAllRead()">Mark all read</button></p>
   ${listOr([...D.notifications].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))
    .map(n=>row(n.title||'Notification',[n.body,fmtDay(n.created_at)].filter(Boolean).join(' • '),n.read_at?'read':'new')).join(''),'No notifications.')}</div>`;
  }
@@ -365,16 +384,77 @@ async function load(){
   <div class="legend"><div>Present / Late: <b>${attended}</b> of <b>${D.attendance.length}</b></div></div>
   <p><button class="btn ghost" onclick="exportReport()">⬇ Academy Summary Report (CSV)</button></p></div></div>`;
  }
+
+ else if(page==='chat'){
+  const convs=[...D.conversations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  el.innerHTML=`<div class="stats">${stat('ticket','Conversations',convs.length,'Points Chat',50)}${stat('star','Chat Points',role()==='teacher'?myWallet().balance:'—','Teacher wallet balance',60)}${stat('check','Open Chats',convs.filter(c=>c.status==='open'||c.status==='active').length,'Active conversations',40)}${stat('bell','Messages',D.messages.length,'Visible messages',35)}</div>
+  <div class="panel"><h3>Chat (${convs.length})</h3>
+  ${listOr(convs.map(c=>{const other=role()==='teacher'?c.student_id:role()==='student'?c.teacher_id:c.student_id;const last=[...D.messages].filter(m=>m.conversation_id===c.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
+   return rowH(esc(byId(other).full_name||'User')+tick(other),[byId(c.teacher_id).full_name,byId(c.student_id).full_name,last?(last.message_type==='voice'?'Voice message':last.body):'',fmtDay(c.created_at)].filter(Boolean).join(' • '),c.status);}).join(''),'No conversations visible for your account.')}</div>
+  <p class="muted">Sending a new teacher chat deducts Chat Points in the app/backend (10 points to start). Chat monitoring is limited by backend permissions.</p>`;
+ }
+ else if(page==='points'){
+  const tx=[...D.pointsTx].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const rtx=[...D.requestTx].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  el.innerHTML=`<div class="stats">${stat('star','Chat Points',role()==='teacher'?myWallet().balance:D.pointsWallets.reduce((a,w)=>a+(w.balance||0),0),'Separate Chat wallet',65)}${stat('users','Request Points',role()==='teacher'?myReqWallet().balance:D.requestWallets.reduce((a,w)=>a+(w.balance||0),0),'Separate Request wallet',50)}${stat('ticket','Chat Transactions',tx.length,'Live history',40)}${stat('check','Request Transactions',rtx.length,'Live history',35)}</div>
+  <div class="cols"><div class="panel"><h3>Chat Points History</h3>${listOr(tx.slice(0,30).map(t=>row((t.points_delta>0?'+':'')+t.points_delta+' points',[byId(t.teacher_id).full_name,t.transaction_type,t.reason,fmtDay(t.created_at),'Balance '+t.balance_after].filter(Boolean).join(' • '),'')).join(''),'No chat point transactions visible.')}
+  ${role()==='teacher'?'<p><button class="btn small" onclick="dailyReward()">Claim daily 10 free points</button></p><div class="err ok" id="ptsmsg"></div>':''}</div>
+  <div class="panel"><h3>Request Points History</h3>${listOr(rtx.slice(0,30).map(t=>row((t.points_delta>0?'+':'')+t.points_delta+' points',[byId(t.teacher_id).full_name,t.transaction_type,t.reason,fmtDay(t.created_at),'Balance '+t.balance_after].filter(Boolean).join(' • '),'')).join(''),'No request point transactions visible.')}</div></div>
+  <p class="muted">Buy points / subscription payment is completed through the app payment flow; points are credited only after backend payment verification.</p>`;
+ }
+ else if(page==='subscriptions'){
+  const subs=[...D.subscriptions].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const plans=[...D.plans].filter(x=>x.is_active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  el.innerHTML=`<div class="cols3" style="margin-bottom:16px">${plans.map(pl=>`<div class="plan"><h3>${esc(pl.name)} — $${((pl.amount_cents||0)/100).toFixed(2)}/month</h3>
+   <div class="muted">${pl.monthly_chat_points||0} Chat Points • ${pl.monthly_student_requests||0} Student Requests${pl.blue_tick_eligible?' • Blue Tick after approval':''}</div>
+   <ul>${(pl.features||[]).map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`).join('')||'<div class="empty">No plans visible.</div>'}</div>
+  <div class="panel"><h3>${role()==='teacher'?'My Subscription':'Teacher Subscriptions'} (${subs.length})</h3>
+  ${listOr(subs.map(x=>rowH(esc(byId(x.teacher_id).full_name||'Teacher')+tick(x.teacher_id),[planName(x.plan_id),x.starts_at?'Start '+fmtDay(x.starts_at):'',x.expires_at?'Expiry '+fmtDay(x.expires_at):'',x.auto_renew?'Auto-renew':''].filter(Boolean).join(' • '),x.status)).join(''),'No subscription visible. One subscription belongs to one teacher account only.')}</div>
+  <div class="panel" style="margin-top:16px"><h3>Blue Tick</h3>
+  ${listOr(D.blueTicks.map(b=>row(byId(b.teacher_id).full_name||'Teacher',[fmtDay(b.created_at),b.review_reason].filter(Boolean).join(' • '),b.status)).join(''),'No Blue Tick application visible. Students show a blue tick; teachers only after approval.')}
+  ${role()==='teacher'?'<p><button class="btn small" onclick="applyTick()">Apply for Blue Tick</button></p><div class="err ok" id="tickmsg"></div>':''}</div>`;
+ }
+ else if(page==='documents'){
+  const docs=[...D.documents].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  el.innerHTML=`<div class="stats">${stat('book','Documents',docs.length,'Live submissions',50)}${stat('check','Approved',docs.filter(d=>d.verification_status==='approved').length,'Verified documents',60)}${stat('clock','Pending',docs.filter(d=>['pending','submitted','under_review'].includes(d.verification_status)).length,'Awaiting review',35)}${stat('users','Teachers',new Set(docs.map(d=>d.teacher_id)).size,'With documents',40)}</div>
+  <div class="panel"><h3>Teacher Documents (${docs.length})</h3>
+  ${listOr(docs.map(d=>rowH(esc(byId(d.teacher_id).full_name||'Teacher')+tick(d.teacher_id),[String(d.document_type||'').replaceAll('_',' '),fmtDay(d.created_at),d.rejection_reason].filter(Boolean).join(' • '),d.verification_status)).join(''),'No documents visible. ID card / B-Form, profile picture, CV, intro video and Aalim certificate are submitted in the app.')}</div>`;
+ }
  else if(page==='settings'){
-  el.innerHTML=`<div class="panel" style="max-width:560px"><h3>Settings</h3>
-  ${row(profile.full_name||'User','Role: '+role().replace('_',' '),profile.account_status)}
+  const langs=[['en','English'],['ar','العربية (Arabic)'],['zh','中文 (Chinese)'],['ms','Bahasa Melayu (Malay)']];
+  el.innerHTML=`<div class="panel" style="max-width:640px"><h3>Settings</h3>
+  ${rowH(esc(profile.full_name||'User')+tick(profile.id),'Role: '+role().replace('_',' ')+(profile.public_id?' • '+profile.public_id:''),profile.account_status)}
   ${row('Country / Timezone',[profile.country,profile.timezone].filter(Boolean).join(' • ')||'—','')}
-  ${row('Preferred Language',profile.preferred_language||'—','')}
-  <p class="muted">Profile picture, password and language can also be changed in the mobile app Settings.</p>
-  <p><button class="btn small" onclick="resetMine()">Send password reset email</button></p>
-  <div class="err ok" id="setmsg"></div></div>`;
+  <div class="formgrid" style="margin-top:16px">
+  <label>Profile Picture (DP)<input id="dpfile" type="file" accept="image/*"></label>
+  <button class="btn small" onclick="uploadDP()">Upload DP</button>
+  <label>Language<select id="langsel">${langs.map(l=>`<option value="${l[0]}" ${String(profile.preferred_language||'').toLowerCase().startsWith(l[0])?'selected':''}>${l[1]}</option>`).join('')}</select></label>
+  <button class="btn small" onclick="saveLanguage()">Save Language</button>
+  <label>New Password<input id="newpass" type="password" autocomplete="new-password" placeholder="Minimum 8 characters"></label>
+  <button class="btn small" onclick="changePassword()">Change Password</button>
+  <button class="btn ghost" onclick="resetMine()">Send password reset email</button>
+  <div class="err ok" id="setmsg"></div></div></div>`;
  }
 }
+
+async function dailyReward(){const {error}=await sb.rpc('claim_daily_reward_points');
+ document.getElementById('ptsmsg').textContent=error?error.message:'Daily points claimed. Refreshing…';if(!error)setTimeout(boot,800);}
+async function applyTick(){const {error}=await sb.rpc('apply_blue_tick');
+ document.getElementById('tickmsg').textContent=error?error.message:'Blue Tick application submitted.';if(!error)setTimeout(boot,800);}
+async function createTicket(){const {data,error}=await sb.rpc('create_support_ticket',{p_department:'Support',p_category:tcat.value,p_subject:tsub.value.trim(),p_description:tdesc.value.trim(),p_priority:'normal'});
+ document.getElementById('tmsg').textContent=error?error.message:'Ticket created. Refreshing…';if(!error)setTimeout(boot,800);}
+async function markAllRead(){await sb.from('notifications').update({read_at:new Date().toISOString()}).is('read_at',null);boot();}
+async function saveLanguage(){const {error}=await sb.from('profiles').update({preferred_language:langsel.value}).eq('id',profile.id);
+ document.getElementById('setmsg').textContent=error?error.message:'Language saved.';if(!error)profile.preferred_language=langsel.value;}
+async function changePassword(){if(newpass.value.length<8)return document.getElementById('setmsg').textContent='Password must be at least 8 characters.';
+ const {error}=await sb.auth.updateUser({password:newpass.value});
+ document.getElementById('setmsg').textContent=error?error.message:'Password changed.';}
+async function uploadDP(){const f=dpfile.files[0];const msg=document.getElementById('setmsg');if(!f)return msg.textContent='Choose a picture first.';
+ const bucket=role()==='teacher'?'teacher-profile-pictures':'student-profile-pictures';
+ const path=profile.id+'/dp-'+Date.now()+'-'+f.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+ const {error}=await sb.storage.from(bucket).upload(path,f,{upsert:true});if(error)return msg.textContent=error.message;
+ const {error:e2}=await sb.from('profiles').update({profile_picture_path:path}).eq('id',profile.id);
+ msg.textContent=e2?e2.message:'Profile picture updated.';}
 async function resetMine(){const {data:{user}}=await sb.auth.getUser();
  const {error}=await sb.auth.resetPasswordForEmail(user.email,{redirectTo:location.origin});
  document.getElementById('setmsg').textContent=error?error.message:'Password reset email sent.';}
@@ -382,7 +462,7 @@ function exportReport(){
  const rows=[['Report','HAMNA International Quran Academy'],['Generated',new Date().toISOString()],
  ['Mode',reportMode],['Students',D.profiles.filter(p=>p.role==='student').length],
  ['Teachers',D.profiles.filter(p=>p.role==='teacher').length],['Classes',D.sessions.length],
- ['Trials',D.trials.length],['Support tickets',D.tickets.length],[],
+ ['Trials',D.trials.length],['Support tickets',D.tickets.length],['Conversations',D.conversations.length],['Subscriptions',D.subscriptions.length],['Documents',D.documents.length],[],
  ['Course','Teacher','Student','Scheduled','Status'],
  ...D.sessions.map(s=>[courseName(s.course_id),byId(s.teacher_id).full_name||'',byId(s.student_id).full_name||'',s.scheduled_start||'',s.status||''])];
  const csv=rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
