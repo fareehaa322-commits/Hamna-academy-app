@@ -216,6 +216,8 @@ function login(msg='',ok=false){
 }
 
 let pendingSignup=null;
+let pendingReset=null;
+let recoveryMode=false;
 function authShell(inner){return `<div class="login-wrap"><div class="login-card">
  <section class="login-left">
   <div class="brand">${mark}<div><b>HAMNA</b><span>International Quran Academy</span></div></div>
@@ -289,13 +291,62 @@ async function google(){const {error}=await sb.auth.signInWithOAuth({provider:'g
  if(error)login(error.message);}
 async function forgot(e){e.preventDefault();const em=document.getElementById('email').value.trim();
  if(!em)return login('Type your email first, then tap Forgot Password.');
- const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin});
- login(error?error.message:'Password reset email sent. Check your inbox.',!error);}
+ const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+'/'});
+ if(error)return login(error.message);
+ pendingReset=em;
+ resetCodeView('We sent a password reset link and code to '+em+'. Tap the link in the email, or enter the code below.',true);}
+function resetCodeView(msg='',ok=false){
+ document.getElementById('app').innerHTML=authShell(`
+  <h1>Reset Password</h1><p class="sub">Tap the reset link in your email, or enter the code from the email here</p>
+  <label class="flabel" for="rcode">Reset code</label>
+  <div class="field"><input id="rcode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></div>
+  <label class="flabel" for="rpass">New password</label>
+  <div class="field"><input id="rpass" type="password" autocomplete="new-password" placeholder="At least 6 characters"></div>
+  <label class="flabel" for="rpass2">Confirm new password</label>
+  <div class="field"><input id="rpass2" type="password" autocomplete="new-password" placeholder="Repeat password"
+    onkeydown="if(event.key==='Enter')verifyRecoveryCode()"></div>
+  <div class="err ${ok?'ok':''}">${esc(msg)}</div>
+  <button class="btn" onclick="verifyRecoveryCode()">Set new password →</button>
+  <p class="center-note">Did not receive the email?<br><a href="#" onclick="resendReset(event)"><b>Resend reset email</b></a>
+  &nbsp;•&nbsp;<a href="#" onclick="login();return false"><b>Back to Login</b></a></p>`);}
+async function resendReset(e){e.preventDefault();if(!pendingReset)return login();
+ const {error}=await sb.auth.resetPasswordForEmail(pendingReset,{redirectTo:location.origin+'/'});
+ resetCodeView(error?error.message:'A new reset link and code have been sent. Check your inbox.',!error);}
+async function verifyRecoveryCode(){if(!pendingReset)return login();
+ const code=rcode.value.trim();
+ if(!/^\d{6}$/.test(code))return resetCodeView('Please enter the 6-digit code from the email.');
+ if(rpass.value.length<6)return resetCodeView('Password must be at least 6 characters.');
+ if(rpass.value!==rpass2.value)return resetCodeView('Passwords do not match.');
+ const {error}=await sb.auth.verifyOtp({email:pendingReset,token:code,type:'recovery'});
+ if(error)return resetCodeView(error.message+' Please request a new reset email and use the newest code.');
+ const {error:uerr}=await sb.auth.updateUser({password:rpass.value});
+ if(uerr)return resetCodeView(uerr.message);
+ pendingReset=null;recoveryMode=false;boot();}
+function setPasswordView(msg='',ok=false){
+ document.getElementById('app').innerHTML=authShell(`
+  <h1>Set New Password</h1><p class="sub">You opened the password reset link. Choose a new password below.</p>
+  <label class="flabel" for="rpass">New password</label>
+  <div class="field"><input id="rpass" type="password" autocomplete="new-password" placeholder="At least 6 characters"></div>
+  <label class="flabel" for="rpass2">Confirm new password</label>
+  <div class="field"><input id="rpass2" type="password" autocomplete="new-password" placeholder="Repeat password"
+    onkeydown="if(event.key==='Enter')submitNewPassword()"></div>
+  <div class="err ${ok?'ok':''}">${esc(msg)}</div>
+  <button class="btn" onclick="submitNewPassword()">Set new password →</button>
+  <p class="center-note"><a href="#" onclick="recoveryMode=false;login();return false"><b>Back to Login</b></a></p>`);}
+async function submitNewPassword(){
+ if(rpass.value.length<6)return setPasswordView('Password must be at least 6 characters.');
+ if(rpass.value!==rpass2.value)return setPasswordView('Passwords do not match.');
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session)return setPasswordView('This reset link has expired. Go back to Login and tap Forgot Password to get a new link.');
+ const {error}=await sb.auth.updateUser({password:rpass.value});
+ if(error)return setPasswordView(error.message);
+ recoveryMode=false;history.replaceState(null,'',location.pathname);boot();}
 
 /* ================= DATA (live Supabase, RLS) ================= */
 async function safe(table,cols='*',limit=500){try{const {data,error}=await sb.from(table).select(cols).limit(limit);
  return error?[]:(data||[]);}catch(e){return[];}}
 async function boot(){
+ if(recoveryMode)return setPasswordView();
  const {data:{session}}=await sb.auth.getSession();if(!session)return login();
  const {data,error}=await sb.from('profiles').select('id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at')
   .eq('id',session.user.id).maybeSingle();
@@ -915,8 +966,12 @@ function startLive(){
    if(data&&(data.call_id||data.id))showIncoming(data);}catch(e){}},5000);
 }
 
-sb.auth.onAuthStateChange((e)=>{if(e==='SIGNED_OUT')login();});
-boot();
+sb.auth.onAuthStateChange((e)=>{if(e==='PASSWORD_RECOVERY'){recoveryMode=true;setPasswordView();}
+ else if(e==='SIGNED_OUT'&&!recoveryMode)login();});
+(function(){const h=new URLSearchParams(location.hash.replace(/^#/,''));const q=new URLSearchParams(location.search);
+ if(h.get('type')==='recovery'||q.get('type')==='recovery'){recoveryMode=true;setPasswordView();}
+ else if(h.get('error_description'))login(decodeURIComponent(h.get('error_description').replace(/\+/g,' '))+' Please tap Forgot Password to get a new reset link.');
+ else boot();})();
 
 async function downloadRecording(path){
  const {data,error}=await sb.storage.from('class-recordings').createSignedUrl(path,600);
