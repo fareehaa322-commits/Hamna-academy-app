@@ -1,6 +1,7 @@
 // In-app voice call (teacher <-> student) over WebRTC.
 // Signaling (offer/answer/ICE) goes through Supabase RPCs; audio is
-// peer-to-peer. STUN only — some strict networks may need a TURN server.
+// peer-to-peer with STUN + TURN relay (backend turn-credentials), so
+// calls connect behind mobile CGNAT/symmetric NAT too.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -58,6 +59,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   final List<RTCIceCandidate> _pendingIce = [];
   int _lastSignal = 0;
   Timer? _poll;
+  bool _polling = false;
+  bool _restartingIce = false;
+  DateTime? _connectStartedAt;
   DateTime? _connectedAt;
   Timer? _tick;
   final _localRenderer = RTCVideoRenderer();
@@ -114,11 +118,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             : false,
       });
       _localRenderer.srcObject = _local;
+      _connectStartedAt = DateTime.now();
+      final iceServers = await state.callIceServers(_callId!);
       _pc = await createPeerConnection({
-        'iceServers': [
-          {'urls': 'stun:stun.l.google.com:19302'},
-          {'urls': 'stun:stun1.l.google.com:19302'},
-        ],
+        'iceServers': iceServers,
+        'iceCandidatePoolSize': 4,
       });
       for (final track in _local!.getTracks()) {
         final sender = await _pc!.addTrack(track, _local!);
@@ -159,6 +163,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
           _setStatus('Connection lost');
         }
       };
+      _pc!.onIceConnectionState = (s) {
+        if (s == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+          _restartIce();
+        }
+      };
       if (widget.isCaller) {
         final offer = await _pc!.createOffer();
         await _pc!.setLocalDescription(offer);
@@ -176,7 +185,38 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     }
   }
 
+  Future<void> _restartIce() async {
+    if (_restartingIce || _ended || _pc == null || _callId == null) return;
+    if (!widget.isCaller) return; // caller re-offers; callee answers
+    _restartingIce = true;
+    try {
+      _setStatus('Reconnecting…');
+      await _pc!.restartIce();
+      final offer = await _pc!.createOffer();
+      await _pc!.setLocalDescription(offer);
+      _remoteSet = false;
+      await AppState.instance.sendCallSignal(_callId!, 'offer', {
+        'sdp': offer.sdp,
+        'type': offer.type,
+        'restart': true,
+      });
+    } catch (_) {
+    } finally {
+      _restartingIce = false;
+    }
+  }
+
   Future<void> _pollOnce() async {
+    if (_callId == null || _ended || _polling) return;
+    _polling = true;
+    try {
+      await _pollSignals();
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _pollSignals() async {
     if (_callId == null || _ended) return;
     final state = AppState.instance;
     try {
@@ -188,11 +228,23 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
       if (widget.isCaller && status == 'accepted' && _connectedAt == null) {
         _setStatus('Connecting…');
       }
+      if (_connectedAt == null &&
+          _connectStartedAt != null &&
+          DateTime.now().difference(_connectStartedAt!).inSeconds > 45 &&
+          status == 'accepted') {
+        _setStatus('Connection failed. Check your internet and try again.');
+        _connectStartedAt = DateTime.now(); // do not spam the status
+        _restartIce();
+      }
       final signals = await state.callSignals(_callId!, _lastSignal);
       for (final s in signals) {
-        _lastSignal = (s['id'] as num).toInt();
+        final signalId = (s['id'] as num).toInt();
+        if (signalId <= _lastSignal) continue;
         final payload = Map<String, dynamic>.from(s['payload'] as Map);
-        if (s['kind'] == 'offer' && !widget.isCaller) {
+        if (s['kind'] == 'offer' &&
+            !widget.isCaller &&
+            _pc!.signalingState !=
+                RTCSignalingState.RTCSignalingStateHaveRemoteOffer) {
           await _pc!.setRemoteDescription(
             RTCSessionDescription(payload['sdp'], payload['type']),
           );
@@ -204,7 +256,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             'sdp': answer.sdp,
             'type': answer.type,
           });
-        } else if (s['kind'] == 'answer' && widget.isCaller) {
+        } else if (s['kind'] == 'answer' &&
+            widget.isCaller &&
+            _pc!.signalingState ==
+                RTCSignalingState.RTCSignalingStateHaveLocalOffer) {
           await _pc!.setRemoteDescription(
             RTCSessionDescription(payload['sdp'], payload['type']),
           );
@@ -219,18 +274,23 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             (payload['sdpMLineIndex'] as num?)?.toInt(),
           );
           if (_remoteSet) {
-            await _pc!.addCandidate(c);
+            try {
+              await _pc!.addCandidate(c);
+            } catch (_) {}
           } else {
             _pendingIce.add(c);
           }
         }
+        _lastSignal = signalId;
       }
     } catch (_) {}
   }
 
   Future<void> _flushIce() async {
     for (final c in _pendingIce) {
-      await _pc!.addCandidate(c);
+      try {
+        await _pc!.addCandidate(c);
+      } catch (_) {}
     }
     _pendingIce.clear();
   }

@@ -154,6 +154,7 @@ class AppState extends ChangeNotifier {
   // --- live backend sync state (honest, surfaced in UI) ---
   bool syncingFromBackend = false;
   String? lastSyncError;
+  String? lastEmailOtpError;
   DateTime? lastSyncedAt;
 
   /// Write-through operations not yet confirmed by the backend,
@@ -841,7 +842,17 @@ class AppState extends ChangeNotifier {
         expiresAt: DateTime.now().add(const Duration(minutes: 10)),
       );
       return true;
-    } catch (_) {
+    } catch (e) {
+      final msg = '$e';
+      lastEmailOtpError = msg.contains('SocketException') ||
+              msg.contains('Failed host lookup') ||
+              msg.contains('TimeoutException')
+          ? 'Internet connection problem. Check your connection and try again.'
+          : msg.contains('429') || msg.contains('rate limit')
+              ? 'Too many code requests. Please wait a minute and try again.'
+              : msg.contains('invalid format')
+                  ? 'Please enter a valid email address.'
+                  : 'Could not send the code. Please try again.';
       return false;
     }
   }
@@ -3376,6 +3387,30 @@ class AppState extends ChangeNotifier {
     });
     if (res is! List) return [];
     return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// ICE servers (STUN + TURN relay) for a call, from the backend.
+  /// TURN is required behind mobile CGNAT/symmetric NAT — STUN alone
+  /// leaves the call stuck on "Connecting…". Falls back to STUN only
+  /// if the backend cannot be reached.
+  Future<List<Map<String, dynamic>>> callIceServers(String callId) async {
+    const stunOnly = [
+      {'urls': 'stun:stun.l.google.com:19302'},
+      {'urls': 'stun:stun1.l.google.com:19302'},
+    ];
+    try {
+      final res = await supabase.callFunction('turn-credentials', {
+        'call_id': callId,
+      });
+      final servers = res is Map ? res['ice_servers'] : null;
+      if (servers is List && servers.isNotEmpty) {
+        return servers
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return stunOnly;
   }
 
   /// Uploads a file shared on the call whiteboard; returns storage path.
