@@ -176,7 +176,7 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fbf8ee}
 const SUPABASE_URL='https://ibwmivrnruzjcarxyhop.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlid21pdnJucnV6amNhcnh5aG9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTkzODksImV4cCI6MjExMjI5NTM4OX0.6umM53LsAD_NRKL3fucBosTcWofmc0_BtGpRMWdWbGE';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
+let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null,personId=null,personDetail=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=n=>String(n||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const fmtD=d=>d?new Date(d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'';
@@ -436,7 +436,7 @@ function render(){
  document.documentElement.lang=lang()==='ar'?'ar':lang();document.documentElement.dir=lang()==='ar'?'rtl':'ltr';
  const titles={dashboard:role()==='ceo'?'CEO Dashboard':role()==='hr'?'HR Dashboard':role()==='super_admin'?'Super Admin Dashboard':role()==='admin'?'Admin Dashboard':isMgmt()?'Admin Overview':'Dashboard',
   classes:'Classes',students:'Students',teachers:'Teachers',employees:'Employees',new:'New Students',trials:'Trials',
-  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags',courses:'Courses',requests:'Student Requests',payments:'Payments',complaints:'Complaints',attendance:'Attendance',earnings:'Teacher Earnings',withdrawals:'Withdrawals & Bank',recruitment:'Recruitment',enrollments:'Enrollments',users:'All Users',roles:'Roles & Permissions',refunds:'Refunds',system:'System Configuration',security:'Security Logs',analytics:'Analytics',growth:'Academy Growth',country:'Country Reports',subreport:'Subscription Reports',teacherperf:'Teacher Performance',tasks:'Tasks',bluetick:'Blue Tick Approvals'};
+  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags',courses:'Courses',requests:'Student Requests',payments:'Payments',complaints:'Complaints',attendance:'Attendance',earnings:'Teacher Earnings',withdrawals:'Withdrawals & Bank',recruitment:'Recruitment',enrollments:'Enrollments',users:'All Users',roles:'Roles & Permissions',refunds:'Refunds',system:'System Configuration',security:'Security Logs',analytics:'Analytics',growth:'Academy Growth',country:'Country Reports',subreport:'Subscription Reports',teacherperf:'Teacher Performance',tasks:'Tasks',bluetick:'Blue Tick Approvals',person:'Person Details (A-to-Z)'};
  document.body.classList.toggle('sb-collapsed',localStorage.getItem('hamna_sb')==='1');
  document.getElementById('app').innerHTML=`<div class="layout">
  <div class="scrim" onclick="closeDrawer()"></div>
@@ -558,7 +558,7 @@ async function load(){
   const edSp=ed?(D.studentProfiles.find(x=>x.user_id===ed.id)||{}):{};
   const edTp=ed?(D.teacherProfiles.find(x=>x.user_id===ed.id)||{}):{};
   el.innerHTML=`<div class="panel"><h3>${page==='employees'?'Employees':page==='students'?'Students':'Teachers'} (${list.length})</h3>
-  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,canManage?p.email:'',sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language,page==='teachers'?D.teacherCourses.filter(x=>x.teacher_id===p.id).map(x=>courseName(x.course_id)).join(', '):''].filter(Boolean).join(' • '),p.account_status)+((role()==='student'&&page==='teachers')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message Teacher</button><button class="btn small alt" onclick="page='trials';render()">Book Free Trial</button></div>`:'')+((role()==='teacher'&&page==='students')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message</button></div>`:'')+(canManage?`<div class="actions"><button class="btn small alt" onclick="editProfileId='${p.id}';load()">Edit Profile</button></div>`:'');}).join(''),'No records visible for your account.')}</div><div class="err ok" id="actmsg"></div>
+  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,canManage?p.email:'',sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language,page==='teachers'?D.teacherCourses.filter(x=>x.teacher_id===p.id).map(x=>courseName(x.course_id)).join(', '):''].filter(Boolean).join(' • '),p.account_status)+((role()==='student'&&page==='teachers')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message Teacher</button><button class="btn small alt" onclick="page='trials';render()">Book Free Trial</button></div>`:'')+((role()==='teacher'&&page==='students')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message</button></div>`:'') +(['hr','admin','ceo','super_admin'].includes(role())&&(page==='students'||page==='teachers')?`<div class="actions"><button class="btn small" onclick="openPerson('${p.id}')">A-to-Z Details</button>${canManage?`<button class="btn small alt" onclick="editProfileId='${p.id}';load()">Edit Profile</button>`:''}</div>`:'');}).join(''),'No records visible for your account.')}</div><div class="err ok" id="actmsg"></div>
   ${canManage?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Add ${kind==='teacher'?'Teacher':'Student'} Profile</h3>
   <p class="muted">Creates the account and emails an invite link so they set their own password.</p>
   <div class="formgrid"><input id="apname" placeholder="Full name"><input id="apemail" type="email" placeholder="Email">
@@ -836,6 +836,48 @@ async function load(){
   <div class="cols"><div class="panel"><h3>Academy Growth (6 months)</h3>${bars(last6Months(D.profiles,'created_at'))}</div>
   <div class="panel"><h3>Top Countries</h3>${countryRows.length?shareRows(countryRows.slice(0,5)):'<div class="empty">No country data yet.</div>'}</div></div>`;
  }
+ else if(page==='person'){
+  if(!personDetail||personDetail.profile?.id!==personId){
+   el.innerHTML='<div class="panel"><h3>Person Details (A-to-Z)</h3><div class="empty">Loading…</div></div>';
+   const {data,error}=await sb.rpc('get_person_detail',{p_user_id:personId});
+   if(error){el.innerHTML=`<div class="panel"><h3>Person Details</h3><div class="empty">${esc(error.message)}</div></div>`;return;}
+   personDetail=data;}
+  const d=personDetail,pr=d.profile||{},ct=d.contact||{};
+  const kv=(o)=>Object.entries(o||{}).filter(([k,v])=>v!==null&&v!==undefined&&v!=='')
+    .map(([k,v])=>row(k.replaceAll('_',' '),Array.isArray(v)?v.join(', '):typeof v==='object'?JSON.stringify(v):String(v),'')).join('');
+  const sec=(title,html)=>`<div class="panel" style="margin-top:16px"><h3>${title}</h3>${html||'<div class="empty">None.</div>'}</div>`;
+  const arr=(rows,fn)=>listOr((rows||[]).map(fn).join(''),'None.');
+  el.innerHTML=`<div class="panel"><h3>${esc(pr.full_name||'Person')}${pr.has_blue_tick?' <span class="tick" title="Verified">✔</span>':''} — ${esc(String(pr.role||'').replace('_',' '))}</h3>
+  <p class="muted">Management only. Viewing this page is recorded in the audit log.</p>
+  ${kv({public_id:pr.public_id,email:pr.email,phone:ct.phone_e164||((ct.phone_country_code||'')+(ct.phone_number||'')),whatsapp_same_as_phone:ct.whatsapp_same_as_phone,gender:pr.gender,country:pr.country,timezone:pr.timezone,language:pr.preferred_language,account_status:pr.account_status,email_verified_at:pr.email_verified_at?fmtD(pr.email_verified_at):'',last_seen_at:pr.last_seen_at?fmtD(pr.last_seen_at):'',joined:pr.created_at?fmtD(pr.created_at):'',referral_code:d.referral_code})}
+  <div class="actions"><button class="btn small alt" onclick="page='${pr.role==='teacher'?'teachers':'students'}';render()">Back to list</button>
+  <button class="btn small alt" onclick="page='chat';activeConv=null;monitorCache=null;render()">Open Chat Monitoring</button>
+  <button class="btn small alt" onclick="page='recordings';render()">Class Recordings</button>
+  <button class="btn small alt" onclick="page='flags';render()">Activity Flags</button></div></div>
+  ${d.teacher_profile?sec('Teacher Profile',kv(d.teacher_profile)):''}
+  ${d.student_profile?sec('Student Profile',kv(d.student_profile)):''}
+  ${sec('Courses',arr(d.courses,c=>row(c.name,'','')))}
+  ${sec('Assignments / Enrollments',arr(d.assignments,a=>row(a.course_name||'Class',[a.teacher_name,a.student_name,a.fee_amount_cents?'Fee $'+(a.fee_amount_cents/100).toFixed(2):'',fmtDay(a.started_at||a.created_at)].filter(Boolean).join(' • '),a.status)))}
+  ${sec('Classes',arr(d.classes,c=>row(c.course_name||'Class',[fmtD(c.scheduled_start),c.teacher_name,c.student_name].filter(Boolean).join(' • '),c.status)))}
+  ${sec('Trials',arr(d.trials,t=>row(t.course_name||'Trial',[fmtD(t.scheduled_at),t.timezone,t.teacher_name,t.student_name].filter(Boolean).join(' • '),t.status)))}
+  ${sec('Attendance',row('Summary',`${d.attendance?.present||0} present / ${d.attendance?.absent||0} absent / ${d.attendance?.total||0} total`,'')+arr(d.attendance?.recent,a=>row(a.student_name||'Student',[a.teacher_name,fmtD(a.marked_at)].filter(Boolean).join(' • '),a.status)))}
+  ${sec('Documents',arr(d.documents,doc=>row(String(doc.document_type||'').replaceAll('_',' '),[fmtDay(doc.created_at),doc.rejection_reason].filter(Boolean).join(' • '),doc.verification_status)+`<div class="actions"><button class="btn small alt" onclick="viewDocDirect('${doc.id}','${esc(doc.storage_bucket)}','${esc(doc.storage_path)}')">View / Check</button></div>`))}
+  ${sec('Subscription & Blue Tick',kv(d.subscription)+kv(d.blue_tick))}
+  ${sec('Points',kv({chat_points_balance:d.points?.chat_balance,request_points_balance:d.points?.request_balance})+arr(d.points?.recent,t=>row((t.points_delta>0?'+':'')+t.points_delta+' points',[t.transaction_type,t.reason,fmtDay(t.created_at),'Balance '+t.balance_after].filter(Boolean).join(' • '),'')))}
+  ${sec('Chats',arr(d.chats,c=>row((c.teacher_name||'Teacher')+' ↔ '+(c.student_name||'Student'),[c.message_count+' messages',c.last_message_at?'Last '+fmtD(c.last_message_at):''].filter(Boolean).join(' • '),c.status)+`<div class="actions"><button class="btn small alt" onclick="page='chat';activeConv='${c.id}';monitorCache=null;render()">Open in Chat Monitoring</button></div>`))}
+  ${sec('Recordings',arr(d.recordings,r=>row((r.teacher_name||'Teacher')+' ↔ '+(r.student_name||'Student'),[fmtDay(r.created_at),r.duration_seconds?Math.round(r.duration_seconds/60)+' min':''].filter(Boolean).join(' • '),'')+`<div class="actions"><button class="btn small alt" onclick="downloadRecording('${esc(r.storage_path)}')">Download</button></div>`))}
+  ${sec('Activity Flags',arr(d.flags,f=>row(String(f.flag_type||'').replaceAll('_',' '),[f.source,fmtDay(f.created_at),f.excerpt].filter(Boolean).join(' • '),f.status)))}
+  ${sec('Support Tickets',arr(d.tickets,t=>row(t.ticket_number||'Ticket',[t.category,t.subject,t.priority,fmtDay(t.created_at)].filter(Boolean).join(' • '),t.status)))}
+  ${sec('Complaints',arr(d.complaints,c=>row(c.ticket_number||'Complaint',[c.category,c.subject,fmtDay(c.created_at)].filter(Boolean).join(' • '),c.status)))}
+  ${sec('Bank Accounts (masked)',arr(d.bank_accounts,b=>row(b.bank_name||'Bank',[b.account_holder_name,b.bank_country,b.swift_bic?'SWIFT '+b.swift_bic:'',b.account_masked||('•••• '+(b.account_last4||''))].filter(Boolean).join(' • '),b.verification_status)))}
+  ${sec('Saved Cards (last 4 only)',arr(d.saved_cards,c=>row((c.brand||'Card')+' •••• '+(c.last4||''),[c.cardholder_name,c.country,'Expires '+(c.exp_month||'')+'/'+(c.exp_year||'')].filter(Boolean).join(' • '),c.is_default?'default':'saved')))}
+  ${sec('Payments',arr(d.payments,x=>row('$'+((x.amount_cents||0)/100).toFixed(2),[x.payment_type,x.description,x.receipt_number,fmtDay(x.paid_at||x.created_at)].filter(Boolean).join(' • '),x.status)))}
+  ${sec('Earnings',row('Net total','$'+(((d.earnings?.net_cents_total)||0)/100).toFixed(2),'')+arr(d.earnings?.recent,x=>row('$'+((x.net_cents||0)/100).toFixed(2),['Gross $'+((x.gross_cents||0)/100).toFixed(2),'Commission $'+((x.academy_cutting_cents||0)/100).toFixed(2),x.entry_type,fmtDay(x.created_at)].filter(Boolean).join(' • '),x.status)))}
+  ${sec('Withdrawals / Payouts',arr(d.withdrawals,w=>row('$'+((w.amount_cents||0)/100).toFixed(2),[fmtDay(w.requested_at),w.rejection_reason].filter(Boolean).join(' • '),w.status)))}
+  ${sec('Student Requests',arr(d.requests,r=>row((r.teacher_name||'Teacher')+' → '+(r.student_name||'Student'),[r.plan_slug,fmtDay(r.created_at)].filter(Boolean).join(' • '),r.status)))}
+  ${sec('Reviews',arr(d.reviews,r=>row('★ '+r.rating,[r.direction,r.comment,fmtDay(r.created_at)].filter(Boolean).join(' • '),r.status)))}
+  ${sec('Notifications',arr(d.notifications,n=>row(n.title||'Notification',[n.body,fmtDay(n.created_at)].filter(Boolean).join(' • '),n.read_at?'read':'new')))}`;
+ }
  else if(page==='settings'){
   const langs=[['en','English (UK)'],['en-US','English (US)'],['ar','العربية (Arabic)'],['zh','中文 (Chinese)'],['ms','Bahasa Melayu (Malay)']];
   el.innerHTML=`<div class="panel" style="max-width:640px"><h3>Settings</h3>
@@ -1098,6 +1140,12 @@ async function freeTick(teacherId,assign){
  const {error}=await sb.rpc('assign_free_blue_tick',{p_teacher_id:teacherId,p_assign:assign,p_reason:null});
  actMsg(error?error.message:(assign?'Free Blue Tick assigned.':'Free Blue Tick removed.'));
  if(!error)setTimeout(refreshSoft,800);}
+function openPerson(id){personId=id;personDetail=null;page='person';render();}
+async function viewDocDirect(id,bucket,path){
+ try{await sb.rpc('log_document_view',{p_document_id:id});}catch(e){}
+ const {data,error}=await sb.storage.from(bucket).createSignedUrl(path,600);
+ if(error||!data)return alert('Document could not be opened.');
+ window.open(data.signedUrl,'_blank');}
 async function viewDocument(id){
  const d=D.documents.find(x=>x.id===id);if(!d)return;
  try{await sb.rpc('log_document_view',{p_document_id:id});}catch(e){}
