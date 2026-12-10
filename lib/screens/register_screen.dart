@@ -1,8 +1,7 @@
 // Registration: Teacher or Student only (FINAL spec).
 // Teacher onboarding collects: ID card (front + back) OR B-Form,
 // profile photo, CV, intro video (mandatory), mobile number, previous
-// teaching proof (optional), face verification. Approval decision is due
-// within 24 hours of submission.
+// teaching proof (optional), face verification.
 // Student onboarding collects: name, age, Gmail, country/timezone,
 // course/subject wanted, teacher gender preference, mobile (optional,
 // admin records only). Accounts persist in the data layer;
@@ -443,7 +442,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (notUploaded == 0 && uploaded > 0) {
       _showDone(
         'Application submitted — documents under review',
-        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. You will get a decision within 24 hours. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is $referral.',
+        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is $referral.',
       );
     } else {
       _showDone(
@@ -895,7 +894,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   padding: EdgeInsets.all(14),
                   child: Text(
                     tr(
-                      'Approval SLA: you will get a decision within 24 hours of submitting your application.',
+                      'Your application will be reviewed and you will be notified of the decision.',
                     ),
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),

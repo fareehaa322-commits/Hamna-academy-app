@@ -4833,8 +4833,8 @@ class AppState extends ChangeNotifier {
       return 'Only a signed-in teacher can do face verification.';
     }
     if (!AppConfig.hasBackend || !supabase.hasSession) {
-      return 'Backend sign-in required. Open Security settings and '
-          'confirm your password, then try again.';
+      return 'First confirm your email from the message we sent, '
+          'then log in again and redo face verification.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
@@ -4990,7 +4990,8 @@ class AppState extends ChangeNotifier {
     }
     if (!kind.isIdentity) return 'Not an identity document.';
     if (!AppConfig.hasBackend || !supabase.hasSession) {
-      return 'Backend sign-in required. Please log in again.';
+      return 'First confirm your email from the message we sent, '
+          'then log in again and scan your document.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
@@ -5159,6 +5160,17 @@ class AppState extends ChangeNotifier {
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can submit documents.';
     }
+    if (!AppConfig.hasBackend || !supabase.hasSession) {
+      // Email not confirmed yet (local login only, no backend
+      // session): save the real bytes on this phone and upload
+      // automatically after email confirmation + login, instead of
+      // failing the submission.
+      final queued = await queueRegistrationTeacherDocuments(me, {
+        kind: file,
+      });
+      if (queued > 0) return queuedDocumentMessage;
+      return 'Could not save this file on the phone. Please try again.';
+    }
     return _uploadTeacherDocumentFor(me, kind, file);
   }
 
@@ -5169,8 +5181,8 @@ class AppState extends ChangeNotifier {
     String? queueId,
   }) async {
     if (!AppConfig.hasBackend || !supabase.hasSession) {
-      return 'Backend sign-in required. Open Security settings and '
-          'confirm your password, then try again.';
+      return 'First confirm your email from the message we sent, '
+          'then log in again and submit your documents.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
@@ -5248,7 +5260,7 @@ class AppState extends ChangeNotifier {
     _notify(
       me.id,
       '${kind.label} submitted',
-      'Your ${kind.label.toLowerCase()} is under review. Approval within 24 hours.',
+      'Your ${kind.label.toLowerCase()} is under review.',
     );
     notifyListeners();
     return null;

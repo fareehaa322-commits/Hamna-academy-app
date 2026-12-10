@@ -47,12 +47,12 @@ void main() {
       expect(s.bannerBody, contains('CV'));
     });
 
-    test('all mandatory pending -> under review, approval within 24 hours', () {
+    test('all mandatory pending -> under review, no 24-hour limit', () {
       final s = summarizeDocuments(
           all(VerificationStatus.pending, 'id_card'), 'id_card');
       expect(s.overall, DocumentsOverall.underReview);
       expect(s.bannerTitle, 'Documents under review');
-      expect(s.bannerBody, contains('within 24 hours'));
+      expect(s.bannerBody, isNot(contains('24 hours')));
     });
 
     test('all mandatory approved -> verified', () {
@@ -130,6 +130,13 @@ void main() {
           q.toJson().cast<String, dynamic>());
       expect(back.kind, TeacherDocumentKind.idCardFront);
       expect(back.localPath, q.localPath);
+    });
+
+    test('queued-before-email-confirmation message is recognised', () {
+      expect(isQueuedDocumentMessage(queuedDocumentMessage), isTrue);
+      expect(queuedDocumentMessage, contains('Confirm your email'));
+      expect(isQueuedDocumentMessage('Upload failed.'), isFalse);
+      expect(isQueuedDocumentMessage(null), isFalse);
     });
 
     test('record JSON round-trip keeps rejection reason', () {

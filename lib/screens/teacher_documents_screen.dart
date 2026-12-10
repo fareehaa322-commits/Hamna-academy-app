@@ -59,9 +59,8 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     setState(() => _busyKind = null);
     showSnack(
       context,
-      error ??
-          '${kind.label} submitted — under review. Approval within 24 hours.',
-      error: error != null,
+      error ?? '${kind.label} submitted — under review.',
+      error: error != null && !isQueuedDocumentMessage(error),
     );
   }
 
@@ -367,8 +366,8 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 const SizedBox(height: 12),
                 const Text(
                   'Your documents are checked carefully — face photo, '
-                  'ID card and name, intro video and CV. Approval '
-                  'within 24 hours. Pull down to refresh your status.',
+                  'ID card and name, intro video and CV. Pull down to '
+                  'refresh your status.',
                   style: TextStyle(color: HamnaColors.textMuted, fontSize: 12),
                 ),
               ],

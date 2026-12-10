@@ -121,6 +121,17 @@ String documentStatusChipLabel(VerificationStatus s) => switch (s) {
   VerificationStatus.rejected => 'Rejected',
 };
 
+/// Shown when a document is picked before the teacher has a
+/// confirmed backend session (email not confirmed yet): the bytes are
+/// saved on the phone and upload automatically after email
+/// confirmation + login — submission is never a dead end.
+const String queuedDocumentMessage =
+    'Saved on this phone. Confirm your email, then log in again — '
+    'this document will upload automatically.';
+
+bool isQueuedDocumentMessage(String? message) =>
+    message == queuedDocumentMessage;
+
 class TeacherDocumentRecord {
   final TeacherDocumentKind kind;
   VerificationStatus status;
@@ -218,7 +229,7 @@ class DocumentsSummary {
       'Please submit: ${missing.map((k) => k.label).join(', ')}.',
     DocumentsOverall.underReview =>
       'All mandatory documents are submitted and under review. '
-          'Approval within 24 hours — you will be notified here.',
+          'You will be notified here when a decision is made.',
     DocumentsOverall.rejected =>
       'Please resubmit: ${rejected.map((k) => k.label).join(', ')}.',
     DocumentsOverall.verified =>
