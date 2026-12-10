@@ -26,6 +26,20 @@ void main() {
       expect(m, isNot(contains(TeacherDocumentKind.idCardFront)));
     });
 
+    test('mandatory set: passport and driving licence scan kinds', () {
+      expect(mandatoryDocumentKinds('passport'),
+          contains(TeacherDocumentKind.passport));
+      expect(mandatoryDocumentKinds('passport'),
+          isNot(contains(TeacherDocumentKind.idCardFront)));
+      expect(mandatoryDocumentKinds('driving_licence'),
+          contains(TeacherDocumentKind.drivingLicence));
+      expect(TeacherDocumentKind.passport.backendType, 'passport');
+      expect(TeacherDocumentKind.drivingLicence.backendType,
+          'driving_licence');
+      expect(TeacherDocumentKind.idCardFront.identityKind, 'national_id');
+      expect(TeacherDocumentKind.passport.isIdentity, isTrue);
+    });
+
     test('nothing submitted -> action needed with missing list', () {
       final s = summarizeDocuments({}, 'id_card');
       expect(s.overall, DocumentsOverall.actionNeeded);

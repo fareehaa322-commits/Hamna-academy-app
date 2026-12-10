@@ -13,6 +13,7 @@ import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'face_verification_screen.dart';
+import 'identity_scan_screen.dart';
 
 class TeacherDocumentsScreen extends StatefulWidget {
   const TeacherDocumentsScreen({super.key});
@@ -130,6 +131,9 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                         if (isFace) {
                           pushScreen(
                               context, const FaceVerificationScreen());
+                        } else if (kind.isIdentity) {
+                          pushScreen(context,
+                              IdentityScanScreen(kind: kind));
                         } else {
                           _submit(kind);
                         }
@@ -141,14 +145,20 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Icon(isFace
                         ? Icons.face_retouching_natural_outlined
-                        : Icons.upload_file_outlined),
+                        : kind.isIdentity
+                            ? Icons.document_scanner_outlined
+                            : Icons.upload_file_outlined),
                 label: Text(isFace
                     ? (status == VerificationStatus.notSubmitted
                         ? 'Start face verification'
                         : 'Redo face verification')
-                    : (status == VerificationStatus.notSubmitted
-                        ? 'Submit'
-                        : 'Resubmit')),
+                    : kind.isIdentity
+                        ? (status == VerificationStatus.notSubmitted
+                            ? 'Scan with camera'
+                            : 'Scan again')
+                        : (status == VerificationStatus.notSubmitted
+                            ? 'Submit'
+                            : 'Resubmit')),
               ),
             ),
           ],
@@ -204,29 +214,41 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 ),
                 const SectionTitle(title: 'Identity document'),
                 const Text(
-                  'Choose one: ID card (front + back) OR B-Form.',
+                  'Choose one and scan it with your camera: national ID '
+                  'card (front + back), passport, driving licence or '
+                  'B-Form. Scanned documents are approved automatically.',
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
                 const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                        value: 'id_card',
-                        label: Text('ID card'),
-                        icon: Icon(Icons.badge_outlined)),
-                    ButtonSegment(
-                        value: 'b_form',
-                        label: Text('B-Form'),
-                        icon: Icon(Icons.description_outlined)),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (value, label) in const [
+                      ('id_card', 'National ID'),
+                      ('passport', 'Passport'),
+                      ('driving_licence', 'Driving licence'),
+                      ('b_form', 'B-Form'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: identityType == value,
+                        onSelected: (_) =>
+                            state.setIdentityDocumentType(me.id, value),
+                      ),
                   ],
-                  selected: {identityType},
-                  onSelectionChanged: (s) =>
-                      state.setIdentityDocumentType(me.id, s.first),
                 ),
                 const SizedBox(height: 12),
                 if (identityType == 'b_form')
                   _documentRow(TeacherDocumentKind.bForm,
                       records[TeacherDocumentKind.bForm],
+                      mandatory: true)
+                else if (identityType == 'passport')
+                  _documentRow(TeacherDocumentKind.passport,
+                      records[TeacherDocumentKind.passport],
+                      mandatory: true)
+                else if (identityType == 'driving_licence')
+                  _documentRow(TeacherDocumentKind.drivingLicence,
+                      records[TeacherDocumentKind.drivingLicence],
                       mandatory: true)
                 else ...[
                   _documentRow(TeacherDocumentKind.idCardFront,

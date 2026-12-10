@@ -43,6 +43,19 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
     }
   }
 
+  Future<void> _claimDaily() async {
+    setState(() => _busy = true);
+    final error = await AppState.instance.claimDailyRewardPoints();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showSnack(
+      context,
+      error ??
+          '${AppState.instance.dailyRewardPoints} free points added.',
+      error: error != null,
+    );
+  }
+
   Future<void> _refund(PointsTransaction txn) async {
     if (txn.paymentId == null) return;
     final ok = await showConfirm(
@@ -106,6 +119,25 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.card_giftcard,
+                        color: HamnaColors.gold),
+                    title: Text(
+                        'Daily free reward: ${state.dailyRewardPoints} points'),
+                    subtitle: Text(state.dailyRewardClaimedToday
+                        ? 'Claimed today. Come back tomorrow for more.'
+                        : 'Claim your free points for today.'),
+                    trailing: ElevatedButton(
+                      onPressed: _busy || state.dailyRewardClaimedToday
+                          ? null
+                          : _claimDaily,
+                      child: Text(state.dailyRewardClaimedToday
+                          ? 'Claimed'
+                          : 'Claim'),
                     ),
                   ),
                 ),

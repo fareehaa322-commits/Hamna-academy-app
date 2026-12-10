@@ -13,6 +13,8 @@ import 'models.dart';
 enum TeacherDocumentKind {
   idCardFront,
   idCardBack,
+  passport,
+  drivingLicence,
   bForm,
   profilePicture,
   cv,
@@ -27,6 +29,8 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
   String get backendType => switch (this) {
         TeacherDocumentKind.idCardFront => 'id_card_front',
         TeacherDocumentKind.idCardBack => 'id_card_back',
+        TeacherDocumentKind.passport => 'passport',
+        TeacherDocumentKind.drivingLicence => 'driving_licence',
         TeacherDocumentKind.bForm => 'b_form',
         TeacherDocumentKind.profilePicture => 'profile_picture',
         TeacherDocumentKind.cv => 'cv',
@@ -41,6 +45,8 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
   String get bucket => switch (this) {
         TeacherDocumentKind.idCardFront ||
         TeacherDocumentKind.idCardBack ||
+        TeacherDocumentKind.passport ||
+        TeacherDocumentKind.drivingLicence ||
         TeacherDocumentKind.bForm ||
         TeacherDocumentKind.faceVerification ||
         TeacherDocumentKind.priorTeachingProof ||
@@ -52,9 +58,11 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
       };
 
   String get label => switch (this) {
-        TeacherDocumentKind.idCardFront => 'ID card — front photo',
-        TeacherDocumentKind.idCardBack => 'ID card — back photo',
-        TeacherDocumentKind.bForm => 'B-Form photo',
+        TeacherDocumentKind.idCardFront => 'National ID card — front scan',
+        TeacherDocumentKind.idCardBack => 'National ID card — back scan',
+        TeacherDocumentKind.passport => 'Passport scan',
+        TeacherDocumentKind.drivingLicence => 'Driving licence scan',
+        TeacherDocumentKind.bForm => 'B-Form scan',
         TeacherDocumentKind.profilePicture => 'Profile photo',
         TeacherDocumentKind.cv => 'CV',
         TeacherDocumentKind.introVideo => 'Intro video',
@@ -67,7 +75,19 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
   bool get isIdentity =>
       this == TeacherDocumentKind.idCardFront ||
       this == TeacherDocumentKind.idCardBack ||
+      this == TeacherDocumentKind.passport ||
+      this == TeacherDocumentKind.drivingLicence ||
       this == TeacherDocumentKind.bForm;
+
+  /// Backend identity kind for the camera-scan RPC.
+  String get identityKind => switch (this) {
+        TeacherDocumentKind.idCardFront ||
+        TeacherDocumentKind.idCardBack =>
+          'national_id',
+        TeacherDocumentKind.passport => 'passport',
+        TeacherDocumentKind.drivingLicence => 'driving_licence',
+        _ => 'b_form',
+      };
 
   bool get isOptional =>
       this == TeacherDocumentKind.priorTeachingProof ||
@@ -145,6 +165,10 @@ class TeacherDocumentRecord {
 List<TeacherDocumentKind> mandatoryDocumentKinds(String? identityType) => [
       if (identityType == 'b_form')
         TeacherDocumentKind.bForm
+      else if (identityType == 'passport')
+        TeacherDocumentKind.passport
+      else if (identityType == 'driving_licence')
+        TeacherDocumentKind.drivingLicence
       else ...[
         TeacherDocumentKind.idCardFront,
         TeacherDocumentKind.idCardBack,

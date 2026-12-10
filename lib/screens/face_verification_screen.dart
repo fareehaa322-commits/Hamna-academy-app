@@ -219,7 +219,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       showSnack(context, error, error: true);
     } else {
       showSnack(context,
-          'Face verification submitted — pending admin review. / چہرے کی تصدیق جمع ہو گئی، جائزہ باقی ہے۔');
+          'Face verification approved automatically. / چہرے کی تصدیق خودکار طور پر منظور ہو گئی۔');
       Navigator.of(context).pop();
     }
   }

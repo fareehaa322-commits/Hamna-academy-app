@@ -296,6 +296,8 @@ class AppState extends ChangeNotifier {
   int chatMessageLimit = 6;
   int chatAutoCloseHours = 24;
   int freeTeacherPoints = 100;
+  int dailyRewardPoints = 10;
+  bool dailyRewardClaimedToday = false;
   late List<Review> reviews;
   late List<ReportedChat> reportedChats;
   late List<TeacherApplication> teacherApplications;
@@ -1504,6 +1506,8 @@ class AppState extends ChangeNotifier {
       if (settings.isNotEmpty) {
         final r = settings.first;
         freeTeacherPoints = (r['free_points'] as num?)?.toInt() ?? 100;
+        dailyRewardPoints =
+            (r['daily_reward_points'] as num?)?.toInt() ?? 10;
         chatOpeningCost = (r['chat_opening_cost'] as num?)?.toInt() ?? 10;
         chatMessageLimit = (r['message_limit'] as num?)?.toInt() ?? 6;
         chatAutoCloseHours = (r['auto_close_hours'] as num?)?.toInt() ?? 24;
@@ -1525,6 +1529,15 @@ class AppState extends ChangeNotifier {
         pointsTransactions
           ..clear()
           ..addAll(txns.map(pointsTransactionFromRow));
+        try {
+          final w = await supabase.rpc('my_points_wallet', {});
+          if (w is Map) {
+            dailyRewardPoints =
+                (w['daily_reward_points'] as num?)?.toInt() ?? dailyRewardPoints;
+            dailyRewardClaimedToday =
+                w['daily_reward_claimed_today'] == true;
+          }
+        } catch (_) {}
       }
       final tickets = _rows(await supabase.select('support_tickets',
           query: 'select=*&order=created_at.desc&limit=200'));
@@ -3412,6 +3425,27 @@ class AppState extends ChangeNotifier {
   /// Buy a points package through Stripe PaymentSheet. Points are
   /// credited only by the verified Stripe webhook (complete_payment),
   /// never by the PaymentSheet result alone; we poll the wallet.
+  /// Claim today's free reward points (10/day, once per day,
+  /// idempotent on the backend). Returns error or null.
+  Future<String?> claimDailyRewardPoints() async {
+    if (currentUser?.role != Role.teacher) {
+      return 'Only teachers can claim daily reward points.';
+    }
+    try {
+      final res = await supabase.rpc('claim_daily_reward_points', {});
+      if (res is Map) {
+        pointsBalance = (res['balance'] as num?)?.toInt() ?? pointsBalance;
+        dailyRewardPoints =
+            (res['points'] as num?)?.toInt() ?? dailyRewardPoints;
+        dailyRewardClaimedToday = true;
+      }
+      await refreshFromBackend();
+      return null;
+    } catch (_) {
+      return 'Could not claim daily points. Check your internet and try again.';
+    }
+  }
+
   Future<bool> buyPointsWithStripe(PointsPackage pkg) async {
     _requireBackendSession();
     if (currentUser?.role != Role.teacher) {
@@ -3830,40 +3864,30 @@ class AppState extends ChangeNotifier {
         jpegBytes,
         'image/jpeg',
       );
-      await supabase.insert('teacher_documents', {
-        'teacher_id': authId,
-        'document_type': 'face_verification',
-        'storage_bucket': 'identity-documents',
-        'storage_path': path,
-        'verification_status': 'pending',
-      });
-      await supabase.update('teacher_profiles', 'user_id=eq.$authId', {
-        'face_verification_status': 'pending',
-        'face_verification_photo_path': path,
-        'face_verification_submitted_at': DateTime.now()
-            .toUtc()
-            .toIso8601String(),
+      await supabase.rpc('submit_face_verification_scan', {
+        'p_storage_path': path,
+        'p_scan_metadata': {'liveness_passed': true, 'source': 'camera'},
       });
     } catch (e) {
       return 'Upload failed. Check your internet and try again.';
     }
     final t = teacherByUserId(me.id);
-    t.faceVerificationStatus = VerificationStatus.pending;
+    t.faceVerificationStatus = VerificationStatus.verified;
     t.faceVerificationPhotoPath = path;
-    t.faceVerified = false; // until admin/HR approves on the web portal
+    t.faceVerified = true; // live verification auto-approved
     _upsertDocumentRecord(
       me.id,
       TeacherDocumentRecord(
         kind: TeacherDocumentKind.faceVerification,
-        status: VerificationStatus.pending,
+        status: VerificationStatus.verified,
         storagePath: path,
         submittedAt: DateTime.now(),
       ),
     );
     _notify(
       me.id,
-      'Face verification submitted',
-      'Your face verification is pending review.',
+      'Face verification approved',
+      'Your live face verification was approved automatically.',
     );
     notifyListeners();
     return null;
@@ -3954,6 +3978,57 @@ class AppState extends ChangeNotifier {
   /// private bucket under {auth_user_id}/…, record a pending
   /// teacher_documents row, then show Under review locally. On any
   /// failure nothing is marked submitted. Returns error or null.
+  /// Camera-scanned identity document: upload the scan picture, then
+  /// the backend auto-approves it (no gallery, no facial matching).
+  Future<String?> submitIdentityDocumentScan(
+    TeacherDocumentKind kind,
+    Uint8List jpegBytes,
+  ) async {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) {
+      return 'Only a signed-in teacher can submit documents.';
+    }
+    if (!kind.isIdentity) return 'Not an identity document.';
+    if (!AppConfig.hasBackend || !supabase.hasSession) {
+      return 'Backend sign-in required. Please log in again.';
+    }
+    final authId = supabase.authUserId;
+    if (authId == null) return 'Backend session incomplete. Please log in again.';
+    final path =
+        '$authId/${kind.backendType}-scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    try {
+      await supabase.uploadObject(
+          'identity-documents', path, jpegBytes, 'image/jpeg');
+      await supabase.rpc('submit_identity_document_scan', {
+        'p_identity_kind': kind.identityKind,
+        'p_document_type': kind.backendType,
+        'p_storage_path': path,
+        'p_scan_metadata': {'source': 'camera_scan'},
+      });
+    } catch (_) {
+      return 'Scan upload failed. Check your internet and try again.';
+    }
+    _upsertDocumentRecord(
+      me.id,
+      TeacherDocumentRecord(
+        kind: kind,
+        status: VerificationStatus.verified,
+        fileName: 'camera scan',
+        storagePath: path,
+        submittedAt: DateTime.now(),
+      ),
+    );
+    final t = teacherByUserId(me.id);
+    t.identityDocumentType = kind.identityKind == 'national_id'
+        ? 'id_card'
+        : kind.identityKind;
+    t.identityVerificationStatus = VerificationStatus.verified;
+    _notify(me.id, '${kind.label} approved',
+        'Your scanned identity document was approved automatically.');
+    notifyListeners();
+    return null;
+  }
+
   Future<String?> submitTeacherDocument(
     TeacherDocumentKind kind,
     PickedFile file,
