@@ -111,6 +111,27 @@ void main() {
       expect(kTeachingLanguages, contains('Arabic'));
     });
 
+    test('queued registration documents are not under review', () {
+      final s = summarizeDocuments(
+          all(VerificationStatus.queued, 'id_card'), 'id_card');
+      expect(s.overall, DocumentsOverall.actionNeeded);
+      expect(documentStatusChipLabel(VerificationStatus.queued),
+          contains('not uploaded'));
+      final q = PendingTeacherDocumentUpload(
+        id: '1-id_card_front',
+        email: 'teacher@example.com',
+        kind: TeacherDocumentKind.idCardFront,
+        fileName: 'id.jpg',
+        mimeType: 'image/jpeg',
+        localPath: '/private/pending/1.bin',
+        queuedAt: DateTime(2026, 12, 10),
+      );
+      final back = PendingTeacherDocumentUpload.fromJson(
+          q.toJson().cast<String, dynamic>());
+      expect(back.kind, TeacherDocumentKind.idCardFront);
+      expect(back.localPath, q.localPath);
+    });
+
     test('record JSON round-trip keeps rejection reason', () {
       final r = TeacherDocumentRecord(
         kind: TeacherDocumentKind.cv,

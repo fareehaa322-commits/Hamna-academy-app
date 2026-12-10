@@ -166,6 +166,7 @@ class AppState extends ChangeNotifier {
   Timer? _saveTimer;
   Timer? _presenceTimer;
   final Map<String, ChatCounterpartProfile> chatCounterparts = {};
+  List<PendingTeacherDocumentUpload> pendingTeacherDocumentUploads = [];
 
   /// Loads persisted data (call once at startup, before runApp).
   Future<void> loadPersisted() async {
@@ -216,6 +217,9 @@ class AppState extends ChangeNotifier {
     'freeMessagesSent': freeMessagesSent,
     'messagingSubscribers': messagingSubscribers.toList(),
     'pendingBackendWrites': pendingBackendWrites.toList(),
+    'pendingTeacherDocumentUploads': pendingTeacherDocumentUploads
+        .map((e) => e.toJson())
+        .toList(),
     'appLanguage': appLanguage.value,
   };
 
@@ -266,6 +270,10 @@ class AppState extends ChangeNotifier {
     if (lang is String && kAppLanguages.contains(lang)) {
       appLanguage.value = lang;
     }
+    pendingTeacherDocumentUploads = list(
+      'pendingTeacherDocumentUploads',
+      PendingTeacherDocumentUpload.fromJson,
+    );
     final pw = j['pendingBackendWrites'];
     if (pw is List) {
       pendingBackendWrites
@@ -291,6 +299,7 @@ class AppState extends ChangeNotifier {
     chatCounterparts.clear();
     supabase.clearSession();
     pendingBackendWrites.clear();
+    pendingTeacherDocumentUploads = [];
     lastSyncError = null;
     lastSyncedAt = null;
     _courseIdByBackendName.clear();
@@ -604,6 +613,7 @@ class AppState extends ChangeNotifier {
         lastSyncError = 'Profile details sync pending: $e';
       }
     }
+    await flushPendingTeacherDocuments(user);
     await refreshFromBackend();
     notifyListeners();
     return LoginResult.success;
@@ -844,15 +854,16 @@ class AppState extends ChangeNotifier {
       return true;
     } catch (e) {
       final msg = '$e';
-      lastEmailOtpError = msg.contains('SocketException') ||
+      lastEmailOtpError =
+          msg.contains('SocketException') ||
               msg.contains('Failed host lookup') ||
               msg.contains('TimeoutException')
           ? 'Internet connection problem. Check your connection and try again.'
           : msg.contains('429') || msg.contains('rate limit')
-              ? 'Too many code requests. Please wait a minute and try again.'
-              : msg.contains('invalid format')
-                  ? 'Please enter a valid email address.'
-                  : 'Could not send the code. Please try again.';
+          ? 'Too many code requests. Please wait a minute and try again.'
+          : msg.contains('invalid format')
+          ? 'Please enter a valid email address.'
+          : 'Could not send the code. Please try again.';
       return false;
     }
   }
@@ -971,6 +982,7 @@ class AppState extends ChangeNotifier {
         return RegistrationBackendResult.emailConfirmationPending;
       }
       await _pushProfileDetails(user);
+      await flushPendingTeacherDocuments(user);
       user.backendSyncPending = false;
       user.emailConfirmationPending = false;
       _notify(
@@ -4881,7 +4893,7 @@ class AppState extends ChangeNotifier {
     void legacy(
       TeacherDocumentKind kind,
       String? fileName, [
-      VerificationStatus status = VerificationStatus.pending,
+      VerificationStatus status = VerificationStatus.notSubmitted,
     ]) {
       if (fileName == null || fileName.isEmpty) return;
       out.putIfAbsent(
@@ -4916,6 +4928,20 @@ class AppState extends ChangeNotifier {
         TeacherDocumentKind.priorTeachingProof,
         app.previousProof.join(', '),
       );
+    }
+    // Queued registration bytes are NOT under review until uploaded.
+    final owner = users.where((u) => u.id == teacherId).firstOrNull;
+    if (owner != null) {
+      for (final q in pendingTeacherDocumentUploads.where(
+        (e) => e.email.toLowerCase() == owner.email.toLowerCase(),
+      )) {
+        out[q.kind] = TeacherDocumentRecord(
+          kind: q.kind,
+          status: VerificationStatus.queued,
+          fileName: q.fileName,
+          submittedAt: q.queuedAt,
+        );
+      }
     }
     if (t.faceVerificationStatus != VerificationStatus.notSubmitted) {
       out.putIfAbsent(
@@ -5012,6 +5038,119 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  int pendingTeacherDocumentCountFor(String email) =>
+      pendingTeacherDocumentUploads
+          .where((e) => e.email.toLowerCase() == email.toLowerCase())
+          .length;
+
+  /// Persist registration attachment bytes in app-private storage.
+  /// They are queued, NOT submitted/under review, until a confirmed
+  /// backend session uploads them. Returns how many were queued.
+  Future<int> queueRegistrationTeacherDocuments(
+    AppUser user,
+    Map<TeacherDocumentKind, PickedFile> files,
+  ) async {
+    var queued = 0;
+    for (final entry in files.entries) {
+      final id =
+          '${DateTime.now().millisecondsSinceEpoch}-${entry.key.backendType}';
+      final localPath = await _repository.savePendingDocument(
+        id,
+        entry.value.bytes,
+      );
+      if (localPath == null) continue;
+      final replaced = pendingTeacherDocumentUploads
+          .where(
+            (e) =>
+                e.email.toLowerCase() == user.email.toLowerCase() &&
+                e.kind == entry.key,
+          )
+          .toList();
+      for (final old in replaced) {
+        await _repository.deletePendingDocument(old.localPath);
+      }
+      pendingTeacherDocumentUploads.removeWhere(
+        (e) =>
+            e.email.toLowerCase() == user.email.toLowerCase() &&
+            e.kind == entry.key,
+      );
+      pendingTeacherDocumentUploads.add(
+        PendingTeacherDocumentUpload(
+          id: id,
+          email: user.email,
+          kind: entry.key,
+          fileName: entry.value.name,
+          mimeType: entry.value.mimeType,
+          localPath: localPath,
+          queuedAt: DateTime.now(),
+        ),
+      );
+      _upsertDocumentRecord(
+        user.id,
+        TeacherDocumentRecord(
+          kind: entry.key,
+          status: VerificationStatus.queued,
+          fileName: entry.value.name,
+          submittedAt: DateTime.now(),
+        ),
+      );
+      queued++;
+    }
+    if (queued > 0) {
+      teacherByUserId(user.id).identityVerificationStatus =
+          VerificationStatus.queued;
+    }
+    notifyListeners();
+    return queued;
+  }
+
+  /// Upload queued registration documents once this teacher has a
+  /// confirmed backend session (registration with session, or first
+  /// login after email confirmation). Returns uploaded count.
+  Future<int> flushPendingTeacherDocuments(AppUser user) async {
+    if (user.role != Role.teacher ||
+        !AppConfig.hasBackend ||
+        !supabase.hasSession ||
+        supabase.authUserId == null) {
+      return 0;
+    }
+    if (user.backendId != null && user.backendId != supabase.authUserId) {
+      return 0;
+    }
+    user.backendId = supabase.authUserId;
+    var uploaded = 0;
+    final queued = pendingTeacherDocumentUploads
+        .where((e) => e.email.toLowerCase() == user.email.toLowerCase())
+        .toList();
+    for (final item in queued) {
+      final bytes = await _repository.loadPendingDocument(item.localPath);
+      if (bytes == null) {
+        // Bytes are gone (app data cleared): drop the stale queue entry
+        // so My Documents honestly shows Not submitted for re-upload.
+        pendingTeacherDocumentUploads.remove(item);
+        final t = teacherByUserId(user.id);
+        t.documents.removeWhere(
+          (d) => d.kind == item.kind && d.status == VerificationStatus.queued,
+        );
+        _notify(
+          user.id,
+          '${item.kind.label} needs re-upload',
+          'The queued file could not be found on this device. Please submit it again in My Documents / Verification.',
+        );
+        continue;
+      }
+      final error = await _uploadTeacherDocumentFor(
+        user,
+        item.kind,
+        PickedFile(name: item.fileName, mimeType: item.mimeType, bytes: bytes),
+        queueId: item.id,
+      );
+      if (error == null) uploaded++;
+    }
+    if (queued.isNotEmpty) notifyListeners();
+    return uploaded;
+  }
+
   Future<String?> submitTeacherDocument(
     TeacherDocumentKind kind,
     PickedFile file,
@@ -5020,6 +5159,15 @@ class AppState extends ChangeNotifier {
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can submit documents.';
     }
+    return _uploadTeacherDocumentFor(me, kind, file);
+  }
+
+  Future<String?> _uploadTeacherDocumentFor(
+    AppUser me,
+    TeacherDocumentKind kind,
+    PickedFile file, {
+    String? queueId,
+  }) async {
     if (!AppConfig.hasBackend || !supabase.hasSession) {
       return 'Backend sign-in required. Open Security settings and '
           'confirm your password, then try again.';
@@ -5031,20 +5179,40 @@ class AppState extends ChangeNotifier {
     final ext = file.name.contains('.')
         ? file.name.split('.').last.toLowerCase()
         : 'bin';
-    final path =
-        '$authId/${kind.backendType}-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final suffix = queueId ?? '${DateTime.now().millisecondsSinceEpoch}';
+    final path = '$authId/${kind.backendType}-$suffix.$ext';
     try {
       await supabase.uploadObject(kind.bucket, path, file.bytes, file.mimeType);
-      await supabase.insert('teacher_documents', {
-        'teacher_id': authId,
-        'document_type': kind.backendType,
-        'storage_bucket': kind.bucket,
-        'storage_path': path,
-        'verification_status': 'pending',
-      });
+      final existing = await supabase.select(
+        'teacher_documents',
+        query:
+            'select=id&teacher_id=eq.$authId&document_type=eq.${kind.backendType}&storage_path=eq.${Uri.encodeQueryComponent(path)}&limit=1',
+      );
+      if (existing is! List || existing.isEmpty) {
+        await supabase.insert('teacher_documents', {
+          'teacher_id': authId,
+          'document_type': kind.backendType,
+          'storage_bucket': kind.bucket,
+          'storage_path': path,
+          'verification_status': 'pending',
+        });
+      }
     } catch (e) {
       return 'Upload failed. Check your internet and try again.';
     }
+    // Upload confirmed: clear any queued copy of this document.
+    final queued = pendingTeacherDocumentUploads
+        .where(
+          (e) =>
+              e.email.toLowerCase() == me.email.toLowerCase() && e.kind == kind,
+        )
+        .toList();
+    for (final item in queued) {
+      await _repository.deletePendingDocument(item.localPath);
+    }
+    pendingTeacherDocumentUploads.removeWhere(
+      (e) => e.email.toLowerCase() == me.email.toLowerCase() && e.kind == kind,
+    );
     _upsertDocumentRecord(
       me.id,
       TeacherDocumentRecord(
@@ -5055,7 +5223,6 @@ class AppState extends ChangeNotifier {
         submittedAt: DateTime.now(),
       ),
     );
-    // Keep legacy profile fields in step.
     final t = teacherByUserId(me.id);
     switch (kind) {
       case TeacherDocumentKind.idCardFront:

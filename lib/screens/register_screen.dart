@@ -13,6 +13,7 @@ import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../teacher_documents.dart';
 import '../file_picker_service.dart';
 import '../widgets/common.dart';
 import '../widgets/google_sign_in_button.dart';
@@ -75,6 +76,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _previousProofCtrl = TextEditingController();
 
   bool _busy = false;
+  final Map<TeacherDocumentKind, PickedFile> _pickedDocuments = {};
 
   @override
   void dispose() {
@@ -102,16 +104,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   /// Real file pick via Android document picker (platform channel).
-  Future<void> _attach(TextEditingController ctrl, String label) async {
-    final picked = await FilePickerService.pickFile();
+  Future<void> _attach(
+    TextEditingController ctrl,
+    String label,
+    TeacherDocumentKind kind,
+  ) async {
+    // Real bytes, not just a file name: registration must be able to
+    // upload the document itself once a backend session exists.
+    final picked = await FilePickerService.pickFileWithBytes();
     if (picked == null) {
       if (mounted) {
-        showSnack(context, 'No file selected.', error: true);
+        showSnack(
+          context,
+          'No file selected (or file too large).',
+          error: true,
+        );
       }
       return;
     }
-    setState(() => ctrl.text = picked);
-    if (mounted) showSnack(context, 'Attached: $picked');
+    setState(() {
+      ctrl.text = picked.name;
+      _pickedDocuments[kind] = picked;
+    });
+    if (mounted) showSnack(context, 'Attached: ${picked.name}');
   }
 
   Future<void> _showDone(
@@ -226,9 +241,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ? null
           : AppState.instance.teacherByReferralCode(refCode);
       if (refCode.isNotEmpty && refTeacher == null) {
-        showSnack(context,
-            'Reference code not found. Please check the code or leave it empty.',
-            error: true);
+        showSnack(
+          context,
+          'Reference code not found. Please check the code or leave it empty.',
+          error: true,
+        );
         return;
       }
       setState(() => _busy = true);
@@ -301,9 +318,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     // Mandatory documents: ID card (front + back) OR B-Form, intro video,
     // mobile number.
     final idOk = _idDocType == 'id_card'
-        ? _idFrontCtrl.text.trim().isNotEmpty &&
-              _idBackCtrl.text.trim().isNotEmpty
-        : _bFormCtrl.text.trim().isNotEmpty;
+        ? _pickedDocuments.containsKey(TeacherDocumentKind.idCardFront) &&
+              _pickedDocuments.containsKey(TeacherDocumentKind.idCardBack)
+        : _pickedDocuments.containsKey(TeacherDocumentKind.bForm);
     if (!idOk) {
       showSnack(
         context,
@@ -314,7 +331,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    if (_introVideoCtrl.text.trim().isEmpty) {
+    if (!_pickedDocuments.containsKey(TeacherDocumentKind.introVideo)) {
       showSnack(
         context,
         'Please attach your intro video (mandatory).',
@@ -377,7 +394,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       identityBFormPhoto: _bFormCtrl.text.trim().isEmpty
           ? null
           : _bFormCtrl.text.trim(),
-      identityVerificationStatus: VerificationStatus.pending,
+      identityVerificationStatus: VerificationStatus.queued,
     );
     AppState.instance.registerTeacher(user, profile);
     AppState.instance.submitTeacherApplication(
@@ -410,21 +427,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
         submittedAt: DateTime.now(),
       ),
     );
+    final queued = await AppState.instance.queueRegistrationTeacherDocuments(
+      user,
+      _pickedDocuments,
+    );
     final backend = await AppState.instance.syncRegistrationToBackend(
       user,
       password,
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    _showDone(
-      'Application submitted — documents under review',
-      'Thank you, $name! ${_backendNote(backend)} Your teacher application and documents have been submitted and are now UNDER REVIEW. You will get a decision within 24 hours. After login, open My Documents / Verification (dashboard or My Profile) to see each document\'s status and complete face verification. Your referral code is $referral.',
-    );
+    final stillQueued = AppState.instance.pendingTeacherDocumentCountFor(email);
+    final uploaded = queued - stillQueued;
+    final notUploaded = _pickedDocuments.length - uploaded;
+    if (notUploaded == 0 && uploaded > 0) {
+      _showDone(
+        'Application submitted — documents under review',
+        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. You will get a decision within 24 hours. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is $referral.',
+      );
+    } else {
+      _showDone(
+        'Application saved — documents not uploaded yet',
+        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; queued files are safely stored on this phone and are NOT under review yet. Confirm your email, then log in on this phone — they will upload automatically. If any document still shows Not submitted in My Documents / Verification, please submit it again there. Your referral code is $referral.',
+      );
+    }
   }
 
   Widget _attachRow({
     required String label,
     required TextEditingController ctrl,
+    required TeacherDocumentKind kind,
   }) {
     return Row(
       children: [
@@ -440,7 +472,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(width: 8),
         OutlinedButton(
-          onPressed: () => _attach(ctrl, label),
+          onPressed: () => _attach(ctrl, label, kind),
           child: Text(tr('Attach')),
         ),
       ],
@@ -511,9 +543,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   width: 110,
                   child: DropdownButtonFormField<String>(
                     initialValue: _countryCode,
-                    decoration: InputDecoration(
-                      labelText: tr('Country code'),
-                    ),
+                    decoration: InputDecoration(labelText: tr('Country code')),
                     items: kCountryCodes
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
@@ -533,7 +563,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ],
             ),
-            Text(tr('Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.'),
+            Text(
+              tr(
+                'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.',
+              ),
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             SizedBox(height: 14),
@@ -595,7 +628,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 },
               ),
               const SizedBox(height: 14),
-              Text(tr('Teacher gender preference'),
+              Text(
+                tr('Teacher gender preference'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               SizedBox(height: 8),
@@ -631,12 +665,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   labelText: tr('Preferred class timing'),
                 ),
                 items: [
-                  DropdownMenuItem(value: 'Morning', child: Text(tr('Morning'))),
+                  DropdownMenuItem(
+                    value: 'Morning',
+                    child: Text(tr('Morning')),
+                  ),
                   DropdownMenuItem(
                     value: 'Afternoon',
                     child: Text(tr('Afternoon')),
                   ),
-                  DropdownMenuItem(value: 'Evening', child: Text(tr('Evening'))),
+                  DropdownMenuItem(
+                    value: 'Evening',
+                    child: Text(tr('Evening')),
+                  ),
                   DropdownMenuItem(value: 'Night', child: Text(tr('Night'))),
                 ],
                 onChanged: (v) =>
@@ -648,7 +688,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(
                   labelText: tr('Teacher reference code (optional)'),
-                  helperText: tr('If a teacher gave you a reference code, enter it here — you will be assigned to that teacher.'),
+                  helperText: tr(
+                    'If a teacher gave you a reference code, enter it here — you will be assigned to that teacher.',
+                  ),
                   prefixIcon: Icon(Icons.qr_code_2_outlined),
                 ),
               ),
@@ -698,11 +740,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(tr('Courses I can teach'),
+              Text(
+                tr('Courses I can teach'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               Text(
-                tr('Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.'),
+                tr(
+                  'Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.',
+                ),
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 8),
@@ -729,12 +774,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               if (_selectedCourses.any(requiresAalimCertificate)) ...[
                 const SizedBox(height: 8),
                 Text(
-                  tr('Tarjuma, Tafseer and other Islamic sciences can only be taught by an Aalim. Please upload your Aalim certificate in My Documents / Verification after registration.'),
+                  tr(
+                    'Tarjuma, Tafseer and other Islamic sciences can only be taught by an Aalim. Please upload your Aalim certificate in My Documents / Verification after registration.',
+                  ),
                   style: const TextStyle(color: Colors.red),
                 ),
               ],
               const SizedBox(height: 14),
-              Text(tr('Teaching languages'),
+              Text(
+                tr('Teaching languages'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
@@ -764,7 +812,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SectionTitle(title: 'Identity documents (mandatory)'),
-              Text(tr('ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.'),
+              Text(
+                tr(
+                  'ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.',
+                ),
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 8),
@@ -785,24 +836,46 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 12),
               if (_idDocType == 'id_card') ...[
-                _attachRow(label: tr('ID card — front photo'), ctrl: _idFrontCtrl),
+                _attachRow(
+                  label: tr('ID card — front photo'),
+                  ctrl: _idFrontCtrl,
+                  kind: TeacherDocumentKind.idCardFront,
+                ),
                 const SizedBox(height: 12),
-                _attachRow(label: tr('ID card — back photo'), ctrl: _idBackCtrl),
+                _attachRow(
+                  label: tr('ID card — back photo'),
+                  ctrl: _idBackCtrl,
+                  kind: TeacherDocumentKind.idCardBack,
+                ),
               ] else
-                _attachRow(label: tr('B-Form photo'), ctrl: _bFormCtrl),
+                _attachRow(
+                  label: tr('B-Form photo'),
+                  ctrl: _bFormCtrl,
+                  kind: TeacherDocumentKind.bForm,
+                ),
               const SizedBox(height: 12),
-              _attachRow(label: tr('Profile photo'), ctrl: _profilePhotoCtrl),
+              _attachRow(
+                label: tr('Profile photo'),
+                ctrl: _profilePhotoCtrl,
+                kind: TeacherDocumentKind.profilePicture,
+              ),
               const SizedBox(height: 12),
-              _attachRow(label: tr('CV'), ctrl: _cvCtrl),
+              _attachRow(
+                label: tr('CV'),
+                ctrl: _cvCtrl,
+                kind: TeacherDocumentKind.cv,
+              ),
               const SizedBox(height: 12),
               _attachRow(
                 label: tr('Intro video (mandatory)'),
                 ctrl: _introVideoCtrl,
+                kind: TeacherDocumentKind.introVideo,
               ),
               const SizedBox(height: 12),
               _attachRow(
                 label: tr('Previous teaching proof (optional)'),
                 ctrl: _previousProofCtrl,
+                kind: TeacherDocumentKind.priorTeachingProof,
               ),
               const SizedBox(height: 12),
               Card(
@@ -820,7 +893,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Card(
                 child: Padding(
                   padding: EdgeInsets.all(14),
-                  child: Text(tr('Approval SLA: you will get a decision within 24 hours of submitting your application.'),
+                  child: Text(
+                    tr(
+                      'Approval SLA: you will get a decision within 24 hours of submitting your application.',
+                    ),
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -838,7 +914,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             const SizedBox(height: 10),
             GoogleSignInButton(
-                preferredRole: _role, label: tr('Sign up with Google')),
+              preferredRole: _role,
+              label: tr('Sign up with Google'),
+            ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {

@@ -65,7 +65,7 @@ enum BookingStatus { pending, confirmed, completed, cancelled }
 
 enum WithdrawalStatus { processing, completed, rejected }
 
-enum VerificationStatus { notSubmitted, pending, verified, rejected }
+enum VerificationStatus { notSubmitted, queued, pending, verified, rejected }
 
 enum ComplaintPriority { low, medium, high, urgent }
 
@@ -102,6 +102,7 @@ String complaintStatusLabel(ComplaintStatus s) => switch (s) {
 
 String verificationStatusLabel(VerificationStatus s) => switch (s) {
   VerificationStatus.notSubmitted => 'Not submitted',
+  VerificationStatus.queued => 'Queued — not uploaded yet',
   VerificationStatus.pending => 'Pending verification',
   VerificationStatus.verified => 'Verified',
   VerificationStatus.rejected => 'Rejected',
@@ -180,13 +181,11 @@ class TeacherDutySlot {
     this.timezone = 'UTC',
   });
 
-  bool get isValid =>
-      weekday >= 0 && weekday <= 6 && endMinutes > startMinutes;
+  bool get isValid => weekday >= 0 && weekday <= 6 && endMinutes > startMinutes;
 
   String get dayLabel => kWeekdayLabels[weekday.clamp(0, 6)];
 
-  String get label =>
-      '$dayLabel ${_clock(startMinutes)}–${_clock(endMinutes)}';
+  String get label => '$dayLabel ${_clock(startMinutes)}–${_clock(endMinutes)}';
 
   static String _clock(int minutes) {
     final h24 = (minutes ~/ 60) % 24;
@@ -203,13 +202,12 @@ class TeacherDutySlot {
     'timezone': timezone,
   };
 
-  factory TeacherDutySlot.fromJson(Map<String, dynamic> j) =>
-      TeacherDutySlot(
-        weekday: (j['weekday'] as num?)?.toInt() ?? 1,
-        startMinutes: (j['startMinutes'] as num?)?.toInt() ?? 960,
-        endMinutes: (j['endMinutes'] as num?)?.toInt() ?? 1080,
-        timezone: '${j['timezone'] ?? 'UTC'}',
-      );
+  factory TeacherDutySlot.fromJson(Map<String, dynamic> j) => TeacherDutySlot(
+    weekday: (j['weekday'] as num?)?.toInt() ?? 1,
+    startMinutes: (j['startMinutes'] as num?)?.toInt() ?? 960,
+    endMinutes: (j['endMinutes'] as num?)?.toInt() ?? 1080,
+    timezone: '${j['timezone'] ?? 'UTC'}',
+  );
 }
 
 const List<String> kWeekdayLabels = [
@@ -225,9 +223,11 @@ const List<String> kWeekdayLabels = [
 /// Duty slots → human timing labels for profile/browse display.
 List<String> dutyTimingLabels(List<TeacherDutySlot> slots) {
   final sorted = [...slots.where((s) => s.isValid)]
-    ..sort((a, b) => a.weekday != b.weekday
-        ? a.weekday.compareTo(b.weekday)
-        : a.startMinutes.compareTo(b.startMinutes));
+    ..sort(
+      (a, b) => a.weekday != b.weekday
+          ? a.weekday.compareTo(b.weekday)
+          : a.startMinutes.compareTo(b.startMinutes),
+    );
   return sorted.map((s) => s.label).toList();
 }
 
@@ -311,6 +311,7 @@ class TeacherProfile {
 
   String get faceVerificationStatusLabel => switch (faceVerificationStatus) {
     VerificationStatus.notSubmitted => 'Face verification not started',
+    VerificationStatus.queued => 'Face verification queued for upload',
     VerificationStatus.pending => 'Face verification pending review',
     VerificationStatus.verified => 'Face verified',
     VerificationStatus.rejected => 'Face verification rejected',
@@ -546,9 +547,13 @@ class PointsPackage {
   final int points;
   final bool isActive;
   const PointsPackage({
-    required this.id, required this.slug, required this.name,
-    required this.amountCents, this.currency = 'USD',
-    required this.points, this.isActive = true,
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.amountCents,
+    this.currency = 'USD',
+    required this.points,
+    this.isActive = true,
   });
   double get amount => amountCents / 100;
 }
@@ -562,20 +567,38 @@ class PointsTransaction {
   final String? paymentId;
   final DateTime date;
   const PointsTransaction({
-    required this.id, required this.type, required this.pointsDelta,
-    required this.balanceAfter, this.reason, this.paymentId,
+    required this.id,
+    required this.type,
+    required this.pointsDelta,
+    required this.balanceAfter,
+    this.reason,
+    this.paymentId,
     required this.date,
   });
 }
 
 const List<String> kSupportTicketCategories = [
-  'Payment Issue', 'Stripe Transaction Issue', 'Points Wallet Issue',
-  'Teacher Account Issue', 'Student Admission Issue', 'Chat Issue',
-  'Technical Error', 'Attendance Issue', 'Notification Issue',
-  'Refund Request', 'Account Verification', 'Other Complaints',
+  'Payment Issue',
+  'Stripe Transaction Issue',
+  'Points Wallet Issue',
+  'Teacher Account Issue',
+  'Student Admission Issue',
+  'Chat Issue',
+  'Technical Error',
+  'Attendance Issue',
+  'Notification Issue',
+  'Refund Request',
+  'Account Verification',
+  'Other Complaints',
 ];
 const List<String> kSupportDepartments = [
-  'Support', 'Finance', 'Admissions', 'Teaching', 'Technical', 'HR', 'Admin',
+  'Support',
+  'Finance',
+  'Admissions',
+  'Teaching',
+  'Technical',
+  'HR',
+  'Admin',
 ];
 
 class SupportTicket {
@@ -592,10 +615,18 @@ class SupportTicket {
   final DateTime date;
   final List<String> history;
   SupportTicket({
-    required this.id, required this.ticketNumber, required this.department,
-    required this.category, required this.subject, required this.description,
-    this.priority = 'normal', this.status = 'open', this.assignedTo,
-    this.resolutionNotes, required this.date, List<String>? history,
+    required this.id,
+    required this.ticketNumber,
+    required this.department,
+    required this.category,
+    required this.subject,
+    required this.description,
+    this.priority = 'normal',
+    this.status = 'open',
+    this.assignedTo,
+    this.resolutionNotes,
+    required this.date,
+    List<String>? history,
   }) : history = history ?? [];
   String get statusLabel => status.replaceAll('_', ' ');
 }
@@ -1276,8 +1307,7 @@ const List<String> kAalimCourses = [
   'Uloom-ul-Quran',
 ];
 
-bool requiresAalimCertificate(String course) =>
-    kAalimCourses.contains(course);
+bool requiresAalimCertificate(String course) => kAalimCourses.contains(course);
 
 /// General (non-Quran) subjects students can also take in the app.
 const List<String> kGeneralSubjects = [

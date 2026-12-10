@@ -21,18 +21,26 @@ import '../config.dart';
 abstract class AppRepository {
   Future<Map<String, dynamic>?> loadSnapshot();
   Future<void> saveSnapshot(Map<String, dynamic> snapshot);
+
+  /// App-private queue storage for registration document bytes that
+  /// cannot upload until email confirmation creates a session.
+  Future<String?> savePendingDocument(String id, Uint8List bytes);
+  Future<Uint8List?> loadPendingDocument(String localPath);
+  Future<void> deletePendingDocument(String localPath);
 }
 
 /// Persistent on-device repository (JSON file in the app documents dir).
 class LocalRepository implements AppRepository {
   static const _channel = MethodChannel('hamna/storage');
   File? _file;
+  String? _documentsDir;
 
   Future<File?> _resolveFile() async {
     if (_file != null) return _file;
     try {
       final dir = await _channel.invokeMethod<String>('documentsPath');
       if (dir == null) return null;
+      _documentsDir = dir;
       _file = File('$dir/hamna_app_state.json');
       return _file;
     } on MissingPluginException {
@@ -52,6 +60,42 @@ class LocalRepository implements AppRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<String?> _resolveDocumentsDir() async {
+    if (_documentsDir != null) return _documentsDir;
+    await _resolveFile();
+    return _documentsDir;
+  }
+
+  @override
+  Future<String?> savePendingDocument(String id, Uint8List bytes) async {
+    final dir = await _resolveDocumentsDir();
+    if (dir == null) return null;
+    final safeId = id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final queueDir = Directory('$dir/pending_teacher_documents');
+    await queueDir.create(recursive: true);
+    final file = File('${queueDir.path}/$safeId.bin');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  @override
+  Future<Uint8List?> loadPendingDocument(String localPath) async {
+    if (localPath.isEmpty) return null;
+    final file = File(localPath);
+    if (!await file.exists()) return null;
+    final bytes = await file.readAsBytes();
+    return bytes.isEmpty ? null : bytes;
+  }
+
+  @override
+  Future<void> deletePendingDocument(String localPath) async {
+    if (localPath.isEmpty) return;
+    try {
+      final file = File(localPath);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
   }
 
   @override
