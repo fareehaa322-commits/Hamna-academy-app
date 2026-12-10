@@ -3295,8 +3295,9 @@ class AppState extends ChangeNotifier {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  /// Uploads a class recording to the private class-recordings bucket
-  /// and saves its metadata; teacher + student can then access it.
+  /// Uploads an auto-recorded class recording to the private
+  /// class-recordings bucket. Only HR/Admin/CEO/Super Admin can view
+  /// recordings; teacher/student cannot list or download them.
   Future<Map<String, dynamic>> saveClassRecording({
     required String? callId,
     required Uint8List bytes,
@@ -3317,11 +3318,9 @@ class AppState extends ChangeNotifier {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<List<Map<String, dynamic>>> classRecordings() async {
-    if (!hasBackendSession) return [];
-    final res = await supabase.rpc('list_class_recordings', {});
-    if (res is! List) return [];
-    return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  /// Flags illegal activity in this call for HR/Admin/CEO/Super Admin.
+  Future<void> reportCallActivity(String callId) async {
+    await supabase.rpc('report_call_activity', {'p_call_id': callId});
   }
 
   Future<Map<String, dynamic>?> incomingVoiceCall() async {

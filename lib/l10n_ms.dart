@@ -14,6 +14,8 @@ const Map<String, String> kMalayStrings = {
   'Incoming video call': 'Panggilan video masuk',
   'Record class': 'Rakam kelas',
   'Stop & save recording': 'Berhenti & simpan rakaman',
+  'Report activity': 'Laporkan aktiviti',
+  'Reported to the academy office.': 'Dilaporkan kepada pejabat akademi.',
   'Recording': 'Merakam',
   'Class recording saved.': 'Rakaman kelas disimpan.',
   'Share App': 'Kongsi Aplikasi',

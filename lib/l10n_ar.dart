@@ -14,6 +14,8 @@ const Map<String,String> kArabicStrings = {
   'Incoming video call': 'مكالمة فيديو واردة',
   'Record class': 'تسجيل الدرس',
   'Stop & save recording': 'إيقاف وحفظ التسجيل',
+  'Report activity': 'الإبلاغ عن نشاط',
+  'Reported to the academy office.': 'تم الإبلاغ إلى إدارة الأكاديمية.',
   'Recording': 'جارٍ التسجيل',
   'Class recording saved.': 'تم حفظ تسجيل الدرس.',
   'Share App': 'مشاركة التطبيق',

@@ -149,6 +149,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             (_) => mounted ? setState(() {}) : null,
           );
           _setStatus('Connected');
+          // Calls auto-record for management review (HR/Admin/CEO/
+          // Super Admin only); the Recording indicator stays visible
+          // and there is no stop button for teacher/student.
+          if (!_recording && !_ended) _startRecording();
         } else if (s ==
                 RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
             s == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
@@ -568,8 +572,8 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     );
   }
 
-  Future<void> _toggleRecording() async {
-    if (_recording) return _stopRecording(save: true);
+  Future<void> _startRecording() async {
+    if (_recording) return;
     try {
       final dir = await getTemporaryDirectory();
       _recordPath =
@@ -611,11 +615,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
         bytes: bytes,
         durationSeconds: seconds,
       );
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(tr('Class recording saved.'))));
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -626,6 +625,18 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
         );
       }
     }
+  }
+
+  Future<void> _reportActivity() async {
+    if (_callId == null) return;
+    try {
+      await AppState.instance.reportCallActivity(_callId!);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Reported to the academy office.'))),
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _finish(String label) async {
@@ -780,14 +791,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                 ),
                 const SizedBox(width: 16),
                 IconButton.filled(
-                  onPressed: _toggleRecording,
-                  icon: Icon(
-                    _recording ? Icons.stop_circle : Icons.fiber_manual_record,
-                  ),
-                  color: _recording ? Colors.red : null,
-                  tooltip: tr(
-                    _recording ? 'Stop & save recording' : 'Record class',
-                  ),
+                  onPressed: _reportActivity,
+                  icon: const Icon(Icons.flag_outlined),
+                  tooltip: tr('Report activity'),
                 ),
                 if (widget.video) ...[
                   const SizedBox(width: 16),

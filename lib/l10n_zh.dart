@@ -14,6 +14,8 @@ const Map<String,String> kChineseStrings = {
   'Incoming video call': '来电视频通话',
   'Record class': '录制课程',
   'Stop & save recording': '停止并保存录制',
+  'Report activity': '举报活动',
+  'Reported to the academy office.': '已报告给学院办公室。',
   'Recording': '录制中',
   'Class recording saved.': '课程录制已保存。',
   'Share App': '分享应用',

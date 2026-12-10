@@ -9,7 +9,6 @@ import '../file_picker_service.dart';
 import '../models.dart';
 import '../share_service.dart';
 import '../widgets/common.dart';
-import 'class_recordings_screen.dart';
 import 'language_screen.dart';
 import 'notifications_screen.dart';
 import 'policies_screen.dart';
@@ -87,13 +86,6 @@ class SettingsScreen extends StatelessWidget {
                   title: 'Share App',
                   subtitle: 'Share HAMNA Academy with family and friends',
                   onTap: () => ShareService.shareApp(),
-                ),
-                MenuTile(
-                  icon: Icons.video_library_outlined,
-                  title: 'Class Recordings',
-                  subtitle: 'Saved recordings of your classes',
-                  onTap: () => pushScreen(
-                      context, const ClassRecordingsScreen()),
                 ),
                 MenuTile(
                   icon: Icons.notifications_outlined,
