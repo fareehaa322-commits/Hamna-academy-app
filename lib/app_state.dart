@@ -4874,6 +4874,11 @@ class AppState extends ChangeNotifier {
       'Face verification approved',
       'Your live face verification was approved automatically.',
     );
+    _sendAppEmail(
+      'teacher_documents_submitted',
+      name: me.name,
+      detail: 'Face verification',
+    );
     notifyListeners();
     return null;
   }
@@ -5034,6 +5039,11 @@ class AppState extends ChangeNotifier {
       me.id,
       '${kind.label} approved',
       'Your scanned identity document was approved automatically.',
+    );
+    _sendAppEmail(
+      'teacher_documents_submitted',
+      name: me.name,
+      detail: kind.label,
     );
     notifyListeners();
     return null;
@@ -5261,6 +5271,13 @@ class AppState extends ChangeNotifier {
       me.id,
       '${kind.label} submitted',
       'Your ${kind.label.toLowerCase()} is under review.',
+    );
+    // Email confirmation to the teacher + notification to
+    // management (server dedupes repeats within 10 minutes).
+    _sendAppEmail(
+      'teacher_documents_submitted',
+      name: me.name,
+      detail: kind.label,
     );
     notifyListeners();
     return null;
