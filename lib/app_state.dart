@@ -1467,6 +1467,30 @@ class AppState extends ChangeNotifier {
         (c) => c.backendId,
         (c) => c.id,
       );
+      // A local-only card for a session that is already on the server
+      // (same teacher/student/start) is a duplicate: drop it, the
+      // synced card (with backendId, so Join works) stays.
+      classes.removeWhere(
+        (c) =>
+            c.backendId == null &&
+            classes.any(
+              (x) =>
+                  x.backendId != null &&
+                  x.teacherId == c.teacherId &&
+                  x.studentId == c.studentId &&
+                  x.dateTime.millisecondsSinceEpoch ==
+                      c.dateTime.millisecondsSinceEpoch,
+            ),
+      );
+      // Backfill any remaining local-only classes to the server.
+      for (final c in classes.where((c) => c.backendId == null).toList()) {
+        try {
+          await _pushClass(c);
+        } catch (e) {
+          pendingBackendWrites.add('class:${c.id}');
+          lastSyncError = 'Class sync pending: $e';
+        }
+      }
       final att = _rows(
         await supabase.select(
           'attendance_records',
@@ -1917,6 +1941,9 @@ class AppState extends ChangeNotifier {
                   .firstOrNull;
               if (conv != null) await _pushChatMessage(conv, m);
             }
+          case 'class':
+            final c = classes.where((x) => x.id == id).firstOrNull;
+            if (c != null && c.backendId == null) await _pushClass(c);
           case 'attendance':
             final c = classes.where((x) => x.id == id).firstOrNull;
             if (c != null) await _pushAttendance(c);
@@ -2065,7 +2092,36 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Ensures this class exists in backend class_sessions (either the
+  /// teacher or the student may sync it; the RPC is idempotent on
+  /// teacher+student+start). Sets [ClassSession.backendId].
+  Future<void> _pushClass(ClassSession c) async {
+    if (c.backendId != null && c.backendId!.isNotEmpty) return;
+    final teacherBid = backendIdFor(c.teacherId);
+    final studentBid = backendIdFor(c.studentId);
+    if (teacherBid == null || studentBid == null) {
+      throw StateError('Teacher/student not synced to backend yet.');
+    }
+    if (_courseIdByBackendName.isEmpty) await _loadCourses();
+    final res = await supabase.rpc('ensure_class_session', {
+      'p_teacher_id': teacherBid,
+      'p_student_id': studentBid,
+      'p_course_id': _courseIdFor(c.course),
+      'p_scheduled_start': c.dateTime.toUtc().toIso8601String(),
+      'p_duration_minutes': c.durationMin,
+    });
+    final id = res is String ? res : '${(res as Map?)?['id'] ?? ''}';
+    if (id.isEmpty || id == 'null') {
+      throw StateError('Class session could not be synced.');
+    }
+    c.backendId = id;
+    // Drop any duplicate card for the same backend session (e.g. the
+    // synced copy pulled before this local card was pushed).
+    classes.removeWhere((x) => !identical(x, c) && x.backendId == id);
+  }
+
   Future<void> _pushAttendance(ClassSession c) async {
+    if (c.backendId == null) await _pushClass(c);
     final teacherBid = backendIdFor(c.teacherId);
     final studentBid = backendIdFor(c.studentId);
     if (c.backendId == null || teacherBid == null || studentBid == null) {
@@ -3030,10 +3086,14 @@ class AppState extends ChangeNotifier {
       );
     }
     if (c.backendId == null || c.backendId!.isEmpty) {
-      throw const ZoomException(
-        'This class is not synced to the academy server yet. '
-        'Please reopen the app / check your connection and try again.',
-      );
+      try {
+        await _pushClass(c);
+      } catch (e) {
+        throw ZoomException(
+          'This class could not be synced to the academy server. '
+          'Check your connection and try again. ($e)',
+        );
+      }
     }
     dynamic res;
     try {
@@ -3093,8 +3153,7 @@ class AppState extends ChangeNotifier {
     trials.add(b);
     // Trial class record; the real Zoom meeting is created by the
     // backend (zoom-create-meeting) when Start/Join is tapped.
-    classes.add(
-      ClassSession(
+    final trialClass = ClassSession(
         id: 'cls_trial_${b.id}',
         teacherId: b.teacherId,
         studentId: b.studentId,
@@ -3104,8 +3163,9 @@ class AppState extends ChangeNotifier {
         durationMin: 30,
         zoomLink: '',
         zoomMeetingId: '',
-      ),
-    );
+      );
+    classes.add(trialClass);
+    _fireWrite('class:${trialClass.id}', () => _pushClass(trialClass));
     _notify(
       b.teacherId,
       'New trial class booked',
@@ -3318,8 +3378,7 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     for (var i = 0; i < 4; i++) {
       final dt = now.add(Duration(days: 7 * i + 2));
-      classes.add(
-        ClassSession(
+      final enrolledClass = ClassSession(
           id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
           teacherId: teacherId,
           studentId: studentId,
@@ -3329,7 +3388,11 @@ class AppState extends ChangeNotifier {
           durationMin: 30,
           zoomLink: '',
           zoomMeetingId: '',
-        ),
+        );
+      classes.add(enrolledClass);
+      _fireWrite(
+        'class:${enrolledClass.id}',
+        () => _pushClass(enrolledClass),
       );
     }
     _notify(
@@ -3613,6 +3676,9 @@ class AppState extends ChangeNotifier {
     final c = classes.firstWhere((x) => x.id == classId);
     c.dateTime = newTime;
     c.status = ClassStatus.rescheduled;
+    if (c.backendId == null) {
+      _fireWrite('class:${c.id}', () => _pushClass(c));
+    }
     if (c.backendId != null) {
       _fireWrite(
         'classReschedule:${c.id}',
