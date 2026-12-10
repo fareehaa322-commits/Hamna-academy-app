@@ -312,6 +312,14 @@ class AppState extends ChangeNotifier {
   int freeTeacherPoints = 100;
   int dailyRewardPoints = 10;
   bool dailyRewardClaimedToday = false;
+  // New-student requests (backend-enforced daily quota by plan).
+  List<NewStudentListing> newStudents = [];
+  String studentRequestPlanName = 'Free';
+  int studentRequestDailyLimit = kFreeDailyStudentRequestLimit;
+  int studentRequestsUsedToday = 0;
+  int get studentRequestsRemainingToday =>
+      (studentRequestDailyLimit - studentRequestsUsedToday)
+          .clamp(0, studentRequestDailyLimit);
   late List<Review> reviews;
   late List<ReportedChat> reportedChats;
   late List<TeacherApplication> teacherApplications;
@@ -1710,6 +1718,25 @@ class AppState extends ChangeNotifier {
           teacherSubscriptions.add(synced);
         }
       });
+      await section('newStudents', () async {
+        final quota = await supabase.rpc('my_student_request_quota', {});
+        if (quota is Map) _applyStudentRequestQuota(quota);
+        final rows = _rows(await supabase
+            .rpc('list_new_students_for_teacher', {'p_limit': 50}));
+        newStudents = rows
+            .map((r) => NewStudentListing(
+                  studentBackendId: '${r['student_id']}',
+                  name: '${r['full_name'] ?? ''}',
+                  country: '${r['country'] ?? ''}',
+                  timezone: '${r['timezone'] ?? ''}',
+                  preferredLanguage: '${r['preferred_language'] ?? ''}',
+                  courseName: '${r['course_name'] ?? ''}',
+                  ageYears: (r['age_years'] as num?)?.toInt(),
+                  createdAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
+                  alreadyRequested: r['already_requested'] == true,
+                ))
+            .toList();
+      });
       await section('withdrawals', () async {
         final banks = _rows(
           await supabase.select(
@@ -2211,7 +2238,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------- app subscriptions (SPEC v2: Basic $10 / Standard $20 /
+  // ---------- app subscriptions (Starter $10 / Standard $20 /
   // Unlimited $30) ----------
   TeacherSubscription? teacherAppSubscription(String teacherId) {
     for (final s in teacherSubscriptions) {
@@ -2238,6 +2265,7 @@ class AppState extends ChangeNotifier {
       {String? backendPaymentId, String? receiptNumber}) {
     final plan = appPlanByName(planName);
     if (plan == null) return false;
+    planName = plan.name;
     final now = DateTime.now();
     final existing = teacherAppSubscription(teacherId);
     final base =
@@ -2560,7 +2588,10 @@ class AppState extends ChangeNotifier {
       );
     }
     final match = plans
-        .where((r) => '${r['name']}'.toLowerCase() == planName.toLowerCase())
+        .where((r) =>
+            '${r['name']}'.toLowerCase() == plan.name.toLowerCase() ||
+            (plan.name == 'Starter' &&
+                '${r['name']}'.toLowerCase() == 'basic'))
         .firstOrNull;
     if (match == null) {
       throw const StripePaymentException(
@@ -3091,7 +3122,7 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// Teacher subscription purchase (Basic $10 / Standard $20 / Unlimited
+  /// Teacher subscription purchase (Starter $10 / Standard $20 / Unlimited
   /// $30) — teachers only. Students never buy a subscription; they pay
   /// the decided fee (see payStudentPlan). The payment is recorded in OUR database
   /// first (see recordPayment). The provider used
@@ -3455,6 +3486,50 @@ class AppState extends ChangeNotifier {
   /// Buy a points package through Stripe PaymentSheet. Points are
   /// credited only by the verified Stripe webhook (complete_payment),
   /// never by the PaymentSheet result alone; we poll the wallet.
+  void _applyStudentRequestQuota(Map quota) {
+    studentRequestPlanName = '${quota['plan_name'] ?? studentRequestPlanName}';
+    studentRequestDailyLimit =
+        (quota['daily_limit'] as num?)?.toInt() ?? studentRequestDailyLimit;
+    studentRequestsUsedToday =
+        (quota['used_today'] as num?)?.toInt() ?? studentRequestsUsedToday;
+  }
+
+  /// Default daily student-request limit for a teacher's current plan
+  /// (Free 2 / Starter 5 / Standard 10 / Unlimited 20). The backend
+  /// quota above is authoritative once synced (admin can change it).
+  int dailyStudentRequestLimitFor(String teacherId) {
+    if (!hasActiveAppSubscription(teacherId)) {
+      return kFreeDailyStudentRequestLimit;
+    }
+    return teacherAppSubscription(teacherId)?.plan?.dailyStudentRequestLimit ??
+        kFreeDailyStudentRequestLimit;
+  }
+
+  /// Send a request to a new student. The backend enforces the daily
+  /// limit by plan; returns an error message or null on success.
+  Future<String?> sendStudentRequest(NewStudentListing student) async {
+    if (currentUser?.role != Role.teacher) {
+      return 'Only teachers can send student requests.';
+    }
+    if (!hasBackendSession) {
+      return 'Please log in again so the request can be sent.';
+    }
+    try {
+      final res = await supabase.rpc('send_student_request', {
+        'p_student_id': student.studentBackendId,
+        'p_message': null,
+      });
+      if (res is Map && res['quota'] is Map) {
+        _applyStudentRequestQuota(res['quota'] as Map);
+      }
+      student.alreadyRequested = true;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _backendError(e);
+    }
+  }
+
   /// Claim today's free reward points (10/day, once per day,
   /// idempotent on the backend). Returns error or null.
   Future<String?> claimDailyRewardPoints() async {

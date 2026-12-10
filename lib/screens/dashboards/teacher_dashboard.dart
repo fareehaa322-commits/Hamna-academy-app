@@ -245,6 +245,49 @@ class TeacherDashboard extends StatelessWidget {
                     ),
                   ),
                 ),
+              const SectionTitle(title: 'New students you can request'),
+              Text(
+                tr('Student requests today: ${state.studentRequestsUsedToday}/${state.studentRequestDailyLimit} (${state.studentRequestPlanName} plan)'),
+                style: TextStyle(color: HamnaColors.textMuted),
+              ),
+              const SizedBox(height: 8),
+              if (state.newStudents.isEmpty)
+                Text(tr('No new students available right now.'),
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
+              for (final ns in state.newStudents)
+                Card(
+                  child: ListTile(
+                    leading: AvatarCircle(name: ns.name, color: 0xFF0B6B3A),
+                    title: Text(ns.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(tr([
+                      if (ns.courseName.isNotEmpty) ns.courseName,
+                      if (ns.country.isNotEmpty) ns.country,
+                      if (ns.preferredLanguage.isNotEmpty)
+                        ns.preferredLanguage,
+                      if (ns.ageYears != null) 'Age ${ns.ageYears}',
+                    ].join(' • '))),
+                    trailing: ElevatedButton(
+                      onPressed: ns.alreadyRequested ||
+                              state.studentRequestsRemainingToday <= 0
+                          ? null
+                          : () async {
+                              final err =
+                                  await state.sendStudentRequest(ns);
+                              if (!context.mounted) return;
+                              showSnack(
+                                  context,
+                                  err ??
+                                      'Request sent to ${ns.name}.',
+                                  error: err != null);
+                            },
+                      child: Text(tr(ns.alreadyRequested
+                          ? 'Requested'
+                          : 'Send request')),
+                    ),
+                  ),
+                ),
               const SectionTitle(title: 'My students & fees'),
               if (myStudents.isEmpty)
                 Text(tr('No students assigned yet.'),

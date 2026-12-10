@@ -17,8 +17,29 @@ void main() {
   setUp(() => state = buildFixture());
 
   group('Teacher subscription plans', () {
-    test('Basic \$10 / Standard \$20 / Unlimited \$30', () {
+    test('Starter \$10 / Standard \$20 / Unlimited \$30', () {
+      expect(kAppPlans.map((p) => p.name),
+          ['Starter', 'Standard', 'Unlimited']);
       expect(kAppPlans.map((p) => p.monthlyFee), [10, 20, 30]);
+      expect(appPlanByName('Basic')!.name, 'Starter');
+    });
+    test('plan benefits and daily student-request limits', () {
+      expect(kFreeDailyStudentRequestLimit, 2);
+      expect(kAppPlans.map((p) => p.dailyStudentRequestLimit), [5, 10, 20]);
+      expect(kAppPlans[0].features, contains('White tick'));
+      expect(kAppPlans[0].features,
+          contains('New students visible to you'));
+      expect(kAppPlans[1].features, contains('Blue tick'));
+      expect(kAppPlans[1].features, contains('Profile ranked higher'));
+      expect(kAppPlans[2].features, contains('Top profile ranking'));
+      expect(kAppPlans[2].features, contains('New students first'));
+      expect(state.dailyStudentRequestLimitFor('t1'), 2);
+      state.buyTeacherSubscription('t1', 'Starter');
+      expect(state.dailyStudentRequestLimitFor('t1'), 5);
+      state.buyTeacherSubscription('t1', 'Standard');
+      expect(state.dailyStudentRequestLimitFor('t1'), 10);
+      state.buyTeacherSubscription('t1', 'Unlimited');
+      expect(state.dailyStudentRequestLimitFor('t1'), 20);
     });
     test('buy/renew/upgrade and expiry', () {
       expect(state.buyTeacherSubscription('t1', 'Basic'), isTrue);

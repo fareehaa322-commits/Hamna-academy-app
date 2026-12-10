@@ -69,7 +69,7 @@ class _TeacherSubscriptionScreenState
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(plan.name,
+                              Text(tr(plan.name),
                                   style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w800)),
@@ -79,7 +79,7 @@ class _TeacherSubscriptionScreenState
                                       color: HamnaColors.navy)),
                             ],
                           ),
-                          Text(plan.tagline,
+                          Text(tr(plan.tagline),
                               style: const TextStyle(
                                   color: HamnaColors.textMuted)),
                           const SizedBox(height: 8),

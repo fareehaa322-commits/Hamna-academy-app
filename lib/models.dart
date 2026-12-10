@@ -920,66 +920,102 @@ class TeacherApplication {
       idDocumentType == 'id_card' ? 'ID card (front + back)' : 'B-Form';
 }
 
-/// App subscription plans (SPEC v2 — NEW app plans).
+/// App subscription plans (teacher plans).
 /// These differ from the website plans (Basic $30 / Standard $40 / Premium
-/// $49). App plans are Basic $10 / Standard $20 / Unlimited $30 per month.
+/// $49). App plans are Starter $10 / Standard $20 / Unlimited $30 per month.
+/// Daily student-request limits default to Free 2 / Starter 5 /
+/// Standard 10 / Unlimited 20 and are admin-changeable on the backend;
+/// the backend quota is authoritative.
 class AppPlan {
   final String name;
   final double monthlyFee;
   final String tagline;
   final List<String> features;
+  final int dailyStudentRequestLimit;
   const AppPlan({
     required this.name,
     required this.monthlyFee,
     required this.tagline,
     required this.features,
+    required this.dailyStudentRequestLimit,
   });
 }
 
+const int kFreeDailyStudentRequestLimit = 2;
+
 const List<AppPlan> kAppPlans = [
   AppPlan(
-    name: 'Basic',
+    name: 'Starter',
     monthlyFee: 10,
     tagline: 'Start teaching with the academy',
+    dailyStudentRequestLimit: 5,
     features: [
-      'Up to 5 academy students',
-      'Standard student assignment',
-      'Zoom classes included',
-      'Monthly payout',
+      'White tick',
+      '5 student requests per day',
+      'New students visible to you',
+      'Send a request to a new student',
     ],
   ),
   AppPlan(
     name: 'Standard',
     monthlyFee: 20,
     tagline: 'Grow faster with priority students',
+    dailyStudentRequestLimit: 10,
     features: [
-      'Up to 15 academy students',
-      'Priority student assignment',
-      'Zoom classes included',
-      'Weekly payout',
-      'Profile highlighted in search',
+      'Blue tick',
+      '10 student requests per day',
+      'Profile ranked higher',
+      'New students earlier',
+      'Send a request to a new student',
     ],
   ),
   AppPlan(
     name: 'Unlimited',
     monthlyFee: 30,
     tagline: 'Maximum students, maximum earnings',
+    dailyStudentRequestLimit: 20,
     features: [
-      'Unlimited academy students',
-      'Top priority student assignment',
-      'Zoom classes included',
-      'Weekly payout',
-      'Profile highlighted in search',
-      'Dedicated HR support',
+      'Blue tick',
+      '20 student requests per day',
+      'Top profile ranking',
+      'New students first',
+      'Send a request to a new student',
     ],
   ),
 ];
 
 AppPlan? appPlanByName(String name) {
+  // 'Basic' was the Starter plan's former name (backend slug stays basic).
+  final wanted = name.toLowerCase() == 'basic' ? 'starter' : name.toLowerCase();
   for (final p in kAppPlans) {
-    if (p.name.toLowerCase() == name.toLowerCase()) return p;
+    if (p.name.toLowerCase() == wanted) return p;
   }
   return null;
+}
+
+/// A new, unassigned student visible to teachers (backend listing;
+/// never carries email or phone number).
+class NewStudentListing {
+  final String studentBackendId;
+  final String name;
+  final String country;
+  final String timezone;
+  final String preferredLanguage;
+  final String courseName;
+  final int? ageYears;
+  final DateTime? createdAt;
+  bool alreadyRequested;
+  NewStudentListing({
+    required this.studentBackendId,
+    required this.name,
+    this.country = '',
+    this.timezone = '',
+    this.preferredLanguage = '',
+    this.courseName = '',
+    this.ageYears,
+    this.createdAt,
+    this.alreadyRequested = false,
+  });
 }
 
 /// A teacher's app subscription (SPEC v2).
@@ -988,7 +1024,7 @@ AppPlan? appPlanByName(String name) {
 class TeacherSubscription {
   final String teacherId;
   String? backendId; // teacher_subscriptions row id once synced
-  String planName; // Basic / Standard / Unlimited
+  String planName; // Starter / Standard / Unlimited
   double monthlyFee;
   DateTime startDate;
   DateTime nextBillingDate; // also the expiry / renewal date
