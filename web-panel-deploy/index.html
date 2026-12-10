@@ -176,7 +176,7 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fbf8ee}
 const SUPABASE_URL='https://ibwmivrnruzjcarxyhop.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlid21pdnJucnV6amNhcnh5aG9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTkzODksImV4cCI6MjExMjI5NTM4OX0.6umM53LsAD_NRKL3fucBosTcWofmc0_BtGpRMWdWbGE';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
+let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=n=>String(n||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const fmtD=d=>d?new Date(d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'';
@@ -347,13 +347,14 @@ async function safe(table,cols='*',limit=500){try{const {data,error}=await sb.fr
  return error?[]:(data||[]);}catch(e){return[];}}
 async function boot(){
  if(recoveryMode)return setPasswordView();
+ if(await mfaGate())return;
  const {data:{session}}=await sb.auth.getSession();if(!session)return login();
  const {data,error}=await sb.from('profiles').select('id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at')
   .eq('id',session.user.id).maybeSingle();
  if(error||!data)return login('Profile not found for this account. Complete registration in the app first.');
  profile=data;page='dashboard';
  const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages]=await Promise.all([
-  safe('profiles','id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
+  safe('profiles','id,public_id,role,full_name,email,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
   safe('courses','id,name,slug,is_active'),
   safe('teacher_student_assignments','id,teacher_id,student_id,course_id,status,started_at,created_at,fee_amount_cents,fee_currency'),
   safe('class_sessions','id,teacher_id,student_id,course_id,status,scheduled_start,created_at'),
@@ -361,7 +362,7 @@ async function boot(){
   safe('notifications','id,user_id,type,title,body,read_at,created_at'),
   safe('support_tickets','id,ticket_number,category,subject,description,priority,status,created_at'),
   safe('attendance_records','id,teacher_id,student_id,status,marked_at'),
-  safe('teacher_profiles','user_id,application_status,identity_status,face_verification_status,is_live,created_at'),
+  safe('teacher_profiles','user_id,application_status,identity_status,face_verification_status,face_verification_photo_path,headline,bio,qualifications,experience_years,is_live,created_at'),
   safe('leave_requests','id,employee_id,start_date,end_date,reason,status,created_at'),
   safe('conversations','id,teacher_id,student_id,status,created_at'),
   safe('messages','id,conversation_id,sender_id,body,message_type,duration_seconds,created_at,read_at'),
@@ -371,8 +372,8 @@ async function boot(){
   safe('request_points_transactions','id,teacher_id,transaction_type,points_delta,balance_after,reason,created_at'),
   safe('teacher_subscription_plans','id,slug,name,description,amount_cents,currency,billing_period,monthly_chat_points,monthly_student_requests,blue_tick_eligible,features,is_active,sort_order'),
   safe('teacher_subscriptions','id,teacher_id,plan_id,status,starts_at,expires_at,auto_renew,created_at'),
-  safe('blue_tick_applications','id,teacher_id,status,review_reason,created_at,reviewed_at'),
-  safe('teacher_documents','id,teacher_id,document_type,verification_status,rejection_reason,created_at,verified_at'),
+  safe('blue_tick_applications','id,teacher_id,status,is_free,review_reason,created_at,reviewed_at'),
+  safe('teacher_documents','id,teacher_id,document_type,storage_bucket,storage_path,verification_status,rejection_reason,created_at,verified_at'),
   safe('teacher_student_requests','id,teacher_id,student_id,status,allowance_source,plan_slug,created_at'),
   safe('student_profiles','user_id,age_years,preferred_course_id,preferred_teacher_gender,preferred_timing,preferred_language,country,timezone'),
   safe('payments','id,payment_type,payer_id,teacher_id,amount_cents,currency,status,provider,receipt_number,description,paid_at,created_at'),
@@ -402,7 +403,7 @@ const courseName=id=>(D.courses.find(c=>c.id===id)||{}).name||'Quran Class';
 const role=()=>profile.role;
 const isMgmt=()=>['admin','ceo','hr','super_admin'].includes(role());
 const planName=id=>(D.plans.find(x=>x.id===id)||{}).name||'Plan';
-const hasTick=id=>D.blueTicks.some(b=>b.teacher_id===id&&b.status==='approved')||D.profiles.find(p=>p.id===id&&p.role==='student');
+const hasTick=id=>D.blueTicks.some(b=>b.teacher_id===id&&b.status==='approved'&&(b.is_free||D.subscriptions.some(x=>x.teacher_id===id&&x.status==='active'&&(D.plans.find(pl=>pl.id===x.plan_id)||{}).blue_tick_eligible)))||D.profiles.find(p=>p.id===id&&p.role==='student');
 const tick=id=>hasTick(id)?' <span class="tick" title="Verified">✔</span>':'';
 const myWallet=()=>D.pointsWallets.find(w=>w.teacher_id===profile.id)||{balance:0};
 const myReqWallet=()=>D.requestWallets.find(w=>w.teacher_id===profile.id)||{balance:0};
@@ -418,10 +419,10 @@ function navItems(){
  const r=role(),common=[['notifications','Notifications','bell'],['settings','Settings','gear']];
  if(r==='student')return[['dashboard','Dashboard','home'],['teachers','Browse Teachers','users'],['courses','Courses','book'],['classes','My Classes','book'],['trials','Free Trial','clock'],['requests','My Requests','check'],['chat','Chat','chat'],['payments','My Payments & Cards','card'],['complaints','Complaints','ticket'],['tickets','Support Tickets','ticket'],['reports','Reports','chart'],...common];
  if(r==='teacher')return[['dashboard','Dashboard','home'],['students','My Students','users'],['new','New Students','users'],['classes','My Classes','book'],['attendance','Attendance','check'],['chat','Points Chat','chat'],['points','Points Wallet','wallet'],['subscriptions','Subscription','award'],['documents','My Documents','file'],['earnings','Earnings','money'],['withdrawals','Withdrawals & Bank','wallet'],['trials','Trials','clock'],['complaints','Complaints','ticket'],['tickets','Support Tickets','ticket'],['reports','Reports','chart'],...common];
- if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['recruitment','Recruitment','users'],['teachers','Teachers','users'],['documents','Teacher Verification','shield'],['attendance','Attendance','check'],['leave','Leave Management','leave'],['tasks','Tasks','check'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
- if(r==='admin')return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['classes','Classes','book'],['enrollments','Enrollments','book'],['requests','Student Requests','check'],['attendance','Attendance','check'],['complaints','Complaints','ticket'],['tickets','Support','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
+ if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['recruitment','Recruitment','users'],['teachers','Teachers','users'],['students','Students','users'],['documents','Document Review','shield'],['attendance','Attendance','check'],['leave','Leave Management','leave'],['tasks','Tasks','check'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
+ if(r==='admin')return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['documents','Document Review','shield'],['bluetick','Blue Tick Approvals','award'],['withdrawals','Payout Approvals','wallet'],['chat','Chat Monitoring','chat'],['classes','Classes','book'],['enrollments','Enrollments','book'],['requests','Student Requests','check'],['attendance','Attendance','check'],['complaints','Complaints','ticket'],['tickets','Support','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
  if(r==='super_admin')return[['dashboard','Dashboard','home'],['users','All Users','users'],['students','Student Management','users'],['teachers','Teacher Management','users'],['employees','HR & Admin Management','users'],['roles','Roles & Permissions','shield'],['subscriptions','Subscriptions','award'],['payments','Payments','card'],['withdrawals','Withdrawals','wallet'],['refunds','Refunds','money'],['chat','Chat Monitoring','chat'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['system','System Configuration','layers'],['security','Security Logs','shield'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
- if(r==='ceo')return[['dashboard','Dashboard','home'],['analytics','Analytics','chart'],['growth','Academy Growth','chart'],['teachers','Teachers','users'],['students','Students','users'],['country','Country Reports','globe'],['subreport','Subscription Reports','award'],['teacherperf','Teacher Performance','star'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
+ if(r==='ceo')return[['dashboard','Dashboard','home'],['analytics','Analytics','chart'],['growth','Academy Growth','chart'],['teachers','Teachers','users'],['students','Students','users'],['documents','Document Review','shield'],['bluetick','Blue Tick Approvals','award'],['withdrawals','Payout Approvals','wallet'],['users','Account Management','users'],['country','Country Reports','globe'],['subreport','Subscription Reports','award'],['teacherperf','Teacher Performance','star'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
  return[['dashboard','Dashboard','home'],['tickets','Support Tickets','ticket'],['complaints','Complaints','ticket'],...common];
 }
 function toggleSidebar(){
@@ -435,7 +436,7 @@ function render(){
  document.documentElement.lang=lang()==='ar'?'ar':lang();document.documentElement.dir=lang()==='ar'?'rtl':'ltr';
  const titles={dashboard:role()==='ceo'?'CEO Dashboard':role()==='hr'?'HR Dashboard':role()==='super_admin'?'Super Admin Dashboard':role()==='admin'?'Admin Dashboard':isMgmt()?'Admin Overview':'Dashboard',
   classes:'Classes',students:'Students',teachers:'Teachers',employees:'Employees',new:'New Students',trials:'Trials',
-  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags',courses:'Courses',requests:'Student Requests',payments:'Payments',complaints:'Complaints',attendance:'Attendance',earnings:'Teacher Earnings',withdrawals:'Withdrawals & Bank',recruitment:'Recruitment',enrollments:'Enrollments',users:'All Users',roles:'Roles & Permissions',refunds:'Refunds',system:'System Configuration',security:'Security Logs',analytics:'Analytics',growth:'Academy Growth',country:'Country Reports',subreport:'Subscription Reports',teacherperf:'Teacher Performance',tasks:'Tasks'};
+  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags',courses:'Courses',requests:'Student Requests',payments:'Payments',complaints:'Complaints',attendance:'Attendance',earnings:'Teacher Earnings',withdrawals:'Withdrawals & Bank',recruitment:'Recruitment',enrollments:'Enrollments',users:'All Users',roles:'Roles & Permissions',refunds:'Refunds',system:'System Configuration',security:'Security Logs',analytics:'Analytics',growth:'Academy Growth',country:'Country Reports',subreport:'Subscription Reports',teacherperf:'Teacher Performance',tasks:'Tasks',bluetick:'Blue Tick Approvals'};
  document.body.classList.toggle('sb-collapsed',localStorage.getItem('hamna_sb')==='1');
  document.getElementById('app').innerHTML=`<div class="layout">
  <div class="scrim" onclick="closeDrawer()"></div>
@@ -551,8 +552,35 @@ async function load(){
  else if(page==='students'||page==='teachers'||page==='employees'){
   const list=page==='students'?students:page==='teachers'?teachers
    :D.profiles.filter(p=>['admin','ceo','hr','super_admin','support_manager','support_agent'].includes(p.role));
+  const canManage=['admin','ceo','super_admin'].includes(role())&&(page==='students'||page==='teachers');
+  const kind=page==='teachers'?'teacher':'student';
+  const ed=canManage?list.find(x=>x.id===editProfileId):null;
+  const edSp=ed?(D.studentProfiles.find(x=>x.user_id===ed.id)||{}):{};
+  const edTp=ed?(D.teacherProfiles.find(x=>x.user_id===ed.id)||{}):{};
   el.innerHTML=`<div class="panel"><h3>${page==='employees'?'Employees':page==='students'?'Students':'Teachers'} (${list.length})</h3>
-  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language,page==='teachers'?D.teacherCourses.filter(x=>x.teacher_id===p.id).map(x=>courseName(x.course_id)).join(', '):''].filter(Boolean).join(' • '),p.account_status)+((role()==='student'&&page==='teachers')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message Teacher</button><button class="btn small alt" onclick="page='trials';render()">Book Free Trial</button></div>`:'')+((role()==='teacher'&&page==='students')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message</button></div>`:'');}).join(''),'No records visible for your account.')}</div><div class="err ok" id="actmsg"></div>`;
+  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,canManage?p.email:'',sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language,page==='teachers'?D.teacherCourses.filter(x=>x.teacher_id===p.id).map(x=>courseName(x.course_id)).join(', '):''].filter(Boolean).join(' • '),p.account_status)+((role()==='student'&&page==='teachers')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message Teacher</button><button class="btn small alt" onclick="page='trials';render()">Book Free Trial</button></div>`:'')+((role()==='teacher'&&page==='students')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message</button></div>`:'')+(canManage?`<div class="actions"><button class="btn small alt" onclick="editProfileId='${p.id}';load()">Edit Profile</button></div>`:'');}).join(''),'No records visible for your account.')}</div><div class="err ok" id="actmsg"></div>
+  ${canManage?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Add ${kind==='teacher'?'Teacher':'Student'} Profile</h3>
+  <p class="muted">Creates the account and emails an invite link so they set their own password.</p>
+  <div class="formgrid"><input id="apname" placeholder="Full name"><input id="apemail" type="email" placeholder="Email">
+  <input id="apcountry" placeholder="Country"><input id="aptz" placeholder="Timezone (e.g. Asia/Karachi)">
+  <input id="aplang" placeholder="Language (en / ar / zh / ms)">
+  ${kind==='student'?'<input id="apage" type="number" min="4" max="100" placeholder="Student age (4-100)">':'<input id="aphead" placeholder="Headline">'}
+  <button class="btn small" onclick="addProfile('${kind}')">Add ${kind} & send invite</button>
+  <div class="err ok" id="apmsg"></div></div></div>
+  <div class="panel"><h3>Edit ${kind==='teacher'?'Teacher':'Student'} Profile</h3>
+  ${ed?`<div class="formgrid"><input id="epname" value="${esc(ed.full_name||'')}" placeholder="Full name">
+  <input id="epcountry" value="${esc(ed.country||'')}" placeholder="Country">
+  <input id="eptz" value="${esc(ed.timezone||'')}" placeholder="Timezone">
+  <input id="eplang" value="${esc(ed.preferred_language||'')}" placeholder="Language">
+  ${kind==='student'?`<input id="epage" type="number" min="4" max="100" value="${edSp.age_years||''}" placeholder="Age">
+  <input id="eptiming" value="${esc(edSp.preferred_timing||'')}" placeholder="Preferred timing">`
+  :`<input id="ephead" value="${esc(edTp.headline||'')}" placeholder="Headline">
+  <input id="epqual" value="${esc(edTp.qualifications||'')}" placeholder="Qualifications">
+  <input id="epexp" type="number" step="0.5" value="${edTp.experience_years??''}" placeholder="Experience years">
+  <textarea id="epbio" rows="3" placeholder="Bio">${esc(edTp.bio||'')}</textarea>`}
+  <button class="btn small" onclick="saveProfileEdit('${ed.id}','${kind}')">Save Profile</button>
+  <div class="err ok" id="epmsg"></div></div>`
+  :'<div class="empty">Tap Edit Profile on a record above.</div>'}</div></div>`:''}`;
  }
  else if(page==='new'){
   el.innerHTML='<div class="panel"><h3>New Students</h3><div class="empty">Loading…</div></div>';
@@ -629,16 +657,22 @@ async function load(){
   if(!activeConv&&convs[0])activeConv=convs[0].id;
   const conv=convs.find(c=>c.id===activeConv);
   const otherId=conv?(profile.id===conv.teacher_id?conv.student_id:conv.teacher_id):null;
-  const msgs=conv?D.messages.filter(m=>m.conversation_id===conv.id).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)):[];
-  el.innerHTML=`<div class="chatwrap"><div class="panel chatlist"><h3>Conversations (${convs.length})</h3>
+  const monitoring=conv&&['admin','ceo','super_admin'].includes(role())&&profile.id!==conv.teacher_id&&profile.id!==conv.student_id;
+  if(monitoring&&monitorCache?.id!==conv.id){monitorCache={id:conv.id,msgs:null};
+   sb.rpc('monitor_chat',{p_conversation_id:conv.id}).then(({data,error})=>{
+    monitorCache={id:conv.id,msgs:error?[]:(data?.messages||[]),error:error?.message};if(page==='chat')render();});}
+  const msgs=conv?(monitoring?(monitorCache?.msgs||[]):D.messages.filter(m=>m.conversation_id===conv.id).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))):[];
+  el.innerHTML=`<div class="chatwrap"><div class="panel chatlist"><h3>${['admin','ceo','super_admin'].includes(role())?'Chat Monitoring — All Teacher/Student Chats':'Conversations'} (${convs.length})</h3>
   ${listOr(convs.map(c=>{const oid=profile.id===c.teacher_id?c.student_id:c.teacher_id;const last=[...D.messages].filter(m=>m.conversation_id===c.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
-   return `<button class="${c.id===activeConv?'active':''}" onclick="selectConv('${c.id}')"><b>${esc(byId(oid).full_name||'User')}</b>${tick(oid)}<div class="meta">${esc(last?(last.message_type==='voice'?'Voice message':last.body||''):c.status)}</div></button>`;}).join(''),'No conversations yet. Message a teacher/student to start.')}</div>
-  <div class="panel">${conv?`<div class="row-between"><h3>${esc(byId(otherId).full_name||'User')}${tick(otherId)}</h3><div class="actions" style="margin:0"><button class="btn small alt" onclick="startCall('${otherId}','${conv.id}',false)">Voice Call</button><button class="btn small" onclick="startCall('${otherId}','${conv.id}',true)">Video Call</button></div></div>
+   const mon=['admin','ceo','super_admin'].includes(role())&&profile.id!==c.teacher_id&&profile.id!==c.student_id;
+   return `<button class="${c.id===activeConv?'active':''}" onclick="selectConv('${c.id}')"><b>${mon?esc(byId(c.teacher_id).full_name||'Teacher')+' ↔ '+esc(byId(c.student_id).full_name||'Student'):esc(byId(oid).full_name||'User')}</b>${tick(oid)}<div class="meta">${esc(last?(last.message_type==='voice'?'Voice message':last.body||''):c.status)}</div></button>`;}).join(''),'No conversations yet. Message a teacher/student to start.')}</div>
+  <div class="panel">${conv?`<div class="row-between"><h3>${monitoring?esc(byId(conv.teacher_id).full_name||'Teacher')+' ↔ '+esc(byId(conv.student_id).full_name||'Student'):esc(byId(otherId).full_name||'User')+tick(otherId)}</h3>${monitoring?`<div class="actions" style="margin:0"><button class="btn small alt" onclick="setChatStatus('${conv.id}','restricted')">Restrict</button><button class="btn small alt" onclick="setChatStatus('${conv.id}','closed')">Close</button><button class="btn small" onclick="setChatStatus('${conv.id}','open')">Reopen</button></div>`:`<div class="actions" style="margin:0"><button class="btn small alt" onclick="startCall('${otherId}','${conv.id}',false)">Voice Call</button><button class="btn small" onclick="startCall('${otherId}','${conv.id}',true)">Video Call</button></div>`}</div>
+  ${monitoring?'<p class="muted">Monitoring view (read-only). Opening this chat is recorded in the audit log.</p>':''}
   <div class="msgs" id="msgs">${msgs.map(m=>`<div class="msg ${m.sender_id===profile.id?'mine':''}">${esc(m.message_type==='voice'?'🎤 Voice message':m.body||m.message_type)}<small>${fmtD(m.created_at)}${m.sender_id===profile.id?(m.read_at?' • Read':' • Sent'):''}</small></div>`).join('')||'<div class="empty">No messages yet.</div>'}</div>
-  <div class="composer"><input id="chatinput" placeholder="Type a message…" onkeydown="if(event.key==='Enter')sendChat()"><button class="btn small" onclick="sendChat()">Send</button></div><div class="err ok" id="chatmsg"></div>`
+  ${monitoring?'<div class="err ok" id="chatmsg"></div>':`<div class="composer"><input id="chatinput" placeholder="Type a message…" onkeydown="if(event.key==='Enter')sendChat()"><button class="btn small" onclick="sendChat()">Send</button></div><div class="err ok" id="chatmsg"></div>`}`
   :'<div class="empty">Select a conversation.</div>'}</div></div>`;
   const mb=document.getElementById('msgs');if(mb)mb.scrollTop=mb.scrollHeight;
-  if(conv)sb.rpc('mark_conversation_read',{p_conversation_id:conv.id}).then(()=>{});
+  if(conv&&!monitoring)sb.rpc('mark_conversation_read',{p_conversation_id:conv.id}).then(()=>{});
  }
  else if(page==='points'){
   const tx=[...D.pointsTx].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
@@ -664,11 +698,40 @@ async function load(){
  }
  else if(page==='documents'){
   const docs=[...D.documents].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const canReview=['hr','admin','ceo','super_admin'].includes(role());
+  const matchTeachers=[...new Set(docs.map(d=>d.teacher_id))].filter(tid=>
+    docs.some(d=>d.teacher_id===tid&&d.document_type==='id_card_front')&&
+    docs.some(d=>d.teacher_id===tid&&d.document_type==='face_verification'));
   el.innerHTML=`<div class="stats">${stat('book','Documents',docs.length,'Live submissions',50)}${stat('check','Approved',docs.filter(d=>d.verification_status==='approved').length,'Verified documents',60)}${stat('clock','Pending',docs.filter(d=>['pending','submitted','under_review'].includes(d.verification_status)).length,'Awaiting review',35)}${stat('users','Teachers',new Set(docs.map(d=>d.teacher_id)).size,'With documents',40)}</div>
+  ${canReview&&matchTeachers.length?`<div class="panel" style="margin-bottom:16px"><h3>Live Picture vs ID Card — Manual Match Check</h3>
+  <p class="muted">Compare the live face picture with the ID card photo yourself before approving. No facial-recognition matching is used.</p>
+  ${matchTeachers.map(tid=>{const idDoc=docs.find(d=>d.teacher_id===tid&&d.document_type==='id_card_front');
+    const liveDoc=docs.find(d=>d.teacher_id===tid&&d.document_type==='face_verification');
+    return `<div style="margin:14px 0"><b>${esc(byId(tid).full_name||'Teacher')}</b>${tick(tid)}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
+    <figure style="margin:0"><img data-docimg="${idDoc.id}" alt="ID card front" style="width:100%;border-radius:12px;border:1px solid #e7dfc8;min-height:120px;object-fit:contain;background:#faf7ec"><figcaption class="muted">ID Card (front) — ${esc(idDoc.verification_status)}</figcaption></figure>
+    <figure style="margin:0"><img data-docimg="${liveDoc.id}" alt="Live face picture" style="width:100%;border-radius:12px;border:1px solid #e7dfc8;min-height:120px;object-fit:contain;background:#faf7ec"><figcaption class="muted">Live Picture — ${esc(liveDoc.verification_status)}</figcaption></figure>
+    </div></div>`;}).join('')}</div>`:''}
   <div class="panel"><h3>Teacher Documents (${docs.length})</h3>
-  ${listOr(docs.map(d=>rowH(esc(byId(d.teacher_id).full_name||'Teacher')+tick(d.teacher_id),[String(d.document_type||'').replaceAll('_',' '),fmtDay(d.created_at),d.rejection_reason].filter(Boolean).join(' • '),d.verification_status)).join(''),'No documents visible. ID card / B-Form, profile picture, CV, intro video and Aalim certificate are submitted in the app.')}</div>`;
+  ${listOr(docs.map(d=>rowH(esc(byId(d.teacher_id).full_name||'Teacher')+tick(d.teacher_id),[String(d.document_type||'').replaceAll('_',' '),fmtDay(d.created_at),d.rejection_reason].filter(Boolean).join(' • '),d.verification_status)
+   +`<div class="actions"><button class="btn small alt" onclick="viewDocument('${d.id}')">View / Check</button>
+   ${canReview?`<button class="btn small" onclick="reviewDocument('${d.id}',true)">Approve</button><button class="btn small alt" onclick="reviewDocument('${d.id}',false)">Reject</button>`:''}</div>`).join(''),'No documents visible. ID card / B-Form, profile picture, CV, intro video and Aalim certificate are submitted in the app.')}</div>
+  <div class="err ok" id="actmsg"></div>`;
+  if(canReview)document.querySelectorAll('[data-docimg]').forEach(async img=>{
+    const d=D.documents.find(x=>x.id===img.dataset.docimg);if(!d)return;
+    try{await sb.rpc('log_document_view',{p_document_id:d.id});
+     const {data}=await sb.storage.from(d.storage_bucket).createSignedUrl(d.storage_path,600);
+     if(data?.signedUrl)img.src=data.signedUrl;}catch(e){}});
  }
-
+ else if(page==='bluetick'){
+  const canReview=['admin','ceo','super_admin'].includes(role());
+  el.innerHTML=`<div class="panel"><h3>Blue Tick Approvals</h3>
+  <p class="muted">Teachers get a blue tick after approval on an eligible plan (Pro/Premium), or a free blue tick assigned by Admin/CEO/Super Admin without a paid plan. Students always show a blue tick.</p>
+  ${listOr(teachers.map(t=>{const app=[...D.blueTicks].filter(b=>b.teacher_id===t.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
+   return rowH(esc(t.full_name||'Teacher')+tick(t.id),[t.public_id,app?'Applied '+fmtDay(app.created_at):'No application',app?.is_free?'Free blue tick':'',app?.review_reason].filter(Boolean).join(' • '),app?(app.status+(app.is_free?' • free':'')):'none')
+   +(canReview?`<div class="actions"><button class="btn small" onclick="reviewTick('${t.id}',true)">Approve Blue Tick</button><button class="btn small alt" onclick="reviewTick('${t.id}',false)">Reject</button>${app?.is_free&&app.status==='approved'?`<button class="btn small alt" onclick="freeTick('${t.id}',false)">Remove Free Blue Tick</button>`:`<button class="btn small" onclick="freeTick('${t.id}',true)">Assign Free Blue Tick</button>`}</div>`:'');}).join(''),'No teachers visible.')}</div>
+  <div class="err ok" id="actmsg"></div>`;
+ }
  else if(page==='courses'){
   el.innerHTML=`<div class="panel"><h3>Courses (${D.courses.length})</h3>
   ${listOr(D.courses.map(c=>row(c.name,[c.slug,D.teacherCourses.filter(x=>x.course_id===c.id).length+' teachers'].join(' • '),c.is_active===false?'inactive':'active')).join(''),'No courses visible.')}</div>`;
@@ -719,15 +782,31 @@ async function load(){
   if(page==='refunds'){el.innerHTML=`<div class="panel"><h3>Refunds (${D.refunds.length})</h3>
   ${listOr(D.refunds.map(x=>row(money(x.amount_cents,x.currency),[x.reason,byId(x.requested_by).full_name,fmtDay(x.created_at)].filter(Boolean).join(' • '),x.status)).join(''),'No refunds visible.')}</div>`;}
   else el.innerHTML=`<div class="panel"><h3>Withdrawal Requests (${D.withdrawals.length})</h3>
-  ${listOr(D.withdrawals.map(x=>row(money(x.amount_cents,x.currency),[byId(x.teacher_id).full_name,fmtDay(x.requested_at),x.rejection_reason].filter(Boolean).join(' • '),x.status)).join(''),'No withdrawal requests visible.')}</div>
+  ${listOr(D.withdrawals.map(x=>row(money(x.amount_cents,x.currency),[byId(x.teacher_id).full_name,fmtDay(x.requested_at),x.rejection_reason].filter(Boolean).join(' • '),x.status)+((['admin','ceo','super_admin'].includes(role())&&x.status==='requested')?`<div class="actions"><button class="btn small" onclick="reviewWithdrawal('${x.id}',true)">Approve Payout</button><button class="btn small alt" onclick="reviewWithdrawal('${x.id}',false)">Reject</button></div>`:'')).join(''),'No withdrawal requests visible.')}</div><div class="err ok" id="actmsg"></div>
   <div class="panel" style="margin-top:16px"><h3>Bank Account Details</h3>
   ${listOr(D.bankAccounts.map(b=>row(b.bank_name||'Bank',[b.account_holder_name,b.bank_country,b.swift_bic?'SWIFT '+b.swift_bic:'',b.account_masked||('•••• '+(b.account_last4||''))].filter(Boolean).join(' • '),b.verification_status)).join(''),'No bank account visible. Only masked details show here.')}</div>
   ${role()==='teacher'?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Request Withdrawal</h3><div class="formgrid"><label>Amount (USD)<input id="wdamt" type="number" min="1" step="0.01"></label><label>Verified bank account<select id="wdbank">${D.bankAccounts.filter(b=>b.verification_status==='approved').map(b=>`<option value="${b.id}">${esc(b.bank_name)} ${esc(b.account_masked||'')}</option>`).join('')}</select></label><button class="btn small" onclick="requestWithdrawal()">Submit Withdrawal Request</button><div class="err ok" id="wdmsg"></div><p class="muted">Withdrawal needs an approved bank account and available earnings.</p></div></div>
   <div class="panel"><h3>Add / Change Bank Account</h3><div class="formgrid"><input id="bkname" placeholder="Bank name"><input id="bkholder" placeholder="Account holder name (must match ID)"><input id="bkcountry" placeholder="Bank country"><input id="bkswift" placeholder="SWIFT / BIC (if any)"><input id="bkacct" placeholder="Account number / IBAN" autocomplete="off"><button class="btn small" onclick="saveBank()">Save Bank Account Securely</button><div class="err ok" id="bkmsg"></div><p class="muted">Full number is encrypted on the server; only masked details are shown. Changed details need verification again.</p></div></div></div>`:''}`;
  }
  else if(page==='users'){
-  el.innerHTML=`<div class="panel"><h3>All Users (${D.profiles.length})</h3>
-  ${listOr(D.profiles.map(p=>rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,String(p.role||'').replace('_',' '),p.country,p.timezone].filter(Boolean).join(' • '),p.account_status)).join(''),'No users visible.')}</div>`;
+  const canAcct=['ceo','super_admin'].includes(role());
+  el.innerHTML=`<div class="panel"><h3>${canAcct?'Account Management':'All Users'} (${D.profiles.length})</h3>
+  ${listOr(D.profiles.map(p=>rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,p.email,String(p.role||'').replace('_',' '),p.country,p.timezone].filter(Boolean).join(' • '),p.account_status)).join(''),'No users visible.')}</div>
+  ${canAcct?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Create Account</h3>
+  <p class="muted">CEO can create a Super Admin account. The new user gets an invite email and sets their own password.</p>
+  <div class="formgrid"><input id="caname" placeholder="Full name"><input id="caemail" type="email" placeholder="Email">
+  <select id="carole"><option value="super_admin">Super Admin</option><option value="admin">Admin</option><option value="hr">HR</option><option value="teacher">Teacher</option><option value="student">Student</option>${role()==='super_admin'?'<option value="ceo">CEO</option>':''}</select>
+  <button class="btn small" onclick="createAccountAdmin()">Create & send invite</button>
+  <div class="err ok" id="camsg"></div></div></div>
+  <div class="panel"><h3>Change Email / Role / Status / Reset</h3>
+  <div class="formgrid"><select id="uauser">${D.profiles.map(p=>`<option value="${p.id}">${esc(p.full_name||'User')} — ${esc(p.email||'')} (${esc(String(p.role||'').replace('_',' '))})</option>`).join('')}</select>
+  <input id="uaemail" type="email" placeholder="New email (leave empty to keep)">
+  <input id="uaname" placeholder="New full name (leave empty to keep)">
+  <select id="uarole"><option value="">Keep role</option><option value="super_admin">Super Admin</option><option value="admin">Admin</option><option value="hr">HR</option><option value="teacher">Teacher</option><option value="student">Student</option>${role()==='super_admin'?'<option value="ceo">CEO</option>':''}</select>
+  <select id="uastatus"><option value="">Keep status</option><option value="active">Active</option><option value="pending_verification">Pending verification</option><option value="suspended">Suspended</option><option value="disabled">Disabled</option></select>
+  <button class="btn small" onclick="updateAccountAdmin()">Save Changes</button>
+  <button class="btn small alt" onclick="sendResetAdmin()">Send Password Reset Email</button>
+  <div class="err ok" id="uamsg"></div></div></div></div>`:''}`;
  }
  else if(page==='roles'){
   el.innerHTML=`<div class="cols"><div class="panel"><h3>Roles</h3>
@@ -770,7 +849,12 @@ async function load(){
   <label>New Password<input id="newpass" type="password" autocomplete="new-password" placeholder="Minimum 8 characters"></label>
   <button class="btn small" onclick="changePassword()">Change Password</button>
   <button class="btn ghost" onclick="resetMine()">Send password reset email</button>
-  <div class="err ok" id="setmsg"></div></div></div>`;
+  <div class="err ok" id="setmsg"></div></div></div>
+  ${['teacher','hr','admin','ceo','super_admin'].includes(role())?`<div class="panel" style="max-width:640px;margin-top:16px"><h3>Security — Authenticator (MFA)</h3>
+  <p class="muted">Step 1: Tap Set up Authenticator. Step 2: Scan the QR code with Google Authenticator / Microsoft Authenticator (or type the secret key). Step 3: Enter the 6-digit code from the app to confirm. After that, login will ask for the code.</p>
+  <div id="mfabox"><div class="empty">Checking authenticator status…</div></div>
+  <div class="err ok" id="mfamsg"></div></div>`:''}`;
+  if(['teacher','hr','admin','ceo','super_admin'].includes(role()))loadMfa();
  }
 }
 
@@ -812,7 +896,7 @@ function exportReport(){
 /* ===== Working features: chat, calls, Zoom, Stripe, requests, wallet ===== */
 const actMsg=(m,id='actmsg')=>{const e=document.getElementById(id);if(e)e.textContent=m;else alert(m);};
 async function refreshSoft(){const keep=page,conv=activeConv;await boot();page=keep;activeConv=conv;render();}
-function selectConv(id){activeConv=id;render();}
+function selectConv(id){activeConv=id;monitorCache=null;render();}
 async function openChatWith(otherId){
  try{const fn=role()==='teacher'?'open_teacher_chat':'open_student_chat';
   const arg=role()==='teacher'?{p_student_id:otherId}:{p_teacher_id:otherId};
@@ -969,9 +1053,149 @@ function startLive(){
 sb.auth.onAuthStateChange((e)=>{if(e==='PASSWORD_RECOVERY'){recoveryMode=true;setPasswordView();}
  else if(e==='SIGNED_OUT'&&!recoveryMode)login();});
 (function(){const h=new URLSearchParams(location.hash.replace(/^#/,''));const q=new URLSearchParams(location.search);
- if(h.get('type')==='recovery'||q.get('type')==='recovery'){recoveryMode=true;setPasswordView();}
+ if(['recovery','invite'].includes(h.get('type'))||['recovery','invite'].includes(q.get('type'))){recoveryMode=true;setPasswordView();}
  else if(h.get('error_description'))login(decodeURIComponent(h.get('error_description').replace(/\+/g,' '))+' Please tap Forgot Password to get a new reset link.');
  else boot();})();
+
+/* ===== Management: profiles, approvals, documents, accounts, MFA ===== */
+async function manageAccount(body){
+ const {data,error}=await sb.functions.invoke('manage-account',{body});
+ if(error){let m=error.message;try{const j=await error.context.json();m=j.detail||j.error||m;}catch(e){}throw new Error(m);}
+ return data;}
+async function addProfile(kind){
+ try{await manageAccount({action:'create_user',role:kind,full_name:apname.value.trim(),
+  email:apemail.value.trim(),country:apcountry.value.trim()||null,
+  timezone:aptz.value.trim()||null,language:aplang.value.trim()||null,
+  age_years:kind==='student'?parseInt(apage.value,10)||null:null,
+  headline:kind==='teacher'?aphead.value.trim()||null:null});
+  actMsg(kind+' profile added. Invite email sent so they set their own password.','apmsg');
+  setTimeout(refreshSoft,900);}catch(e){actMsg(e.message,'apmsg');}}
+async function saveProfileEdit(id,kind){
+ const {error}=await sb.rpc('admin_upsert_user_profile',{p_user_id:id,
+  p_full_name:epname.value.trim()||null,p_country:epcountry.value.trim()||null,
+  p_timezone:eptz.value.trim()||null,p_language:eplang.value.trim()||null,
+  p_age_years:kind==='student'?parseInt(epage.value,10)||null:null,
+  p_headline:kind==='teacher'?ephead.value.trim()||null:null,
+  p_bio:kind==='teacher'?epbio.value.trim()||null:null,
+  p_qualifications:kind==='teacher'?epqual.value.trim()||null:null,
+  p_experience_years:kind==='teacher'?(parseFloat(epexp.value)||null):null,
+  p_preferred_timing:kind==='student'?eptiming.value.trim()||null:null});
+ actMsg(error?error.message:'Profile saved.','epmsg');if(!error)setTimeout(refreshSoft,800);}
+async function reviewWithdrawal(id,approve){
+ const reason=approve?null:(prompt('Reason for rejecting this payout:','')||'');
+ if(!approve&&!reason.trim())return actMsg('Rejection reason is required.');
+ if(!confirm(approve?'Approve this payout?':'Reject this payout?'))return;
+ const {error}=await sb.rpc('review_withdrawal',{p_withdrawal_id:id,p_approve:approve,p_reason:reason});
+ actMsg(error?error.message:(approve?'Payout approved.':'Payout rejected.'));
+ if(!error)setTimeout(refreshSoft,800);}
+async function reviewTick(teacherId,approve){
+ const reason=approve?null:(prompt('Reason for rejecting Blue Tick:','')||'');
+ const {error}=await sb.rpc('admin_review_blue_tick',{p_teacher_id:teacherId,p_approve:approve,p_reason:reason||null});
+ actMsg(error?error.message:(approve?'Blue Tick approved.':'Blue Tick rejected.'));
+ if(!error)setTimeout(refreshSoft,800);}
+async function freeTick(teacherId,assign){
+ if(!confirm(assign?'Assign a free blue tick to this teacher (no paid plan needed)?':'Remove the free blue tick from this teacher?'))return;
+ const {error}=await sb.rpc('assign_free_blue_tick',{p_teacher_id:teacherId,p_assign:assign,p_reason:null});
+ actMsg(error?error.message:(assign?'Free Blue Tick assigned.':'Free Blue Tick removed.'));
+ if(!error)setTimeout(refreshSoft,800);}
+async function viewDocument(id){
+ const d=D.documents.find(x=>x.id===id);if(!d)return;
+ try{await sb.rpc('log_document_view',{p_document_id:id});}catch(e){}
+ const {data,error}=await sb.storage.from(d.storage_bucket).createSignedUrl(d.storage_path,600);
+ if(error||!data)return actMsg('Document could not be opened.');
+ window.open(data.signedUrl,'_blank');}
+async function reviewDocument(id,approve){
+ const reason=approve?null:(prompt('Reason for rejecting this document (teacher will see it):','')||'');
+ if(!approve&&!reason.trim())return actMsg('Rejection reason is required.');
+ const {error}=await sb.rpc('review_teacher_document',{p_document_id:id,p_approve:approve,p_reason:reason});
+ actMsg(error?error.message:(approve?'Document approved.':'Document rejected.'));
+ if(!error)setTimeout(refreshSoft,800);}
+async function createAccountAdmin(){
+ try{await manageAccount({action:'create_user',role:carole.value,
+  full_name:caname.value.trim(),email:caemail.value.trim()});
+  actMsg('Account created. Invite email sent so they set their own password.','camsg');
+  setTimeout(refreshSoft,900);}catch(e){actMsg(e.message,'camsg');}}
+async function updateAccountAdmin(){
+ try{await manageAccount({action:'update_account',user_id:uauser.value,
+  email:uaemail.value.trim()||null,full_name:uaname.value.trim()||null,
+  role:uarole.value||null,account_status:uastatus.value||null});
+  actMsg('Account updated.','uamsg');setTimeout(refreshSoft,900);}
+ catch(e){actMsg(e.message,'uamsg');}}
+async function sendResetAdmin(){
+ const u=D.profiles.find(x=>x.id===uauser.value);if(!u?.email)return actMsg('No email on this account.','uamsg');
+ const {error}=await sb.auth.resetPasswordForEmail(u.email,{redirectTo:location.origin+'/'});
+ if(!error)try{await sb.rpc('account_audit',{p_action:'password_reset_sent',p_user_id:u.id,p_details:{email:u.email}});}catch(e){}
+ actMsg(error?error.message:'Password reset email sent to '+u.email+'.','uamsg');}
+async function setChatStatus(id,status){
+ const {error}=await sb.rpc('admin_set_chat_status',{p_conversation_id:id,p_status:status,p_reason:'panel_monitoring'});
+ actMsg(error?error.message:'Chat '+status+'.','chatmsg');if(!error)setTimeout(refreshSoft,800);}
+/* Authenticator (TOTP MFA) — user sets it up themselves; no code is stored here */
+let pendingFactor=null;
+async function mfaGate(){
+ try{const {data:{session}}=await sb.auth.getSession();if(!session)return false;
+  const {data}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(data&&data.currentLevel==='aal1'&&data.nextLevel==='aal2'){mfaLoginView();return true;}
+ }catch(e){}
+ return false;}
+function mfaLoginView(msg=''){
+ document.getElementById('app').innerHTML=authShell(`
+  <h1>Authenticator Code</h1><p class="sub">Enter the 6-digit code from your authenticator app</p>
+  <label class="flabel" for="mfalogincode">Code</label>
+  <div class="field"><input id="mfalogincode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"
+    onkeydown="if(event.key==='Enter')verifyMfaLogin()"></div>
+  <div class="err">${esc(msg)}</div>
+  <button class="btn" onclick="verifyMfaLogin()">Verify →</button>
+  <p class="center-note"><a href="#" onclick="sb.auth.signOut().then(()=>login());return false"><b>Sign out</b></a></p>`);}
+async function verifyMfaLogin(){
+ const code=mfalogincode.value.trim();
+ if(!/^\d{6}$/.test(code))return mfaLoginView('Enter the 6-digit code.');
+ const {data:factors,error}=await sb.auth.mfa.listFactors();
+ const f=factors?.totp?.find(x=>x.status==='verified')||factors?.all?.find(x=>x.factor_type==='totp'&&x.status==='verified');
+ if(error||!f)return mfaLoginView('Authenticator factor not found. Contact support.');
+ const {data:ch,error:ce}=await sb.auth.mfa.challenge({factorId:f.id});
+ if(ce)return mfaLoginView(ce.message);
+ const {error:ve}=await sb.auth.mfa.verify({factorId:f.id,challengeId:ch.id,code});
+ if(ve)return mfaLoginView(ve.message);
+ boot();}
+async function loadMfa(){
+ const box=document.getElementById('mfabox');if(!box)return;
+ const {data,error}=await sb.auth.mfa.listFactors();
+ if(error){box.innerHTML='<div class="empty">Authenticator status could not be checked.</div>';return;}
+ const verified=(data?.all||[]).filter(f=>f.factor_type==='totp'&&f.status==='verified');
+ if(verified.length){
+  box.innerHTML=`<p><b>Authenticator is ON</b> (${verified.length} device${verified.length>1?'s':''}). Login asks for a 6-digit code.</p>
+  <div class="actions"><button class="btn small" onclick="setupMfa()">Change / Add Authenticator</button>
+  ${verified.map(f=>`<button class="btn small alt" onclick="removeMfa('${f.id}')">Remove / Reset (${esc(f.friendly_name||'Authenticator')})</button>`).join('')}</div>
+  <p class="muted">Reset: remove the old authenticator, then set up a new one and scan the new QR code.</p>`;
+ }else{
+  box.innerHTML=`<p><b>Authenticator is OFF.</b></p>
+  <div class="actions"><button class="btn small" onclick="setupMfa()">Set up Authenticator</button></div>`;
+ }}
+async function setupMfa(){
+ const msg=document.getElementById('mfamsg');const box=document.getElementById('mfabox');
+ const {data,error}=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'HAMNA Authenticator'});
+ if(error){msg.textContent=error.message;return;}
+ pendingFactor=data.id;
+ box.innerHTML=`<p><b>Scan this QR code</b> with your authenticator app:</p>
+ <img src="${data.totp.qr_code}" alt="Authenticator QR code" style="width:220px;height:220px;background:#fff;border-radius:12px">
+ <p class="muted">Cannot scan? Type this secret key in the app:<br><b style="word-break:break-all">${esc(data.totp.secret)}</b></p>
+ <div class="formgrid"><input id="mfacode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from app">
+ <button class="btn small" onclick="confirmMfa()">Confirm & Turn ON</button></div>`;
+ msg.textContent='';}
+async function confirmMfa(){
+ const msg=document.getElementById('mfamsg');const code=mfacode.value.trim();
+ if(!pendingFactor||!/^\d{6}$/.test(code)){msg.textContent='Enter the 6-digit code from the app.';return;}
+ const {data:ch,error:ce}=await sb.auth.mfa.challenge({factorId:pendingFactor});
+ if(ce){msg.textContent=ce.message;return;}
+ const {error}=await sb.auth.mfa.verify({factorId:pendingFactor,challengeId:ch.id,code});
+ if(error){msg.textContent=error.message;return;}
+ pendingFactor=null;msg.textContent='Authenticator is ON. Next login will ask for the code.';loadMfa();}
+async function removeMfa(id){
+ if(!confirm('Remove this authenticator? You can set up a new one after.'))return;
+ const {error}=await sb.auth.mfa.unenroll({factorId:id});
+ document.getElementById('mfamsg').textContent=error?error.message:'Authenticator removed. Set up a new one below.';
+ if(!error)loadMfa();}
+
 
 async function downloadRecording(path){
  const {data,error}=await sb.storage.from('class-recordings').createSignedUrl(path,600);
