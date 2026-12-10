@@ -629,4 +629,8 @@ const Map<String,String> kArabicStrings = {
   'Your Zoom is connected. Your classes will now be created on your own Zoom account.': 'تم ربط Zoom الخاص بك. ستُنشأ حصصك الآن على حساب Zoom الخاص بك.',
   'Your keys are verified with Zoom, stored encrypted on the server, and never shown again. Do not share them with anyone.': 'يتم التحقق من مفاتيحك لدى Zoom وتُحفظ مشفرة على الخادم ولا تظهر مجدداً. لا تشاركها مع أحد.',
   '1. Go to marketplace.zoom.us and sign in with your Zoom account.\n2. Develop > Build App > Server-to-Server OAuth, name it HAMNA Academy.\n3. Add scope meeting:write:meeting:admin and Activate the app.\n4. Paste your Account ID, Client ID and Client Secret here.': '1. اذهب إلى marketplace.zoom.us وسجل الدخول بحساب Zoom الخاص بك.\n2. Develop > Build App > Server-to-Server OAuth وسمّه HAMNA Academy.\n3. أضف النطاق meeting:write:meeting:admin وفعّل التطبيق.\n4. الصق معرّف الحساب ومعرّف العميل وسر العميل هنا.',
+  'You can send unlimited messages.': 'يمكنك إرسال رسائل غير محدودة.',
+  'Wait for the student to reply.': 'انتظر رد الطالب.',
+  'A student reply resets this limit.': 'رد الطالب يعيد ضبط هذا الحد.',
+  'Unlimited messages': 'رسائل غير محدودة',
 };

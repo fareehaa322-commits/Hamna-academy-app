@@ -879,7 +879,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                         'Starting a new chat costs ${state.chatOpeningCost} points. '
                             'Your balance is ${state.pointsBalance ?? 0} points. '
                             'If this chat is already open, no points are charged. '
-                            'Each chat allows ${state.chatMessageLimit} messages.',
+                            'You can send ${state.chatMessageLimit} messages until the student replies; students have no limit.',
                       );
                       if (ok != true || !context.mounted) return;
                       try {

@@ -629,4 +629,8 @@ const Map<String, String> kMalayStrings = {
   'Your Zoom is connected. Your classes will now be created on your own Zoom account.': 'Zoom anda disambungkan. Kelas anda kini akan dicipta pada akaun Zoom anda sendiri.',
   'Your keys are verified with Zoom, stored encrypted on the server, and never shown again. Do not share them with anyone.': 'Kunci anda disahkan dengan Zoom, disimpan disulitkan pada pelayan, dan tidak akan ditunjukkan lagi. Jangan kongsikannya dengan sesiapa.',
   '1. Go to marketplace.zoom.us and sign in with your Zoom account.\n2. Develop > Build App > Server-to-Server OAuth, name it HAMNA Academy.\n3. Add scope meeting:write:meeting:admin and Activate the app.\n4. Paste your Account ID, Client ID and Client Secret here.': '1. Pergi ke marketplace.zoom.us dan log masuk dengan akaun Zoom anda.\n2. Develop > Build App > Server-to-Server OAuth, namakannya HAMNA Academy.\n3. Tambah skop meeting:write:meeting:admin dan Aktifkan aplikasi.\n4. Tampal ID Akaun, ID Klien dan Rahsia Klien anda di sini.',
+  'You can send unlimited messages.': 'Anda boleh menghantar mesej tanpa had.',
+  'Wait for the student to reply.': 'Tunggu balasan pelajar.',
+  'A student reply resets this limit.': 'Balasan pelajar menetapkan semula had ini.',
+  'Unlimited messages': 'Mesej tanpa had',
 };

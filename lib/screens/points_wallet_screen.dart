@@ -122,9 +122,10 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
                         Text(
                           'New teachers get ${state.freeTeacherPoints} free points. '
                           'Starting a new chat costs ${state.chatOpeningCost} points. '
-                          'Each chat allows ${state.chatMessageLimit} messages and '
-                          'closes ${state.chatAutoCloseHours} hours after the last '
-                          'student/parent reply.',
+                          'Teachers can send ${state.chatMessageLimit} messages '
+                          'until the student replies (students are unlimited), and '
+                          'the chat closes ${state.chatAutoCloseHours} hours after '
+                          'the last student/parent reply.',
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],

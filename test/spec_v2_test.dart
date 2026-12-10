@@ -270,12 +270,28 @@ void main() {
   });
 
   group('Chat points limit + attachments + location', () {
-    test('per-chat message limit (default 6) blocks the next message', () {
-      for (var i = 0; i < 6; i++) {
+    test('student unlimited; teacher 6 until student replies, then resets',
+        () {
+      // Student has no limit at all.
+      for (var i = 0; i < 10; i++) {
         expect(state.sendMessage('cv1', 's1', 'hello $i').blocked, isFalse);
       }
+      // Teacher can send 6 after the student's messages.
+      for (var i = 0; i < 6; i++) {
+        expect(state.sendMessage('cv1', 't1', 'teacher $i').blocked, isFalse);
+      }
       expect(state.messagesRemainingInConversation('cv1'), 0);
-      expect(state.sendMessage('cv1', 's1', 'seventh').blocked, isTrue);
+      expect(state.sendMessage('cv1', 't1', 'seventh').blocked, isTrue);
+      // Student can still reply while the teacher is locked...
+      expect(state.sendMessage('cv1', 's1', 'reply').blocked, isFalse);
+      // ...and that reply resets the teacher's allowance.
+      expect(state.messagesRemainingInConversation('cv1'), 6);
+      for (var i = 0; i < 6; i++) {
+        expect(
+            state.sendMessage('cv1', 't1', 'again $i').blocked, isFalse);
+      }
+      expect(state.sendMessage('cv1', 't1', 'seventh again').blocked,
+          isTrue);
     });
     test('attachments and live location with real coordinates', () {
       state.payStudentPlan(

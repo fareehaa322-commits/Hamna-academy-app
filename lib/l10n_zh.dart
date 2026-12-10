@@ -629,4 +629,8 @@ const Map<String,String> kChineseStrings = {
   'Your Zoom is connected. Your classes will now be created on your own Zoom account.': '您的 Zoom 已连接。课程现在将在您自己的 Zoom 账户上创建。',
   'Your keys are verified with Zoom, stored encrypted on the server, and never shown again. Do not share them with anyone.': '您的密钥会向 Zoom 验证，加密存储在服务器上，且不会再显示。切勿与任何人分享。',
   '1. Go to marketplace.zoom.us and sign in with your Zoom account.\n2. Develop > Build App > Server-to-Server OAuth, name it HAMNA Academy.\n3. Add scope meeting:write:meeting:admin and Activate the app.\n4. Paste your Account ID, Client ID and Client Secret here.': '1. 前往 marketplace.zoom.us 并用您的 Zoom 账户登录。\n2. Develop > Build App > Server-to-Server OAuth，命名为 HAMNA Academy。\n3. 添加范围 meeting:write:meeting:admin 并激活应用。\n4. 在此处粘贴您的账户 ID、客户端 ID 和客户端密钥。',
+  'You can send unlimited messages.': '您可以发送无限条消息。',
+  'Wait for the student to reply.': '请等待学生回复。',
+  'A student reply resets this limit.': '学生回复后此限制将重置。',
+  'Unlimited messages': '无限消息',
 };

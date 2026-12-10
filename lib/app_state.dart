@@ -3614,22 +3614,53 @@ class AppState extends ChangeNotifier {
   int messagesUsedIn(String convId) =>
       messages.where((m) => m.conversationId == convId).length;
 
+  /// Chat limit rule: students send unlimited messages. A teacher may
+  /// send up to [Conversation.messageLimit] messages while the student
+  /// has not replied; a student reply resets the teacher's allowance.
+  /// This counts the teacher's trailing messages since the student's
+  /// last message (all of them if the student never replied).
+  int teacherMessagesSinceStudentReply(String convId) {
+    final conv = conversations.where((c) => c.id == convId).firstOrNull;
+    if (conv == null) return 0;
+    String? studentId;
+    for (final id in conv.participantIds) {
+      final u = users.where((u) => u.id == id).firstOrNull;
+      if (u != null && u.role == Role.student) {
+        studentId = id;
+        break;
+      }
+    }
+    if (studentId == null) return 0;
+    var streak = 0;
+    for (final m in messagesFor(convId).reversed) {
+      if (m.senderId == studentId) break;
+      streak++;
+    }
+    return streak;
+  }
+
+  /// Teacher messages left before a student reply is needed. Students
+  /// are unlimited, so this never limits the student side.
   int messagesRemainingInConversation(String convId) {
     final conv = conversations.where((c) => c.id == convId).firstOrNull;
     final limit = conv?.messageLimit ?? chatMessageLimit;
-    return (limit - messagesUsedIn(convId)).clamp(0, limit);
+    return (limit - teacherMessagesSinceStudentReply(convId))
+        .clamp(0, limit);
   }
 
-  PrivacyCheck? _chatBlock(String convId) {
+  PrivacyCheck? _chatBlock(String convId, String senderId) {
     final conv = conversations.where((c) => c.id == convId).firstOrNull;
     if (conv == null) return const PrivacyCheck(true, 'Chat not found.');
     if (conv.status != 'open') {
       return PrivacyCheck(true,
           'This chat is ${conv.status}. Start a new chat to continue.');
     }
-    if (messagesRemainingInConversation(convId) <= 0) {
+    final sender = users.where((u) => u.id == senderId).firstOrNull;
+    if (sender != null &&
+        sender.role == Role.teacher &&
+        messagesRemainingInConversation(convId) <= 0) {
       return PrivacyCheck(true,
-          'Message limit reached (${conv.messageLimit} messages in this chat). Start a new chat to continue.');
+          'Message limit reached (${conv.messageLimit} messages without a student reply). Please wait for the student to reply.');
     }
     return null;
   }
@@ -3714,7 +3745,7 @@ class AppState extends ChangeNotifier {
   PrivacyCheck sendMessage(String convId, String senderId, String text) {
     // Free-messaging quota (SPEC v2): once the free messages are used up
     // and the fee/subscription is not paid, messaging locks.
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     final check = checkPrivacy(text);
     if (check.blocked) return check;
@@ -3755,7 +3786,7 @@ class AppState extends ChangeNotifier {
     String caption = '',
     int? durationSeconds,
   }) {
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     if (caption.trim().isNotEmpty) {
       final captionCheck = checkPrivacy(caption);
@@ -3805,7 +3836,7 @@ class AppState extends ChangeNotifier {
     required double longitude,
     int minutes = 60,
   }) {
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     final until = DateTime.now().add(Duration(minutes: minutes));
     final msg = ChatMessage(
@@ -3969,7 +4000,7 @@ class AppState extends ChangeNotifier {
     String senderId,
     String text,
   ) async {
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     final check = checkPrivacy(text);
     if (check.blocked) return check;
@@ -4006,7 +4037,7 @@ class AppState extends ChangeNotifier {
     Uint8List bytes,
     int durationSeconds,
   ) async {
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     final conv = conversations.firstWhere((c) => c.id == convId);
     final me = currentUser;
@@ -4065,7 +4096,7 @@ class AppState extends ChangeNotifier {
     String caption = '',
     int? durationSeconds,
   }) async {
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     if (caption.trim().isNotEmpty) {
       final c = checkPrivacy(caption);
@@ -4105,7 +4136,7 @@ class AppState extends ChangeNotifier {
     required double longitude,
     int minutes = 60,
   }) async {
-    final block = _chatBlock(convId);
+    final block = _chatBlock(convId, senderId);
     if (block != null) return block;
     final conv = conversations.firstWhere((c) => c.id == convId);
     if (!hasBackendSession || conv.backendId == null) {

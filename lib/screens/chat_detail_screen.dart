@@ -188,8 +188,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Future<void> _showBlocked(String reason) async {
-    final quota = reason.contains('Insufficient points') ||
-        reason.contains('Message limit');
+    final quota = reason.contains('Insufficient points');
+    final limit = reason.contains('Message limit');
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -197,12 +197,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             Icon(Icons.warning_amber, color: HamnaColors.amber),
             const SizedBox(width: 8),
-            Text(tr(quota ? 'Messaging locked' : 'Message blocked')),
+            Text(tr(quota || limit ? 'Messaging locked' : 'Message blocked')),
           ],
         ),
         content: Text(tr(quota
               ? '$reason\n\nTeachers can buy points from the Points Wallet. A new chat costs the configured points.'
-              : '$reason\n\nFor everyone\'s safety, chats show names only. Please remove any phone numbers, email addresses or links and try again.'),
+              : limit
+                  ? '$reason\n\nStudents can send unlimited messages. A student reply unlocks more teacher messages.'
+                  : '$reason\n\nFor everyone\'s safety, chats show names only. Please remove any phone numbers, email addresses or links and try again.'),
         ),
         actions: [
           if (quota)
@@ -216,7 +218,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(tr(quota ? 'Later' : 'Edit message')),
+            child: Text(tr(quota || limit ? 'Later' : 'Edit message')),
           ),
         ],
       ),
@@ -652,7 +654,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         final msgs = state.messagesFor(widget.conversationId);
         final remaining =
             state.messagesRemainingInConversation(widget.conversationId);
-        final locked = conv.status != 'open' || remaining <= 0;
+        final locked = conv.status != 'open' ||
+            (user.role == Role.teacher && remaining <= 0);
         final other = others.isEmpty ? null : state.userById(others.first);
         final profile = other == null
             ? null
@@ -756,9 +759,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         child: Text(
                           conv.status != 'open'
                               ? 'This chat is ${conv.status}. Start a new chat to continue.'
-                              : locked
-                                  ? 'Message limit reached (${conv.messageLimit} messages).'
-                                  : 'Messages left in this chat: $remaining of ${conv.messageLimit}',
+                              : user.role == Role.student
+                                  ? tr('You can send unlimited messages.')
+                                  : locked
+                                      ? 'Message limit reached (${conv.messageLimit} messages). ${tr('Wait for the student to reply.')}'
+                                      : 'You can send $remaining more messages. ${tr('A student reply resets this limit.')}',
                           style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: locked
@@ -766,16 +771,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                   : HamnaColors.navy),
                         ),
                       ),
-                      if (locked)
-                        TextButton(
-                          onPressed: () {
-                                        Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) =>
-                                    const PointsWalletScreen()));
-                          },
-                          child: Text(tr('Points'),
-                              style: TextStyle(color: Colors.white)),
-                        ),
                     ],
                   ),
                 ),
