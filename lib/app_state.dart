@@ -3378,6 +3378,25 @@ class AppState extends ChangeNotifier {
     return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  /// Uploads a file shared on the call whiteboard; returns storage path.
+  Future<String> uploadCallFile(
+    Uint8List bytes,
+    String name,
+    String mimeType,
+  ) async {
+    final uid = currentUser?.backendId ?? supabase.authUserId;
+    if (uid == null || uid.isEmpty) {
+      throw StateError('Please log in again before sharing a file.');
+    }
+    final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final path = '$uid/call_${DateTime.now().millisecondsSinceEpoch}_$safe';
+    await supabase.uploadObject('chat-attachments', path, bytes, mimeType);
+    return path;
+  }
+
+  Future<Uint8List> downloadCallFile(String path) =>
+      supabase.downloadObject('chat-attachments', path);
+
   List<TrialBooking> trialsForTeacher(String teacherId) =>
       trials.where((t) => t.teacherId == teacherId).toList()
         ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
