@@ -12,6 +12,7 @@ import 'links_service.dart';
 import 'localization.dart';
 import 'mfa.dart';
 import 'models.dart';
+import 'play_billing_service.dart';
 import 'stripe_service.dart';
 import 'teacher_documents.dart';
 import 'data/backend_sync.dart';
@@ -2593,6 +2594,85 @@ class AppState extends ChangeNotifier {
     return record;
   }
 
+
+  // ---------- Google Play Billing (Play Store build only) ----------
+  // Digital goods in the Play build are sold ONLY through Play Billing.
+  // The purchase token is sent to the backend Edge Function
+  // `play-verify-purchase`, which verifies it with the Google Play
+  // Developer API and grants benefits server-side. Nothing is granted
+  // from the client result alone.
+  Future<bool> _verifyPlayPurchase(dynamic purchase, String kind) async {
+    try {
+      final res = await supabase.callFunction('play-verify-purchase', {
+        'kind': kind,
+        'product_id': purchase.productID as String,
+        'purchase_token':
+            purchase.verificationData.serverVerificationData as String,
+        'order_id': purchase.purchaseID as String?,
+        'transaction_date': purchase.transactionDate as String?,
+      });
+      final verified = res is Map && res['verified'] == true;
+      await refreshFromBackend();
+      return verified;
+    } catch (_) {
+      // Fall back to recording the token for backend retry/RTDN.
+      try {
+        await supabase.rpc('submit_play_purchase', {
+          'p_kind': kind,
+          'p_product_id': purchase.productID as String,
+          'p_purchase_token':
+              purchase.verificationData.serverVerificationData as String,
+          'p_order_id': purchase.purchaseID as String?,
+        });
+      } catch (_) {}
+      return false;
+    }
+  }
+
+  Future<bool> buyTeacherSubscriptionWithPlay(String planName) async {
+    _requireBackendSession();
+    final plan = appPlanByName(planName);
+    if (plan == null) return false;
+    final verified = await PlayBillingService.instance.buy(
+      productId: playSubscriptionProductId(plan.slug),
+      kind: 'teacher_subscription',
+      verifier: _verifyPlayPurchase,
+    );
+    await refreshFromBackend();
+    return verified &&
+        teacherAppSubscription(currentUser!.id)?.planName == plan.name;
+  }
+
+  Future<bool> buyPointsWithPlay(PointsPackage pkg) async {
+    _requireBackendSession();
+    if (currentUser?.role != Role.teacher) {
+      throw const PlayBillingException('Only teachers buy points.');
+    }
+    final before = pointsBalance ?? 0;
+    await PlayBillingService.instance.buy(
+      productId: playPointsProductId(pkg.slug),
+      kind: 'teacher_points',
+      verifier: _verifyPlayPurchase,
+    );
+    await refreshFromBackend();
+    return (pointsBalance ?? 0) >= before + pkg.points;
+  }
+
+  Future<bool> buyRequestPointsWithPlay(PointsPackage pkg) async {
+    _requireBackendSession();
+    if (currentUser?.role != Role.teacher) {
+      throw const PlayBillingException('Only teachers buy request points.');
+    }
+    final before = requestWalletBalance;
+    await PlayBillingService.instance.buy(
+      productId: playRequestPointsProductId(pkg.slug),
+      kind: 'teacher_request_points',
+      verifier: _verifyPlayPurchase,
+    );
+    await refreshFromBackend();
+    return requestWalletBalance >= before + pkg.points;
+  }
+
   /// Teacher subscription through Stripe Billing (recurring). Benefits
   /// activate only after the verified Stripe webhook syncs the
   /// subscription; we poll the backend dashboard, never trusting the
@@ -2601,6 +2681,10 @@ class AppState extends ChangeNotifier {
     String teacherId,
     String planName,
   ) async {
+    if (kPlayStoreBuild) {
+      throw const StripePaymentException(
+          'In the Play Store app this is paid with Google Play Billing, not Stripe.');
+    }
     _requireBackendSession();
     final plan = appPlanByName(planName);
     if (plan == null) return false;
@@ -2650,6 +2734,9 @@ class AppState extends ChangeNotifier {
 
   /// Cancel renewal (at period end) or resume, via Stripe.
   Future<String?> manageTeacherSubscription(String action) async {
+    if (kPlayStoreBuild) {
+      return 'Manage or cancel this subscription in Google Play > Payments and subscriptions.';
+    }
     if (!hasBackendSession) return 'Please log in again.';
     try {
       await supabase.callFunction(
@@ -2677,6 +2764,10 @@ class AppState extends ChangeNotifier {
   /// Buy Request Wallet points (separate from chat points) via Stripe;
   /// credited only by the verified webhook.
   Future<bool> buyRequestPointsWithStripe(PointsPackage pkg) async {
+    if (kPlayStoreBuild) {
+      throw const StripePaymentException(
+          'In the Play Store app this is paid with Google Play Billing, not Stripe.');
+    }
     _requireBackendSession();
     if (currentUser?.role != Role.teacher) {
       throw const StripePaymentException('Only teachers buy request points.');
@@ -3207,6 +3298,7 @@ class AppState extends ChangeNotifier {
   /// is [activePaymentProvider]: Google Play Billing on Play builds,
   /// Stripe on web / direct-APK builds.
   void buyMessagingPlan(String userId, String planName) {
+    if (kPlayStoreBuild) return; // Play: use buyTeacherSubscriptionWithPlay
     // Teachers only: students never buy a subscription.
     if (userById(userId).role != Role.teacher) return;
     final plan = appPlanByName(planName);
@@ -3636,6 +3728,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> buyPointsWithStripe(PointsPackage pkg) async {
+    if (kPlayStoreBuild) {
+      throw const StripePaymentException(
+          'In the Play Store app this is paid with Google Play Billing, not Stripe.');
+    }
     _requireBackendSession();
     if (currentUser?.role != Role.teacher) {
       throw const StripePaymentException('Only teachers buy points.');

@@ -41,7 +41,9 @@ class ServiceGateways {
   static ServiceStatus get backend =>
       AppConfig.hasBackend ? ServiceStatus.connected : ServiceStatus.setupRequired;
   static ServiceStatus get stripePayments =>
-      AppConfig.hasStripe && AppConfig.hasBackend
+      !const bool.fromEnvironment('PLAY_BUILD') &&
+              AppConfig.hasStripe &&
+              AppConfig.hasBackend
           ? ServiceStatus.connected
           : ServiceStatus.setupRequired;
   static ServiceStatus get zoomClasses =>

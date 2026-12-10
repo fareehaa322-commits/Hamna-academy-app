@@ -126,8 +126,10 @@ class _TeacherSubscriptionScreenState
                               OutlinedButton(
                                 onPressed: () async {
                                   try {
-                                    final ok = await state
-                                        .buyRequestPointsWithStripe(pkg);
+                                    final ok = kPlayStoreBuild
+                                        ? await state.buyRequestPointsWithPlay(pkg)
+                                        : await state
+                                            .buyRequestPointsWithStripe(pkg);
                                     if (!context.mounted) return;
                                     showSnack(context,
                                         ok ? 'Request points added.' : 'Payment pending confirmation.',
@@ -182,6 +184,24 @@ class _TeacherSubscriptionScreenState
                                     : 'Select & pay ${plan.name}'),
                             icon: Icons.lock_outline,
                             onPressed: () async {
+                                    if (kPlayStoreBuild) {
+                                      try {
+                                        final ok = await state
+                                            .buyTeacherSubscriptionWithPlay(
+                                                plan.name);
+                                        if (!context.mounted) return;
+                                        showSnack(
+                                            context,
+                                            ok
+                                                ? '${plan.name} plan active.'
+                                                : 'Paid with Google Play. Plan will activate after verification.',
+                                            error: false);
+                                      } catch (e) {
+                                        if (!context.mounted) return;
+                                        showSnack(context, '$e', error: true);
+                                      }
+                                      return;
+                                    }
                                     if (ServiceGateways.stripePayments !=
                                         ServiceStatus.connected) {
                                       showSnack(context,

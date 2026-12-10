@@ -40,6 +40,8 @@ dependencies:
   google_mlkit_face_detection: ^0.14.0
   qr_flutter: ^4.1.0
   flutter_stripe: ^13.0.0
+  in_app_purchase: ^3.2.3
+  in_app_purchase_android: ^0.4.0+10
 
 dev_dependencies:
   flutter_test:

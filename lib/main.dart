@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_state.dart';
 import 'links_service.dart';
 import 'localization.dart';
+import 'models.dart';
 import 'stripe_service.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -18,7 +19,8 @@ import 'screens/home_shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppState.instance.loadPersisted();
-  await StripeService.init();
+  // Play build: digital goods use Google Play Billing, never Stripe.
+  if (!kPlayStoreBuild) await StripeService.init();
   runApp(const HamnaApp());
 }
 

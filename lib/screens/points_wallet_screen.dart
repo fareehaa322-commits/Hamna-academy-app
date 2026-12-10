@@ -21,19 +21,27 @@ class _PointsWalletScreenState extends State<PointsWalletScreen> {
     final ok = await showConfirm(
       context,
       'Buy ${pkg.points} points',
-      'Pay \$${pkg.amount.toStringAsFixed(2)} by card through Stripe? '
-          'Points are added after Stripe confirms the payment.',
+      kPlayStoreBuild
+          ? 'Pay \$${pkg.amount.toStringAsFixed(2)} with Google Play? '
+              'Points are added after Google Play confirms the payment.'
+          : 'Pay \$${pkg.amount.toStringAsFixed(2)} by card through Stripe? '
+              'Points are added after Stripe confirms the payment.',
     );
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      final credited = await AppState.instance.buyPointsWithStripe(pkg);
+      final credited = kPlayStoreBuild
+          ? await AppState.instance.buyPointsWithPlay(pkg)
+          : await AppState.instance.buyPointsWithStripe(pkg);
       if (mounted) {
         showSnack(
           context,
           credited
               ? '${pkg.points} points added to your wallet.'
-              : 'Payment received by Stripe. Points will appear after '
+              : kPlayStoreBuild
+                      ? 'Payment received by Google Play. Points will appear after '
+                          'verification — pull to refresh in a moment.'
+                      : 'Payment received by Stripe. Points will appear after '
                   'confirmation — pull to refresh in a moment.',
         );
       }
