@@ -95,7 +95,8 @@ void main() {
       expect(ServiceGateways.backend, ServiceStatus.connected);
       expect(ServiceGateways.emailOtp, ServiceStatus.connected);
       expect(ServiceGateways.stripePayments, ServiceStatus.connected);
-      expect(ServiceGateways.zoomClasses, ServiceStatus.setupRequired);
+      // Zoom credentials are server-side; backend status check decides.
+      expect(ServiceGateways.zoomClasses, ServiceStatus.connected);
     });
   });
 

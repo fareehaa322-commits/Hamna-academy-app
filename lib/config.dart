@@ -46,8 +46,10 @@ class ServiceGateways {
               AppConfig.hasBackend
           ? ServiceStatus.connected
           : ServiceStatus.setupRequired;
+  // Zoom credentials live server-side (Supabase secrets); the app asks
+  // the backend (zoom-create-meeting status) whether Zoom is configured.
   static ServiceStatus get zoomClasses =>
-      AppConfig.hasZoom && AppConfig.hasBackend
+      AppConfig.hasBackend
           ? ServiceStatus.connected
           : ServiceStatus.setupRequired;
   static ServiceStatus get emailOtp => backend;

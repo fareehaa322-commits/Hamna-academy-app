@@ -94,6 +94,13 @@ PrivacyCheck checkPrivacy(String text) {
 
 String zoomJoinLink(String meetingId) => 'https://zoom.us/j/$meetingId';
 
+class ZoomException implements Exception {
+  final String message;
+  const ZoomException(this.message);
+  @override
+  String toString() => message;
+}
+
 /// Card brand from the first digit (used only to label a card the user
 /// just saved; the number itself is never stored).
 String cardBrandFromNumber(String number) {
@@ -2880,6 +2887,74 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+
+  // ---------- Zoom live classes (real, server-side) ----------
+  /// Whether the academy Zoom account credentials are configured on the
+  /// backend. Returns null when it cannot be checked (no session).
+  Future<bool?> zoomConfigured() async {
+    if (!hasBackendSession) return null;
+    try {
+      final res = await supabase.callFunction('zoom-create-meeting', {
+        'action': 'status',
+      });
+      return res is Map && res['configured'] == true;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Ensures the real Zoom meeting for [c] exists on the backend and
+  /// returns the URL this user should open (host start URL for the
+  /// teacher, join URL for the student). Throws [ZoomException] with an
+  /// honest message — including setup-required while the academy Zoom
+  /// credentials are not yet added to the backend.
+  Future<String> ensureZoomMeeting(ClassSession c) async {
+    if (!hasBackendSession) {
+      throw const ZoomException(
+        'Please log in again before starting the class.',
+      );
+    }
+    if (c.backendId == null || c.backendId!.isEmpty) {
+      throw const ZoomException(
+        'This class is not synced to the academy server yet. '
+        'Please reopen the app / check your connection and try again.',
+      );
+    }
+    dynamic res;
+    try {
+      res = await supabase.callFunction('zoom-create-meeting', {
+        'session_id': c.backendId,
+      });
+    } catch (e) {
+      final msg = '$e';
+      if (msg.contains('setup_required')) {
+        throw const ZoomException(
+          'Zoom setup required: the academy Zoom account is not '
+          'connected on the server yet, so no class link can be created.',
+        );
+      }
+      if (msg.contains('not_a_participant')) {
+        throw const ZoomException('You are not part of this class.');
+      }
+      throw ZoomException('Zoom class could not be created. ($e)');
+    }
+    final meeting = res is Map ? res['meeting'] : null;
+    if (meeting is! Map) {
+      throw const ZoomException('Zoom class could not be created.');
+    }
+    final isHost = meeting['is_host'] == true;
+    final url = isHost
+        ? (meeting['host_start_url'] ?? meeting['join_url'])
+        : meeting['join_url'];
+    c.zoomLink = '${meeting['join_url'] ?? ''}';
+    c.zoomMeetingId = '${meeting['zoom_meeting_id'] ?? ''}';
+    notifyListeners();
+    if (url is! String || url.isEmpty) {
+      throw const ZoomException('Zoom did not return a class link.');
+    }
+    return url;
+  }
+
   void connectZoom(String teacherUserId, String zoomEmail) {
     final t = teacherByUserId(teacherUserId);
     t.zoomConnected = true;
@@ -2900,8 +2975,8 @@ class AppState extends ChangeNotifier {
     final student = users.where((u) => u.id == b.studentId).firstOrNull;
     if (student == null || student.role != Role.student) return false;
     trials.add(b);
-    // Trial class record; Zoom meeting is created by the backend when connected.
-    final meetingId = '8${(100000000 + trials.length * 137).toString()}';
+    // Trial class record; the real Zoom meeting is created by the
+    // backend (zoom-create-meeting) when Start/Join is tapped.
     classes.add(
       ClassSession(
         id: 'cls_trial_${b.id}',
@@ -2911,8 +2986,8 @@ class AppState extends ChangeNotifier {
         dateTime: b.dateTime,
         timezone: userById(b.studentId).timezone,
         durationMin: 30,
-        zoomLink: zoomJoinLink(meetingId),
-        zoomMeetingId: meetingId,
+        zoomLink: '',
+        zoomMeetingId: '',
       ),
     );
     _notify(
@@ -3056,8 +3131,6 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     for (var i = 0; i < 4; i++) {
       final dt = now.add(Duration(days: 7 * i + 2));
-      final mid =
-          '8${(200000000 + i * 911 + studentId.hashCode.abs() % 1000).toString()}';
       classes.add(
         ClassSession(
           id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
@@ -3067,8 +3140,8 @@ class AppState extends ChangeNotifier {
           dateTime: DateTime(dt.year, dt.month, dt.day, 16, 0),
           timezone: userById(studentId).timezone,
           durationMin: 30,
-          zoomLink: zoomJoinLink(mid),
-          zoomMeetingId: mid,
+          zoomLink: '',
+          zoomMeetingId: '',
         ),
       );
     }

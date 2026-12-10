@@ -1,20 +1,44 @@
 // HAMNA Academy — Classes screen (tabbed list of the current user's classes).
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'class_detail_screen.dart';
-import 'live_class_screen.dart';
 import 'student_cards_screen.dart';
 import 'support_chatbot_screen.dart';
 
-void showZoomDialog(BuildContext context, ClassSession c) {
-  // Classes run inside the app (embedded Zoom when connected).
-  Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => LiveClassScreen(classId: c.id)));
+/// Start (teacher) / Join (student) the real Zoom meeting for [c]:
+/// the backend creates it on the academy Zoom account (once, reused
+/// after that) and returns the host/join link, opened in Zoom.
+/// Honest setup-required message until Zoom credentials are configured.
+Future<void> showZoomDialog(BuildContext context, ClassSession c) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    SnackBar(content: Text(tr('Preparing Zoom class…'))),
+  );
+  try {
+    final url = await AppState.instance.ensureZoomMeeting(c);
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('Could not open Zoom. Link: $url'))),
+      );
+    }
+  } on ZoomException catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr(e.message)), backgroundColor: Colors.red),
+    );
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('Zoom class failed: $e'))),
+    );
+  }
 }
 
 String _statusLabel(ClassStatus s) => switch (s) {

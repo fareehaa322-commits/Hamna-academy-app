@@ -182,21 +182,21 @@ class ClassDetailScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SectionTitle(title: 'Live class (in-app)'),
+                const SectionTitle(title: 'Live class (Zoom)'),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tr('Class meeting (embedded in app)'),
+                        Text(tr('Zoom class link'),
                             style: TextStyle(color: Colors.grey)),
-                        SelectableText(c.zoomLink,
+                        SelectableText(c.zoomLink.isEmpty ? tr('Created when the class starts — tap Start/Join.') : c.zoomLink,
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 10),
                         Text(tr('Meeting ID'),
                             style: TextStyle(color: Colors.grey)),
-                        SelectableText(c.zoomMeetingId,
+                        SelectableText(c.zoomMeetingId.isEmpty ? '—' : c.zoomMeetingId,
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 12),
                         GoldButton(
