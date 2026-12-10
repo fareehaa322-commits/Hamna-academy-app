@@ -259,7 +259,7 @@ async function createAccount(){
  if(spass.value.length<6)return signup(null,'Password must be at least 6 characters.');
  if(spass.value!==spass2.value)return signup(null,'Passwords do not match.');
  const {data,error}=await sb.auth.signUp({email:em,password:spass.value,
-  options:{data:{role:role,full_name:name},emailRedirectTo:location.origin}});
+  options:{data:{role:role,full_name:name},emailRedirectTo:location.origin+'/?email_verified=1'}});
  if(error)return signup(null,error.message);
  if(data.session){await saveStudentAge(age);return boot();}
  pendingSignup={email:em,age:age};
@@ -282,7 +282,7 @@ async function verifySignupOtp(){if(!pendingSignup)return login();
  await saveStudentAge(pendingSignup.age);pendingSignup=null;boot();}
 async function resendSignupOtp(e){e.preventDefault();if(!pendingSignup)return login();
  const {error}=await sb.auth.resend({type:'signup',email:pendingSignup.email,
-  options:{emailRedirectTo:location.origin}});
+  options:{emailRedirectTo:location.origin+'/?email_verified=1'}});
  otpView(error?error.message:'A new code has been sent. Check your inbox.',!error);}
 
 async function signIn(){const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
@@ -1092,11 +1092,16 @@ function startLive(){
    if(data&&(data.call_id||data.id))showIncoming(data);}catch(e){}},5000);
 }
 
+function emailVerifiedView(){document.getElementById('app').innerHTML=authShell(`
+  <h1>Email Verified ✓</h1><p class="sub">Your email is confirmed. Open the HAMNA Academy app and log in with your email and password to continue.</p>
+  <button class="btn" onclick="history.replaceState(null,'',location.pathname);boot()">Continue to Web Panel →</button>
+  <p class="center-note"><a href="#" onclick="history.replaceState(null,'',location.pathname);login();return false"><b>Back to Login</b></a></p>`);}
 sb.auth.onAuthStateChange((e)=>{if(e==='PASSWORD_RECOVERY'){recoveryMode=true;setPasswordView();}
  else if(e==='SIGNED_OUT'&&!recoveryMode)login();});
 (function(){const h=new URLSearchParams(location.hash.replace(/^#/,''));const q=new URLSearchParams(location.search);
  if(['recovery','invite'].includes(h.get('type'))||['recovery','invite'].includes(q.get('type'))){recoveryMode=true;setPasswordView();}
- else if(h.get('error_description'))login(decodeURIComponent(h.get('error_description').replace(/\+/g,' '))+' Please tap Forgot Password to get a new reset link.');
+ else if(h.get('error_description')||q.get('error_description'))login(decodeURIComponent((h.get('error_description')||q.get('error_description')).replace(/\+/g,' '))+' Please request a new email and tap the newest link.');
+ else if(h.get('type')==='signup'||q.get('email_verified')==='1')emailVerifiedView();
  else boot();})();
 
 /* ===== Management: profiles, approvals, documents, accounts, MFA ===== */

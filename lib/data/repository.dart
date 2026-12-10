@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import '../google_auth.dart';
 
 abstract class AppRepository {
   Future<Map<String, dynamic>?> loadSnapshot();
@@ -209,7 +210,9 @@ class SupabaseRepository {
   // --- Auth: email OTP (Supabase Auth) ---
   Future<void> sendEmailOtp(String email) => _request(
     'POST',
-    '/auth/v1/otp',
+    // redirect_to: without it Supabase falls back to the Auth Site URL
+    // (academy homepage) after the email link is tapped.
+    '/auth/v1/otp?redirect_to=${Uri.encodeComponent(kGoogleRedirectUri)}',
     body: {'email': email, 'create_user': true},
   );
 
@@ -230,7 +233,9 @@ class SupabaseRepository {
     Map<String, Object?> metadata = const {},
   }) => _request(
     'POST',
-    '/auth/v1/signup',
+    // redirect_to: confirmation link must return to the app deep link,
+    // not the Auth Site URL (academy homepage).
+    '/auth/v1/signup?redirect_to=${Uri.encodeComponent(kGoogleRedirectUri)}',
     body: {
       'email': email,
       'password': password,
