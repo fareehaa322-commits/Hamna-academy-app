@@ -638,7 +638,34 @@ ChatMessage messageFromRow(
   longitude: r['location_lng'] is num ? _db(r['location_lng']) : null,
   liveUntil: _dtn(r['location_expires_at']),
   backendId: _s(r['id']),
+  deliveredAt: _dtn(r['delivered_at']),
+  readAt: _dtn(r['read_at']),
 );
+
+ChatCounterpartProfile chatCounterpartFromRow(BackendRow r) =>
+    ChatCounterpartProfile(
+      conversationId: _s(r['conversation_id']),
+      userId: _s(r['user_id']),
+      publicId: _s(r['public_id']),
+      name: _s(r['full_name']),
+      role: roleFromBackend(r['role']) ?? Role.student,
+      country: _s(r['country']),
+      timezone: _s(r['timezone']),
+      preferredLanguage: _s(r['preferred_language']),
+      profilePhoto: _sn(r['profile_picture_path']),
+      lastSeenAt: _dtn(r['last_seen_at']),
+      isOnline: r['is_online'] == true,
+      localTime: _sn(r['local_time']),
+      course: _s(r['course_name']),
+      age: r['age_years'] is num ? _i(r['age_years']) : null,
+      preferredTiming: _s(r['preferred_timing']),
+      headline: _s(r['headline']),
+      bio: _s(r['bio']),
+      experienceYears: _db(r['experience_years']),
+      teachingLanguages: r['teaching_languages'] is List
+          ? (r['teaching_languages'] as List).map((e) => '$e').toList()
+          : const [],
+    );
 
 Complaint complaintFromRow(BackendRow r, LocalIdResolver resolve) => Complaint(
   id: _s(r['id']),

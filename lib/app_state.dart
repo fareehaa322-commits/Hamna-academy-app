@@ -156,6 +156,8 @@ class AppState extends ChangeNotifier {
   final Map<String, String> _courseNameById = {};
   bool _loaded = false;
   Timer? _saveTimer;
+  Timer? _presenceTimer;
+  final Map<String, ChatCounterpartProfile> chatCounterparts = {};
 
   /// Loads persisted data (call once at startup, before runApp).
   Future<void> loadPersisted() async {
@@ -277,6 +279,8 @@ class AppState extends ChangeNotifier {
     appLanguage.value = 'English';
     _applySnapshot(const {});
     currentUser = null;
+    _presenceTimer?.cancel();
+    chatCounterparts.clear();
     supabase.clearSession();
     pendingBackendWrites.clear();
     lastSyncError = null;
@@ -753,6 +757,8 @@ class AppState extends ChangeNotifier {
   }
 
   void logout() {
+    _presenceTimer?.cancel();
+    chatCounterparts.clear();
     currentUser = null;
     _pendingMfaUser = null;
     _pendingMfaFactorId = null;
@@ -1148,6 +1154,8 @@ class AppState extends ChangeNotifier {
           me.timezone = '${r['timezone']}';
         }
         me.gender = genderFromBackend(r['gender']);
+        if ('${r['public_id'] ?? ''}'.isNotEmpty) me.publicId = '${r['public_id']}';
+        me.lastSeenAt = DateTime.tryParse('${r['last_seen_at'] ?? ''}');
         me.suspended = accountStatusBlocksLogin(r['account_status']);
         if (r['email_verified_at'] != null) me.emailVerified = true;
       }
@@ -1453,6 +1461,8 @@ class AppState extends ChangeNotifier {
     });
 
     await section('chat', () async {
+      await touchPresence(notify: false);
+      await _refreshChatCounterparts(notify: false);
       final rows = _rows(
         await supabase.select(
           'conversations',
@@ -1995,7 +2005,10 @@ class AppState extends ChangeNotifier {
       'p_location_expires_at': m.liveUntil?.toUtc().toIso8601String(),
     });
     if (res is Map && res['message'] is Map) {
-      m.backendId = '${(res['message'] as Map)['id']}';
+      final row = Map<String, dynamic>.from(res['message'] as Map);
+      m.backendId = '${row['id']}';
+      m.deliveredAt = DateTime.tryParse('${row['delivered_at'] ?? ''}');
+      m.readAt = DateTime.tryParse('${row['read_at'] ?? ''}');
     }
   }
 
@@ -3541,6 +3554,81 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     return conv;
+  }
+
+
+  /// Presence heartbeat: updates last_seen and marks incoming chat
+  /// messages delivered on the backend.
+  Future<void> touchPresence({bool notify = true}) async {
+    final me = currentUser;
+    if (me == null || !hasBackendSession) return;
+    try {
+      await supabase.rpc('touch_presence', {'p_timezone': me.timezone});
+      me.lastSeenAt = DateTime.now();
+      _presenceTimer ??= Timer.periodic(
+        const Duration(seconds: 45),
+        (_) => unawaited(touchPresence(notify: false)),
+      );
+      if (notify) notifyListeners();
+    } catch (_) {
+      // Presence is best-effort; chat itself reports real errors.
+    }
+  }
+
+  Future<void> _refreshChatCounterparts({bool notify = true}) async {
+    if (!hasBackendSession) return;
+    final rows = _rows(await supabase.rpc('get_my_chat_counterparts', {}));
+    for (final r in rows) {
+      final profile = chatCounterpartFromRow(r);
+      chatCounterparts[profile.conversationId] = profile;
+      final localId = localIdForBackend(profile.userId);
+      final user = users.where((u) => u.id == localId).firstOrNull;
+      if (user != null) {
+        user
+          ..name = profile.name.isNotEmpty ? profile.name : user.name
+          ..country = profile.country.isNotEmpty ? profile.country : user.country
+          ..timezone = profile.timezone.isNotEmpty ? profile.timezone : user.timezone
+          ..publicId = profile.publicId
+          ..lastSeenAt = profile.lastSeenAt;
+      }
+    }
+    if (notify) notifyListeners();
+  }
+
+  ChatCounterpartProfile? chatCounterpartFor(Conversation conv) =>
+      chatCounterparts[conv.backendId ?? conv.id] ?? chatCounterparts[conv.id];
+
+  /// Opens/refreshes one chat: presence, read receipts, latest messages
+  /// and counterpart online/profile details from Supabase.
+  Future<void> refreshChatBackend(String conversationId) async {
+    final conv = conversations.where((c) => c.id == conversationId).firstOrNull;
+    if (conv == null || conv.backendId == null || !hasBackendSession) return;
+    try {
+      await touchPresence(notify: false);
+      await supabase.rpc('mark_conversation_read', {
+        'p_conversation_id': conv.backendId,
+      });
+      await _refreshChatCounterparts(notify: false);
+      final msgs = _rows(
+        await supabase.select(
+          'messages',
+          query:
+              'select=*&conversation_id=eq.${conv.backendId}'
+              '&order=created_at.asc&limit=500',
+        ),
+      );
+      mergeSynced(
+        messages,
+        msgs
+            .map((r) => messageFromRow(r, localIdForBackend, conv.id))
+            .toList(),
+        (m) => m.backendId,
+        (m) => m.id,
+      );
+      notifyListeners();
+    } catch (e) {
+      lastSyncError = 'Chat refresh pending: $e';
+    }
   }
 
   Future<PrivacyCheck> sendMessageBackend(

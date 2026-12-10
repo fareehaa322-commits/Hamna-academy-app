@@ -135,6 +135,8 @@ class AppUser {
   String? profilePhoto; // picked file name/URI; separate from identity docs
   String preferredLanguage;
   String? backendId; // Supabase Auth user id (profiles.id), once synced
+  String? publicId; // safe academy ID shown in chat (never email/phone)
+  DateTime? lastSeenAt;
   bool backendSyncPending; // local account exists, backend signup/details
   // not yet confirmed — retried on next login; never claimed as synced.
   bool emailConfirmationPending; // backend account created, awaiting
@@ -156,6 +158,8 @@ class AppUser {
     this.profilePhoto,
     this.preferredLanguage = 'English',
     this.backendId,
+    this.publicId,
+    this.lastSeenAt,
     this.backendSyncPending = false,
     this.emailConfirmationPending = false,
   });
@@ -427,6 +431,8 @@ class ChatMessage {
   final double? longitude;
   final DateTime? liveUntil; // live location sharing expiry
   String? backendId; // Supabase row id once synced (dedupe key)
+  DateTime? deliveredAt;
+  DateTime? readAt;
   ChatMessage({
     required this.id,
     required this.conversationId,
@@ -442,7 +448,12 @@ class ChatMessage {
     this.longitude,
     this.liveUntil,
     this.backendId,
+    this.deliveredAt,
+    this.readAt,
   });
+
+  bool get isRead => readAt != null;
+  bool get isDelivered => deliveredAt != null || readAt != null;
 
   /// True while a shared live location is still live.
   bool get isLocationLive =>
@@ -475,6 +486,51 @@ class Conversation {
     this.closedAt,
   });
   bool get isOpen => status == 'open';
+}
+
+/// Safe chat counterpart profile from get_my_chat_counterparts RPC.
+/// Contains no email address or phone number.
+class ChatCounterpartProfile {
+  final String conversationId;
+  final String userId;
+  final String publicId;
+  final String name;
+  final Role role;
+  final String country;
+  final String timezone;
+  final String preferredLanguage;
+  final String? profilePhoto;
+  final DateTime? lastSeenAt;
+  final bool isOnline;
+  final String? localTime;
+  final String course;
+  final int? age;
+  final String preferredTiming;
+  final String headline;
+  final String bio;
+  final double experienceYears;
+  final List<String> teachingLanguages;
+  const ChatCounterpartProfile({
+    required this.conversationId,
+    required this.userId,
+    required this.publicId,
+    required this.name,
+    required this.role,
+    this.country = '',
+    this.timezone = '',
+    this.preferredLanguage = '',
+    this.profilePhoto,
+    this.lastSeenAt,
+    this.isOnline = false,
+    this.localTime,
+    this.course = '',
+    this.age,
+    this.preferredTiming = '',
+    this.headline = '',
+    this.bio = '',
+    this.experienceYears = 0,
+    this.teachingLanguages = const [],
+  });
 }
 
 class PointsPackage {

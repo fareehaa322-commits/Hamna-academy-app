@@ -35,6 +35,8 @@ Map<String, Object?> userToJson(AppUser u) => {
   'profilePhoto': u.profilePhoto,
   'preferredLanguage': u.preferredLanguage,
   'backendId': u.backendId,
+  'publicId': u.publicId,
+  'lastSeenAt': _d(u.lastSeenAt),
   'backendSyncPending': u.backendSyncPending,
   'emailConfirmationPending': u.emailConfirmationPending,
 };
@@ -55,6 +57,8 @@ AppUser userFromJson(Map<String, dynamic> j) => AppUser(
   profilePhoto: _sn(j['profilePhoto']),
   preferredLanguage: _s(j['preferredLanguage']),
   backendId: _sn(j['backendId']),
+  publicId: _sn(j['publicId']),
+  lastSeenAt: _p(j['lastSeenAt']),
   backendSyncPending: _b(j['backendSyncPending']),
   emailConfirmationPending: _b(j['emailConfirmationPending']),
 );
@@ -265,6 +269,8 @@ Map<String, Object?> messageToJson(ChatMessage m) => {
   'longitude': m.longitude,
   'liveUntil': _d(m.liveUntil),
   'backendId': m.backendId,
+  'deliveredAt': _d(m.deliveredAt),
+  'readAt': _d(m.readAt),
 };
 ChatMessage messageFromJson(Map<String, dynamic> j) => ChatMessage(
   id: _s(j['id']),
@@ -283,6 +289,8 @@ ChatMessage messageFromJson(Map<String, dynamic> j) => ChatMessage(
   longitude: j['longitude'] is num ? _db(j['longitude']) : null,
   liveUntil: _p(j['liveUntil']),
   backendId: _sn(j['backendId']),
+  deliveredAt: _p(j['deliveredAt']),
+  readAt: _p(j['readAt']),
 );
 
 Map<String, Object?> conversationToJson(Conversation c) => {

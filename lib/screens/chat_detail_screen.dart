@@ -4,6 +4,8 @@
 // inside the chat, and "fee agreed in chat" for teachers.
 // Phone numbers are NEVER allowed in chat — the privacy filter blocks them
 // in message text, captions and file names (hard limit).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../localization.dart';
 import '../app_state.dart';
@@ -24,11 +26,138 @@ class ChatDetailScreen extends StatefulWidget {
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final _ctrl = TextEditingController();
   bool _recording = false;
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppState.instance.refreshChatBackend(widget.conversationId);
+    });
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => AppState.instance.refreshChatBackend(widget.conversationId),
+    );
+  }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _ctrl.dispose();
     super.dispose();
+  }
+
+  String _presenceLabel(ChatCounterpartProfile profile) {
+    if (profile.isOnline) return tr('Online');
+    final seen = profile.lastSeenAt?.toLocal();
+    if (seen == null) return tr('Last seen recently');
+    final now = DateTime.now();
+    final sameDay = seen.year == now.year && seen.month == now.month && seen.day == now.day;
+    final yesterday = now.subtract(const Duration(days: 1));
+    final wasYesterday = seen.year == yesterday.year &&
+        seen.month == yesterday.month && seen.day == yesterday.day;
+    if (sameDay) return '${tr('Last seen today at')} ${fmtTime(seen)}';
+    if (wasYesterday) return '${tr('Last seen yesterday at')} ${fmtTime(seen)}';
+    return '${tr('Last seen')} ${fmtDate(seen)} ${fmtTime(seen)}';
+  }
+
+  ChatCounterpartProfile _fallbackProfile(Conversation conv, AppUser other) {
+    final state = AppState.instance;
+    final student = state.students.where((x) => x.userId == other.id).firstOrNull;
+    final teacher = state.teachers.where((x) => x.userId == other.id).firstOrNull;
+    return ChatCounterpartProfile(
+      conversationId: conv.backendId ?? conv.id,
+      userId: other.backendId ?? other.id,
+      publicId: other.publicId ?? '',
+      name: other.name,
+      role: other.role,
+      country: other.country,
+      timezone: other.timezone,
+      preferredLanguage: other.preferredLanguage,
+      profilePhoto: other.profilePhoto,
+      lastSeenAt: other.lastSeenAt,
+      isOnline: other.lastSeenAt != null &&
+          DateTime.now().difference(other.lastSeenAt!).inSeconds < 90,
+      course: student?.course ?? teacher?.courses.join(', ') ?? '',
+      age: student?.age,
+      preferredTiming: student?.preferredTiming ?? '',
+      bio: teacher?.bio ?? '',
+      experienceYears: (teacher?.experienceYears ?? 0).toDouble(),
+      teachingLanguages: teacher?.languages ?? const [],
+    );
+  }
+
+  void _showProfile(ChatCounterpartProfile profile) {
+    final me = AppState.instance.currentUser;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: HamnaColors.navy,
+                  child: Text(
+                    profile.name.trim().isEmpty ? '?' : profile.name.trim()[0].toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    Text(_presenceLabel(profile), style: TextStyle(color: profile.isOnline ? Colors.green : Colors.grey)),
+                  ],
+                )),
+              ]),
+              const SizedBox(height: 18),
+              _profileRow(Icons.badge_outlined, profile.role == Role.student ? 'Student ID' : 'Teacher ID', profile.publicId),
+              _profileRow(Icons.person_outline, 'Role', roleLabel(profile.role)),
+              _profileRow(Icons.school_outlined, profile.role == Role.student ? 'Studying' : 'Teaching', profile.course),
+              if (profile.age != null) _profileRow(Icons.cake_outlined, 'Age', '${profile.age}'),
+              _profileRow(Icons.public, 'Country', profile.country),
+              _profileRow(Icons.language, 'Language', profile.preferredLanguage),
+              if (profile.preferredTiming.isNotEmpty)
+                _profileRow(Icons.schedule, 'Preferred timing', profile.preferredTiming),
+              if (profile.headline.isNotEmpty)
+                _profileRow(Icons.work_outline, 'Headline', profile.headline),
+              if (profile.bio.isNotEmpty)
+                _profileRow(Icons.info_outline, 'About', profile.bio),
+              if (profile.experienceYears > 0)
+                _profileRow(Icons.star_outline, 'Experience', '${profile.experienceYears.toStringAsFixed(profile.experienceYears % 1 == 0 ? 0 : 1)} ${tr('years')}'),
+              if (profile.teachingLanguages.isNotEmpty)
+                _profileRow(Icons.translate, 'Teaching languages', profile.teachingLanguages.join(', ')),
+              const Divider(height: 28),
+              _profileRow(Icons.access_time, 'Your local time', '${fmtTime(DateTime.now())}${me == null || me.timezone.isEmpty ? '' : ' (${me.timezone})'}'),
+              _profileRow(Icons.access_time_filled, 'Their local time',
+                  profile.localTime == null ? profile.timezone : '${profile.localTime} (${profile.timezone})'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _profileRow(IconData icon, String label, String value) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 20, color: HamnaColors.navy),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr(label), style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w700)),
+          Text(tr(value), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ])),
+      ]),
+    );
   }
 
   Future<void> _showBlocked(String reason) async {
@@ -370,6 +499,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       style: TextStyle(
                           fontSize: 10,
                           color: mine ? Colors.white70 : Colors.grey)),
+                  if (mine) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      m.isDelivered ? Icons.done_all : Icons.done,
+                      size: 15,
+                      color: m.isRead ? const Color(0xFF53BDEB) : Colors.white70,
+                      semanticLabel: tr(m.isRead
+                          ? 'Read'
+                          : m.isDelivered
+                              ? 'Delivered'
+                              : 'Sent'),
+                    ),
+                  ],
                   if (m.reported) ...[
                     const SizedBox(width: 6),
                     const Icon(Icons.flag, size: 12, color: Colors.red),
@@ -409,6 +551,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             state.messagesRemainingInConversation(widget.conversationId);
         final locked = conv.status != 'open' || remaining <= 0;
         final other = others.isEmpty ? null : state.userById(others.first);
+        final profile = other == null
+            ? null
+            : state.chatCounterpartFor(conv) ?? _fallbackProfile(conv, other);
         final isTeacherChat = user.role == Role.teacher &&
             other != null &&
             other.role == Role.student;
@@ -428,7 +573,43 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(title),
+            title: profile == null
+                ? Text(title)
+                : InkWell(
+                    onTap: () => _showProfile(profile),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 19,
+                        backgroundColor: HamnaColors.goldSoft,
+                        child: Text(
+                          profile.name.trim().isEmpty ? '?' : profile.name.trim()[0].toUpperCase(),
+                          style: const TextStyle(color: HamnaColors.navy, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(profile.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          Text(
+                            [
+                              _presenceLabel(profile),
+                              if (profile.publicId.isNotEmpty) profile.publicId,
+                              if (profile.course.isNotEmpty) tr(profile.course),
+                            ].join(' • '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: profile.isOnline ? Colors.green.shade700 : Colors.grey.shade700,
+                            ),
+                          ),
+                        ],
+                      )),
+                    ]),
+                  ),
             actions: [
               if (isTeacherChat)
                 IconButton(
