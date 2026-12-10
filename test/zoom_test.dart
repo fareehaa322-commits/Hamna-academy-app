@@ -28,4 +28,18 @@ void main() {
     expect(c.zoomLink, isEmpty);
     expect(c.zoomMeetingId, isEmpty);
   });
+
+  test('saveZoomCredentials fails honestly without backend session', () async {
+    final error = await AppState.instance.saveZoomCredentials(
+      accountId: 'acc123456',
+      clientId: 'cid123456',
+      clientSecret: 'secret123456',
+    );
+    expect(error, isNotNull);
+    expect(error, contains('log in'));
+  });
+
+  test('zoomStatus is null without backend session', () async {
+    expect(await AppState.instance.zoomStatus(), isNull);
+  });
 }

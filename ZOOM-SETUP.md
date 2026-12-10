@@ -35,3 +35,13 @@ no duplicates.
 
 Note: a free Zoom Basic account limits group meetings to 40 minutes.
 For longer classes, the academy Zoom account needs a paid plan.
+
+## Per-teacher Zoom (in-app)
+Each teacher can connect their OWN Zoom account inside the app:
+Zoom screen > "Connect your own Zoom" > paste Account ID, Client ID,
+Client Secret from their own Server-to-Server OAuth app. The backend
+verifies the keys with Zoom, stores them encrypted in Supabase Vault,
+and never shows them back. That teacher's classes are then created on
+their own Zoom; teachers who have not connected one fall back to the
+academy Zoom account above. Teachers can update or disconnect their
+keys any time from the same screen.

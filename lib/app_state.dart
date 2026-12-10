@@ -2892,14 +2892,84 @@ class AppState extends ChangeNotifier {
   /// Whether the academy Zoom account credentials are configured on the
   /// backend. Returns null when it cannot be checked (no session).
   Future<bool?> zoomConfigured() async {
+    final status = await zoomStatus();
+    if (status == null) return null;
+    return status['configured'] == true;
+  }
+
+  /// Full Zoom status: academy account and/or this teacher's own Zoom.
+  /// Returns null when it cannot be checked (no session / offline).
+  Future<Map<String, dynamic>?> zoomStatus() async {
     if (!hasBackendSession) return null;
     try {
       final res = await supabase.callFunction('zoom-create-meeting', {
         'action': 'status',
       });
-      return res is Map && res['configured'] == true;
+      if (res is Map) return Map<String, dynamic>.from(res);
+      return null;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Save this teacher's own Zoom Server-to-Server OAuth credentials.
+  /// The backend verifies them with Zoom first and stores them encrypted
+  /// (Supabase Vault); they are never shown back in the app.
+  /// Returns null on success, or an honest error message.
+  Future<String?> saveZoomCredentials({
+    required String accountId,
+    required String clientId,
+    required String clientSecret,
+  }) async {
+    if (!hasBackendSession) {
+      return 'Please log in again before connecting Zoom.';
+    }
+    try {
+      final res = await supabase.callFunction('zoom-create-meeting', {
+        'action': 'save_credentials',
+        'account_id': accountId.trim(),
+        'client_id': clientId.trim(),
+        'client_secret': clientSecret.trim(),
+      });
+      if (res is Map && res['own_connected'] == true) {
+        notifyListeners();
+        return null;
+      }
+      return 'Zoom could not be connected. Please try again.';
+    } catch (e) {
+      final msg = '$e';
+      if (msg.contains('zoom_credentials_rejected')) {
+        return 'Zoom did not accept these credentials. Check the Account ID, '
+            'Client ID and Client Secret, make sure your Server-to-Server '
+            'OAuth app is Activated, then try again.';
+      }
+      if (msg.contains('invalid_')) {
+        return 'Please paste the full Account ID, Client ID and Client '
+            'Secret exactly as shown in Zoom, with no spaces.';
+      }
+      if (msg.contains('teachers_only')) {
+        return 'Only teachers can connect their own Zoom account.';
+      }
+      return 'Zoom could not be connected. ($e)';
+    }
+  }
+
+  /// Remove this teacher's own Zoom credentials from the server.
+  Future<String?> disconnectZoomCredentials() async {
+    if (!hasBackendSession) {
+      return 'Please log in again before disconnecting Zoom.';
+    }
+    try {
+      final res = await supabase.callFunction('zoom-create-meeting', {
+        'action': 'disconnect',
+      });
+      if (res is Map && res['own_connected'] == false) {
+        notifyListeners();
+        return null;
+      }
+      return 'Zoom could not be disconnected. Please try again.';
+    } catch (e) {
+      return 'Zoom could not be disconnected. ($e)';
     }
   }
 
@@ -2929,8 +2999,9 @@ class AppState extends ChangeNotifier {
       final msg = '$e';
       if (msg.contains('setup_required')) {
         throw const ZoomException(
-          'Zoom setup required: the academy Zoom account is not '
-          'connected on the server yet, so no class link can be created.',
+          'Zoom setup required: neither the teacher\'s own Zoom nor the '
+          'academy Zoom account is connected yet, so no class link can '
+          'be created. Teachers can connect their Zoom in the Zoom screen.',
         );
       }
       if (msg.contains('not_a_participant')) {
