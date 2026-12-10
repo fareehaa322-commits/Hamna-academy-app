@@ -52,6 +52,13 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Strip emulator-only x86 native libs from the APK/AAB.
+            excludes += listOf("lib/x86_64/**", "lib/x86/**")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
