@@ -38,6 +38,9 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Drop x86_64 (emulator-only) native libs: keeps the release APK
+        // much smaller for phone downloads; arm64 + 32-bit ARM remain.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
