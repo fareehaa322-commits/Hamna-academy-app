@@ -1,6 +1,5 @@
 // Language first: ask language before anything else, then Next.
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'login_screen.dart';
 
 const kAppLanguages = ['English', 'Arabic', 'Chinese', 'Malay'];
