@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HAMNA International Quran Academy — Web Panel</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://js.stripe.com/v3"></script>
 <style>
 :root{--green:#04301f;--green2:#065f3c;--green3:#0a8a55;--emerald:#10a366;--gold:#c9a227;--gold2:#e8c96a;--gold3:#f5e3a8;--cream:#f7f3e8;--bg:#f4f1e6;--card:#fff;--ink:#142e24;--muted:#68796f;--line:#e8e1cd;--shadow:0 10px 30px rgba(4,48,31,.08),0 2px 8px rgba(4,48,31,.05);--shadow-lg:0 24px 60px rgba(4,48,31,.20);--r:18px;--sb:272px;--sb-mini:78px}
 *{box-sizing:border-box}
@@ -169,12 +169,14 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fbf8ee}
 }
 @media(max-width:560px){.stats{grid-template-columns:1fr}.stat .num{font-size:29px}.panel{padding:17px}.share .srow{grid-template-columns:96px 1fr 40px}.feats{gap:9px}.listrow{align-items:flex-start;flex-direction:column;gap:7px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+
+.chatwrap{display:grid;grid-template-columns:320px 1fr;gap:16px}.chatlist button{width:100%;text-align:left;background:#fff;border:1px solid #e7dfc8;border-radius:12px;padding:12px;margin:0 0 8px;cursor:pointer}.chatlist button.active{border-color:var(--gold);background:#fff8e6}.msgs{height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px}.msg{max-width:75%;padding:9px 12px;border-radius:14px;background:#f3efe2;align-self:flex-start}.msg.mine{background:#dff2e4;align-self:flex-end}.msg small{display:block;color:#777;margin-top:3px}.composer{display:flex;gap:8px;margin-top:10px}.composer input{flex:1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.btn.alt{background:#fff;color:var(--green);border:1px solid var(--gold)}.modal{position:fixed;inset:0;background:rgba(2,31,19,.65);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}.modalbox{background:#fff;border-radius:18px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto}.callbox{text-align:center;color:#fff}.callbox video{width:100%;max-height:55vh;background:#000;border-radius:14px}.callbox video.local{width:150px;position:absolute;right:18px;bottom:90px;border:2px solid var(--gold)}.incoming{position:fixed;top:16px;right:16px;z-index:90;background:#063d24;color:#fff;padding:16px;border-radius:16px;box-shadow:0 10px 30px #0006}@media(max-width:800px){.chatwrap{grid-template-columns:1fr}.msgs{height:340px}}
 </style></head><body><div id="app"></div>
 <script>
 const SUPABASE_URL='https://ibwmivrnruzjcarxyhop.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlid21pdnJucnV6amNhcnh5aG9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTkzODksImV4cCI6MjExMjI5NTM4OX0.6umM53LsAD_NRKL3fucBosTcWofmc0_BtGpRMWdWbGE';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-let profile=null,page='dashboard',reportMode='weekly',D=null;
+let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=n=>String(n||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const fmtD=d=>d?new Date(d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'';
@@ -299,10 +301,10 @@ async function boot(){
   .eq('id',session.user.id).maybeSingle();
  if(error||!data)return login('Profile not found for this account. Complete registration in the app first.');
  profile=data;page='dashboard';
- const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections]=await Promise.all([
+ const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages]=await Promise.all([
   safe('profiles','id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
   safe('courses','id,name,slug,is_active'),
-  safe('teacher_student_assignments','id,teacher_id,student_id,course_id,status,started_at,created_at'),
+  safe('teacher_student_assignments','id,teacher_id,student_id,course_id,status,started_at,created_at,fee_amount_cents,fee_currency'),
   safe('class_sessions','id,teacher_id,student_id,course_id,status,scheduled_start,created_at'),
   safe('trial_bookings','id,student_id,teacher_id,course_id,scheduled_at,timezone,status,created_at'),
   safe('notifications','id,user_id,type,title,body,read_at,created_at'),
@@ -337,12 +339,12 @@ async function boot(){
   safe('teacher_courses','teacher_id,course_id'),
   safe('reviews','id,direction,reviewer_id,reviewee_id,rating,comment,status,created_at'),
   safe('employee_profiles','user_id,designation,department,employee_code,joined_at,status'),
-  safe('zoom_connections','teacher_id,status,connected_at')]);
+  safe('zoom_connections','teacher_id,status,connected_at'),safe('points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('request_points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order')]);
  let recordings=[],flags=[];
  try{const r=await sb.rpc('list_class_recordings');if(Array.isArray(r.data))recordings=r.data;}catch(e){}
  try{const r=await sb.rpc('list_activity_flags');if(Array.isArray(r.data))flags=r.data;}catch(e){}
- D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections};
- render();
+ D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages};
+ render();startLive();
 }
 const byId=id=>(D.profiles.find(p=>p.id===id)||{});
 const courseName=id=>(D.courses.find(c=>c.id===id)||{}).name||'Quran Class';
@@ -499,7 +501,7 @@ async function load(){
   const list=page==='students'?students:page==='teachers'?teachers
    :D.profiles.filter(p=>['admin','ceo','hr','super_admin','support_manager','support_agent'].includes(p.role));
   el.innerHTML=`<div class="panel"><h3>${page==='employees'?'Employees':page==='students'?'Students':'Teachers'} (${list.length})</h3>
-  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language,page==='teachers'?D.teacherCourses.filter(x=>x.teacher_id===p.id).map(x=>courseName(x.course_id)).join(', '):''].filter(Boolean).join(' • '),p.account_status);}).join(''),'No records visible for your account.')}</div>`;
+  ${listOr(list.map(p=>{const sp=D.studentProfiles.find(x=>x.user_id===p.id)||{};return rowH(esc(p.full_name||'User')+tick(p.id),[p.public_id,sp.age_years?'Age '+sp.age_years:'',p.country,p.timezone,p.preferred_language,page==='teachers'?D.teacherCourses.filter(x=>x.teacher_id===p.id).map(x=>courseName(x.course_id)).join(', '):''].filter(Boolean).join(' • '),p.account_status)+((role()==='student'&&page==='teachers')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message Teacher</button><button class="btn small alt" onclick="page='trials';render()">Book Free Trial</button></div>`:'')+((role()==='teacher'&&page==='students')?`<div class="actions"><button class="btn small" onclick="openChatWith('${p.id}')">Message</button></div>`:'');}).join(''),'No records visible for your account.')}</div><div class="err ok" id="actmsg"></div>`;
  }
  else if(page==='new'){
   el.innerHTML='<div class="panel"><h3>New Students</h3><div class="empty">Loading…</div></div>';
@@ -507,17 +509,19 @@ async function load(){
    el.innerHTML=`<div class="panel"><h3>New Students (${(data||[]).length})</h3>
    ${listOr((data||[]).map(x=>row((x.full_name||x.public_id||'Student')+(x.is_verified?' ✔':''),
      [x.public_id,x.course_name||x.course,x.country,x.student_local_time?'Local '+x.student_local_time:'',x.pakistan_time?'Pakistan '+x.pakistan_time:''].filter(Boolean).join(' • '),
-     x.age_years?'Age '+x.age_years:'')).join(''),'No new students right now.')}</div>`;
+     x.age_years?'Age '+x.age_years:'')+`<div class="actions"><button class="btn small" onclick="sendStudentRequest('${x.student_id}')">Send Request</button><button class="btn small alt" onclick="openChatWith('${x.student_id}')">Message (10 points)</button></div>`).join(''),'No new students right now.')}</div><div class="err ok" id="actmsg"></div>`;
   }catch(e){el.innerHTML=`<div class="panel"><h3>New Students</h3><div class="empty">New Students list is available to teacher accounts. ${esc(e.message)}</div></div>`;}
  }
  else if(page==='classes'){
   el.innerHTML=`<div class="panel"><h3>Classes (${D.sessions.length})</h3>
   ${listOr([...D.sessions].sort((a,b)=>new Date(b.scheduled_start||b.created_at)-new Date(a.scheduled_start||a.created_at))
-   .map(s=>row(courseName(s.course_id),[fmtD(s.scheduled_start),byId(s.teacher_id).full_name,byId(s.student_id).full_name].filter(Boolean).join(' • '),s.status)).join(''),'No classes visible for your account.')}</div>`;
+   .map(s=>row(courseName(s.course_id),[fmtD(s.scheduled_start),byId(s.teacher_id).full_name,byId(s.student_id).full_name].filter(Boolean).join(' • '),s.status)+`<div class="actions"><button class="btn small" onclick="zoomClass('${s.id}')">${role()==='teacher'?'Start Zoom Class':'Join Zoom Class'}</button>${role()==='teacher'?`<button class="btn small alt" onclick="markAttendance('${s.id}','${s.student_id}','present')">Mark Present</button><button class="btn small alt" onclick="markAttendance('${s.id}','${s.student_id}','absent')">Mark Absent</button>`:''}</div>`).join(''),'No classes visible for your account.')}</div><div class="err ok" id="actmsg"></div>${role()==='teacher'?`<div class="panel" style="margin-top:16px;max-width:640px"><h3>Connect Your Own Zoom</h3><p class="muted" id="zoomstatus">Checking Zoom status…</p><div class="formgrid"><input id="zacct" placeholder="Zoom Account ID"><input id="zclient" placeholder="Zoom Client ID"><input id="zsecret" type="password" placeholder="Zoom Client Secret" autocomplete="off"><div class="actions"><button class="btn small" onclick="saveZoom()">Connect Zoom</button><button class="btn small alt" onclick="disconnectZoom()">Disconnect</button></div><div class="err ok" id="zmsg"></div></div></div>`:''}`;
+  if(role()==='teacher')zoomStatus();
  }
  else if(page==='trials'){
   el.innerHTML=`<div class="panel"><h3>Trial Classes (${D.trials.length})</h3>
-  ${listOr(D.trials.map(t=>row(courseName(t.course_id),[fmtD(t.scheduled_at),t.timezone,byId(t.student_id).full_name].filter(Boolean).join(' • '),t.status)).join(''),'No trial bookings visible.')}</div>`;
+  ${listOr(D.trials.map(t=>row(courseName(t.course_id),[fmtD(t.scheduled_at),t.timezone,byId(t.student_id).full_name,byId(t.teacher_id).full_name].filter(Boolean).join(' • '),t.status)+`<div class="actions"><button class="btn small" onclick="zoomTrial('${t.id}')">${role()==='teacher'?'Start Zoom Trial':'Join Zoom Trial'}</button>${role()==='teacher'&&t.status!=='completed'?`<button class="btn small alt" onclick="completeTrial('${t.id}')">Trial Completed</button>`:''}</div>`).join(''),'No trial bookings visible.')}</div>
+  ${role()==='student'?`<div class="panel" style="margin-top:16px;max-width:640px"><h3>Book Free Trial</h3><div class="formgrid"><label>Teacher<select id="trteacher">${teachers.map(t=>`<option value="${t.id}">${esc(t.full_name||'Teacher')}</option>`).join('')}</select></label><label>Course<select id="trcourse">${D.courses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label><label>Date & time<input id="trwhen" type="datetime-local"></label><button class="btn small" onclick="bookTrial()">Book Free Trial</button><div class="err ok" id="trmsg"></div></div></div>`:''}`;
  }
  else if(page==='leave'){
   el.innerHTML=`<div class="panel"><h3>Leave Requests (${D.leave.length})</h3>
@@ -525,12 +529,12 @@ async function load(){
  }
  else if(page==='tickets'){
   el.innerHTML=`<div class="panel"><h3>Support Tickets (${D.tickets.length})</h3>
-  ${listOr(D.tickets.map(t=>row(t.ticket_number||'Ticket',[t.category,t.subject||t.description,t.priority,fmtDay(t.created_at)].filter(Boolean).join(' • '),t.status)).join(''),'No support tickets visible.')}</div><div class="panel" style="margin-top:16px;max-width:640px"><h3>Create Support Ticket</h3><div class="formgrid"><select id="tcat"><option>Technical Error</option><option>Payment</option><option>Points Wallet</option><option>Chat</option><option>Teacher Account</option><option>Student Admission</option><option>Attendance</option><option>Notification</option><option>Refund Request</option><option>Account Verification</option><option>Other Complaints</option></select><input id="tsub" placeholder="Subject"><textarea id="tdesc" rows="3" placeholder="Describe the issue"></textarea><button class="btn small" onclick="createTicket()">Submit Ticket</button><div class="err ok" id="tmsg"></div></div></div>`;
+  ${listOr(D.tickets.map(t=>row(t.ticket_number||'Ticket',[t.category,t.subject||t.description,t.priority,fmtDay(t.created_at)].filter(Boolean).join(' • '),t.status)+`<div class="actions">${['in_progress','waiting_for_response','resolved','closed','reopened'].map(st=>`<button class="btn small alt" onclick="updateTicket('${t.id}','${st}')">${st.replaceAll('_',' ')}</button>`).join('')}</div>`).join(''),'No support tickets visible.')}</div><div class="err ok" id="actmsg"></div><div class="panel" style="margin-top:16px;max-width:640px"><h3>Create Support Ticket</h3><div class="formgrid"><select id="tcat"><option>Technical Error</option><option>Payment</option><option>Points Wallet</option><option>Chat</option><option>Teacher Account</option><option>Student Admission</option><option>Attendance</option><option>Notification</option><option>Refund Request</option><option>Account Verification</option><option>Other Complaints</option></select><input id="tsub" placeholder="Subject"><textarea id="tdesc" rows="3" placeholder="Describe the issue"></textarea><button class="btn small" onclick="createTicket()">Submit Ticket</button><div class="err ok" id="tmsg"></div></div></div>`;
  }
  else if(page==='notifications'){
   el.innerHTML=`<div class="panel"><h3>Notifications (${D.notifications.length})</h3><p><button class="btn small" onclick="markAllRead()">Mark all read</button></p>
   ${listOr([...D.notifications].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))
-   .map(n=>row(n.title||'Notification',[n.body,fmtDay(n.created_at)].filter(Boolean).join(' • '),n.read_at?'read':'new')).join(''),'No notifications.')}</div>`;
+   .map(n=>row(n.title||'Notification',[n.body,fmtDay(n.created_at)].filter(Boolean).join(' • '),n.read_at?'read':'new')+(n.read_at?'':`<div class="actions"><button class="btn small alt" onclick="markRead('${n.id}')">Mark read</button></div>`)).join(''),'No notifications.')}</div>`;
  }
  else if(page==='recordings'){
   el.innerHTML=`<div class="panel"><h3>Class Recordings (${D.recordings.length})</h3>
@@ -571,11 +575,19 @@ async function load(){
 
  else if(page==='chat'){
   const convs=[...D.conversations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
-  el.innerHTML=`<div class="stats">${stat('ticket','Conversations',convs.length,'Points Chat',50)}${stat('star','Chat Points',role()==='teacher'?myWallet().balance:'—','Teacher wallet balance',60)}${stat('check','Open Chats',convs.filter(c=>c.status==='open'||c.status==='active').length,'Active conversations',40)}${stat('bell','Messages',D.messages.length,'Visible messages',35)}</div>
-  <div class="panel"><h3>Chat (${convs.length})</h3>
-  ${listOr(convs.map(c=>{const other=role()==='teacher'?c.student_id:role()==='student'?c.teacher_id:c.student_id;const last=[...D.messages].filter(m=>m.conversation_id===c.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
-   return rowH(esc(byId(other).full_name||'User')+tick(other),[byId(c.teacher_id).full_name,byId(c.student_id).full_name,last?(last.message_type==='voice'?'Voice message':last.body):'',fmtDay(c.created_at)].filter(Boolean).join(' • '),c.status);}).join(''),'No conversations visible for your account.')}</div>
-  <p class="muted">Sending a new teacher chat deducts Chat Points in the app/backend (10 points to start). Chat monitoring is limited by backend permissions.</p>`;
+  if(!activeConv&&convs[0])activeConv=convs[0].id;
+  const conv=convs.find(c=>c.id===activeConv);
+  const otherId=conv?(profile.id===conv.teacher_id?conv.student_id:conv.teacher_id):null;
+  const msgs=conv?D.messages.filter(m=>m.conversation_id===conv.id).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)):[];
+  el.innerHTML=`<div class="chatwrap"><div class="panel chatlist"><h3>Conversations (${convs.length})</h3>
+  ${listOr(convs.map(c=>{const oid=profile.id===c.teacher_id?c.student_id:c.teacher_id;const last=[...D.messages].filter(m=>m.conversation_id===c.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
+   return `<button class="${c.id===activeConv?'active':''}" onclick="selectConv('${c.id}')"><b>${esc(byId(oid).full_name||'User')}</b>${tick(oid)}<div class="meta">${esc(last?(last.message_type==='voice'?'Voice message':last.body||''):c.status)}</div></button>`;}).join(''),'No conversations yet. Message a teacher/student to start.')}</div>
+  <div class="panel">${conv?`<div class="row-between"><h3>${esc(byId(otherId).full_name||'User')}${tick(otherId)}</h3><div class="actions" style="margin:0"><button class="btn small alt" onclick="startCall('${otherId}','${conv.id}',false)">Voice Call</button><button class="btn small" onclick="startCall('${otherId}','${conv.id}',true)">Video Call</button></div></div>
+  <div class="msgs" id="msgs">${msgs.map(m=>`<div class="msg ${m.sender_id===profile.id?'mine':''}">${esc(m.message_type==='voice'?'🎤 Voice message':m.body||m.message_type)}<small>${fmtD(m.created_at)}${m.sender_id===profile.id?(m.read_at?' • Read':' • Sent'):''}</small></div>`).join('')||'<div class="empty">No messages yet.</div>'}</div>
+  <div class="composer"><input id="chatinput" placeholder="Type a message…" onkeydown="if(event.key==='Enter')sendChat()"><button class="btn small" onclick="sendChat()">Send</button></div><div class="err ok" id="chatmsg"></div>`
+  :'<div class="empty">Select a conversation.</div>'}</div></div>`;
+  const mb=document.getElementById('msgs');if(mb)mb.scrollTop=mb.scrollHeight;
+  if(conv)sb.rpc('mark_conversation_read',{p_conversation_id:conv.id}).then(()=>{});
  }
  else if(page==='points'){
   const tx=[...D.pointsTx].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
@@ -584,16 +596,17 @@ async function load(){
   <div class="cols"><div class="panel"><h3>Chat Points History</h3>${listOr(tx.slice(0,30).map(t=>row((t.points_delta>0?'+':'')+t.points_delta+' points',[byId(t.teacher_id).full_name,t.transaction_type,t.reason,fmtDay(t.created_at),'Balance '+t.balance_after].filter(Boolean).join(' • '),'')).join(''),'No chat point transactions visible.')}
   ${role()==='teacher'?'<p><button class="btn small" onclick="dailyReward()">Claim daily 10 free points</button></p><div class="err ok" id="ptsmsg"></div>':''}</div>
   <div class="panel"><h3>Request Points History</h3>${listOr(rtx.slice(0,30).map(t=>row((t.points_delta>0?'+':'')+t.points_delta+' points',[byId(t.teacher_id).full_name,t.transaction_type,t.reason,fmtDay(t.created_at),'Balance '+t.balance_after].filter(Boolean).join(' • '),'')).join(''),'No request point transactions visible.')}</div></div>
-  <p class="muted">Buy points / subscription payment is completed through the app payment flow; points are credited only after backend payment verification.</p>`;
+  ${role()==='teacher'?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Buy Chat Points (Stripe)</h3><div class="actions">${[...D.pointsPackages].sort((a,b)=>a.sort_order-b.sort_order).map(x=>`<button class="btn small" onclick="stripePay({payment_type:'teacher_points',points_package_id:'${x.id}',description:'${x.points} teacher chat points',save_card:true},'${x.points} Chat Points — $${(x.amount_cents/100).toFixed(2)}')">${x.points} pts • $${(x.amount_cents/100).toFixed(2)}</button>`).join('')}</div></div>
+  <div class="panel"><h3>Buy Request Points (Stripe)</h3><div class="actions">${[...D.requestPackages].sort((a,b)=>a.sort_order-b.sort_order).map(x=>`<button class="btn small" onclick="stripePay({payment_type:'teacher_request_points',request_points_package_id:'${x.id}',description:'${x.points} teacher request points',save_card:true},'${x.points} Request Points — $${(x.amount_cents/100).toFixed(2)}')">${x.points} pts • $${(x.amount_cents/100).toFixed(2)}</button>`).join('')}</div></div></div><p class="muted">Points are credited only after verified Stripe payment (webhook).</p>`:''}`;
  }
  else if(page==='subscriptions'){
   const subs=[...D.subscriptions].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const plans=[...D.plans].filter(x=>x.is_active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
   el.innerHTML=`<div class="cols3" style="margin-bottom:16px">${plans.map(pl=>`<div class="plan"><h3>${esc(pl.name)} — $${((pl.amount_cents||0)/100).toFixed(2)}/month</h3>
    <div class="muted">${pl.monthly_chat_points||0} Chat Points • ${pl.monthly_student_requests||0} Student Requests${pl.blue_tick_eligible?' • Blue Tick after approval':''}</div>
-   <ul>${(pl.features||[]).map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`).join('')||'<div class="empty">No plans visible.</div>'}</div>
+   <ul>${(pl.features||[]).map(f=>`<li>${esc(f)}</li>`).join('')}</ul>${role()==='teacher'?`<button class="btn small" onclick="stripePay({payment_type:'teacher_subscription',subscription_plan_id:'${pl.id}',description:'${esc(pl.name)} teacher subscription',save_card:true},'${esc(pl.name)} — $${((pl.amount_cents||0)/100).toFixed(2)}/month')">Subscribe / Upgrade</button>`:''}</div>`).join('')||'<div class="empty">No plans visible.</div>'}</div>
   <div class="panel"><h3>${role()==='teacher'?'My Subscription':'Teacher Subscriptions'} (${subs.length})</h3>
-  ${listOr(subs.map(x=>rowH(esc(byId(x.teacher_id).full_name||'Teacher')+tick(x.teacher_id),[planName(x.plan_id),x.starts_at?'Start '+fmtDay(x.starts_at):'',x.expires_at?'Expiry '+fmtDay(x.expires_at):'',x.auto_renew?'Auto-renew':''].filter(Boolean).join(' • '),x.status)).join(''),'No subscription visible. One subscription belongs to one teacher account only.')}</div>
+  ${listOr(subs.map(x=>rowH(esc(byId(x.teacher_id).full_name||'Teacher')+tick(x.teacher_id),[planName(x.plan_id),x.starts_at?'Start '+fmtDay(x.starts_at):'',x.expires_at?'Expiry '+fmtDay(x.expires_at):'',x.auto_renew?'Auto-renew':''].filter(Boolean).join(' • '),x.status)).join(''),'No subscription visible. One subscription belongs to one teacher account only.')}</div>${role()==='teacher'?'<div class="actions"><button class="btn small alt" onclick="manageSub(\'cancel\')">Cancel Renewal</button><button class="btn small alt" onclick="manageSub(\'resume\')">Resume Renewal</button></div><div class="err ok" id="submsg"></div>':''}
   <div class="panel" style="margin-top:16px"><h3>Blue Tick</h3>
   ${listOr(D.blueTicks.map(b=>row(byId(b.teacher_id).full_name||'Teacher',[fmtDay(b.created_at),b.review_reason].filter(Boolean).join(' • '),b.status)).join(''),'No Blue Tick application visible. Students show a blue tick; teachers only after approval.')}
   ${role()==='teacher'?'<p><button class="btn small" onclick="applyTick()">Apply for Blue Tick</button></p><div class="err ok" id="tickmsg"></div>':''}</div>`;
@@ -612,7 +625,7 @@ async function load(){
  else if(page==='requests'||page==='enrollments'){
   const rows=page==='requests'?D.requests:D.assignments;
   el.innerHTML=`<div class="panel"><h3>${page==='requests'?'Student Requests':'Enrollments'} (${rows.length})</h3>
-  ${listOr(rows.map(x=>rowH(esc(byId(x.student_id).full_name||'Student')+tick(x.student_id),[byId(x.teacher_id).full_name,x.course_id?courseName(x.course_id):'',x.plan_slug,fmtDay(x.created_at||x.started_at)].filter(Boolean).join(' • '),x.status)).join(''),'No records visible for your account.')}</div>`;
+  ${listOr(rows.map(x=>rowH(esc(byId(x.student_id).full_name||'Student')+tick(x.student_id),[byId(x.teacher_id).full_name,x.course_id?courseName(x.course_id):'',x.plan_slug,fmtDay(x.created_at||x.started_at)].filter(Boolean).join(' • '),x.status)+((page==='requests'&&role()==='student'&&x.status==='pending')?`<div class="actions"><button class="btn small" onclick="respondRequest('${x.id}',true)">Accept</button><button class="btn small alt" onclick="respondRequest('${x.id}',false)">Decline</button></div>`:'')).join(''),'No records visible for your account.')}</div><div class="err ok" id="actmsg"></div>`;
  }
  else if(page==='attendance'){
   el.innerHTML=`<div class="panel"><h3>Attendance (${D.attendance.length})</h3>
@@ -620,7 +633,7 @@ async function load(){
  }
  else if(page==='complaints'){
   el.innerHTML=`<div class="panel"><h3>Complaints (${D.complaints.length})</h3>
-  ${listOr(D.complaints.map(c=>row(c.ticket_number||c.subject||'Complaint',[c.category,c.subject,byId(c.reporter_id).full_name,c.priority,fmtDay(c.created_at)].filter(Boolean).join(' • '),c.status)).join(''),'No complaints visible.')}</div>
+  ${listOr(D.complaints.map(c=>row(c.ticket_number||c.subject||'Complaint',[c.category,c.subject,byId(c.reporter_id).full_name,c.priority,fmtDay(c.created_at)].filter(Boolean).join(' • '),c.status)+((isMgmt()||c.reporter_id===profile.id)?`<div class="actions">${['in_progress','resolved','closed','escalated'].map(st=>`<button class="btn small alt" onclick="updateComplaint('${c.id}','${st}')">${st.replaceAll('_',' ')}</button>`).join('')}</div>`:'')).join(''),'No complaints visible.')}</div><div class="err ok" id="actmsg"></div>
   <div class="panel" style="margin-top:16px;max-width:640px"><h3>Submit Complaint</h3><div class="formgrid">
   <select id="ccat"><option>Class</option><option>Teacher</option><option>Student</option><option>Technical</option><option>Other</option></select>
   <input id="csub" placeholder="Subject"><textarea id="cdesc" rows="3" placeholder="Describe the complaint"></textarea>
@@ -635,10 +648,11 @@ async function load(){
  }
  else if(page==='payments'){
   const money=(c,cur)=>((c||0)/100).toLocaleString(undefined,{style:'currency',currency:cur||'USD'});
-  el.innerHTML=`<div class="panel"><h3>Payments (${D.payments.length})</h3>
-  ${listOr([...D.payments].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=>row(money(x.amount_cents,x.currency),[x.payment_type,x.description,x.receipt_number,fmtDay(x.paid_at||x.created_at)].filter(Boolean).join(' • '),x.status)).join(''),'No payments visible. Payments are completed through the secure app/Stripe flow and credited after backend verification.')}</div>
+  const myAssign=D.assignments.filter(a=>a.student_id===profile.id&&a.fee_amount_cents);
+  el.innerHTML=`${role()==='student'?`<div class="panel"><h3>Pay Class Fee (Stripe)</h3>${listOr(myAssign.map(a=>row('$'+(a.fee_amount_cents/100).toFixed(2),[byId(a.teacher_id).full_name,courseName(a.course_id)].filter(Boolean).join(' • '),a.status)+`<div class="actions"><button class="btn small" onclick="stripePay({payment_type:'student_fee',assignment_id:'${a.id}',description:'Class fee',save_card:true},'Class Fee — $${(a.fee_amount_cents/100).toFixed(2)}')">Pay Fee</button></div>`).join(''),'No decided fee yet. Fee is set after trial/negotiation with your teacher.')}</div>`:''}<div class="panel" style="margin-top:16px"><h3>Payments (${D.payments.length})</h3>
+  ${listOr([...D.payments].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=>row(money(x.amount_cents,x.currency),[x.payment_type,x.description,x.receipt_number,fmtDay(x.paid_at||x.created_at)].filter(Boolean).join(' • '),x.status)+((x.status==='succeeded'||x.status==='paid'||x.status==='completed')?`<div class="actions"><button class="btn small alt" onclick="requestRefund('${x.id}',${x.amount_cents})">Request Refund</button></div>`:'')).join(''),'No payments visible. Payments are completed through the secure app/Stripe flow and credited after backend verification.')}</div>
   <div class="panel" style="margin-top:16px"><h3>Saved Cards (${D.savedCards.length})</h3>
-  ${listOr(D.savedCards.map(c=>row((c.brand||'Card')+' •••• '+(c.last4||''),[c.cardholder_name,c.country,'Expires '+(c.exp_month||'')+'/'+(c.exp_year||'')].filter(Boolean).join(' • '),c.is_default?'default':'saved')).join(''),'No saved cards. Only last 4 digits are ever shown.')}</div>
+  ${listOr(D.savedCards.map(c=>row((c.brand||'Card')+' •••• '+(c.last4||''),[c.cardholder_name,c.country,'Expires '+(c.exp_month||'')+'/'+(c.exp_year||'')].filter(Boolean).join(' • '),c.is_default?'default':'saved')).join(''),'No saved cards. Only last 4 digits are ever shown.')}</div><div class="actions"><button class="btn small" onclick="saveCard()">Save New Card (Stripe)</button></div><div class="err ok" id="actmsg"></div>
   <div class="panel" style="margin-top:16px"><h3>Refund Requests (${D.refunds.length})</h3>
   ${listOr(D.refunds.map(x=>row(money(x.amount_cents,x.currency),[x.reason,fmtDay(x.created_at)].filter(Boolean).join(' • '),x.status)).join(''),'No refund requests visible.')}</div>`;
  }
@@ -656,7 +670,9 @@ async function load(){
   else el.innerHTML=`<div class="panel"><h3>Withdrawal Requests (${D.withdrawals.length})</h3>
   ${listOr(D.withdrawals.map(x=>row(money(x.amount_cents,x.currency),[byId(x.teacher_id).full_name,fmtDay(x.requested_at),x.rejection_reason].filter(Boolean).join(' • '),x.status)).join(''),'No withdrawal requests visible.')}</div>
   <div class="panel" style="margin-top:16px"><h3>Bank Account Details</h3>
-  ${listOr(D.bankAccounts.map(b=>row(b.bank_name||'Bank',[b.account_holder_name,b.bank_country,b.swift_bic?'SWIFT '+b.swift_bic:'',b.account_masked||('•••• '+(b.account_last4||''))].filter(Boolean).join(' • '),b.verification_status)).join(''),'No bank account visible. Bank details are added securely in the app; only masked details show here.')}</div>`;
+  ${listOr(D.bankAccounts.map(b=>row(b.bank_name||'Bank',[b.account_holder_name,b.bank_country,b.swift_bic?'SWIFT '+b.swift_bic:'',b.account_masked||('•••• '+(b.account_last4||''))].filter(Boolean).join(' • '),b.verification_status)).join(''),'No bank account visible. Only masked details show here.')}</div>
+  ${role()==='teacher'?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Request Withdrawal</h3><div class="formgrid"><label>Amount (USD)<input id="wdamt" type="number" min="1" step="0.01"></label><label>Verified bank account<select id="wdbank">${D.bankAccounts.filter(b=>b.verification_status==='approved').map(b=>`<option value="${b.id}">${esc(b.bank_name)} ${esc(b.account_masked||'')}</option>`).join('')}</select></label><button class="btn small" onclick="requestWithdrawal()">Submit Withdrawal Request</button><div class="err ok" id="wdmsg"></div><p class="muted">Withdrawal needs an approved bank account and available earnings.</p></div></div>
+  <div class="panel"><h3>Add / Change Bank Account</h3><div class="formgrid"><input id="bkname" placeholder="Bank name"><input id="bkholder" placeholder="Account holder name (must match ID)"><input id="bkcountry" placeholder="Bank country"><input id="bkswift" placeholder="SWIFT / BIC (if any)"><input id="bkacct" placeholder="Account number / IBAN" autocomplete="off"><button class="btn small" onclick="saveBank()">Save Bank Account Securely</button><div class="err ok" id="bkmsg"></div><p class="muted">Full number is encrypted on the server; only masked details are shown. Changed details need verification again.</p></div></div></div>`:''}`;
  }
  else if(page==='users'){
   el.innerHTML=`<div class="panel"><h3>All Users (${D.profiles.length})</h3>
@@ -741,6 +757,179 @@ function exportReport(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
  a.download='hamna-report.csv';a.click();URL.revokeObjectURL(a.href);
 }
+
+/* ===== Working features: chat, calls, Zoom, Stripe, requests, wallet ===== */
+const actMsg=(m,id='actmsg')=>{const e=document.getElementById(id);if(e)e.textContent=m;else alert(m);};
+async function refreshSoft(){const keep=page,conv=activeConv;await boot();page=keep;activeConv=conv;render();}
+function selectConv(id){activeConv=id;render();}
+async function openChatWith(otherId){
+ try{const fn=role()==='teacher'?'open_teacher_chat':'open_student_chat';
+  const arg=role()==='teacher'?{p_student_id:otherId}:{p_teacher_id:otherId};
+  const {data,error}=await sb.rpc(fn,arg);if(error)throw error;
+  activeConv=data?.conversation?.id||null;page='chat';await refreshSoft();
+ }catch(e){actMsg(e.message||'Chat could not be opened.');}}
+async function sendChat(){
+ const inp=document.getElementById('chatinput');const body=inp.value.trim();if(!body||!activeConv)return;
+ inp.disabled=true;
+ const {data,error}=await sb.rpc('send_chat_message',{p_conversation_id:activeConv,p_body:body,p_message_type:'text',p_attachment_path:null,p_duration_seconds:null,p_location_lat:null,p_location_lng:null,p_location_expires_at:null});
+ if(error){inp.disabled=false;actMsg(error.message,'chatmsg');return;}
+ if(data?.message)D.messages.push(data.message);render();}
+async function sendStudentRequest(studentId){
+ const {error}=await sb.rpc('send_student_request',{p_student_id:studentId,p_message:null});
+ actMsg(error?error.message:'Request sent to student.');if(!error)setTimeout(refreshSoft,700);}
+async function respondRequest(id,accept){
+ const {error}=await sb.rpc('respond_student_request',{p_request_id:id,p_accept:accept});
+ actMsg(error?error.message:(accept?'Request accepted.':'Request declined.'));if(!error)setTimeout(refreshSoft,700);}
+async function zoomOpen(body){
+ const {data,error}=await sb.functions.invoke('zoom-create-meeting',{body});
+ if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m;}catch(e){}
+  actMsg(m==='setup_required'?'Zoom setup required: teacher/academy Zoom is not connected yet.':'Zoom could not be opened: '+m);return;}
+ const m=data?.meeting;const url=m?.is_host?(m.host_start_url||m.join_url):m?.join_url;
+ if(url)window.open(url,'_blank');else actMsg('Zoom did not return a class link.');}
+const zoomClass=id=>zoomOpen({session_id:id});
+const zoomTrial=id=>zoomOpen({trial_id:id});
+async function zoomStatus(){const {data,error}=await sb.functions.invoke('zoom-create-meeting',{body:{action:'status'}});
+ const e=document.getElementById('zoomstatus');if(!e)return;
+ e.textContent=error?'Zoom status could not be checked.':(data?.own_connected?'Your own Zoom is connected.':data?.academy_configured?'Academy Zoom is connected.':'No Zoom connected yet — connect your own Zoom below.');}
+async function saveZoom(){const {data,error}=await sb.functions.invoke('zoom-create-meeting',{body:{action:'save_credentials',account_id:zacct.value.trim(),client_id:zclient.value.trim(),client_secret:zsecret.value.trim()}});
+ actMsg(error?'Zoom could not be connected. Check credentials and Activated app.':'Zoom connected.','zmsg');zsecret.value='';zoomStatus();}
+async function disconnectZoom(){const {error}=await sb.functions.invoke('zoom-create-meeting',{body:{action:'disconnect'}});
+ actMsg(error?error.message:'Zoom disconnected.','zmsg');zoomStatus();}
+async function bookTrial(){if(!trwhen.value)return actMsg('Choose date and time.','trmsg');
+ const {error}=await sb.from('trial_bookings').insert({student_id:profile.id,teacher_id:trteacher.value,course_id:trcourse.value,scheduled_at:new Date(trwhen.value).toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',status:'requested'});
+ actMsg(error?error.message:'Free trial booked.','trmsg');if(!error)setTimeout(refreshSoft,700);}
+async function completeTrial(id){const {error}=await sb.rpc('complete_trial',{p_trial_id:id});
+ actMsg(error?error.message:'Trial marked completed.');if(!error)setTimeout(refreshSoft,700);}
+async function markAttendance(sessionId,studentId,status){
+ const {error}=await sb.from('attendance_records').insert({session_id:sessionId,teacher_id:profile.id,student_id:studentId,status,marked_at:new Date().toISOString()});
+ actMsg(error?error.message:'Attendance marked '+status+'.');}
+function stripeModal(title,clientSecret,mode){
+ return new Promise(resolve=>{
+  const stripe=Stripe(STRIPE_PK);const elements=stripe.elements({clientSecret});
+  const wrap=document.createElement('div');wrap.className='modal';
+  wrap.innerHTML=`<div class="modalbox"><h3>${esc(title)}</h3><div id="payel"></div><div class="err" id="payerr"></div><div class="actions"><button class="btn small" id="paybtn">Pay Securely</button><button class="btn small alt" id="paycancel">Cancel</button></div><p class="muted">Card details go directly to Stripe. Only last 4 digits are saved.</p></div>`;
+  document.body.appendChild(wrap);elements.create('payment').mount('#payel');
+  wrap.querySelector('#paycancel').onclick=()=>{wrap.remove();resolve(false);};
+  wrap.querySelector('#paybtn').onclick=async()=>{
+   const btn=wrap.querySelector('#paybtn');btn.disabled=true;btn.textContent='Processing…';
+   const r=mode==='setup'?await stripe.confirmSetup({elements,redirect:'if_required'})
+                         :await stripe.confirmPayment({elements,redirect:'if_required'});
+   if(r.error){wrap.querySelector('#payerr').textContent=r.error.message;btn.disabled=false;btn.textContent='Pay Securely';return;}
+   wrap.remove();resolve(true);};}
+ );}
+async function stripePay(body,title){
+ try{const {data,error}=await sb.functions.invoke('stripe-create-payment-intent',{body});
+  if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m;}catch(e){}throw new Error(m);}
+  if(!data?.client_secret)throw new Error('Payment could not be started.');
+  const ok=await stripeModal(title,data.client_secret,'payment');
+  if(ok){alert('Payment submitted. Benefits/points activate after verified Stripe confirmation — refreshing.');setTimeout(refreshSoft,1500);}
+ }catch(e){alert('Stripe payment failed: '+(e.message||e));}}
+async function saveCard(){
+ try{const {data,error}=await sb.functions.invoke('stripe-save-card',{body:{}});
+  if(error)throw error;
+  const ok=await stripeModal('Save Card',data.client_secret,'setup');
+  if(ok){alert('Card saved with Stripe. Refreshing.');setTimeout(refreshSoft,1500);}
+ }catch(e){alert('Card could not be saved: '+(e.message||e));}}
+async function manageSub(action){const {error}=await sb.functions.invoke('stripe-manage-subscription',{body:{action}});
+ actMsg(error?error.message:(action==='cancel'?'Renewal will cancel at period end.':'Renewal resumed.'),'submsg');
+ if(!error)setTimeout(refreshSoft,700);}
+async function requestRefund(paymentId,amountCents){
+ if(!confirm('Request a refund for this payment?'))return;
+ const {data,error}=await sb.rpc('request_refund',{p_payment_id:paymentId,p_amount_cents:amountCents,p_reason:'Requested from web panel'});
+ actMsg(error?error.message:'Refund request submitted'+(data?.ticket?.ticket_number?' — ticket '+data.ticket.ticket_number:''));}
+async function requestWithdrawal(){
+ const amt=Math.round(parseFloat(wdamt.value)*100);
+ if(!amt||amt<=0)return actMsg('Enter a valid amount.','wdmsg');
+ if(!wdbank.value)return actMsg('Approved bank account required first.','wdmsg');
+ const {error}=await sb.from('withdrawals').insert({teacher_id:profile.id,bank_account_id:wdbank.value,amount_cents:amt,currency:'USD',status:'requested'});
+ actMsg(error?error.message:'Withdrawal request submitted.','wdmsg');if(!error)setTimeout(refreshSoft,700);}
+async function saveBank(){
+ const {data,error}=await sb.functions.invoke('save-bank-account',{body:{bank_name:bkname.value.trim(),account_holder_name:bkholder.value.trim(),bank_country:bkcountry.value.trim(),swift_bic:bkswift.value.trim()||null,account_number:bkacct.value.trim(),is_default:true}});
+ bkacct.value='';
+ actMsg(error?'Bank account could not be saved (server encryption/setup may be pending).':'Bank account saved, pending verification.','bkmsg');
+ if(!error)setTimeout(refreshSoft,700);}
+async function updateTicket(id,status){
+ const note=status==='resolved'?prompt('Resolution notes:','')||'':null;
+ const {error}=await sb.rpc('update_support_ticket',{p_ticket_id:id,p_status:status,p_assigned_to:null,p_resolution_notes:note,p_note:null,p_escalate:false});
+ actMsg(error?error.message:'Ticket updated to '+status.replaceAll('_',' ')+'.');if(!error)setTimeout(refreshSoft,700);}
+async function updateComplaint(id,status){
+ const {error}=await sb.from('complaints').update({status}).eq('id',id);
+ actMsg(error?error.message:'Complaint updated to '+status.replaceAll('_',' ')+'.');if(!error)setTimeout(refreshSoft,700);}
+async function markRead(id){await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id);refreshSoft();}
+/* WebRTC voice/video call — same signaling as mobile app */
+async function startCall(otherId,convId,video){openCall({otherId,convId,video,isCaller:true});}
+async function openCall(opts){
+ const wrap=document.createElement('div');wrap.className='modal';wrap.id='callmodal';
+ wrap.innerHTML=`<div class="modalbox callbox" style="background:#063d24;position:relative"><h3>${opts.video?'Video':'Voice'} Call</h3><p id="callstatus">Connecting…</p><video id="remotevid" autoplay playsinline></video><video id="localvid" class="local" autoplay playsinline muted></video><div class="actions" style="justify-content:center"><button class="btn small alt" id="mutebtn">Mute</button>${opts.video?'<button class="btn small alt" id="cambtn">Camera Off</button>':''}<button class="btn small" style="background:#b91c1c" id="endbtn">End Call</button></div></div>`;
+ document.body.appendChild(wrap);
+ const status=t=>{const e=document.getElementById('callstatus');if(e)e.textContent=t;};
+ let pc=null,local=null,callId=opts.callId||null,lastSignal=0,remoteSet=false,pendingIce=[],poll=null,ended=false;
+ const cleanup=async(endRemote=true)=>{if(ended)return;ended=true;clearInterval(poll);
+  if(endRemote&&callId)try{await sb.rpc('end_voice_call',{p_call_id:callId});}catch(e){}
+  local?.getTracks().forEach(t=>t.stop());pc?.close();wrap.remove();callState=null;};
+ callState={cleanup};
+ wrap.querySelector('#endbtn').onclick=()=>cleanup(true);
+ try{
+  if(opts.isCaller){const {data,error}=await sb.rpc('start_voice_call',{p_callee_id:opts.otherId,p_conversation_id:opts.convId||null,p_call_type:opts.video?'video':'voice'});
+   if(error)throw error;callId=data.call_id;status('Calling…');}
+  else{const {error}=await sb.rpc('respond_voice_call',{p_call_id:callId,p_accept:true});if(error)throw error;}
+  local=await navigator.mediaDevices.getUserMedia({audio:true,video:opts.video?{facingMode:'user'}:false});
+  document.getElementById('localvid').srcObject=local;
+  let ice=[{urls:'stun:stun.l.google.com:19302'}];
+  try{const {data}=await sb.functions.invoke('turn-credentials',{body:{call_id:callId}});
+   if(data?.ice_servers)ice=data.ice_servers;}catch(e){}
+  pc=new RTCPeerConnection({iceServers:ice,iceCandidatePoolSize:4});
+  local.getTracks().forEach(t=>pc.addTrack(t,local));
+  pc.ontrack=e=>{document.getElementById('remotevid').srcObject=e.streams[0];};
+  pc.onicecandidate=e=>{if(e.candidate)sb.rpc('send_call_signal',{p_call_id:callId,p_kind:'ice',p_payload:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex}}).then(()=>{});};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected')status('Connected • Recording for management review');
+   if(['failed','disconnected'].includes(pc.connectionState))status('Connection lost');};
+  wrap.querySelector('#mutebtn').onclick=e=>{const t=local.getAudioTracks()[0];t.enabled=!t.enabled;e.target.textContent=t.enabled?'Mute':'Unmute';};
+  const cam=wrap.querySelector('#cambtn');if(cam)cam.onclick=e=>{const t=local.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.target.textContent=t.enabled?'Camera Off':'Camera On';}};
+  if(opts.isCaller){const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+   await sb.rpc('send_call_signal',{p_call_id:callId,p_kind:'offer',p_payload:{sdp:offer.sdp,type:offer.type}});}
+  const flushIce=async()=>{for(const c of pendingIce){try{await pc.addIceCandidate(c);}catch(e){}}pendingIce=[];};
+  poll=setInterval(async()=>{if(ended)return;
+   try{const {data:call}=await sb.rpc('get_voice_call',{p_call_id:callId});
+    if(call&&['declined','ended','missed'].includes(call.status)){status('Call '+call.status);setTimeout(()=>cleanup(false),800);return;}
+    const {data:signals}=await sb.rpc('get_call_signals',{p_call_id:callId,p_after:lastSignal});
+    for(const s of (signals||[])){if(s.id<=lastSignal)continue;lastSignal=s.id;const pl=s.payload||{};
+     if(s.kind==='offer'&&!opts.isCaller&&pc.signalingState!=='have-remote-offer'){
+      await pc.setRemoteDescription({sdp:pl.sdp,type:pl.type});remoteSet=true;await flushIce();
+      const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+      await sb.rpc('send_call_signal',{p_call_id:callId,p_kind:'answer',p_payload:{sdp:ans.sdp,type:ans.type}});}
+     else if(s.kind==='answer'&&opts.isCaller&&pc.signalingState==='have-local-offer'){
+      await pc.setRemoteDescription({sdp:pl.sdp,type:pl.type});remoteSet=true;await flushIce();}
+     else if(s.kind==='ice'){const c=new RTCIceCandidate({candidate:pl.candidate,sdpMid:pl.sdpMid,sdpMLineIndex:pl.sdpMLineIndex});
+      if(remoteSet){try{await pc.addIceCandidate(c);}catch(e){}}else pendingIce.push(c);}}
+   }catch(e){}},1200);
+ }catch(e){status('Call failed: '+(e.message||e));setTimeout(()=>cleanup(true),2500);}
+}
+function showIncoming(call){
+ if(document.getElementById('incoming'))return;incomingCall=call;
+ const caller=byId(call.caller_id);
+ const d=document.createElement('div');d.className='incoming';d.id='incoming';
+ d.innerHTML=`<b>Incoming ${call.call_type==='video'?'video':'voice'} call</b><div>${esc(caller.full_name||'User')}</div><div class="actions"><button class="btn small" onclick="acceptIncoming()">Accept</button><button class="btn small alt" onclick="declineIncoming()">Decline</button></div>`;
+ document.body.appendChild(d);}
+async function acceptIncoming(){const c=incomingCall;document.getElementById('incoming')?.remove();incomingCall=null;
+ if(c)openCall({callId:c.call_id||c.id,otherId:c.caller_id,video:c.call_type==='video',isCaller:false});}
+async function declineIncoming(){const c=incomingCall;document.getElementById('incoming')?.remove();incomingCall=null;
+ if(c)await sb.rpc('respond_voice_call',{p_call_id:c.call_id||c.id,p_accept:false});}
+function startLive(){
+ if(liveStarted||!profile)return;liveStarted=true;
+ try{sb.channel('hamna-live')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{
+   if(!D.messages.some(m=>m.id===p.new.id))D.messages.push(p.new);
+   if(page==='chat')render();})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{
+   if(p.new.user_id===profile.id){D.notifications.unshift(p.new);render();}})
+  .on('postgres_changes',{event:'*',schema:'public',table:'conversations'},()=>{if(page==='chat')refreshSoft();})
+  .subscribe();}catch(e){}
+ setInterval(async()=>{if(!profile||callState)return;
+  try{const {data}=await sb.rpc('incoming_voice_call',{});
+   if(data&&(data.call_id||data.id))showIncoming(data);}catch(e){}},5000);
+}
+
 sb.auth.onAuthStateChange((e)=>{if(e==='SIGNED_OUT')login();});
 boot();
 
