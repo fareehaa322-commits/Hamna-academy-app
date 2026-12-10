@@ -15,6 +15,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../app_state.dart';
 import '../face_verification.dart';
 import '../permissions_service.dart';
+import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -216,7 +217,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     final error = await state.submitFaceVerificationPhoto(photo);
     if (!mounted) return;
     setState(() => _submitting = false);
-    if (error != null) {
+    if (isQueuedDocumentMessage(error)) {
+      showSnack(context, error!);
+      Navigator.of(context).pop();
+    } else if (error != null) {
       showSnack(context, error, error: true);
     } else {
       showSnack(context,

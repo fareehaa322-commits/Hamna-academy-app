@@ -249,6 +249,21 @@ class SupabaseRepository {
     body: {'email': email, 'password': password},
   );
 
+  /// Refresh a persisted session after an app restart. Throws when the
+  /// refresh token is expired/revoked; caller clears it and asks the
+  /// user to log in again (queued documents stay queued).
+  Future<dynamic> refreshSession() {
+    final token = refreshToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('No refresh token saved.');
+    }
+    return _request(
+      'POST',
+      '/auth/v1/token?grant_type=refresh_token',
+      body: {'refresh_token': token},
+    );
+  }
+
   /// Current Auth user, including enrolled MFA factors.
   Future<dynamic> authUser() => _request('GET', '/auth/v1/user');
 

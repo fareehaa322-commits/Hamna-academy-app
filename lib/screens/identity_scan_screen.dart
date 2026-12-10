@@ -85,7 +85,10 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
       final error =
           await AppState.instance.submitIdentityDocumentScan(widget.kind, bytes);
       if (!mounted) return;
-      if (error != null) {
+      if (isQueuedDocumentMessage(error)) {
+        showSnack(context, error!);
+        Navigator.of(context).pop(true);
+      } else if (error != null) {
         showSnack(context, error, error: true);
       } else {
         showSnack(context,

@@ -126,8 +126,8 @@ String documentStatusChipLabel(VerificationStatus s) => switch (s) {
 /// saved on the phone and upload automatically after email
 /// confirmation + login — submission is never a dead end.
 const String queuedDocumentMessage =
-    'Saved on this phone. Confirm your email, then log in again — '
-    'this document will upload automatically.';
+    'Saved on this phone. Confirm your email if needed, then log out '
+    'and log in again — this document will upload automatically.';
 
 bool isQueuedDocumentMessage(String? message) =>
     message == queuedDocumentMessage;

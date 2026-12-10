@@ -173,6 +173,41 @@ class AppState extends ChangeNotifier {
     final snap = await _repository.loadSnapshot();
     if (snap != null) _applySnapshot(snap);
     _loaded = true;
+    // A restored local login must also restore its backend session,
+    // otherwise document scans dead-end with "log in again" even
+    // though the teacher looks signed in. Refresh the saved token;
+    // on failure clear it (queued scans stay queued for next login).
+    final me = currentUser;
+    if (me != null && AppConfig.hasBackend && supabase.hasSession) {
+      try {
+        await supabase.refreshSession();
+        if (supabase.authUserId != null) me.backendId = supabase.authUserId;
+        await _syncMyAuthState(me);
+        await flushPendingTeacherDocuments(me);
+      } catch (_) {
+        supabase.clearSession();
+        lastSyncError =
+            'Backend session expired. Log out and log in again; '
+            'queued documents will upload after login.';
+      }
+      notifyListeners();
+    }
+  }
+
+  /// Sync profiles.email_verified_at/last_login_at from Auth and
+  /// reflect confirmation locally. Safe to call after every login.
+  Future<void> _syncMyAuthState(AppUser user) async {
+    if (!AppConfig.hasBackend || !supabase.hasSession) return;
+    try {
+      final res = await supabase.rpc('sync_my_auth_state', const {});
+      if (res is Map && res['email_verified_at'] != null) {
+        user.emailVerified = true;
+        user.emailConfirmationPending = false;
+        _verifiedEmails.add(user.email.toLowerCase());
+      }
+    } catch (_) {
+      // Older backend without the RPC: profile pull still syncs.
+    }
   }
 
   /// Set + persist UI language and rebuild the whole app.
@@ -214,6 +249,15 @@ class AppState extends ChangeNotifier {
     'classInvitations': classInvitations.map(invitationToJson).toList(),
     'studentFeedback': studentFeedback.map(feedbackToJson).toList(),
     'currentUserId': currentUser?.id,
+    // Persisted backend session (app-private storage) so a restored
+    // login keeps uploading documents after an app restart.
+    'backendSession': currentUser != null && supabase.hasSession
+        ? {
+            'accessToken': supabase.userJwt,
+            'refreshToken': supabase.refreshToken,
+            'authUserId': supabase.authUserId,
+          }
+        : null,
     'freeMessagesSent': freeMessagesSent,
     'messagingSubscribers': messagingSubscribers.toList(),
     'pendingBackendWrites': pendingBackendWrites.toList(),
@@ -256,6 +300,20 @@ class AppState extends ChangeNotifier {
     if (cid is String) {
       for (final u in users) {
         if (u.id == cid) currentUser = u;
+      }
+    }
+    final session = j['backendSession'];
+    if (currentUser != null && session is Map) {
+      final access = session['accessToken'];
+      final refresh = session['refreshToken'];
+      final authId = session['authUserId'];
+      if (access is String && access.isNotEmpty) {
+        supabase.userJwt = access;
+        supabase.refreshToken = refresh is String ? refresh : null;
+        supabase.authUserId = authId is String ? authId : null;
+        if (supabase.authUserId != null) {
+          currentUser!.backendId = supabase.authUserId;
+        }
       }
     }
     final fm = j['freeMessagesSent'];
@@ -530,6 +588,7 @@ class AppState extends ChangeNotifier {
   ) async {
     final authId = supabase.authUserId;
     if (authId == null) return LoginResult.invalidCredentials;
+    if (local != null) await _syncMyAuthState(local);
     BackendRow? profile;
     try {
       final rows = await supabase.select(
@@ -575,6 +634,7 @@ class AppState extends ChangeNotifier {
       return LoginResult.invalidCredentials;
     }
     _ensureLocalRoleProfile(user);
+    await _syncMyAuthState(user);
     // Authenticator (TOTP) is TEACHER-ONLY — students never get the
     // challenge. For teachers it is never bypassed.
     if (user.role != Role.teacher) {
@@ -4827,14 +4887,34 @@ class AppState extends ChangeNotifier {
   /// recorded, and face_verification_status becomes 'pending' for
   /// admin/HR review — the app never marks a teacher face-verified
   /// itself. Returns an error message, or null on success.
+  Future<void> _clearQueuedDocument(AppUser me, TeacherDocumentKind kind) async {
+    final queued = pendingTeacherDocumentUploads
+        .where((e) =>
+            e.email.toLowerCase() == me.email.toLowerCase() && e.kind == kind)
+        .toList();
+    for (final item in queued) {
+      await _repository.deletePendingDocument(item.localPath);
+    }
+    pendingTeacherDocumentUploads.removeWhere(
+      (e) => e.email.toLowerCase() == me.email.toLowerCase() && e.kind == kind,
+    );
+  }
+
   Future<String?> submitFaceVerificationPhoto(Uint8List jpegBytes) async {
     final me = currentUser;
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can do face verification.';
     }
     if (!AppConfig.hasBackend || !supabase.hasSession) {
-      return 'First confirm your email from the message we sent, '
-          'then log in again and redo face verification.';
+      final queued = await queueRegistrationTeacherDocuments(me, {
+        TeacherDocumentKind.faceVerification: PickedFile(
+          name: 'face-verification.jpg',
+          mimeType: 'image/jpeg',
+          bytes: jpegBytes,
+        ),
+      });
+      if (queued > 0) return queuedDocumentMessage;
+      return 'Log out and log in again, then redo face verification.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
@@ -4860,6 +4940,7 @@ class AppState extends ChangeNotifier {
     t.faceVerificationStatus = VerificationStatus.verified;
     t.faceVerificationPhotoPath = path;
     t.faceVerified = true; // live verification auto-approved
+    await _clearQueuedDocument(me, TeacherDocumentKind.faceVerification);
     _upsertDocumentRecord(
       me.id,
       TeacherDocumentRecord(
@@ -4995,8 +5076,17 @@ class AppState extends ChangeNotifier {
     }
     if (!kind.isIdentity) return 'Not an identity document.';
     if (!AppConfig.hasBackend || !supabase.hasSession) {
-      return 'First confirm your email from the message we sent, '
-          'then log in again and scan your document.';
+      // Preserve the scan instead of dead-ending: queue the bytes and
+      // upload automatically after logout/login creates a session.
+      final queued = await queueRegistrationTeacherDocuments(me, {
+        kind: PickedFile(
+          name: '${kind.backendType}-scan.jpg',
+          mimeType: 'image/jpeg',
+          bytes: jpegBytes,
+        ),
+      });
+      if (queued > 0) return queuedDocumentMessage;
+      return 'Log out and log in again, then scan your document.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
@@ -5020,6 +5110,7 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       return 'Scan upload failed. Check your internet and try again.';
     }
+    await _clearQueuedDocument(me, kind);
     _upsertDocumentRecord(
       me.id,
       TeacherDocumentRecord(
@@ -5150,12 +5241,25 @@ class AppState extends ChangeNotifier {
         );
         continue;
       }
-      final error = await _uploadTeacherDocumentFor(
-        user,
-        item.kind,
-        PickedFile(name: item.fileName, mimeType: item.mimeType, bytes: bytes),
-        queueId: item.id,
-      );
+      // Identity/face scans must go through their scan RPCs (auto-
+      // approval + status), not the generic pending-document upload.
+      final String? error;
+      if (item.kind.isIdentity) {
+        error = await submitIdentityDocumentScan(item.kind, bytes);
+      } else if (item.kind == TeacherDocumentKind.faceVerification) {
+        error = await submitFaceVerificationPhoto(bytes);
+      } else {
+        error = await _uploadTeacherDocumentFor(
+          user,
+          item.kind,
+          PickedFile(
+            name: item.fileName,
+            mimeType: item.mimeType,
+            bytes: bytes,
+          ),
+          queueId: item.id,
+        );
+      }
       if (error == null) uploaded++;
     }
     if (queued.isNotEmpty) notifyListeners();
