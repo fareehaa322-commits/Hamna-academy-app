@@ -8,6 +8,7 @@ import '../../app_state.dart';
 import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../new_student_detail_screen.dart';
 import '../teacher_documents_screen.dart';
 import '../zoom_screen.dart';
 
@@ -258,10 +259,17 @@ class TeacherDashboard extends StatelessWidget {
               for (final ns in state.newStudents)
                 Card(
                   child: ListTile(
-                    leading: AvatarCircle(name: ns.name, color: 0xFF0B6B3A),
-                    title: Text(ns.name,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => NewStudentDetailScreen(student: ns),
+                      ),
+                    ),
+                    leading: StudentAvatar(student: ns),
+                    title: Text(ns.displayName,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(tr([
+                      if (ns.publicId.isNotEmpty)
+                        '${tr('Student ID')}: ${ns.publicId}',
                       if (ns.courseName.isNotEmpty) ns.courseName,
                       if (ns.country.isNotEmpty) ns.country,
                       if (ns.preferredLanguage.isNotEmpty)
@@ -279,7 +287,7 @@ class TeacherDashboard extends StatelessWidget {
                               showSnack(
                                   context,
                                   err ??
-                                      'Request sent to ${ns.name}.',
+                                      'Request sent to ${ns.displayName}.',
                                   error: err != null);
                             },
                       child: Text(tr(ns.alreadyRequested

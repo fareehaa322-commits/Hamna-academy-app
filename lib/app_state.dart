@@ -1771,12 +1771,21 @@ class AppState extends ChangeNotifier {
         newStudents = rows
             .map((r) => NewStudentListing(
                   studentBackendId: '${r['student_id']}',
+                  publicId: '${r['public_id'] ?? ''}',
                   name: '${r['full_name'] ?? ''}',
                   country: '${r['country'] ?? ''}',
                   timezone: '${r['timezone'] ?? ''}',
                   preferredLanguage: '${r['preferred_language'] ?? ''}',
                   courseName: '${r['course_name'] ?? ''}',
                   ageYears: (r['age_years'] as num?)?.toInt(),
+                  preferredTiming: '${r['preferred_timing'] ?? ''}',
+                  preferredTeacherGender:
+                      '${r['preferred_teacher_gender'] ?? ''}',
+                  profilePicturePath:
+                      (r['profile_picture_path'] as String?)?.trim().isEmpty ??
+                              true
+                          ? null
+                          : '${r['profile_picture_path']}',
                   createdAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
                   alreadyRequested: r['already_requested'] == true,
                 ))
@@ -3972,6 +3981,21 @@ class AppState extends ChangeNotifier {
 
   int dailyStudentRequestLimitFor(String teacherId) =>
       monthlyStudentRequestLimitFor(teacherId);
+
+  final Map<String, Future<Uint8List?>> _studentPhotoCache = {};
+
+  /// Student profile picture bytes (private bucket), cached per path.
+  Future<Uint8List?> studentPhotoBytes(String? path) {
+    final p = path?.trim() ?? '';
+    if (p.isEmpty || p.startsWith('http')) return Future.value(null);
+    return _studentPhotoCache.putIfAbsent(p, () async {
+      try {
+        return await supabase.downloadObject('student-profile-pictures', p);
+      } catch (_) {
+        return null;
+      }
+    });
+  }
 
   /// Send a request to a new student. Backend uses the monthly free
   /// allowance first, then the separate Request Wallet.

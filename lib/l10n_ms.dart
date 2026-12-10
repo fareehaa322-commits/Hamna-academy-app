@@ -1,4 +1,10 @@
 const Map<String, String> kMalayStrings = {
+  'Student ID': 'ID Pelajar',
+  'Studying': 'Sedang belajar',
+  'Preferred timing': 'Masa pilihan',
+  'Preferred teacher': 'Guru pilihan',
+  'Language': 'Bahasa',
+  'Joined': 'Tarikh menyertai',
   '1 Free Class • No Payment Needed': '1 Kelas Percuma • Tiada Bayaran Diperlukan',
   '1. Choose your plan': '1. Pilih pelan anda',
   '1. Scan this QR code with your authenticator app ': '1. Imbas kod QR ini dengan aplikasi pengesah anda ',

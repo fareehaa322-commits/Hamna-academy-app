@@ -1,4 +1,10 @@
 const Map<String,String> kChineseStrings = {
+  'Student ID': '学生编号',
+  'Studying': '正在学习',
+  'Preferred timing': '首选时间',
+  'Preferred teacher': '首选老师',
+  'Language': '语言',
+  'Joined': '加入日期',
   '1 Free Class • No Payment Needed': '1节免费课程 • 无需付款',
   '1. Choose your plan': '1. 选择您的套餐',
   '1. Scan this QR code with your authenticator app ': '1. 使用您的身份验证器应用扫描此二维码 ',

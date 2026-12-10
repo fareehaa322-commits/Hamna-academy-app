@@ -1,4 +1,10 @@
 const Map<String,String> kArabicStrings = {
+  'Student ID': 'رقم الطالب',
+  'Studying': 'يدرس',
+  'Preferred timing': 'الوقت المفضل',
+  'Preferred teacher': 'المعلم المفضل',
+  'Language': 'اللغة',
+  'Joined': 'تاريخ الانضمام',
   '1 Free Class • No Payment Needed': 'حصة مجانية واحدة • لا يلزم الدفع',
   '1. Choose your plan': '1. اختر خطتك',
   '1. Scan this QR code with your authenticator app ': '1. امسح رمز QR هذا باستخدام تطبيق المصادقة الخاص بك ',

@@ -1081,25 +1081,38 @@ AppPlan? appPlanByName(String name) {
 /// never carries email or phone number).
 class NewStudentListing {
   final String studentBackendId;
+  final String publicId;
   final String name;
   final String country;
   final String timezone;
   final String preferredLanguage;
   final String courseName;
   final int? ageYears;
+  final String preferredTiming;
+  final String preferredTeacherGender;
+  final String? profilePicturePath;
   final DateTime? createdAt;
   bool alreadyRequested;
   NewStudentListing({
     required this.studentBackendId,
+    this.publicId = '',
     required this.name,
     this.country = '',
     this.timezone = '',
     this.preferredLanguage = '',
     this.courseName = '',
     this.ageYears,
+    this.preferredTiming = '',
+    this.preferredTeacherGender = '',
+    this.profilePicturePath,
     this.createdAt,
     this.alreadyRequested = false,
   });
+
+  /// Never blank: students whose profile name is missing show their ID.
+  String get displayName => name.trim().isNotEmpty
+      ? name.trim()
+      : (publicId.isNotEmpty ? publicId : 'Student');
 }
 
 /// A teacher's app subscription (SPEC v2).
