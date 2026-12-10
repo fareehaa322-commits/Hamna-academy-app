@@ -882,7 +882,7 @@ async function openCall(opts){
   local.getTracks().forEach(t=>pc.addTrack(t,local));
   pc.ontrack=e=>{document.getElementById('remotevid').srcObject=e.streams[0];};
   pc.onicecandidate=e=>{if(e.candidate)sb.rpc('send_call_signal',{p_call_id:callId,p_kind:'ice',p_payload:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex}}).then(()=>{});};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected')status('Connected • Recording for management review');
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected')status('Connected');
    if(['failed','disconnected'].includes(pc.connectionState))status('Connection lost');};
   wrap.querySelector('#mutebtn').onclick=e=>{const t=local.getAudioTracks()[0];t.enabled=!t.enabled;e.target.textContent=t.enabled?'Mute':'Unmute';};
   const cam=wrap.querySelector('#cambtn');if(cam)cam.onclick=e=>{const t=local.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.target.textContent=t.enabled?'Camera Off':'Camera On';}};
