@@ -1,6 +1,7 @@
 // My Profile / My Account (FINAL spec sections 4 & 12).
 // Profile picture upload and identity document upload are separate.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
@@ -58,7 +59,11 @@ class ProfileScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         AvatarCircle(
-                            name: me.name, color: me.avatarColor, radius: 40),
+                            name: me.name,
+                            color: me.avatarColor,
+                            radius: 40,
+                            photoPath: me.profilePhoto ??
+                                (isTeacher ? teacher?.profilePhoto : null)),
                         const SizedBox(height: 10),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -66,18 +71,19 @@ class ProfileScreen extends StatelessWidget {
                             Text(me.name,
                                 style: const TextStyle(
                                     fontSize: 20, fontWeight: FontWeight.w800)),
-                            if (isTeacher &&
-                                state.hasActiveAppSubscription(me.id))
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Icon(Icons.verified,
-                                    size: 22,
-                                    color: state.isBlueTickTeacher(me.id)
-                                        ? const Color(0xFF1D9BF0)
-                                        : Colors.white),
+                            if (!isTeacher ||
+                                state.isBlueTickTeacher(me.id))
+                              const Padding(
+                                padding: EdgeInsets.only(left: 6),
+                                child: BlueTick(size: 22),
                               ),
                           ],
                         ),
+                        if ((me.publicId ?? '').isNotEmpty)
+                          Text(
+                              '${tr(isTeacher ? 'Teacher ID' : 'Student ID')}: ${me.publicId}',
+                              style: const TextStyle(
+                                  color: HamnaColors.textMuted)),
                         Text(tr('${roleLabel(me.role)} • ${me.country}'),
                             style:
                                 const TextStyle(color: HamnaColors.textMuted)),
@@ -100,6 +106,18 @@ class ProfileScreen extends StatelessWidget {
                       leading: const Icon(Icons.phone_outlined),
                       title: Text(tr('Contact number required')),
                       subtitle: Text(tr('Add your country code + number to complete your profile. It is never shown to the other party.')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _editProfile(context, me),
+                    ),
+                  ),
+                if (!isTeacher && student != null && student.age <= 0)
+                  Card(
+                    color: const Color(0xFFFFF8E1),
+                    child: ListTile(
+                      leading: const Icon(Icons.cake_outlined),
+                      title: Text(tr('Student age (required)')),
+                      subtitle:
+                          Text(tr('Please enter a valid age (4–100).')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _editProfile(context, me),
                     ),
@@ -190,6 +208,7 @@ class ProfileScreen extends StatelessWidget {
                 ],
                 if (!isTeacher && student != null) ...[
                   const SectionTitle(title: 'Student profile'),
+                  _info('Age', student.age > 0 ? '${student.age}' : ''),
                   _info('Country', me.country),
                   _info('Preferred language', student.preferredLanguage),
                   _info('Preferred teacher gender',
@@ -338,6 +357,10 @@ class ProfileScreen extends StatelessWidget {
         text: me.role == Role.teacher
             ? state.teacherByUserId(me.id).bio
             : state.studentByUserId(me.id).preferredTiming);
+    final ageCtrl = TextEditingController(
+        text: me.role == Role.student && state.studentByUserId(me.id).age > 0
+            ? '${state.studentByUserId(me.id).age}'
+            : '');
     var countryCode = '+92';
     final numberCtrl = TextEditingController();
     final existing = me.phoneNumber ?? '';
@@ -361,6 +384,16 @@ class ProfileScreen extends StatelessWidget {
               TextField(
                   controller: countryCtrl,
                   decoration: InputDecoration(labelText: tr('Country'))),
+              if (me.role == Role.student)
+                TextField(
+                    controller: ageCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(3),
+                    ],
+                    decoration: InputDecoration(
+                        labelText: tr('Student age (required)'))),
               TextField(
                   controller: extraCtrl,
                   decoration: InputDecoration(
@@ -406,7 +439,15 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (ok == true) {
-      if (!state.setContactNumber(me.id, countryCode, numberCtrl.text)) {
+      final studentAge = int.tryParse(ageCtrl.text.trim());
+      if (me.role == Role.student &&
+          (studentAge == null || studentAge < 4 || studentAge > 100)) {
+        if (context.mounted) {
+          showSnack(context, 'Please enter a valid age (4–100).',
+              error: true);
+        }
+      } else if (!state.setContactNumber(
+          me.id, countryCode, numberCtrl.text)) {
         if (context.mounted) {
           showSnack(context,
               'Contact number is required: country code + valid number.',
@@ -421,7 +462,8 @@ class ProfileScreen extends StatelessWidget {
         state.updateStudentProfile(me.id,
             name: nameCtrl.text,
             country: countryCtrl.text,
-            preferredTiming: extraCtrl.text);
+            preferredTiming: extraCtrl.text,
+            age: studentAge);
       }
       if (context.mounted) showSnack(context, 'Profile updated.');
     }
@@ -429,6 +471,7 @@ class ProfileScreen extends StatelessWidget {
     countryCtrl.dispose();
     extraCtrl.dispose();
     numberCtrl.dispose();
+    ageCtrl.dispose();
   }
 
 }

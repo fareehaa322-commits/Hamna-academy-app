@@ -250,6 +250,7 @@ class TeacherProfile {
   String referralCode;
   int studentsCount;
   bool faceVerified; // face-verification selfie checked at onboarding
+  bool hasBlueTick; // admin-approved blue tick only (backend)
   List<String> languages; // languages the teacher can teach in
   List<String> skills;
   String? profilePhoto; // separate feature from identity documents
@@ -287,6 +288,7 @@ class TeacherProfile {
     required this.referralCode,
     this.studentsCount = 0,
     this.faceVerified = false,
+    this.hasBlueTick = false,
     this.languages = const ['English', 'Urdu'],
     this.skills = const [],
     this.profilePhoto,
@@ -1093,6 +1095,7 @@ class NewStudentListing {
   final String? profilePicturePath;
   final DateTime? createdAt;
   final String localTime;
+  final bool isVerified; // every student shows the blue tick
   final String pakistanTime;
   bool alreadyRequested;
   NewStudentListing({
@@ -1109,6 +1112,7 @@ class NewStudentListing {
     this.profilePicturePath,
     this.createdAt,
     this.localTime = '',
+    this.isVerified = true,
     this.pakistanTime = '',
     this.alreadyRequested = false,
   });

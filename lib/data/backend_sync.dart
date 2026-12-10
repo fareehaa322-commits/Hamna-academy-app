@@ -446,6 +446,7 @@ AppUser userFromTeacherPublicRow(BackendRow r) => AppUser(
   gender: genderFromBackend(r['gender']),
   profilePhoto: _sn(r['profile_picture_path']),
   backendId: _s(r['user_id']),
+  publicId: _sn(r['public_id']),
 );
 
 TeacherProfile teacherProfileFromPublicRow(
@@ -468,6 +469,8 @@ TeacherProfile teacherProfileFromPublicRow(
   referralCode: '',
   languages: _ls(r['teaching_languages']),
   skills: _ls(r['skills']),
+  profilePhoto: _sn(r['profile_picture_path']),
+  hasBlueTick: r['has_blue_tick'] == true,
 );
 
 TeacherProfile teacherProfileFromOwnRow(

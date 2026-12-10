@@ -1,6 +1,7 @@
 // Shared UI widgets for HAMNA Academy.
 import 'package:flutter/material.dart';
 import '../localization.dart';
+import '../config.dart';
 import '../theme.dart';
 
 class GoldButton extends StatelessWidget {
@@ -170,15 +171,27 @@ StatusChip chip(String label) {
   );
 }
 
+/// Blue verified tick. Students: every student. Teachers: only when
+/// admin approved the blue tick application (backend has_blue_tick).
+class BlueTick extends StatelessWidget {
+  final double size;
+  const BlueTick({super.key, this.size = 18});
+  @override
+  Widget build(BuildContext context) => Icon(Icons.verified,
+      size: size, color: const Color(0xFF1D9BF0));
+}
+
 class AvatarCircle extends StatelessWidget {
   final String name;
   final int color;
   final double radius;
+  final String? photoPath;
   const AvatarCircle({
     super.key,
     required this.name,
     required this.color,
     this.radius = 24,
+    this.photoPath,
   });
   @override
   Widget build(BuildContext context) {
@@ -189,17 +202,28 @@ class AvatarCircle extends StatelessWidget {
         .map((w) => w[0])
         .join()
         .toUpperCase();
+    final path = photoPath?.trim() ?? '';
+    final imageUrl = path.startsWith('http')
+        ? path
+        : path.isEmpty
+            ? null
+            : '${AppConfig.supabaseUrl}/storage/v1/object/public/'
+                'teacher-profile-pictures/$path';
     return CircleAvatar(
       radius: radius,
       backgroundColor: Color(color),
-      child: Text(
+      backgroundImage: imageUrl == null ? null : NetworkImage(imageUrl),
+      onBackgroundImageError: imageUrl == null ? null : (_, __) {},
+      child: imageUrl != null
+          ? null
+          : Text(
         initials,
         style: TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w700,
-          fontSize: radius * 0.7,
-        ),
-      ),
+              fontSize: radius * 0.7,
+            ),
+          ),
     );
   }
 }

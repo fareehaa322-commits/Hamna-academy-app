@@ -243,6 +243,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                       name: user.name,
                                       color: user.avatarColor,
                                       radius: 26,
+                                      photoPath:
+                                          user.profilePhoto ?? t.profilePhoto,
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -264,18 +266,23 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                                 ),
                                               ),
                                               if (state
-                                                  .isTeacherVerified(t.userId))
-                                                Padding(
+                                                  .isBlueTickTeacher(t.userId))
+                                                const Padding(
                                                   padding:
-                                                      const EdgeInsets.only(left: 4),
-                                                  child: Icon(Icons.verified,
-                                                      size: 18,
-                                                      color: state.isBlueTickTeacher(t.userId)
-                                                          ? const Color(0xFF1D9BF0)
-                                                          : Colors.white),
+                                                      EdgeInsets.only(left: 4),
+                                                  child: BlueTick(size: 18),
                                                 ),
                                             ],
                                           ),
+                                          if ((user.publicId ?? '')
+                                              .isNotEmpty)
+                                            Text(
+                                              '${tr('Teacher ID')}: ${user.publicId}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: HamnaColors.textMuted,
+                                              ),
+                                            ),
                                           Text(
                                             t.courses.join(' • '),
                                             style: const TextStyle(
@@ -516,11 +523,20 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => NewStudentDetailScreen(student: ns))),
                     leading: StudentAvatar(student: ns),
-                    title: Text(ns.displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Row(children: [
+                      Flexible(
+                        child: Text(ns.displayName,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 4),
+                      const BlueTick(size: 17),
+                    ]),
                     subtitle: Text([
                       if (ns.publicId.isNotEmpty)
                         '${tr('Student ID')}: ${ns.publicId}',
+                      if (ns.ageYears != null)
+                        '${tr('Age')}: ${ns.ageYears}',
                       if (ns.courseName.isNotEmpty) ns.courseName,
                       if (ns.preferredLanguage.isNotEmpty)
                         ns.preferredLanguage,
@@ -617,10 +633,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
     return Card(
       child: ExpansionTile(
         leading: AvatarCircle(name: user.name, color: user.avatarColor),
-        title: Text(
-          user.name,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+        title: Row(children: [
+          Flexible(
+            child: Text(
+              user.name,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 4),
+          const BlueTick(size: 17),
+        ]),
         subtitle: Text(tr('${st.course} • ${st.level} • Progress ${st.progressPercent.toStringAsFixed(0)}%'),
         ),
         children: [

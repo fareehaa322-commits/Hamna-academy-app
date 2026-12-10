@@ -8,6 +8,7 @@
 // admin records only). Accounts persist in the data layer;
 // email-OTP verification uses Supabase Auth when connected.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
@@ -564,8 +565,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 controller: _ageCtrl,
                 keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(3),
+                ],
                 decoration: InputDecoration(
-                  labelText: tr('Age'),
+                  labelText: tr('Student age (required)'),
+                  helperText: tr('Please enter a valid age (4–100).'),
                   prefixIcon: Icon(Icons.cake_outlined),
                 ),
               ),

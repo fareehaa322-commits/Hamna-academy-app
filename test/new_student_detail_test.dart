@@ -46,6 +46,8 @@ void main() {
     expect(find.textContaining('7:00 AM'), findsOneWidget);
     expect(find.text('12:00 PM'), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
+    // Every student shows the blue tick (name + ID).
+    expect(find.byIcon(Icons.verified), findsNWidgets(2));
     expect(find.text('United Kingdom'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     expect(find.text('5 PM'), findsOneWidget);

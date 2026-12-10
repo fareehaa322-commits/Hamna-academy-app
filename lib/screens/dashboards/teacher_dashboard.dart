@@ -265,8 +265,15 @@ class TeacherDashboard extends StatelessWidget {
                       ),
                     ),
                     leading: StudentAvatar(student: ns),
-                    title: Text(ns.displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Row(children: [
+                      Flexible(
+                        child: Text(ns.displayName,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 4),
+                      const BlueTick(size: 17),
+                    ]),
                     subtitle: Text(tr([
                       if (ns.publicId.isNotEmpty)
                         '${tr('Student ID')}: ${ns.publicId}',

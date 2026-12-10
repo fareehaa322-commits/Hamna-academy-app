@@ -1296,7 +1296,13 @@ class AppState extends ChangeNotifier {
             ..backendId = bid
             ..name = '${r['full_name']}'
             ..country = '${r['country'] ?? existingUser.country}'
-            ..gender = genderFromBackend(r['gender']);
+            ..gender = genderFromBackend(r['gender'])
+            ..profilePhoto = '${r['profile_picture_path'] ?? ''}'.isEmpty
+                ? existingUser.profilePhoto
+                : '${r['profile_picture_path']}'
+            ..publicId = '${r['public_id'] ?? ''}'.isEmpty
+                ? existingUser.publicId
+                : '${r['public_id']}';
           // Never overwrite email/phone from a public row: it has none.
         }
         final localId = localIdForBackend(bid);
@@ -1321,6 +1327,8 @@ class AppState extends ChangeNotifier {
                     referralCode: '',
                     languages: synced.languages,
                     skills: synced.skills,
+                    profilePhoto: synced.profilePhoto,
+                    hasBlueTick: synced.hasBlueTick,
                   ),
                 );
         } else {
@@ -1334,7 +1342,9 @@ class AppState extends ChangeNotifier {
             ..courses = courses.isNotEmpty ? courses : existing.courses
             ..status = TeacherStatus.approved
             ..rating = synced.rating
-            ..reviewsCount = synced.reviewsCount;
+            ..reviewsCount = synced.reviewsCount
+            ..profilePhoto = synced.profilePhoto ?? existing.profilePhoto
+            ..hasBlueTick = synced.hasBlueTick;
         }
       }
       // Duty hours (teacher_availability) for browse + own profile.
@@ -1790,6 +1800,7 @@ class AppState extends ChangeNotifier {
                   localTime: '${r['local_time'] ?? ''}',
                   pakistanTime: '${r['pakistan_time'] ?? ''}',
                   alreadyRequested: r['already_requested'] == true,
+                  isVerified: r['is_verified'] != false,
                 ))
             .toList();
       });
@@ -3345,11 +3356,17 @@ class AppState extends ChangeNotifier {
   /// Blue Tick: Pro/Premium only, and only after Admin verification and
   /// approval (backend blue_tick_applications). Starter has no tick.
   bool isBlueTickTeacher(String teacherId) {
-    final sub = teacherAppSubscription(teacherId);
-    if (sub == null || !sub.active || !(sub.plan?.blueTickEligible ?? false)) {
-      return false;
+    // Only admin-approved blue tick (backend teacher_has_blue_tick,
+    // which also requires an eligible active plan). Never all teachers.
+    final t = teachers.where((x) => x.userId == teacherId).firstOrNull;
+    if (t?.hasBlueTick == true) return true;
+    if (currentUser?.id == teacherId) {
+      final sub = teacherAppSubscription(teacherId);
+      return blueTickStatus == 'approved' &&
+          sub != null &&
+          sub.active &&
+          (sub.plan?.blueTickEligible ?? false);
     }
-    if (currentUser?.id == teacherId) return blueTickStatus == 'approved';
     return false;
   }
 
@@ -4765,6 +4782,7 @@ class AppState extends ChangeNotifier {
     String? course,
     String? preferredTiming,
     double? monthlyBudget,
+    int? age,
   }) {
     final u = userById(studentId);
     if (name != null && name.trim().isNotEmpty) u.name = name.trim();
@@ -4780,6 +4798,7 @@ class AppState extends ChangeNotifier {
     if (course != null) st.course = course;
     if (preferredTiming != null) st.preferredTiming = preferredTiming;
     if (monthlyBudget != null) st.monthlyBudget = monthlyBudget;
+    if (age != null && age >= 4 && age <= 100) st.age = age;
     if (studentId == currentUser?.id) {
       _fireWrite('profile:$studentId', () => _pushProfileDetails(u));
     }
@@ -5361,6 +5380,7 @@ class AppState extends ChangeNotifier {
     required String countryCode,
     required String number,
     String country = '',
+    int? studentAge,
   }) async {
     final pending = pendingGoogleProfile;
     if (pending == null || !supabase.hasSession) {
@@ -5369,11 +5389,16 @@ class AppState extends ChangeNotifier {
     if (!isValidContactNumber(countryCode, number)) {
       return GoogleAuthResult.failed;
     }
+    if (role == Role.student &&
+        (studentAge == null || studentAge < 4 || studentAge > 100)) {
+      return GoogleAuthResult.failed;
+    }
     try {
       await supabase.rpc('complete_oauth_profile', {
         'requested_role': role.name,
         'phone_country_code': countryCode,
         'phone_number': number.replaceAll(RegExp(r'[^0-9]'), ''),
+        'student_age': role == Role.student ? studentAge : null,
       });
     } catch (_) {
       return GoogleAuthResult.failed;
@@ -5403,6 +5428,9 @@ class AppState extends ChangeNotifier {
       local.phoneNumber = fullContactNumber(countryCode, number);
     }
     _ensureLocalRoleProfile(local);
+    if (role == Role.student && studentAge != null) {
+      studentByUserId(local.id).age = studentAge;
+    }
     pendingGoogleProfile = null;
     googlePreferredRole = null;
     await _finishLogin(local);

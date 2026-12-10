@@ -1,6 +1,7 @@
 // After Google sign-up: choose Teacher/Student and give the required
 // contact number (country code + number, admin-only record).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
@@ -24,6 +25,7 @@ class _GoogleCompleteProfileScreenState
   String _countryCode = '+92';
   final _numberCtrl = TextEditingController();
   final _countryCtrl = TextEditingController();
+  final _ageCtrl = TextEditingController();
   bool _busy = false;
 
   @override
@@ -40,6 +42,7 @@ class _GoogleCompleteProfileScreenState
   void dispose() {
     _numberCtrl.dispose();
     _countryCtrl.dispose();
+    _ageCtrl.dispose();
     super.dispose();
   }
 
@@ -52,12 +55,19 @@ class _GoogleCompleteProfileScreenState
       );
       return;
     }
+    final studentAge = int.tryParse(_ageCtrl.text.trim());
+    if (_role == Role.student &&
+        (studentAge == null || studentAge < 4 || studentAge > 100)) {
+      showSnack(context, 'Please enter a valid age (4–100).', error: true);
+      return;
+    }
     setState(() => _busy = true);
     final result = await AppState.instance.completeGoogleProfile(
       role: _role,
       countryCode: _countryCode,
       number: _numberCtrl.text.trim(),
       country: _countryCtrl.text.trim(),
+      studentAge: _role == Role.student ? studentAge : null,
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -113,6 +123,22 @@ class _GoogleCompleteProfileScreenState
               ],
             ),
             const SizedBox(height: 16),
+            if (_role == Role.student) ...[
+              TextField(
+                controller: _ageCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(3),
+                ],
+                decoration: InputDecoration(
+                  labelText: tr('Student age (required)'),
+                  helperText: tr('Please enter a valid age (4–100).'),
+                  prefixIcon: Icon(Icons.cake_outlined),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             TextField(
               controller: _countryCtrl,
               decoration: InputDecoration(

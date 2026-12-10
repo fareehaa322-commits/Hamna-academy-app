@@ -108,17 +108,33 @@ class NewStudentDetailScreen extends StatelessWidget {
                 children: [
                   Center(child: StudentAvatar(student: ns, radius: 48)),
                   const SizedBox(height: 12),
-                  Text(
-                    ns.displayName,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w800),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          ns.displayName,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 22, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const BlueTick(size: 22),
+                    ],
                   ),
                   if (ns.publicId.isNotEmpty)
-                    Text(
-                      '${tr('Student ID')}: ${ns.publicId}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: HamnaColors.textMuted),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${tr('Student ID')}: ${ns.publicId}',
+                          style:
+                              const TextStyle(color: HamnaColors.textMuted),
+                        ),
+                        const SizedBox(width: 4),
+                        const BlueTick(size: 15),
+                      ],
                     ),
                   const SizedBox(height: 16),
                   _row(Icons.badge_outlined, 'Student ID', ns.publicId),

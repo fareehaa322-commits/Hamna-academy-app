@@ -142,7 +142,9 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                         AvatarCircle(
                             name: user.name,
                             color: user.avatarColor,
-                            radius: 34),
+                            radius: 34,
+                            photoPath:
+                                user.profilePhoto ?? teacher.profilePhoto),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -157,20 +159,22 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                                             fontWeight: FontWeight.w800,
                                             color: HamnaColors.navy)),
                                   ),
-                                  if (state.isTeacherVerified(
+                                  if (state.isBlueTickTeacher(
                                       widget.teacherUserId))
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 6),
-                                      child: Icon(Icons.verified,
-                                          size: 20,
-                                          color: state.isBlueTickTeacher(widget.teacherUserId)
-                                              ? const Color(0xFF1D9BF0)
-                                              : Colors.white),
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 6),
+                                      child: BlueTick(size: 20),
                                     ),
                                 ],
                               ),
-                              if (state
-                                  .isTeacherVerified(widget.teacherUserId))
+                              if ((user.publicId ?? '').isNotEmpty)
+                                Text(
+                                    '${tr('Teacher ID')}: ${user.publicId}',
+                                    style: const TextStyle(
+                                        color: HamnaColors.textMuted,
+                                        fontSize: 12)),
+                              if (state.isBlueTickTeacher(
+                                  widget.teacherUserId))
                                 Text(tr('Verified teacher'),
                                     style: TextStyle(
                                         color: Color(0xFF1D9BF0),
