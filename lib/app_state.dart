@@ -337,8 +337,10 @@ class AppState extends ChangeNotifier {
   String blueTickStatus = 'none';
   Map<String, dynamic>? teacherDashboard;
   int get studentRequestsRemainingThisMonth =>
-      (studentRequestMonthlyLimit - studentRequestsUsedThisMonth)
-          .clamp(0, studentRequestMonthlyLimit);
+      (studentRequestMonthlyLimit - studentRequestsUsedThisMonth).clamp(
+        0,
+        studentRequestMonthlyLimit,
+      );
   // Legacy names kept for older widgets/tests.
   int get studentRequestDailyLimit => studentRequestMonthlyLimit;
   int get studentRequestsUsedToday => studentRequestsUsedThisMonth;
@@ -501,8 +503,8 @@ class AppState extends ChangeNotifier {
     AppUser? local,
   ) async {
     if (local?.role == Role.teacher && local?.mfaEnrolled == true) {
-        return LoginResult.mfaUnavailable;
-      }
+      return LoginResult.mfaUnavailable;
+    }
     final user = _validateCredentials(email, password);
     if (user == null) return LoginResult.invalidCredentials;
     currentUser = user;
@@ -960,8 +962,11 @@ class AppState extends ChangeNotifier {
       await _pushProfileDetails(user);
       user.backendSyncPending = false;
       user.emailConfirmationPending = false;
-      _notify(user.id, 'Welcome to HAMNA International Quran Academy',
-          'Your account is ready. Book a free trial class to get started.');
+      _notify(
+        user.id,
+        'Welcome to HAMNA International Quran Academy',
+        'Your account is ready. Book a free trial class to get started.',
+      );
       _sendAppEmail('welcome', name: user.name);
       notifyListeners();
       return RegistrationBackendResult.synced;
@@ -1184,7 +1189,8 @@ class AppState extends ChangeNotifier {
           me.timezone = '${r['timezone']}';
         }
         me.gender = genderFromBackend(r['gender']);
-        if ('${r['public_id'] ?? ''}'.isNotEmpty) me.publicId = '${r['public_id']}';
+        if ('${r['public_id'] ?? ''}'.isNotEmpty)
+          me.publicId = '${r['public_id']}';
         me.lastSeenAt = DateTime.tryParse('${r['last_seen_at'] ?? ''}');
         me.suspended = accountStatusBlocksLogin(r['account_status']);
         if (r['email_verified_at'] != null) me.emailVerified = true;
@@ -1626,34 +1632,53 @@ class AppState extends ChangeNotifier {
     });
 
     await section('pointsTickets', () async {
-      final settings = _rows(await supabase.select('chat_settings',
-          query: 'select=*&id=eq.1&limit=1'));
+      final settings = _rows(
+        await supabase.select(
+          'chat_settings',
+          query: 'select=*&id=eq.1&limit=1',
+        ),
+      );
       if (settings.isNotEmpty) {
         final r = settings.first;
         freeTeacherPoints = (r['free_points'] as num?)?.toInt() ?? 100;
-        dailyRewardPoints =
-            (r['daily_reward_points'] as num?)?.toInt() ?? 10;
+        dailyRewardPoints = (r['daily_reward_points'] as num?)?.toInt() ?? 10;
         chatOpeningCost = (r['chat_opening_cost'] as num?)?.toInt() ?? 10;
         chatMessageLimit = (r['message_limit'] as num?)?.toInt() ?? 6;
         chatAutoCloseHours = (r['auto_close_hours'] as num?)?.toInt() ?? 24;
       }
-      final pkgs = _rows(await supabase.select('points_packages',
-          query: 'select=*&is_active=eq.true&order=sort_order.asc'));
+      final pkgs = _rows(
+        await supabase.select(
+          'points_packages',
+          query: 'select=*&is_active=eq.true&order=sort_order.asc',
+        ),
+      );
       pointsPackages
         ..clear()
         ..addAll(pkgs.map(pointsPackageFromRow));
-      final reqPkgs = _rows(await supabase.select('request_points_packages',
-          query: 'select=*&is_active=eq.true&order=sort_order.asc'));
+      final reqPkgs = _rows(
+        await supabase.select(
+          'request_points_packages',
+          query: 'select=*&is_active=eq.true&order=sort_order.asc',
+        ),
+      );
       requestPointsPackages = reqPkgs.map(pointsPackageFromRow).toList();
       if (currentUser?.role == Role.teacher) {
-        final wallet = _rows(await supabase.select('teacher_points_wallets',
-            query: 'select=balance&teacher_id=eq.$myBid&limit=1'));
+        final wallet = _rows(
+          await supabase.select(
+            'teacher_points_wallets',
+            query: 'select=balance&teacher_id=eq.$myBid&limit=1',
+          ),
+        );
         pointsBalance = wallet.isEmpty
             ? 0
             : (wallet.first['balance'] as num?)?.toInt() ?? 0;
-        final txns = _rows(await supabase.select('points_transactions',
+        final txns = _rows(
+          await supabase.select(
+            'points_transactions',
             query:
-                'select=*&teacher_id=eq.$myBid&order=created_at.desc&limit=200'));
+                'select=*&teacher_id=eq.$myBid&order=created_at.desc&limit=200',
+          ),
+        );
         pointsTransactions
           ..clear()
           ..addAll(txns.map(pointsTransactionFromRow));
@@ -1661,24 +1686,40 @@ class AppState extends ChangeNotifier {
           final w = await supabase.rpc('my_points_wallet', {});
           if (w is Map) {
             dailyRewardPoints =
-                (w['daily_reward_points'] as num?)?.toInt() ?? dailyRewardPoints;
-            dailyRewardClaimedToday =
-                w['daily_reward_claimed_today'] == true;
+                (w['daily_reward_points'] as num?)?.toInt() ??
+                dailyRewardPoints;
+            dailyRewardClaimedToday = w['daily_reward_claimed_today'] == true;
           }
         } catch (_) {}
       }
-      final tickets = _rows(await supabase.select('support_tickets',
-          query: 'select=*&order=created_at.desc&limit=200'));
-      final history = _rows(await supabase.select('support_ticket_history',
-          query: 'select=*&order=created_at.asc&limit=500'));
+      final tickets = _rows(
+        await supabase.select(
+          'support_tickets',
+          query: 'select=*&order=created_at.desc&limit=200',
+        ),
+      );
+      final history = _rows(
+        await supabase.select(
+          'support_ticket_history',
+          query: 'select=*&order=created_at.asc&limit=500',
+        ),
+      );
       supportTickets
         ..clear()
-        ..addAll(tickets.map((r) => supportTicketFromRow(r,
-            history: history
-                .where((h) => '${h['ticket_id']}' == '${r['id']}')
-                .map((h) =>
-                    '${h['action']}${h['note'] == null ? '' : ': ${h['note']}'}')
-                .toList())));
+        ..addAll(
+          tickets.map(
+            (r) => supportTicketFromRow(
+              r,
+              history: history
+                  .where((h) => '${h['ticket_id']}' == '${r['id']}')
+                  .map(
+                    (h) =>
+                        '${h['action']}${h['note'] == null ? '' : ': ${h['note']}'}',
+                  )
+                  .toList(),
+            ),
+          ),
+        );
     });
 
     await section('reviews', () async {
@@ -1815,7 +1856,7 @@ class AppState extends ChangeNotifier {
           blueTickStatus = '${dash['blue_tick_status'] ?? 'none'}';
           requestWalletBalance =
               (dash['request_wallet_balance'] as num?)?.toInt() ??
-                  requestWalletBalance;
+              requestWalletBalance;
           requestPointCost =
               (dash['request_point_cost'] as num?)?.toInt() ?? requestPointCost;
         }
@@ -1823,32 +1864,35 @@ class AppState extends ChangeNotifier {
       await section('newStudents', () async {
         final quota = await supabase.rpc('my_student_request_quota', {});
         if (quota is Map) _applyStudentRequestQuota(quota);
-        final rows = _rows(await supabase
-            .rpc('list_new_students_for_teacher', {'p_limit': 50}));
+        final rows = _rows(
+          await supabase.rpc('list_new_students_for_teacher', {'p_limit': 50}),
+        );
         newStudents = rows
-            .map((r) => NewStudentListing(
-                  studentBackendId: '${r['student_id']}',
-                  publicId: '${r['public_id'] ?? ''}',
-                  name: '${r['full_name'] ?? ''}',
-                  country: '${r['country'] ?? ''}',
-                  timezone: '${r['timezone'] ?? ''}',
-                  preferredLanguage: '${r['preferred_language'] ?? ''}',
-                  courseName: '${r['course_name'] ?? ''}',
-                  ageYears: (r['age_years'] as num?)?.toInt(),
-                  preferredTiming: '${r['preferred_timing'] ?? ''}',
-                  preferredTeacherGender:
-                      '${r['preferred_teacher_gender'] ?? ''}',
-                  profilePicturePath:
-                      (r['profile_picture_path'] as String?)?.trim().isEmpty ??
-                              true
-                          ? null
-                          : '${r['profile_picture_path']}',
-                  createdAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
-                  localTime: '${r['local_time'] ?? ''}',
-                  pakistanTime: '${r['pakistan_time'] ?? ''}',
-                  alreadyRequested: r['already_requested'] == true,
-                  isVerified: r['is_verified'] != false,
-                ))
+            .map(
+              (r) => NewStudentListing(
+                studentBackendId: '${r['student_id']}',
+                publicId: '${r['public_id'] ?? ''}',
+                name: '${r['full_name'] ?? ''}',
+                country: '${r['country'] ?? ''}',
+                timezone: '${r['timezone'] ?? ''}',
+                preferredLanguage: '${r['preferred_language'] ?? ''}',
+                courseName: '${r['course_name'] ?? ''}',
+                ageYears: (r['age_years'] as num?)?.toInt(),
+                preferredTiming: '${r['preferred_timing'] ?? ''}',
+                preferredTeacherGender:
+                    '${r['preferred_teacher_gender'] ?? ''}',
+                profilePicturePath:
+                    (r['profile_picture_path'] as String?)?.trim().isEmpty ??
+                        true
+                    ? null
+                    : '${r['profile_picture_path']}',
+                createdAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
+                localTime: '${r['local_time'] ?? ''}',
+                pakistanTime: '${r['pakistan_time'] ?? ''}',
+                alreadyRequested: r['already_requested'] == true,
+                isVerified: r['is_verified'] != false,
+              ),
+            )
             .toList();
       });
       await section('withdrawals', () async {
@@ -2321,9 +2365,11 @@ class AppState extends ChangeNotifier {
           ? 'Your teacher profile is now public. Students can find and book you.'
           : 'Your profile was not approved. Please contact admin support.',
     );
-    _sendAppEmail(approve ? 'teacher_approved' : 'teacher_rejected',
-        to: userById(teacherUserId).email,
-        name: userById(teacherUserId).name);
+    _sendAppEmail(
+      approve ? 'teacher_approved' : 'teacher_rejected',
+      to: userById(teacherUserId).email,
+      name: userById(teacherUserId).name,
+    );
     notifyListeners();
   }
 
@@ -2382,9 +2428,11 @@ class AppState extends ChangeNotifier {
           ? 'Your teacher profile is now public. Students can find and book you.'
           : 'Your profile was not approved. Please contact admin support.',
     );
-    _sendAppEmail(approve ? 'teacher_approved' : 'teacher_rejected',
-        to: userById(teacherUserId).email,
-        name: userById(teacherUserId).name);
+    _sendAppEmail(
+      approve ? 'teacher_approved' : 'teacher_rejected',
+      to: userById(teacherUserId).email,
+      name: userById(teacherUserId).name,
+    );
     notifyListeners();
   }
 
@@ -2411,8 +2459,12 @@ class AppState extends ChangeNotifier {
   /// provider/Edge Function first, recorded
   /// in our database first). Extends expiry by one month from the later of
   /// today or the current expiry when renewing the same plan.
-  bool buyTeacherSubscription(String teacherId, String planName,
-      {String? backendPaymentId, String? receiptNumber}) {
+  bool buyTeacherSubscription(
+    String teacherId,
+    String planName, {
+    String? backendPaymentId,
+    String? receiptNumber,
+  }) {
     final plan = appPlanByName(planName);
     if (plan == null) return false;
     planName = plan.name;
@@ -2639,18 +2691,15 @@ class AppState extends ChangeNotifier {
         savedPm = paymentMethodId;
       }
     }
-    final intent = await _callPaymentFunction(
-      'stripe-create-payment-intent',
-      {
-        'payment_type': 'student_fee',
-        'amount_cents': (fee * 100).round(),
-        if (backendIdFor(teacherId) != null)
-          'teacher_id': backendIdFor(teacherId),
-        'description': '$planName plan fee',
-        'save_card': true,
-        if (savedPm.isNotEmpty) 'saved_card_payment_method_id': savedPm,
-      },
-    );
+    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+      'payment_type': 'student_fee',
+      'amount_cents': (fee * 100).round(),
+      if (backendIdFor(teacherId) != null)
+        'teacher_id': backendIdFor(teacherId),
+      'description': '$planName plan fee',
+      'save_card': true,
+      if (savedPm.isNotEmpty) 'saved_card_payment_method_id': savedPm,
+    });
     await StripeService.payWithClientSecret('${intent['client_secret']}');
     final paymentId = intent['payment_id'] as String?;
     final amountCents = intent['amount_cents'];
@@ -2665,11 +2714,12 @@ class AppState extends ChangeNotifier {
       paidAmount: amountCents is num ? amountCents / 100 : fee,
     );
     unawaited(refreshSavedCards());
-    _sendAppEmail('payment_receipt',
-        name: userById(studentId).name,
-        amount: '\$${record.amount.toStringAsFixed(2)}',
-        detail:
-            'Plan: $planName. Receipt: ${record.receiptNumber}.');
+    _sendAppEmail(
+      'payment_receipt',
+      name: userById(studentId).name,
+      amount: '\$${record.amount.toStringAsFixed(2)}',
+      detail: 'Plan: $planName. Receipt: ${record.receiptNumber}.',
+    );
     return record;
   }
 
@@ -2683,17 +2733,14 @@ class AppState extends ChangeNotifier {
       throw const StripePaymentException('This payment is not pending.');
     }
     final old = matches.first;
-    final intent = await _callPaymentFunction(
-      'stripe-create-payment-intent',
-      {
-        'payment_type': 'student_fee',
-        'amount_cents': (old.amount * 100).round(),
-        if (backendIdFor(old.teacherId) != null)
-          'teacher_id': backendIdFor(old.teacherId),
-        'description': old.course,
-        'save_card': true,
-      },
-    );
+    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+      'payment_type': 'student_fee',
+      'amount_cents': (old.amount * 100).round(),
+      if (backendIdFor(old.teacherId) != null)
+        'teacher_id': backendIdFor(old.teacherId),
+      'description': old.course,
+      'save_card': true,
+    });
     await StripeService.payWithClientSecret('${intent['client_secret']}');
     final backendId = intent['payment_id'] as String?;
     final receipt = await _backendReceipt(backendId);
@@ -2709,13 +2756,14 @@ class AppState extends ChangeNotifier {
         'Please contact the academy with your payment reference.',
       );
     }
-    _sendAppEmail('payment_receipt',
-        name: userById(old.studentId).name,
-        amount: '\$${record.amount.toStringAsFixed(2)}',
-        detail: '${old.course}. Receipt: ${record.receiptNumber}.');
+    _sendAppEmail(
+      'payment_receipt',
+      name: userById(old.studentId).name,
+      amount: '\$${record.amount.toStringAsFixed(2)}',
+      detail: '${old.course}. Receipt: ${record.receiptNumber}.',
+    );
     return record;
   }
-
 
   // ---------- Google Play Billing (Play Store build only) ----------
   // Digital goods in the Play build are sold ONLY through Play Billing.
@@ -2805,36 +2853,43 @@ class AppState extends ChangeNotifier {
   ) async {
     if (kPlayStoreBuild) {
       throw const StripePaymentException(
-          'In the Play Store app this is paid with Google Play Billing, not Stripe.');
+        'In the Play Store app this is paid with Google Play Billing, not Stripe.',
+      );
     }
     _requireBackendSession();
     final plan = appPlanByName(planName);
     if (plan == null) return false;
     List<BackendRow> plans;
     try {
-      plans = _rows(await supabase.select('teacher_subscription_plans',
-          query: 'select=id,name,slug&is_active=eq.true'));
+      plans = _rows(
+        await supabase.select(
+          'teacher_subscription_plans',
+          query: 'select=id,name,slug&is_active=eq.true',
+        ),
+      );
     } catch (e) {
       throw StripePaymentException(
-        'Subscription could not be started. No money was taken. ($e)');
+        'Subscription could not be started. No money was taken. ($e)',
+      );
     }
     final match = plans
-        .where((r) => '${r['slug']}' == plan.slug ||
-            '${r['name']}'.toLowerCase() == plan.name.toLowerCase())
+        .where(
+          (r) =>
+              '${r['slug']}' == plan.slug ||
+              '${r['name']}'.toLowerCase() == plan.name.toLowerCase(),
+        )
         .firstOrNull;
     if (match == null) {
       throw const StripePaymentException(
-        'This subscription plan is not available yet. No money was taken.');
+        'This subscription plan is not available yet. No money was taken.',
+      );
     }
-    final intent = await _callPaymentFunction(
-      'stripe-create-payment-intent',
-      {
-        'payment_type': 'teacher_subscription',
-        'subscription_plan_id': '${match['id']}',
-        'description': '${plan.name} teacher subscription',
-        'save_card': true,
-      },
-    );
+    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+      'payment_type': 'teacher_subscription',
+      'subscription_plan_id': '${match['id']}',
+      'description': '${plan.name} teacher subscription',
+      'save_card': true,
+    });
     final clientSecret = intent['client_secret'];
     if (clientSecret is String && clientSecret.isNotEmpty) {
       await StripeService.payWithClientSecret(clientSecret);
@@ -2843,10 +2898,12 @@ class AppState extends ChangeNotifier {
       await refreshFromBackend();
       final sub = teacherAppSubscription(teacherId);
       if (sub != null && sub.active && sub.planName == plan.name) {
-        _sendAppEmail('subscription_receipt',
-            name: userById(teacherId).name,
-            amount: '\$${plan.monthlyFee.toStringAsFixed(2)}',
-            detail: 'Plan: ${plan.name}.');
+        _sendAppEmail(
+          'subscription_receipt',
+          name: userById(teacherId).name,
+          amount: '\$${plan.monthlyFee.toStringAsFixed(2)}',
+          detail: 'Plan: ${plan.name}.',
+        );
         return true;
       }
       await Future<void>.delayed(const Duration(seconds: 1));
@@ -2861,8 +2918,9 @@ class AppState extends ChangeNotifier {
     }
     if (!hasBackendSession) return 'Please log in again.';
     try {
-      await supabase.callFunction(
-          'stripe-manage-subscription', {'action': action});
+      await supabase.callFunction('stripe-manage-subscription', {
+        'action': action,
+      });
       await refreshFromBackend();
       return null;
     } catch (e) {
@@ -2888,22 +2946,20 @@ class AppState extends ChangeNotifier {
   Future<bool> buyRequestPointsWithStripe(PointsPackage pkg) async {
     if (kPlayStoreBuild) {
       throw const StripePaymentException(
-          'In the Play Store app this is paid with Google Play Billing, not Stripe.');
+        'In the Play Store app this is paid with Google Play Billing, not Stripe.',
+      );
     }
     _requireBackendSession();
     if (currentUser?.role != Role.teacher) {
       throw const StripePaymentException('Only teachers buy request points.');
     }
     final before = requestWalletBalance;
-    final intent = await _callPaymentFunction(
-      'stripe-create-payment-intent',
-      {
-        'payment_type': 'teacher_request_points',
-        'request_points_package_id': pkg.id,
-        'description': '${pkg.points} teacher request points',
-        'save_card': true,
-      },
-    );
+    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+      'payment_type': 'teacher_request_points',
+      'request_points_package_id': pkg.id,
+      'description': '${pkg.points} teacher request points',
+      'save_card': true,
+    });
     await StripeService.payWithClientSecret('${intent['client_secret']}');
     for (var i = 0; i < 8; i++) {
       await refreshFromBackend();
@@ -2924,9 +2980,7 @@ class AppState extends ChangeNotifier {
       throw const StripePaymentException('Please log in first.');
     }
     final setup = await _callPaymentFunction('stripe-save-card', {});
-    await StripeService.saveCardWithClientSecret(
-      '${setup['client_secret']}',
-    );
+    await StripeService.saveCardWithClientSecret('${setup['client_secret']}');
     for (var i = 0; i < 6; i++) {
       await refreshSavedCards();
       final mine = cardsForStudent(me.id);
@@ -2987,7 +3041,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     return true;
   }
-
 
   // ---------- Zoom live classes (real, server-side) ----------
   /// Whether the academy Zoom account credentials are configured on the
@@ -3154,16 +3207,16 @@ class AppState extends ChangeNotifier {
     // Trial class record; the real Zoom meeting is created by the
     // backend (zoom-create-meeting) when Start/Join is tapped.
     final trialClass = ClassSession(
-        id: 'cls_trial_${b.id}',
-        teacherId: b.teacherId,
-        studentId: b.studentId,
-        course: b.course,
-        dateTime: b.dateTime,
-        timezone: userById(b.studentId).timezone,
-        durationMin: 30,
-        zoomLink: '',
-        zoomMeetingId: '',
-      );
+      id: 'cls_trial_${b.id}',
+      teacherId: b.teacherId,
+      studentId: b.studentId,
+      course: b.course,
+      dateTime: b.dateTime,
+      timezone: userById(b.studentId).timezone,
+      durationMin: 30,
+      zoomLink: '',
+      zoomMeetingId: '',
+    );
     classes.add(trialClass);
     _fireWrite('class:${trialClass.id}', () => _pushClass(trialClass));
     _notify(
@@ -3176,10 +3229,12 @@ class AppState extends ChangeNotifier {
       'Trial booking received',
       'Your free trial with ${userById(b.teacherId).name} is ${b.status.name}. Confirmation: ${b.confirmationCode}',
     );
-    _sendAppEmail('trial_booked',
-        name: userById(b.studentId).name,
-        detail:
-            'Course: ${b.course}. Teacher: ${userById(b.teacherId).name}. Confirmation: ${b.confirmationCode}');
+    _sendAppEmail(
+      'trial_booked',
+      name: userById(b.studentId).name,
+      detail:
+          'Course: ${b.course}. Teacher: ${userById(b.teacherId).name}. Confirmation: ${b.confirmationCode}',
+    );
     _fireWrite('trial:${b.id}', () => _pushTrial(b));
     notifyListeners();
     return true;
@@ -3217,20 +3272,56 @@ class AppState extends ChangeNotifier {
       return 'Could not mark trial completed: $e';
     }
     t.status = BookingStatus.completed;
-    _notify(t.studentId, 'Trial completed',
-        'Your trial (${t.course}) is completed.');
+    _notify(
+      t.studentId,
+      'Trial completed',
+      'Your trial (${t.course}) is completed.',
+    );
     notifyListeners();
     return null;
   }
 
   // ---------- in-app voice calls (WebRTC + Supabase signaling) ----------
   Future<Map<String, dynamic>> startVoiceCall(
-      String calleeBackendId, String? conversationBackendId) async {
+    String calleeBackendId,
+    String? conversationBackendId, {
+    bool video = false,
+  }) async {
     final res = await supabase.rpc('start_voice_call', {
       'p_callee_id': calleeBackendId,
       'p_conversation_id': conversationBackendId,
+      'p_call_type': video ? 'video' : 'voice',
     });
     return Map<String, dynamic>.from(res as Map);
+  }
+
+  /// Uploads a class recording to the private class-recordings bucket
+  /// and saves its metadata; teacher + student can then access it.
+  Future<Map<String, dynamic>> saveClassRecording({
+    required String? callId,
+    required Uint8List bytes,
+    required int durationSeconds,
+  }) async {
+    final uid = currentUser?.backendId;
+    if (uid == null || uid.isEmpty) {
+      throw StateError('Please log in again before saving the recording.');
+    }
+    final path = '$uid/recording_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    await supabase.uploadObject('class-recordings', path, bytes, 'video/mp4');
+    final res = await supabase.rpc('save_class_recording', {
+      'p_call_id': callId,
+      'p_storage_path': path,
+      'p_duration_seconds': durationSeconds,
+      'p_file_size_bytes': bytes.length,
+    });
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> classRecordings() async {
+    if (!hasBackendSession) return [];
+    final res = await supabase.rpc('list_class_recordings', {});
+    if (res is! List) return [];
+    return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   Future<Map<String, dynamic>?> incomingVoiceCall() async {
@@ -3251,8 +3342,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> respondVoiceCall(String callId, bool accept) async {
-    await supabase.rpc('respond_voice_call',
-        {'p_call_id': callId, 'p_accept': accept});
+    await supabase.rpc('respond_voice_call', {
+      'p_call_id': callId,
+      'p_accept': accept,
+    });
   }
 
   Future<void> endVoiceCall(String callId) async {
@@ -3262,15 +3355,25 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> sendCallSignal(
-      String callId, String kind, Map<String, Object?> payload) async {
-    await supabase.rpc('send_call_signal',
-        {'p_call_id': callId, 'p_kind': kind, 'p_payload': payload});
+    String callId,
+    String kind,
+    Map<String, Object?> payload,
+  ) async {
+    await supabase.rpc('send_call_signal', {
+      'p_call_id': callId,
+      'p_kind': kind,
+      'p_payload': payload,
+    });
   }
 
   Future<List<Map<String, dynamic>>> callSignals(
-      String callId, int after) async {
-    final res = await supabase
-        .rpc('get_call_signals', {'p_call_id': callId, 'p_after': after});
+    String callId,
+    int after,
+  ) async {
+    final res = await supabase.rpc('get_call_signals', {
+      'p_call_id': callId,
+      'p_after': after,
+    });
     if (res is! List) return [];
     return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -3336,7 +3439,8 @@ class AppState extends ChangeNotifier {
       method: methodLabel,
       course: course,
       paymentMethodId: paymentMethodId,
-      receiptNumber: receiptNumber ??
+      receiptNumber:
+          receiptNumber ??
           'RCPT-${DateTime.now().millisecondsSinceEpoch % 1000000}',
       backendId: backendPaymentId,
     );
@@ -3379,21 +3483,18 @@ class AppState extends ChangeNotifier {
     for (var i = 0; i < 4; i++) {
       final dt = now.add(Duration(days: 7 * i + 2));
       final enrolledClass = ClassSession(
-          id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
-          teacherId: teacherId,
-          studentId: studentId,
-          course: course,
-          dateTime: DateTime(dt.year, dt.month, dt.day, 16, 0),
-          timezone: userById(studentId).timezone,
-          durationMin: 30,
-          zoomLink: '',
-          zoomMeetingId: '',
-        );
-      classes.add(enrolledClass);
-      _fireWrite(
-        'class:${enrolledClass.id}',
-        () => _pushClass(enrolledClass),
+        id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
+        teacherId: teacherId,
+        studentId: studentId,
+        course: course,
+        dateTime: DateTime(dt.year, dt.month, dt.day, 16, 0),
+        timezone: userById(studentId).timezone,
+        durationMin: 30,
+        zoomLink: '',
+        zoomMeetingId: '',
       );
+      classes.add(enrolledClass);
+      _fireWrite('class:${enrolledClass.id}', () => _pushClass(enrolledClass));
     }
     _notify(
       teacherId,
@@ -3476,8 +3577,7 @@ class AppState extends ChangeNotifier {
   /// Short 6-character referral code for new teachers, e.g. HB4821.
   /// Existing longer codes keep working unchanged.
   String shortReferralCode(String name) {
-    final letters =
-        name.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
+    final letters = name.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
     final prefix = '${letters}HA'.substring(0, 2);
     var n = 1000 + (name.hashCode.abs() % 9000);
     var code = '$prefix$n';
@@ -3492,9 +3592,7 @@ class AppState extends ChangeNotifier {
   TeacherProfile? teacherByReferralCode(String code) {
     final c = code.trim().toUpperCase();
     if (c.isEmpty) return null;
-    return teachers
-        .where((t) => t.referralCode.toUpperCase() == c)
-        .firstOrNull;
+    return teachers.where((t) => t.referralCode.toUpperCase() == c).firstOrNull;
   }
 
   /// Blue-tick verified: documents approved (or identity + face
@@ -3502,8 +3600,7 @@ class AppState extends ChangeNotifier {
   bool isTeacherVerified(String teacherId) {
     final t = teachers.where((x) => x.userId == teacherId).firstOrNull;
     if (t == null) return false;
-    if (documentsSummaryFor(teacherId).overall ==
-        DocumentsOverall.verified) {
+    if (documentsSummaryFor(teacherId).overall == DocumentsOverall.verified) {
       return true;
     }
     return t.identityVerificationStatus == VerificationStatus.verified &&
@@ -3644,23 +3741,26 @@ class AppState extends ChangeNotifier {
   int messagesRemainingInConversation(String convId) {
     final conv = conversations.where((c) => c.id == convId).firstOrNull;
     final limit = conv?.messageLimit ?? chatMessageLimit;
-    return (limit - teacherMessagesSinceStudentReply(convId))
-        .clamp(0, limit);
+    return (limit - teacherMessagesSinceStudentReply(convId)).clamp(0, limit);
   }
 
   PrivacyCheck? _chatBlock(String convId, String senderId) {
     final conv = conversations.where((c) => c.id == convId).firstOrNull;
     if (conv == null) return const PrivacyCheck(true, 'Chat not found.');
     if (conv.status != 'open') {
-      return PrivacyCheck(true,
-          'This chat is ${conv.status}. Start a new chat to continue.');
+      return PrivacyCheck(
+        true,
+        'This chat is ${conv.status}. Start a new chat to continue.',
+      );
     }
     final sender = users.where((u) => u.id == senderId).firstOrNull;
     if (sender != null &&
         sender.role == Role.teacher &&
         messagesRemainingInConversation(convId) <= 0) {
-      return PrivacyCheck(true,
-          'Message limit reached (${conv.messageLimit} messages without a student reply). Please wait for the student to reply.');
+      return PrivacyCheck(
+        true,
+        'Message limit reached (${conv.messageLimit} messages without a student reply). Please wait for the student to reply.',
+      );
     }
     return null;
   }
@@ -3869,7 +3969,6 @@ class AppState extends ChangeNotifier {
     return const PrivacyCheck(false, '');
   }
 
-
   String _backendError(Object e) {
     final text = '$e';
     final m = RegExp(r'"message"\s*:\s*"([^"]+)"').firstMatch(text);
@@ -3920,7 +4019,6 @@ class AppState extends ChangeNotifier {
     return conv;
   }
 
-
   /// Presence heartbeat: updates last_seen and marks incoming chat
   /// messages delivered on the backend.
   Future<void> touchPresence({bool notify = true}) async {
@@ -3950,8 +4048,12 @@ class AppState extends ChangeNotifier {
       if (user != null) {
         user
           ..name = profile.name.isNotEmpty ? profile.name : user.name
-          ..country = profile.country.isNotEmpty ? profile.country : user.country
-          ..timezone = profile.timezone.isNotEmpty ? profile.timezone : user.timezone
+          ..country = profile.country.isNotEmpty
+              ? profile.country
+              : user.country
+          ..timezone = profile.timezone.isNotEmpty
+              ? profile.timezone
+              : user.timezone
           ..publicId = profile.publicId
           ..lastSeenAt = profile.lastSeenAt;
       }
@@ -3983,9 +4085,7 @@ class AppState extends ChangeNotifier {
       );
       mergeSynced(
         messages,
-        msgs
-            .map((r) => messageFromRow(r, localIdForBackend, conv.id))
-            .toList(),
+        msgs.map((r) => messageFromRow(r, localIdForBackend, conv.id)).toList(),
         (m) => m.backendId,
         (m) => m.id,
       );
@@ -4007,7 +4107,9 @@ class AppState extends ChangeNotifier {
     final conv = conversations.firstWhere((c) => c.id == convId);
     if (!hasBackendSession || conv.backendId == null) {
       return const PrivacyCheck(
-          true, 'Please log in again so the message can be delivered.');
+        true,
+        'Please log in again so the message can be delivered.',
+      );
     }
     final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
@@ -4029,7 +4131,6 @@ class AppState extends ChangeNotifier {
     return check;
   }
 
-
   /// Uploads real recorded audio to private chat storage, then sends it.
   Future<PrivacyCheck> sendVoiceBackend(
     String convId,
@@ -4044,7 +4145,9 @@ class AppState extends ChangeNotifier {
     final myBid = me?.backendId ?? supabase.authUserId;
     if (!hasBackendSession || conv.backendId == null || myBid == null) {
       return const PrivacyCheck(
-          true, 'Please log in again so the message can be delivered.');
+        true,
+        'Please log in again so the message can be delivered.',
+      );
     }
     if (bytes.isEmpty) {
       return const PrivacyCheck(true, 'Voice recording failed.');
@@ -4107,7 +4210,9 @@ class AppState extends ChangeNotifier {
     final conv = conversations.firstWhere((c) => c.id == convId);
     if (!hasBackendSession || conv.backendId == null) {
       return const PrivacyCheck(
-          true, 'Please log in again so the message can be delivered.');
+        true,
+        'Please log in again so the message can be delivered.',
+      );
     }
     final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
@@ -4141,7 +4246,9 @@ class AppState extends ChangeNotifier {
     final conv = conversations.firstWhere((c) => c.id == convId);
     if (!hasBackendSession || conv.backendId == null) {
       return const PrivacyCheck(
-          true, 'Please log in again so the message can be delivered.');
+        true,
+        'Please log in again so the message can be delivered.',
+      );
     }
     final msg = ChatMessage(
       id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
@@ -4173,10 +4280,10 @@ class AppState extends ChangeNotifier {
         (quota['monthly_limit'] as num?)?.toInt() ?? studentRequestMonthlyLimit;
     studentRequestsUsedThisMonth =
         (quota['used_this_month'] as num?)?.toInt() ??
-            studentRequestsUsedThisMonth;
+        studentRequestsUsedThisMonth;
     requestWalletBalance =
         (quota['request_wallet_balance'] as num?)?.toInt() ??
-            requestWalletBalance;
+        requestWalletBalance;
     requestPointCost =
         (quota['request_point_cost'] as num?)?.toInt() ?? requestPointCost;
   }
@@ -4185,8 +4292,7 @@ class AppState extends ChangeNotifier {
   /// (Starter 5 / Pro 25 / Premium 100). Backend quota is authoritative.
   int monthlyStudentRequestLimitFor(String teacherId) {
     if (!hasActiveAppSubscription(teacherId)) return 0;
-    return teacherAppSubscription(teacherId)?.plan?.monthlyStudentRequests ??
-        0;
+    return teacherAppSubscription(teacherId)?.plan?.monthlyStudentRequests ?? 0;
   }
 
   int dailyStudentRequestLimitFor(String teacherId) =>
@@ -4256,22 +4362,20 @@ class AppState extends ChangeNotifier {
   Future<bool> buyPointsWithStripe(PointsPackage pkg) async {
     if (kPlayStoreBuild) {
       throw const StripePaymentException(
-          'In the Play Store app this is paid with Google Play Billing, not Stripe.');
+        'In the Play Store app this is paid with Google Play Billing, not Stripe.',
+      );
     }
     _requireBackendSession();
     if (currentUser?.role != Role.teacher) {
       throw const StripePaymentException('Only teachers buy points.');
     }
     final before = pointsBalance ?? 0;
-    final intent = await _callPaymentFunction(
-      'stripe-create-payment-intent',
-      {
-        'payment_type': 'teacher_points',
-        'points_package_id': pkg.id,
-        'description': '${pkg.points} teacher chat points',
-        'save_card': true,
-      },
-    );
+    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+      'payment_type': 'teacher_points',
+      'points_package_id': pkg.id,
+      'description': '${pkg.points} teacher chat points',
+      'save_card': true,
+    });
     await StripeService.payWithClientSecret('${intent['client_secret']}');
     for (var i = 0; i < 8; i++) {
       await refreshFromBackend();
@@ -4416,11 +4520,13 @@ class AppState extends ChangeNotifier {
       'Withdrawal requested',
       'Your withdrawal of \$${amount.toStringAsFixed(2)} to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref',
     );
-    _sendAppEmail('payout_status',
-        name: userById(teacherId).name,
-        amount: '\$${amount.toStringAsFixed(2)}',
-        detail:
-            'Your withdrawal to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref');
+    _sendAppEmail(
+      'payout_status',
+      name: userById(teacherId).name,
+      amount: '\$${amount.toStringAsFixed(2)}',
+      detail:
+          'Your withdrawal to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref',
+    );
     notifyListeners();
     return true;
   }
@@ -4433,12 +4539,14 @@ class AppState extends ChangeNotifier {
       approve ? 'Payout completed' : 'Payout declined',
       'Your payout request of \$${w.amount.toStringAsFixed(2)} was ${approve ? 'completed to your bank account' : 'declined'}.',
     );
-    _sendAppEmail('payout_status',
-        to: userById(w.teacherId).email,
-        name: userById(w.teacherId).name,
-        amount: '\$${w.amount.toStringAsFixed(2)}',
-        detail:
-            'Your payout request was ${approve ? 'completed to your bank account' : 'declined'}.');
+    _sendAppEmail(
+      'payout_status',
+      to: userById(w.teacherId).email,
+      name: userById(w.teacherId).name,
+      amount: '\$${w.amount.toStringAsFixed(2)}',
+      detail:
+          'Your payout request was ${approve ? 'completed to your bank account' : 'declined'}.',
+    );
     notifyListeners();
   }
 
@@ -4805,12 +4913,17 @@ class AppState extends ChangeNotifier {
       return 'Backend sign-in required. Please log in again.';
     }
     final authId = supabase.authUserId;
-    if (authId == null) return 'Backend session incomplete. Please log in again.';
+    if (authId == null)
+      return 'Backend session incomplete. Please log in again.';
     final path =
         '$authId/${kind.backendType}-scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
     try {
       await supabase.uploadObject(
-          'identity-documents', path, jpegBytes, 'image/jpeg');
+        'identity-documents',
+        path,
+        jpegBytes,
+        'image/jpeg',
+      );
       await supabase.rpc('submit_identity_document_scan', {
         'p_identity_kind': kind.identityKind,
         'p_document_type': kind.backendType,
@@ -4835,8 +4948,11 @@ class AppState extends ChangeNotifier {
         ? 'id_card'
         : kind.identityKind;
     t.identityVerificationStatus = VerificationStatus.verified;
-    _notify(me.id, '${kind.label} approved',
-        'Your scanned identity document was approved automatically.');
+    _notify(
+      me.id,
+      '${kind.label} approved',
+      'Your scanned identity document was approved automatically.',
+    );
     notifyListeners();
     return null;
   }
@@ -5438,7 +5554,6 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-
   // ---------- Google sign-in (Supabase Auth OAuth) ----------
   /// Role chosen on the Register screen before Google sign-up; used to
   /// pre-select the role on the completion screen.
@@ -5635,9 +5750,11 @@ class AppState extends ChangeNotifier {
   /// with offline queue like other backend writes).
   bool setTeacherDuty(String teacherId, List<TeacherDutySlot> slots) {
     final valid = slots.where((s) => s.isValid).toList()
-      ..sort((a, b) => a.weekday != b.weekday
-          ? a.weekday.compareTo(b.weekday)
-          : a.startMinutes.compareTo(b.startMinutes));
+      ..sort(
+        (a, b) => a.weekday != b.weekday
+            ? a.weekday.compareTo(b.weekday)
+            : a.startMinutes.compareTo(b.startMinutes),
+      );
     final t = teacherByUserId(teacherId);
     t.dutySlots = valid;
     t.timings = dutyTimingLabels(valid);
@@ -5694,8 +5811,13 @@ class AppState extends ChangeNotifier {
   /// fails closed until RESEND_API_KEY + EMAIL_FROM secrets are set,
   /// so a failure here never blocks the flow and never fakes a send;
   /// the in-app notification is created separately by _notify.
-  void _sendAppEmail(String type,
-      {String? to, String name = '', String amount = '', String detail = ''}) {
+  void _sendAppEmail(
+    String type, {
+    String? to,
+    String name = '',
+    String amount = '',
+    String detail = '',
+  }) {
     if (!hasBackendSession) return;
     supabase
         .callFunction('send-app-email', {

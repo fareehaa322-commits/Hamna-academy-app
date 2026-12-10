@@ -145,6 +145,23 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 label: Text(tr('Voice call')),
               ),
               const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => VoiceCallScreen(
+                      otherName: profile.name,
+                      isCaller: true,
+                      calleeBackendId: profile.userId,
+                      conversationBackendId: profile.conversationId,
+                      video: true,
+                    ),
+                  ));
+                },
+                icon: const Icon(Icons.videocam),
+                label: Text(tr('Video call')),
+              ),
+              const SizedBox(height: 8),
               _profileRow(Icons.badge_outlined, profile.role == Role.student ? 'Student ID' : 'Teacher ID', profile.publicId),
               _profileRow(Icons.person_outline, 'Role', roleLabel(profile.role)),
               _profileRow(Icons.school_outlined, profile.role == Role.student ? 'Studying' : 'Teaching', profile.course),
@@ -728,6 +745,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         isCaller: true,
                         calleeBackendId: other.backendId,
                         conversationBackendId: conv.backendId,
+                      ),
+                    ),
+                  ),
+                ),
+              if (other != null && other.backendId != null)
+                IconButton(
+                  tooltip: tr('Video call'),
+                  icon: const Icon(Icons.videocam),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => VoiceCallScreen(
+                        otherName: other.name,
+                        isCaller: true,
+                        calleeBackendId: other.backendId,
+                        conversationBackendId: conv.backendId,
+                        video: true,
                       ),
                     ),
                   ),
