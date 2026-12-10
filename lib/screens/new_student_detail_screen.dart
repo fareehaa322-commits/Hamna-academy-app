@@ -122,7 +122,10 @@ class NewStudentDetailScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 16),
                   _row(Icons.badge_outlined, 'Student ID', ns.publicId),
-                  _row(Icons.school_outlined, 'Studying', ns.courseName),
+                  _row(Icons.school_outlined, 'What they want to study',
+                      ns.courseName),
+                  _row(Icons.menu_book_outlined, 'Education / course',
+                      ns.courseName),
                   _row(Icons.cake_outlined, 'Age',
                       ns.ageYears == null ? '' : '${ns.ageYears}'),
                   _row(Icons.public, 'Country', ns.country),
@@ -130,8 +133,16 @@ class NewStudentDetailScreen extends StatelessWidget {
                   _row(Icons.schedule, 'Preferred timing', ns.preferredTiming),
                   _row(Icons.access_time, 'Timezone', ns.timezone),
                   _row(
+                      Icons.schedule,
+                      'Student local time',
+                      ns.localTime.isEmpty
+                          ? ''
+                          : '${ns.localTime}${ns.timezone.isEmpty ? '' : ' (${ns.timezone})'}'),
+                  _row(Icons.access_time_filled, 'Pakistan time',
+                      ns.pakistanTime),
+                  _row(
                       Icons.person_outline,
-                      'Preferred teacher',
+                      'Preferred teacher type',
                       gender == 'male'
                           ? 'Male'
                           : gender == 'female'

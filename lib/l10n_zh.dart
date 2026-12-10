@@ -1,4 +1,12 @@
 const Map<String,String> kChineseStrings = {
+  'New Students': '新学生',
+  'What they want to study': '想学习的内容',
+  'Education / course': '教育 / 课程',
+  'Preferred teacher type': '偏好的教师类型',
+  'Student local time': '学生当地时间',
+  'Pakistan time': '巴基斯坦时间',
+  'Country / time': '国家 / 时间',
+  'Course': '课程',
   'Student ID': '学生编号',
   'Studying': '正在学习',
   'Preferred timing': '首选时间',

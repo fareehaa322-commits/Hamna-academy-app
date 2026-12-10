@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'booking_screen.dart';
 import 'chat_detail_screen.dart';
+import 'new_student_detail_screen.dart';
 import 'teacher_detail_screen.dart';
 
 class TeachersScreen extends StatefulWidget {
@@ -401,11 +402,40 @@ class _TeachersScreenState extends State<TeachersScreen> {
   }
 }
 
-// --- StudentsScreen: teacher's assigned students (FINAL spec section 7). ---
-class StudentsScreen extends StatelessWidget {
-  const StudentsScreen({super.key, this.standalone = false});
-
+// --- StudentsScreen: My Students and New Students are separate pages. ---
+class StudentsScreen extends StatefulWidget {
+  const StudentsScreen({super.key, this.standalone = false, this.initialTab = 0});
   final bool standalone;
+  final int initialTab; // 0 = My Students, 1 = New Students
+  @override
+  State<StudentsScreen> createState() => _StudentsScreenState();
+}
+
+class _StudentsScreenState extends State<StudentsScreen> {
+  late int _tab = widget.initialTab;
+  String _course = 'All';
+  String _language = 'All';
+  String _teacherType = 'All';
+  String _country = 'All';
+
+  List<String> _options(Iterable<String> values) =>
+      ['All', ...{for (final v in values) if (v.trim().isNotEmpty) v.trim()}];
+
+  Widget _filter(String label, String value, List<String> options,
+      ValueChanged<String> onChanged) {
+    final v = options.contains(value) ? value : 'All';
+    return Expanded(
+      child: DropdownButtonFormField<String>(
+        initialValue: v,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: tr(label), isDense: true),
+        items: options
+            .map((o) => DropdownMenuItem(value: o, child: Text(tr(o))))
+            .toList(),
+        onChanged: (x) => onChanged(x ?? 'All'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -417,11 +447,24 @@ class StudentsScreen extends StatelessWidget {
         if (me == null || me.role != Role.teacher) {
           return Center(child: Text(tr('Teacher account required.')));
         }
-        final mine = state.students
-            .where((st) => st.teacherId == me.id)
-            .toList();
+        final mine =
+            state.students.where((st) => st.teacherId == me.id).toList();
         final trials = state.trialsForTeacher(me.id);
-        final body = SingleChildScrollView(
+        final filtered = state.newStudents.where((ns) {
+          if (_course != 'All' && ns.courseName != _course) return false;
+          if (_language != 'All' && ns.preferredLanguage != _language) {
+            return false;
+          }
+          if (_country != 'All' && ns.country != _country) return false;
+          if (_teacherType != 'All' &&
+              ns.preferredTeacherGender.trim().toLowerCase() !=
+                  _teacherType.toLowerCase()) {
+            return false;
+          }
+          return true;
+        }).toList();
+
+        final myPage = SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -429,26 +472,94 @@ class StudentsScreen extends StatelessWidget {
               const SectionTitle(title: 'My Students'),
               if (mine.isEmpty)
                 Text(tr('No students assigned yet.'),
-                  style: TextStyle(color: HamnaColors.textMuted),
-                ),
+                    style: TextStyle(color: HamnaColors.textMuted)),
               for (final st in mine) _studentCard(context, state, me, st),
+            ],
+          ),
+        );
+
+        final newPage = SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle(title: 'New Students'),
+              Row(children: [
+                _filter('Course', _course,
+                    _options(state.newStudents.map((e) => e.courseName)),
+                    (v) => setState(() => _course = v)),
+                const SizedBox(width: 8),
+                _filter(
+                    'Language',
+                    _language,
+                    _options(
+                        state.newStudents.map((e) => e.preferredLanguage)),
+                    (v) => setState(() => _language = v)),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                _filter('Preferred teacher type', _teacherType,
+                    const ['All', 'Male', 'Female'],
+                    (v) => setState(() => _teacherType = v)),
+                const SizedBox(width: 8),
+                _filter('Country / time', _country,
+                    _options(state.newStudents.map((e) => e.country)),
+                    (v) => setState(() => _country = v)),
+              ]),
+              const SizedBox(height: 12),
+              if (filtered.isEmpty)
+                Text(tr('No new students available right now.'),
+                    style: TextStyle(color: HamnaColors.textMuted)),
+              for (final ns in filtered)
+                Card(
+                  child: ListTile(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => NewStudentDetailScreen(student: ns))),
+                    leading: StudentAvatar(student: ns),
+                    title: Text(ns.displayName,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text([
+                      if (ns.publicId.isNotEmpty)
+                        '${tr('Student ID')}: ${ns.publicId}',
+                      if (ns.courseName.isNotEmpty) ns.courseName,
+                      if (ns.preferredLanguage.isNotEmpty)
+                        ns.preferredLanguage,
+                      if (ns.country.isNotEmpty) ns.country,
+                      if (ns.localTime.isNotEmpty)
+                        '${tr('Student local time')}: ${ns.localTime}',
+                      if (ns.pakistanTime.isNotEmpty)
+                        '${tr('Pakistan time')}: ${ns.pakistanTime}',
+                    ].join(' \u2022 ')),
+                    trailing: ElevatedButton(
+                      onPressed: ns.alreadyRequested ||
+                              state.studentRequestsRemainingToday <= 0
+                          ? null
+                          : () async {
+                              final err = await state.sendStudentRequest(ns);
+                              if (!context.mounted) return;
+                              showSnack(context,
+                                  err ?? 'Request sent to ${ns.displayName}.',
+                                  error: err != null);
+                            },
+                      child: Text(
+                          tr(ns.alreadyRequested ? 'Requested' : 'Send request')),
+                    ),
+                  ),
+                ),
               const SectionTitle(title: 'New students (trial requests)'),
               if (trials.isEmpty)
                 Text(tr('No new student requests.'),
-                  style: TextStyle(color: HamnaColors.textMuted),
-                ),
+                    style: TextStyle(color: HamnaColors.textMuted)),
               for (final t in trials)
                 Card(
                   child: ListTile(
-                    leading: const Icon(
-                      Icons.calendar_today,
-                      color: HamnaColors.navy,
-                    ),
-                    title: Text(tr('${state.userById(t.studentId).name} • ${t.course}'),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(tr('${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} • ${t.confirmationCode}'),
-                    ),
+                    leading: const Icon(Icons.calendar_today,
+                        color: HamnaColors.navy),
+                    title: Text(
+                        '${state.userById(t.studentId).name} \u2022 ${t.course}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                        '${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)} \u2022 ${t.confirmationCode}'),
                     trailing: t.status == BookingStatus.pending
                         ? ElevatedButton(
                             onPressed: () {
@@ -463,9 +574,25 @@ class StudentsScreen extends StatelessWidget {
             ],
           ),
         );
-        if (!standalone) return body;
+
+        final body = Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SegmentedButton<int>(
+              segments: [
+                ButtonSegment(value: 0, label: Text(tr('My Students'))),
+                ButtonSegment(value: 1, label: Text(tr('New Students'))),
+              ],
+              selected: {_tab},
+              onSelectionChanged: (v) => setState(() => _tab = v.first),
+            ),
+          ),
+          Expanded(child: _tab == 0 ? myPage : newPage),
+        ]);
+        if (!widget.standalone) return body;
         return Scaffold(
-          appBar: AppBar(title: Text(tr('My Students'))),
+          appBar: AppBar(
+              title: Text(tr(_tab == 0 ? 'My Students' : 'New Students'))),
           body: SafeArea(child: body),
         );
       },

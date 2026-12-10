@@ -1,4 +1,12 @@
 const Map<String,String> kArabicStrings = {
+  'New Students': 'طلاب جدد',
+  'What they want to study': 'ما يريد دراسته',
+  'Education / course': 'التعليم / الدورة',
+  'Preferred teacher type': 'نوع المعلم المفضل',
+  'Student local time': 'التوقيت المحلي للطالب',
+  'Pakistan time': 'توقيت باكستان',
+  'Country / time': 'البلد / الوقت',
+  'Course': 'الدورة',
   'Student ID': 'رقم الطالب',
   'Studying': 'يدرس',
   'Preferred timing': 'الوقت المفضل',

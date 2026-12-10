@@ -1,4 +1,12 @@
 const Map<String, String> kMalayStrings = {
+  'New Students': 'Pelajar Baharu',
+  'What they want to study': 'Apa yang ingin dipelajari',
+  'Education / course': 'Pendidikan / kursus',
+  'Preferred teacher type': 'Jenis guru pilihan',
+  'Student local time': 'Masa tempatan pelajar',
+  'Pakistan time': 'Masa Pakistan',
+  'Country / time': 'Negara / masa',
+  'Course': 'Kursus',
   'Student ID': 'ID Pelajar',
   'Studying': 'Sedang belajar',
   'Preferred timing': 'Masa pilihan',

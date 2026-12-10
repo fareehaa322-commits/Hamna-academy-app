@@ -1787,6 +1787,8 @@ class AppState extends ChangeNotifier {
                           ? null
                           : '${r['profile_picture_path']}',
                   createdAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
+                  localTime: '${r['local_time'] ?? ''}',
+                  pakistanTime: '${r['pakistan_time'] ?? ''}',
                   alreadyRequested: r['already_requested'] == true,
                 ))
             .toList();

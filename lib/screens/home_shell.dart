@@ -328,10 +328,14 @@ class _HomeShellState extends State<HomeShell> {
             ],
             section('CLASSES'),
             item(Icons.menu_book_outlined, 'My Classes', () => tab(1)),
-            item(
-                isTeacher ? Icons.people_outline : Icons.groups_outlined,
-                isTeacher ? 'My Students / New Students' : 'Browse Teachers',
-                () => tab(2)),
+            if (isTeacher) ...[
+              item(Icons.people_outline, 'My Students',
+                  () => push(const StudentsScreen(standalone: true))),
+              item(Icons.person_add_alt_outlined, 'New Students',
+                  () => push(const StudentsScreen(
+                      standalone: true, initialTab: 1))),
+            ] else
+              item(Icons.groups_outlined, 'Browse Teachers', () => tab(2)),
             item(Icons.fact_check_outlined, 'Attendance',
                 () => push(const AttendanceScreen())),
             if (isTeacher) ...[

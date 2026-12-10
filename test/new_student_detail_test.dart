@@ -32,6 +32,8 @@ void main() {
       ageYears: 9,
       preferredTiming: '5 PM',
       preferredTeacherGender: 'female',
+      localTime: '7:00 AM',
+      pakistanTime: '12:00 PM',
       createdAt: DateTime(2026, 12, 10),
     );
     await tester.pumpWidget(
@@ -40,7 +42,9 @@ void main() {
     await tester.pump();
     expect(find.text('HAM-3E535294'), findsWidgets);
     expect(find.textContaining('Student ID'), findsWidgets);
-    expect(find.text('Tajweed'), findsOneWidget);
+    expect(find.text('Tajweed'), findsWidgets);
+    expect(find.textContaining('7:00 AM'), findsOneWidget);
+    expect(find.text('12:00 PM'), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
     expect(find.text('United Kingdom'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
@@ -51,3 +55,4 @@ void main() {
     expect(find.textContaining('\$'), findsNothing);
   });
 }
+// (times covered in detail test data below via listing fields)

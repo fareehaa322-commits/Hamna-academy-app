@@ -1092,6 +1092,8 @@ class NewStudentListing {
   final String preferredTeacherGender;
   final String? profilePicturePath;
   final DateTime? createdAt;
+  final String localTime;
+  final String pakistanTime;
   bool alreadyRequested;
   NewStudentListing({
     required this.studentBackendId,
@@ -1106,6 +1108,8 @@ class NewStudentListing {
     this.preferredTeacherGender = '',
     this.profilePicturePath,
     this.createdAt,
+    this.localTime = '',
+    this.pakistanTime = '',
     this.alreadyRequested = false,
   });
 
