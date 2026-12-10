@@ -920,75 +920,101 @@ class TeacherApplication {
       idDocumentType == 'id_card' ? 'ID card (front + back)' : 'B-Form';
 }
 
-/// App subscription plans (teacher plans).
-/// These differ from the website plans (Basic $30 / Standard $40 / Premium
-/// $49). App plans are Starter $10 / Standard $20 / Unlimited $30 per month.
-/// Daily student-request limits default to Free 2 / Starter 5 /
-/// Standard 10 / Unlimited 20 and are admin-changeable on the backend;
-/// the backend quota is authoritative.
+/// Teacher subscription plans (spec 2026-12-10): Starter $4.99 (5
+/// features), Pro $9.99 (10), Premium $19.99 (15). Each higher plan
+/// includes all lower-plan features. Blue Tick is Pro/Premium only and
+/// only after Admin verification and approval. Prices/features are
+/// admin-changeable on the backend; these are the shipped defaults.
 class AppPlan {
+  final String slug;
   final String name;
   final double monthlyFee;
   final String tagline;
   final List<String> features;
-  final int dailyStudentRequestLimit;
+  final int monthlyChatPoints;
+  final int monthlyStudentRequests;
+  final bool blueTickEligible;
   const AppPlan({
+    required this.slug,
     required this.name,
     required this.monthlyFee,
     required this.tagline,
     required this.features,
-    required this.dailyStudentRequestLimit,
+    required this.monthlyChatPoints,
+    required this.monthlyStudentRequests,
+    required this.blueTickEligible,
   });
+  int get dailyStudentRequestLimit => monthlyStudentRequests;
 }
 
-const int kFreeDailyStudentRequestLimit = 2;
+const int kFreeDailyStudentRequestLimit = 0;
+
+const _starterFeatures = [
+  'Professional Teacher Profile',
+  'Basic Teacher Dashboard',
+  '100 Free Chat Points',
+  '5 Free Student Requests per Month',
+  'Student Profile Access',
+];
+const _proFeatures = [
+  ..._starterFeatures,
+  'Blue Tick Eligibility (after Admin verification and approval)',
+  '500 Free Chat Points',
+  '25 Free Student Requests per Month',
+  'Priority Profile Visibility',
+  'Advanced Teaching Analytics',
+];
 
 const List<AppPlan> kAppPlans = [
   AppPlan(
+    slug: 'starter',
     name: 'Starter',
-    monthlyFee: 10,
-    tagline: 'Start teaching with the academy',
-    dailyStudentRequestLimit: 5,
-    features: [
-      'White tick',
-      '5 student requests per day',
-      'New students visible to you',
-      'Send a request to a new student',
-    ],
+    monthlyFee: 4.99,
+    tagline: '5 features. Blue Tick: not included.',
+    monthlyChatPoints: 100,
+    monthlyStudentRequests: 5,
+    blueTickEligible: false,
+    features: _starterFeatures,
   ),
   AppPlan(
-    name: 'Standard',
-    monthlyFee: 20,
-    tagline: 'Grow faster with priority students',
-    dailyStudentRequestLimit: 10,
-    features: [
-      'Blue tick',
-      '10 student requests per day',
-      'Profile ranked higher',
-      'New students earlier',
-      'Send a request to a new student',
-    ],
+    slug: 'pro',
+    name: 'Pro',
+    monthlyFee: 9.99,
+    tagline: '10 features. Blue Tick after Admin approval.',
+    monthlyChatPoints: 500,
+    monthlyStudentRequests: 25,
+    blueTickEligible: true,
+    features: _proFeatures,
   ),
   AppPlan(
-    name: 'Unlimited',
-    monthlyFee: 30,
-    tagline: 'Maximum students, maximum earnings',
-    dailyStudentRequestLimit: 20,
+    slug: 'premium',
+    name: 'Premium',
+    monthlyFee: 19.99,
+    tagline: '15 features. Blue Tick after Admin approval.',
+    monthlyChatPoints: 1500,
+    monthlyStudentRequests: 100,
+    blueTickEligible: true,
     features: [
-      'Blue tick',
-      '20 student requests per day',
-      'Top profile ranking',
-      'New students first',
-      'Send a request to a new student',
+      ..._proFeatures,
+      '1,500 Free Chat Points',
+      '100 Free Student Requests per Month',
+      'Featured Teacher Profile',
+      'Advanced Performance Reports',
+      'Priority Support',
     ],
   ),
 ];
 
 AppPlan? appPlanByName(String name) {
-  // 'Basic' was the Starter plan's former name (backend slug stays basic).
-  final wanted = name.toLowerCase() == 'basic' ? 'starter' : name.toLowerCase();
+  // Legacy names map to the new plans.
+  final wanted = switch (name.toLowerCase()) {
+    'basic' => 'starter',
+    'standard' => 'pro',
+    'unlimited' => 'premium',
+    _ => name.toLowerCase(),
+  };
   for (final p in kAppPlans) {
-    if (p.name.toLowerCase() == wanted) return p;
+    if (p.name.toLowerCase() == wanted || p.slug == wanted) return p;
   }
   return null;
 }
@@ -1024,11 +1050,13 @@ class NewStudentListing {
 class TeacherSubscription {
   final String teacherId;
   String? backendId; // teacher_subscriptions row id once synced
-  String planName; // Starter / Standard / Unlimited
+  String planName; // Starter / Pro / Premium
   double monthlyFee;
   DateTime startDate;
   DateTime nextBillingDate; // also the expiry / renewal date
   bool active;
+  bool cancelAtPeriodEnd = false;
+  bool autoRenew = true;
   TeacherSubscription({
     required this.teacherId,
     required this.planName,

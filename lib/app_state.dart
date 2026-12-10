@@ -312,14 +312,26 @@ class AppState extends ChangeNotifier {
   int freeTeacherPoints = 100;
   int dailyRewardPoints = 10;
   bool dailyRewardClaimedToday = false;
-  // New-student requests (backend-enforced daily quota by plan).
+  // New-student requests: monthly free allowance by plan, then the
+  // separate Request Wallet (backend-enforced; never mixed with chat
+  // points).
   List<NewStudentListing> newStudents = [];
   String studentRequestPlanName = 'Free';
-  int studentRequestDailyLimit = kFreeDailyStudentRequestLimit;
-  int studentRequestsUsedToday = 0;
+  int studentRequestMonthlyLimit = 0;
+  int studentRequestsUsedThisMonth = 0;
+  int requestWalletBalance = 0;
+  int requestPointCost = 10;
+  List<PointsPackage> requestPointsPackages = [];
+  String blueTickStatus = 'none';
+  Map<String, dynamic>? teacherDashboard;
+  int get studentRequestsRemainingThisMonth =>
+      (studentRequestMonthlyLimit - studentRequestsUsedThisMonth)
+          .clamp(0, studentRequestMonthlyLimit);
+  // Legacy names kept for older widgets/tests.
+  int get studentRequestDailyLimit => studentRequestMonthlyLimit;
+  int get studentRequestsUsedToday => studentRequestsUsedThisMonth;
   int get studentRequestsRemainingToday =>
-      (studentRequestDailyLimit - studentRequestsUsedToday)
-          .clamp(0, studentRequestDailyLimit);
+      studentRequestsRemainingThisMonth + (requestWalletBalance > 0 ? 1 : 0);
   late List<Review> reviews;
   late List<ReportedChat> reportedChats;
   late List<TeacherApplication> teacherApplications;
@@ -1555,6 +1567,9 @@ class AppState extends ChangeNotifier {
       pointsPackages
         ..clear()
         ..addAll(pkgs.map(pointsPackageFromRow));
+      final reqPkgs = _rows(await supabase.select('request_points_packages',
+          query: 'select=*&is_active=eq.true&order=sort_order.asc'));
+      requestPointsPackages = reqPkgs.map(pointsPackageFromRow).toList();
       if (currentUser?.role == Role.teacher) {
         final wallet = _rows(await supabase.select('teacher_points_wallets',
             query: 'select=balance&teacher_id=eq.$myBid&limit=1'));
@@ -1697,7 +1712,7 @@ class AppState extends ChangeNotifier {
         final plans = _rows(
           await supabase.select(
             'teacher_subscription_plans',
-            query: 'select=id,name,amount_cents',
+            query: 'select=id,name,slug,amount_cents',
           ),
         );
         final planById = {for (final p in plans) '${p['id']}': p};
@@ -1716,6 +1731,18 @@ class AppState extends ChangeNotifier {
           );
           teacherSubscriptions.removeWhere((s) => s.teacherId == me.id);
           teacherSubscriptions.add(synced);
+        }
+      });
+      await section('teacherDashboard', () async {
+        final dash = await supabase.rpc('my_teacher_dashboard', {});
+        if (dash is Map) {
+          teacherDashboard = Map<String, dynamic>.from(dash);
+          blueTickStatus = '${dash['blue_tick_status'] ?? 'none'}';
+          requestWalletBalance =
+              (dash['request_wallet_balance'] as num?)?.toInt() ??
+                  requestWalletBalance;
+          requestPointCost =
+              (dash['request_point_cost'] as num?)?.toInt() ?? requestPointCost;
         }
       });
       await section('newStudents', () async {
@@ -2238,8 +2265,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------- app subscriptions (Starter $10 / Standard $20 /
-  // Unlimited $30) ----------
+  // ---------- teacher subscriptions (Starter $4.99 / Pro $9.99 /
+  // Premium $19.99) ----------
   TeacherSubscription? teacherAppSubscription(String teacherId) {
     for (final s in teacherSubscriptions) {
       if (s.teacherId == teacherId) return s;
@@ -2430,7 +2457,8 @@ class AppState extends ChangeNotifier {
         'Payment could not be started. No money was taken. ($e)',
       );
     }
-    if (res is Map && res['client_secret'] is String) {
+    if (res is Map &&
+        (res['client_secret'] is String || res['upgraded'] == true)) {
       return Map<String, dynamic>.from(res);
     }
     final err = res is Map ? '${res['error'] ?? 'unknown'}' : 'unknown';
@@ -2565,8 +2593,10 @@ class AppState extends ChangeNotifier {
     return record;
   }
 
-  /// Teacher subscription through real Stripe PaymentSheet. The plan
-  /// amount is resolved server-side from teacher_subscription_plans.
+  /// Teacher subscription through Stripe Billing (recurring). Benefits
+  /// activate only after the verified Stripe webhook syncs the
+  /// subscription; we poll the backend dashboard, never trusting the
+  /// PaymentSheet result alone. One subscription = this teacher account.
   Future<bool> buyTeacherSubscriptionWithStripe(
     String teacherId,
     String planName,
@@ -2576,54 +2606,98 @@ class AppState extends ChangeNotifier {
     if (plan == null) return false;
     List<BackendRow> plans;
     try {
-      plans = _rows(
-        await supabase.select(
-          'teacher_subscription_plans',
-          query: 'select=id,name&is_active=eq.true',
-        ),
-      );
+      plans = _rows(await supabase.select('teacher_subscription_plans',
+          query: 'select=id,name,slug&is_active=eq.true'));
     } catch (e) {
       throw StripePaymentException(
-        'Subscription could not be started. No money was taken. ($e)',
-      );
+        'Subscription could not be started. No money was taken. ($e)');
     }
     final match = plans
-        .where((r) =>
-            '${r['name']}'.toLowerCase() == plan.name.toLowerCase() ||
-            (plan.name == 'Starter' &&
-                '${r['name']}'.toLowerCase() == 'basic'))
+        .where((r) => '${r['slug']}' == plan.slug ||
+            '${r['name']}'.toLowerCase() == plan.name.toLowerCase())
         .firstOrNull;
     if (match == null) {
       throw const StripePaymentException(
-        'This subscription plan is not available yet. No money was taken.',
-      );
+        'This subscription plan is not available yet. No money was taken.');
     }
     final intent = await _callPaymentFunction(
       'stripe-create-payment-intent',
       {
         'payment_type': 'teacher_subscription',
         'subscription_plan_id': '${match['id']}',
-        'description': '$planName teacher app plan',
+        'description': '${plan.name} teacher subscription',
+        'save_card': true,
+      },
+    );
+    final clientSecret = intent['client_secret'];
+    if (clientSecret is String && clientSecret.isNotEmpty) {
+      await StripeService.payWithClientSecret(clientSecret);
+    }
+    for (var i = 0; i < 10; i++) {
+      await refreshFromBackend();
+      final sub = teacherAppSubscription(teacherId);
+      if (sub != null && sub.active && sub.planName == plan.name) {
+        _sendAppEmail('subscription_receipt',
+            name: userById(teacherId).name,
+            amount: '\$${plan.monthlyFee.toStringAsFixed(2)}',
+            detail: 'Plan: ${plan.name}.');
+        return true;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return false;
+  }
+
+  /// Cancel renewal (at period end) or resume, via Stripe.
+  Future<String?> manageTeacherSubscription(String action) async {
+    if (!hasBackendSession) return 'Please log in again.';
+    try {
+      await supabase.callFunction(
+          'stripe-manage-subscription', {'action': action});
+      await refreshFromBackend();
+      return null;
+    } catch (e) {
+      return _backendError(e);
+    }
+  }
+
+  /// Apply for the verified Blue Tick (Pro/Premium, Admin approval).
+  Future<String?> applyBlueTick() async {
+    if (!hasBackendSession) return 'Please log in again.';
+    try {
+      final res = await supabase.rpc('apply_blue_tick', {});
+      if (res is Map) blueTickStatus = '${res['status'] ?? 'pending'}';
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _backendError(e);
+    }
+  }
+
+  /// Buy Request Wallet points (separate from chat points) via Stripe;
+  /// credited only by the verified webhook.
+  Future<bool> buyRequestPointsWithStripe(PointsPackage pkg) async {
+    _requireBackendSession();
+    if (currentUser?.role != Role.teacher) {
+      throw const StripePaymentException('Only teachers buy request points.');
+    }
+    final before = requestWalletBalance;
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      {
+        'payment_type': 'teacher_request_points',
+        'request_points_package_id': pkg.id,
+        'description': '${pkg.points} teacher request points',
         'save_card': true,
       },
     );
     await StripeService.payWithClientSecret('${intent['client_secret']}');
-    final paymentId = intent['payment_id'] as String?;
-    final receipt = await _backendReceipt(paymentId);
-    final ok = buyTeacherSubscription(
-      teacherId,
-      planName,
-      backendPaymentId: paymentId,
-      receiptNumber: receipt,
-    );
-    if (ok) {
-      _sendAppEmail('subscription_receipt',
-          name: userById(teacherId).name,
-          amount: '\$${plan.monthlyFee.toStringAsFixed(2)}',
-          detail:
-              'Plan: $planName.${receipt == null ? '' : ' Receipt: $receipt.'}');
+    for (var i = 0; i < 8; i++) {
+      await refreshFromBackend();
+      if (requestWalletBalance >= before + pkg.points) return true;
+      await Future<void>.delayed(const Duration(seconds: 1));
     }
-    return ok;
+    return false;
   }
 
   /// Save a card for real: SetupIntent from the backend + PaymentSheet.
@@ -3008,11 +3082,15 @@ class AppState extends ChangeNotifier {
         t.faceVerificationStatus == VerificationStatus.verified;
   }
 
-  /// Tick colour by plan: Starter/Basic ($10) = white tick,
-  /// Standard ($20) and above = blue tick.
+  /// Blue Tick: Pro/Premium only, and only after Admin verification and
+  /// approval (backend blue_tick_applications). Starter has no tick.
   bool isBlueTickTeacher(String teacherId) {
     final sub = teacherAppSubscription(teacherId);
-    return sub != null && sub.active && sub.monthlyFee >= 20;
+    if (sub == null || !sub.active || !(sub.plan?.blueTickEligible ?? false)) {
+      return false;
+    }
+    if (currentUser?.id == teacherId) return blueTickStatus == 'approved';
+    return false;
   }
 
   /// Makes a referral code unique, appending -2, -3… on collision.
@@ -3488,25 +3566,31 @@ class AppState extends ChangeNotifier {
   /// never by the PaymentSheet result alone; we poll the wallet.
   void _applyStudentRequestQuota(Map quota) {
     studentRequestPlanName = '${quota['plan_name'] ?? studentRequestPlanName}';
-    studentRequestDailyLimit =
-        (quota['daily_limit'] as num?)?.toInt() ?? studentRequestDailyLimit;
-    studentRequestsUsedToday =
-        (quota['used_today'] as num?)?.toInt() ?? studentRequestsUsedToday;
+    studentRequestMonthlyLimit =
+        (quota['monthly_limit'] as num?)?.toInt() ?? studentRequestMonthlyLimit;
+    studentRequestsUsedThisMonth =
+        (quota['used_this_month'] as num?)?.toInt() ??
+            studentRequestsUsedThisMonth;
+    requestWalletBalance =
+        (quota['request_wallet_balance'] as num?)?.toInt() ??
+            requestWalletBalance;
+    requestPointCost =
+        (quota['request_point_cost'] as num?)?.toInt() ?? requestPointCost;
   }
 
-  /// Default daily student-request limit for a teacher's current plan
-  /// (Free 2 / Starter 5 / Standard 10 / Unlimited 20). The backend
-  /// quota above is authoritative once synced (admin can change it).
-  int dailyStudentRequestLimitFor(String teacherId) {
-    if (!hasActiveAppSubscription(teacherId)) {
-      return kFreeDailyStudentRequestLimit;
-    }
-    return teacherAppSubscription(teacherId)?.plan?.dailyStudentRequestLimit ??
-        kFreeDailyStudentRequestLimit;
+  /// Monthly free student-request allowance for the current plan
+  /// (Starter 5 / Pro 25 / Premium 100). Backend quota is authoritative.
+  int monthlyStudentRequestLimitFor(String teacherId) {
+    if (!hasActiveAppSubscription(teacherId)) return 0;
+    return teacherAppSubscription(teacherId)?.plan?.monthlyStudentRequests ??
+        0;
   }
 
-  /// Send a request to a new student. The backend enforces the daily
-  /// limit by plan; returns an error message or null on success.
+  int dailyStudentRequestLimitFor(String teacherId) =>
+      monthlyStudentRequestLimitFor(teacherId);
+
+  /// Send a request to a new student. Backend uses the monthly free
+  /// allowance first, then the separate Request Wallet.
   Future<String?> sendStudentRequest(NewStudentListing student) async {
     if (currentUser?.role != Role.teacher) {
       return 'Only teachers can send student requests.';

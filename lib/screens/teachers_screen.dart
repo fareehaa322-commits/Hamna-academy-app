@@ -66,7 +66,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
           )
           .toList();
     }
-    // Rank by plan: $20+ (blue tick) first, then Starter, then others.
+    // Rank by plan: Premium/Pro (priority visibility) first.
     list.sort((a, b) {
       double fee(TeacherProfile t) =>
           state.teacherAppSubscription(t.userId)?.monthlyFee ?? 0;

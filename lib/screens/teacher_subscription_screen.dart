@@ -9,6 +9,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'checkout_screen.dart';
+import 'points_wallet_screen.dart';
 
 class TeacherSubscriptionScreen extends StatefulWidget {
   const TeacherSubscriptionScreen({super.key});
@@ -52,10 +53,96 @@ class _TeacherSubscriptionScreenState
                             : '${sub.planName} — ${money(sub.monthlyFee)}/month'),
                         style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(sub == null
-                        ? 'Subscribe to get priority students.'
+                        ? 'One subscription = one teacher account only.'
                         : 'Status: ${active ? 'Active' : 'Expired/inactive'}\nExpiry date: ${fmtDate(sub.expiryDate)}'
                             '${sub.expiryReminderDue(DateTime.now()) ? '\nExpiring soon — renew now.' : ''}'),
                     trailing: chip(active ? 'Active' : 'Inactive'),
+                  ),
+                ),
+                const SectionTitle(title: 'Teacher dashboard'),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(tr('Chat Points balance: ${state.pointsBalance ?? 0}')),
+                        Text(tr('Monthly Chat Points: ${sub?.plan?.monthlyChatPoints ?? 0}')),
+                        Text(tr('Student requests remaining this month: ${state.studentRequestsRemainingThisMonth}/${state.studentRequestMonthlyLimit}')),
+                        Text(tr('Request Wallet balance: ${state.requestWalletBalance} points')),
+                        Text(tr('Blue Tick status: ${state.blueTickStatus}')),
+                        if (sub != null && sub.cancelAtPeriodEnd)
+                          Text(tr('Renewal cancelled — plan ends ${fmtDate(sub.expiryDate)}')),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const PointsWalletScreen())),
+                            child: Text(tr('Buy additional points')),
+                          ),
+                          if ((sub?.plan?.blueTickEligible ?? false) &&
+                              state.blueTickStatus == 'none')
+                            OutlinedButton(
+                              onPressed: () async {
+                                final err = await state.applyBlueTick();
+                                if (!context.mounted) return;
+                                showSnack(context,
+                                    err ?? 'Blue Tick application sent for Admin approval.',
+                                    error: err != null);
+                              },
+                              child: Text(tr('Apply for Blue Tick')),
+                            ),
+                          if (active && sub != null && !sub.cancelAtPeriodEnd)
+                            OutlinedButton(
+                              onPressed: () async {
+                                final err = await state
+                                    .manageTeacherSubscription('cancel');
+                                if (!context.mounted) return;
+                                showSnack(context,
+                                    err ?? 'Renewal cancelled. Plan stays active until expiry.',
+                                    error: err != null);
+                              },
+                              child: Text(tr('Cancel subscription')),
+                            ),
+                          if (active && sub != null && sub.cancelAtPeriodEnd)
+                            OutlinedButton(
+                              onPressed: () async {
+                                final err = await state
+                                    .manageTeacherSubscription('resume');
+                                if (!context.mounted) return;
+                                showSnack(context,
+                                    err ?? 'Subscription renewal resumed.',
+                                    error: err != null);
+                              },
+                              child: Text(tr('Resume subscription')),
+                            ),
+                        ]),
+                        if (state.requestPointsPackages.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(tr('Buy Request Points (separate Request Wallet)'),
+                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Wrap(spacing: 8, children: [
+                            for (final pkg in state.requestPointsPackages)
+                              OutlinedButton(
+                                onPressed: () async {
+                                  try {
+                                    final ok = await state
+                                        .buyRequestPointsWithStripe(pkg);
+                                    if (!context.mounted) return;
+                                    showSnack(context,
+                                        ok ? 'Request points added.' : 'Payment pending confirmation.',
+                                        error: !ok);
+                                  } catch (e) {
+                                    if (!context.mounted) return;
+                                    showSnack(context, '$e', error: true);
+                                  }
+                                },
+                                child: Text(tr('${pkg.points} for ${money(pkg.amount)}')),
+                              ),
+                          ]),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 const SectionTitle(title: 'Available plans'),

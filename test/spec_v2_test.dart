@@ -17,35 +17,42 @@ void main() {
   setUp(() => state = buildFixture());
 
   group('Teacher subscription plans', () {
-    test('Starter \$10 / Standard \$20 / Unlimited \$30', () {
-      expect(kAppPlans.map((p) => p.name),
-          ['Starter', 'Standard', 'Unlimited']);
-      expect(kAppPlans.map((p) => p.monthlyFee), [10, 20, 30]);
+    test('Starter \$4.99 / Pro \$9.99 / Premium \$19.99', () {
+      expect(kAppPlans.map((p) => p.name), ['Starter', 'Pro', 'Premium']);
+      expect(kAppPlans.map((p) => p.monthlyFee), [4.99, 9.99, 19.99]);
+      expect(kAppPlans.map((p) => p.features.length), [5, 10, 15]);
       expect(appPlanByName('Basic')!.name, 'Starter');
+      expect(appPlanByName('Standard')!.name, 'Pro');
+      expect(appPlanByName('Unlimited')!.name, 'Premium');
     });
-    test('plan benefits and daily student-request limits', () {
-      expect(kFreeDailyStudentRequestLimit, 2);
-      expect(kAppPlans.map((p) => p.dailyStudentRequestLimit), [5, 10, 20]);
-      expect(kAppPlans[0].features, contains('White tick'));
-      expect(kAppPlans[0].features,
-          contains('New students visible to you'));
-      expect(kAppPlans[1].features, contains('Blue tick'));
-      expect(kAppPlans[1].features, contains('Profile ranked higher'));
-      expect(kAppPlans[2].features, contains('Top profile ranking'));
-      expect(kAppPlans[2].features, contains('New students first'));
-      expect(state.dailyStudentRequestLimitFor('t1'), 2);
+    test('plan benefits: points, monthly requests, blue tick', () {
+      expect(kAppPlans.map((p) => p.monthlyChatPoints), [100, 500, 1500]);
+      expect(kAppPlans.map((p) => p.monthlyStudentRequests), [5, 25, 100]);
+      expect(kAppPlans.map((p) => p.blueTickEligible),
+          [false, true, true]);
+      expect(kAppPlans[2].features,
+          containsAll(kAppPlans[1].features));
+      expect(kAppPlans[1].features,
+          containsAll(kAppPlans[0].features));
+      expect(state.monthlyStudentRequestLimitFor('t1'), 0);
       state.buyTeacherSubscription('t1', 'Starter');
-      expect(state.dailyStudentRequestLimitFor('t1'), 5);
-      state.buyTeacherSubscription('t1', 'Standard');
-      expect(state.dailyStudentRequestLimitFor('t1'), 10);
-      state.buyTeacherSubscription('t1', 'Unlimited');
-      expect(state.dailyStudentRequestLimitFor('t1'), 20);
+      expect(state.monthlyStudentRequestLimitFor('t1'), 5);
+      expect(state.isBlueTickTeacher('t1'), isFalse);
+      state.buyTeacherSubscription('t1', 'Pro');
+      expect(state.monthlyStudentRequestLimitFor('t1'), 25);
+      // Blue tick needs Admin approval, not just the plan.
+      expect(state.isBlueTickTeacher('t1'), isFalse);
+      state.currentUser = state.userById('t1');
+      state.blueTickStatus = 'approved';
+      expect(state.isBlueTickTeacher('t1'), isTrue);
+      state.buyTeacherSubscription('t1', 'Premium');
+      expect(state.monthlyStudentRequestLimitFor('t1'), 100);
     });
     test('buy/renew/upgrade and expiry', () {
       expect(state.buyTeacherSubscription('t1', 'Basic'), isTrue);
       expect(state.hasActiveAppSubscription('t1'), isTrue);
       expect(state.buyTeacherSubscription('t1', 'Unlimited'), isTrue);
-      expect(state.teacherAppSubscription('t1')!.planName, 'Unlimited');
+      expect(state.teacherAppSubscription('t1')!.planName, 'Premium');
       expect(state.teacherSubscriptionPayments('t1'), isNotEmpty);
     });
     test('student fee plans are payment amounts, not subscription', () {

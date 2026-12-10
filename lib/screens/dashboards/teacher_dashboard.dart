@@ -247,7 +247,7 @@ class TeacherDashboard extends StatelessWidget {
                 ),
               const SectionTitle(title: 'New students you can request'),
               Text(
-                tr('Student requests today: ${state.studentRequestsUsedToday}/${state.studentRequestDailyLimit} (${state.studentRequestPlanName} plan)'),
+                tr('Student requests this month: ${state.studentRequestsUsedThisMonth}/${state.studentRequestMonthlyLimit} (${state.studentRequestPlanName} plan) • Request Wallet: ${state.requestWalletBalance} points'),
                 style: TextStyle(color: HamnaColors.textMuted),
               ),
               const SizedBox(height: 8),

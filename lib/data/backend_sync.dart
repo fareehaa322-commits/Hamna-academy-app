@@ -720,9 +720,11 @@ TeacherSubscription subscriptionFromRow(
   startDate: _dt(r['starts_at']),
   nextBillingDate: _dt(r['expires_at']),
   active:
-      r['status'] == 'active' && _dt(r['expires_at']).isAfter(DateTime.now()),
+      r['status'] == 'active' && _dt(r['expires_at']).isAfter(DateTime.now()) &&
+      r['suspended_at'] == null,
   backendId: _s(r['id']),
-);
+)..cancelAtPeriodEnd = r['cancel_at_period_end'] == true
+  ..autoRenew = r['auto_renew'] != false;
 
 WithdrawalRequest withdrawalFromRow(
   BackendRow r,
