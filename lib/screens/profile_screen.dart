@@ -28,7 +28,6 @@ import 'settings_screen.dart';
 import 'student_cards_screen.dart';
 import 'teacher_documents_screen.dart';
 import 'teacher_subscription_screen.dart';
-import 'zoom_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -185,14 +184,6 @@ class ProfileScreen extends StatelessWidget {
                     title: 'Subscription Plans / My Plan',
                     onTap: () => pushScreen(
                         context, const TeacherSubscriptionScreen()),
-                  ),
-                  MenuTile(
-                    icon: Icons.video_settings_outlined,
-                    title: 'Zoom Integration',
-                    subtitle: teacher.zoomConnected
-                        ? 'Connected: ${teacher.zoomAccountEmail ?? ''}'
-                        : 'Not connected',
-                    onTap: () => pushScreen(context, const ZoomScreen()),
                   ),
                   MenuTile(
                     icon: Icons.attach_money,

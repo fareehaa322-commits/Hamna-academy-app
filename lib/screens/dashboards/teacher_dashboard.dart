@@ -10,7 +10,6 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../new_student_detail_screen.dart';
 import '../teacher_documents_screen.dart';
-import '../zoom_screen.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
@@ -373,18 +372,6 @@ class TeacherDashboard extends StatelessWidget {
                   ),
               ],
               const SizedBox(height: 16),
-              GoldButton(
-                label: profile.zoomConnected
-                    ? 'Open Zoom Classroom'
-                    : 'Connect Zoom',
-                icon: Icons.video_call,
-                onPressed: () {
-                  Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => const ZoomScreen()));
-                },
-              ),
-              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(

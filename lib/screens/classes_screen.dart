@@ -1,6 +1,5 @@
 // HAMNA Academy — Classes screen (tabbed list of the current user's classes).
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
@@ -9,36 +8,31 @@ import '../widgets/common.dart';
 import 'class_detail_screen.dart';
 import 'student_cards_screen.dart';
 import 'support_chatbot_screen.dart';
+import 'voice_call_screen.dart';
 
-/// Start (teacher) / Join (student) the real Zoom meeting for [c]:
-/// the backend creates it on the academy Zoom account (once, reused
-/// after that) and returns the host/join link, opened in Zoom.
-/// Honest setup-required message until Zoom credentials are configured.
-Future<void> showZoomDialog(BuildContext context, ClassSession c) async {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.showSnackBar(
-    SnackBar(content: Text(tr('Preparing Zoom class…'))),
-  );
-  try {
-    final url = await AppState.instance.ensureZoomMeeting(c);
-    final ok = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
+/// Start (teacher) / Join (student) the class on the in-app video call
+/// (old decision: no Zoom class — classes run inside the app, and the
+/// call auto-records for management only).
+Future<void> startClassCall(BuildContext context, ClassSession c) async {
+  final state = AppState.instance;
+  final me = state.currentUser;
+  if (me == null) return;
+  final other = state.userById(
+      me.role == Role.teacher ? c.studentId : c.teacherId);
+  if (other.backendId == null || other.backendId!.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('Class is not synced yet. Please reopen the app and try again.'))),
     );
-    if (!ok) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('Could not open Zoom. Link: $url'))),
-      );
-    }
-  } on ZoomException catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr(e.message)), backgroundColor: Colors.red),
-    );
-  } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Zoom class failed: $e'))),
-    );
+    return;
   }
+  await Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => VoiceCallScreen(
+      otherName: other.name,
+      isCaller: true,
+      calleeBackendId: other.backendId,
+      video: true,
+    ),
+  ));
 }
 
 String _statusLabel(ClassStatus s) => switch (s) {
@@ -228,7 +222,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                             children: [
                               Expanded(
                                 child: ElevatedButton.icon(
-                                  onPressed: () => showZoomDialog(context, c),
+                                  onPressed: () => startClassCall(context, c),
                                   icon: const Icon(
                                     Icons.video_call_outlined,
                                     size: 19,

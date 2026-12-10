@@ -113,13 +113,6 @@ class _BookingScreenState extends State<BookingScreen> {
     }
     setState(() => _busy = false);
     if (!mounted) return;
-    // Read back the auto-created Zoom class session.
-    final created = state.classes
-        .where((c) => c.id == 'cls_trial_$bookingId')
-        .toList();
-    final zoomLink = created.isEmpty
-        ? 'Zoom link will be shared soon.'
-        : created.first.zoomLink;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -139,15 +132,7 @@ class _BookingScreenState extends State<BookingScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            Text(tr('Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.'),
-            ),
-            // ignore: unused_local_variable
-            Text(tr('Meeting: $zoomLink'),
-              style: const TextStyle(
-                color: HamnaColors.textMuted,
-                fontSize: 12,
-              ),
-            ),
+            Text(tr('Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.')),
           ],
         ),
         actions: [

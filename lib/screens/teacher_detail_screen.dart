@@ -200,11 +200,6 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                     ),
                   ),
                 ),
-                if (teacher.zoomConnected)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: chip('Zoom connected'),
-                  ),
                 const SectionTitle(title: 'About'),
                 Text(teacher.bio),
                 const SectionTitle(title: 'Previous experience'),

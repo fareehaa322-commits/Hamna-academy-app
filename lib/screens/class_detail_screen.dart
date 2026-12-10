@@ -4,7 +4,7 @@ import '../localization.dart';
 import '../models.dart';
 import '../app_state.dart';
 import '../widgets/common.dart';
-import 'classes_screen.dart' show showZoomDialog;
+import 'classes_screen.dart' show startClassCall;
 
 String _statusLabel(ClassStatus s) => switch (s) {
       ClassStatus.scheduled => 'Scheduled',
@@ -182,16 +182,16 @@ class ClassDetailScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SectionTitle(title: 'Live class (Zoom)'),
+                const SectionTitle(title: 'Live class (in-app call)'),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tr('Zoom class link'),
+                        Text(tr('Class call'),
                             style: TextStyle(color: Colors.grey)),
-                        SelectableText(c.zoomLink.isEmpty ? tr('Created when the class starts — tap Start/Join.') : c.zoomLink,
+                        SelectableText(tr('Tap Start/Join to open the in-app video call.'),
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 10),
                         Text(tr('Meeting ID'),
@@ -202,7 +202,7 @@ class ClassDetailScreen extends StatelessWidget {
                         GoldButton(
                           label: isTeacher ? 'Start Class' : 'Join Class',
                           icon: Icons.video_call,
-                          onPressed: () => showZoomDialog(context, c),
+                          onPressed: () => startClassCall(context, c),
                         ),
                       ],
                     ),

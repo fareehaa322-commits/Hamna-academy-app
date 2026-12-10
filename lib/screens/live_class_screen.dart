@@ -3,7 +3,7 @@
 // until Zoom/backend credentials are configured).
 // ever live in the app, and users are not redirected to the Zoom app.
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'classes_screen.dart' show startClassCall;
 import '../localization.dart';
 
 import '../app_state.dart';
@@ -92,7 +92,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                       const SizedBox(height: 8),
                       Text(tr('${c.course} • ${c.durationMin} min'),
                           style: const TextStyle(color: HamnaColors.goldLight)),
-                      Text(tr(c.zoomMeetingId.isEmpty ? 'Zoom link is created when the class starts.' : 'Meeting ID: ${c.zoomMeetingId}'),
+                      Text(tr('Class runs on the in-app video call.'),
                           style: const TextStyle(color: Colors.white54)),
                     ],
                   ),
@@ -100,22 +100,8 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   icon: const Icon(Icons.video_call),
-                  label: Text(tr(isTeacher
-                      ? 'Start Zoom Class'
-                      : 'Join Zoom Class')),
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    try {
-                      final url =
-                          await AppState.instance.ensureZoomMeeting(c);
-                      await launchUrl(Uri.parse(url),
-                          mode: LaunchMode.externalApplication);
-                    } on ZoomException catch (e) {
-                      messenger.showSnackBar(SnackBar(
-                          content: Text(tr(e.message)),
-                          backgroundColor: Colors.red));
-                    }
-                  },
+                  label: Text(tr(isTeacher ? 'Start Class Call' : 'Join Class Call')),
+                  onPressed: () => startClassCall(context, c),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -227,7 +213,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Live classes run on Zoom. The meeting is created '
+                  'Live classes run on the in-app video call. '
                   'securely by the academy server.',
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),

@@ -515,12 +515,12 @@ async function load(){
  else if(page==='classes'){
   el.innerHTML=`<div class="panel"><h3>Classes (${D.sessions.length})</h3>
   ${listOr([...D.sessions].sort((a,b)=>new Date(b.scheduled_start||b.created_at)-new Date(a.scheduled_start||a.created_at))
-   .map(s=>row(courseName(s.course_id),[fmtD(s.scheduled_start),byId(s.teacher_id).full_name,byId(s.student_id).full_name].filter(Boolean).join(' • '),s.status)+`<div class="actions"><button class="btn small" onclick="zoomClass('${s.id}')">${role()==='teacher'?'Start Zoom Class':'Join Zoom Class'}</button>${role()==='teacher'?`<button class="btn small alt" onclick="markAttendance('${s.id}','${s.student_id}','present')">Mark Present</button><button class="btn small alt" onclick="markAttendance('${s.id}','${s.student_id}','absent')">Mark Absent</button>`:''}</div>`).join(''),'No classes visible for your account.')}</div><div class="err ok" id="actmsg"></div>${role()==='teacher'?`<div class="panel" style="margin-top:16px;max-width:640px"><h3>Connect Your Own Zoom</h3><p class="muted" id="zoomstatus">Checking Zoom status…</p><div class="formgrid"><input id="zacct" placeholder="Zoom Account ID"><input id="zclient" placeholder="Zoom Client ID"><input id="zsecret" type="password" placeholder="Zoom Client Secret" autocomplete="off"><div class="actions"><button class="btn small" onclick="saveZoom()">Connect Zoom</button><button class="btn small alt" onclick="disconnectZoom()">Disconnect</button></div><div class="err ok" id="zmsg"></div></div></div>`:''}`;
+   .map(s=>row(courseName(s.course_id),[fmtD(s.scheduled_start),byId(s.teacher_id).full_name,byId(s.student_id).full_name].filter(Boolean).join(' • '),s.status)+`<div class="actions"><button class="btn small" onclick="startCall('${role()==='teacher'?s.student_id:s.teacher_id}',null,true)">${role()==='teacher'?'Start Class Call':'Join Class Call'}</button>${role()==='teacher'?`<button class="btn small alt" onclick="markAttendance('${s.id}','${s.student_id}','present')">Mark Present</button><button class="btn small alt" onclick="markAttendance('${s.id}','${s.student_id}','absent')">Mark Absent</button>`:''}</div>`).join(''),'No classes visible for your account.')}</div><div class="err ok" id="actmsg"></div>`;
   if(role()==='teacher')zoomStatus();
  }
  else if(page==='trials'){
   el.innerHTML=`<div class="panel"><h3>Trial Classes (${D.trials.length})</h3>
-  ${listOr(D.trials.map(t=>row(courseName(t.course_id),[fmtD(t.scheduled_at),t.timezone,byId(t.student_id).full_name,byId(t.teacher_id).full_name].filter(Boolean).join(' • '),t.status)+`<div class="actions"><button class="btn small" onclick="zoomTrial('${t.id}')">${role()==='teacher'?'Start Zoom Trial':'Join Zoom Trial'}</button>${role()==='teacher'&&t.status!=='completed'?`<button class="btn small alt" onclick="completeTrial('${t.id}')">Trial Completed</button>`:''}</div>`).join(''),'No trial bookings visible.')}</div>
+  ${listOr(D.trials.map(t=>row(courseName(t.course_id),[fmtD(t.scheduled_at),t.timezone,byId(t.student_id).full_name,byId(t.teacher_id).full_name].filter(Boolean).join(' • '),t.status)+`<div class="actions"><button class="btn small" onclick="startCall('${role()==='teacher'?t.student_id:t.teacher_id}',null,true)">${role()==='teacher'?'Start Trial Call':'Join Trial Call'}</button>${role()==='teacher'&&t.status!=='completed'?`<button class="btn small alt" onclick="completeTrial('${t.id}')">Trial Completed</button>`:''}</div>`).join(''),'No trial bookings visible.')}</div>
   ${role()==='student'?`<div class="panel" style="margin-top:16px;max-width:640px"><h3>Book Free Trial</h3><div class="formgrid"><label>Teacher<select id="trteacher">${teachers.map(t=>`<option value="${t.id}">${esc(t.full_name||'Teacher')}</option>`).join('')}</select></label><label>Course<select id="trcourse">${D.courses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label><label>Date & time<input id="trwhen" type="datetime-local"></label><button class="btn small" onclick="bookTrial()">Book Free Trial</button><div class="err ok" id="trmsg"></div></div></div>`:''}`;
  }
  else if(page==='leave'){
@@ -780,21 +780,6 @@ async function sendStudentRequest(studentId){
 async function respondRequest(id,accept){
  const {error}=await sb.rpc('respond_student_request',{p_request_id:id,p_accept:accept});
  actMsg(error?error.message:(accept?'Request accepted.':'Request declined.'));if(!error)setTimeout(refreshSoft,700);}
-async function zoomOpen(body){
- const {data,error}=await sb.functions.invoke('zoom-create-meeting',{body});
- if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m;}catch(e){}
-  actMsg(m==='setup_required'?'Zoom setup required: teacher/academy Zoom is not connected yet.':'Zoom could not be opened: '+m);return;}
- const m=data?.meeting;const url=m?.is_host?(m.host_start_url||m.join_url):m?.join_url;
- if(url)window.open(url,'_blank');else actMsg('Zoom did not return a class link.');}
-const zoomClass=id=>zoomOpen({session_id:id});
-const zoomTrial=id=>zoomOpen({trial_id:id});
-async function zoomStatus(){const {data,error}=await sb.functions.invoke('zoom-create-meeting',{body:{action:'status'}});
- const e=document.getElementById('zoomstatus');if(!e)return;
- e.textContent=error?'Zoom status could not be checked.':(data?.own_connected?'Your own Zoom is connected.':data?.academy_configured?'Academy Zoom is connected.':'No Zoom connected yet — connect your own Zoom below.');}
-async function saveZoom(){const {data,error}=await sb.functions.invoke('zoom-create-meeting',{body:{action:'save_credentials',account_id:zacct.value.trim(),client_id:zclient.value.trim(),client_secret:zsecret.value.trim()}});
- actMsg(error?'Zoom could not be connected. Check credentials and Activated app.':'Zoom connected.','zmsg');zsecret.value='';zoomStatus();}
-async function disconnectZoom(){const {error}=await sb.functions.invoke('zoom-create-meeting',{body:{action:'disconnect'}});
- actMsg(error?error.message:'Zoom disconnected.','zmsg');zoomStatus();}
 async function bookTrial(){if(!trwhen.value)return actMsg('Choose date and time.','trmsg');
  const {error}=await sb.from('trial_bookings').insert({student_id:profile.id,teacher_id:trteacher.value,course_id:trcourse.value,scheduled_at:new Date(trwhen.value).toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',status:'requested'});
  actMsg(error?error.message:'Free trial booked.','trmsg');if(!error)setTimeout(refreshSoft,700);}
