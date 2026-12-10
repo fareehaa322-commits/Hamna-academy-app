@@ -426,6 +426,7 @@ class ChatMessage {
   bool flagged; // contained contact info attempt
   final ChatMessageKind kind;
   final String? attachmentName;
+  final String? attachmentPath; // private storage path
   final int? durationSeconds; // voice messages only
   final double? latitude;
   final double? longitude;
@@ -443,6 +444,7 @@ class ChatMessage {
     this.flagged = false,
     this.kind = ChatMessageKind.text,
     this.attachmentName,
+    this.attachmentPath,
     this.durationSeconds,
     this.latitude,
     this.longitude,

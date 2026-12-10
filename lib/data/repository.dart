@@ -265,6 +265,34 @@ class SupabaseRepository {
     }
   }
 
+  Future<Uint8List> downloadObject(String bucket, String path) async {
+    if (!isConfigured) {
+      throw StateError('Supabase is not configured (setup required).');
+    }
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(
+        'GET',
+        Uri.parse('$url/storage/v1/object/$bucket/$path'),
+      );
+      req.headers.set('apikey', anonKey);
+      req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
+      final res = await req.close();
+      final bytes = await res.fold<List<int>>(
+        <int>[],
+        (all, chunk) => all..addAll(chunk),
+      );
+      if (res.statusCode >= 400) {
+        throw HttpException(
+          'Supabase storage download -> ${res.statusCode}: ${utf8.decode(bytes, allowMalformed: true)}',
+        );
+      }
+      return Uint8List.fromList(bytes);
+    } finally {
+      client.close();
+    }
+  }
+
   // --- PostgREST tables (RLS-protected) ---
   Future<dynamic> select(String table, {String query = 'select=*'}) =>
       _request('GET', '/rest/v1/$table?$query');

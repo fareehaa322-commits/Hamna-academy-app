@@ -288,7 +288,7 @@ class TeacherDashboard extends StatelessWidget {
                     ),
                   ),
                 ),
-              const SectionTitle(title: 'My students & fees'),
+              const SectionTitle(title: 'My students'),
               if (myStudents.isEmpty)
                 Text(tr('No students assigned yet.'),
                   style: TextStyle(color: HamnaColors.textMuted),
@@ -304,77 +304,7 @@ class TeacherDashboard extends StatelessWidget {
                       state.userById(s.userId).name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      '${s.course} • ${s.level} • Fee: \$${state.effectiveFeeFor(s.userId, me.id).toStringAsFixed(2)}/month${s.teacherSetFee != null ? ' (set by you)' : ' (standard)'}',
-                    ),
-                    trailing: TextButton(
-                      onPressed: () async {
-                        final feeCtrl = TextEditingController(
-                          text: state
-                              .effectiveFeeFor(s.userId, me.id)
-                              .toStringAsFixed(0),
-                        );
-                        final ok = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(tr('Set fee — ${state.userById(s.userId).name}'),
-                            ),
-                            content: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(tr('You decide this student\'s fee. It goes live immediately and you can change it any time.'),
-                                ),
-                                const SizedBox(height: 12),
-                                TextField(
-                                  controller: feeCtrl,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                  decoration: InputDecoration(
-                                    labelText: tr('Monthly fee (USD \$)'),
-                                    prefixText: tr('\$ '),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: Text(tr('Cancel')),
-                              ),
-                              ElevatedButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: Text(tr('Set fee — live now')),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (ok != true) return;
-                        final fee = double.tryParse(feeCtrl.text.trim());
-                        if (fee == null) {
-                          if (context.mounted) {
-                            showSnack(
-                              context,
-                              'Enter a valid fee amount.',
-                              error: true,
-                            );
-                          }
-                          return;
-                        }
-                        final saved = state.setStudentFee(me.id, s.userId, fee);
-                        if (context.mounted) {
-                          showSnack(
-                            context,
-                            saved
-                                ? 'Fee set: \$${fee.toStringAsFixed(2)}/month — live now.'
-                                : 'Could not set the fee. Check the amount (0–10000).',
-                            error: !saved,
-                          );
-                        }
-                      },
-                      child: Text(tr('Edit fee')),
-                    ),
+                    subtitle: Text('${s.course} • ${s.level}'),
                   ),
                 ),
               const SectionTitle(title: 'My referral code'),

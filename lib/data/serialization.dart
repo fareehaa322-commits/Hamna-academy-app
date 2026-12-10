@@ -264,6 +264,7 @@ Map<String, Object?> messageToJson(ChatMessage m) => {
   'flagged': m.flagged,
   'kind': m.kind.name,
   'attachmentName': m.attachmentName,
+  'attachmentPath': m.attachmentPath,
   'durationSeconds': m.durationSeconds,
   'latitude': m.latitude,
   'longitude': m.longitude,
@@ -282,6 +283,7 @@ ChatMessage messageFromJson(Map<String, dynamic> j) => ChatMessage(
   flagged: _b(j['flagged']),
   kind: _e(ChatMessageKind.values, j['kind'], ChatMessageKind.text),
   attachmentName: _sn(j['attachmentName']),
+  attachmentPath: _sn(j['attachmentPath']),
   durationSeconds: j['durationSeconds'] is num
       ? _i(j['durationSeconds'])
       : null,

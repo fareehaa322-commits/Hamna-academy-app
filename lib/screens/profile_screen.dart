@@ -196,7 +196,6 @@ class ProfileScreen extends StatelessWidget {
                       student.teacherGenderPreference),
                   _info('Course', student.course),
                   _info('Preferred class timing', student.preferredTiming),
-                  _info('Monthly budget', money(student.monthlyBudget)),
                   _info('Progress',
                       '${student.progressPercent.toStringAsFixed(0)}% • ${student.lessonsCompleted} lessons'),
                   MenuTile(
@@ -348,10 +347,6 @@ class ProfileScreen extends StatelessWidget {
         numberCtrl.text = existing.substring(c.length).trim();
       }
     }
-    final budgetCtrl = TextEditingController(
-        text: me.role == Role.student
-            ? state.studentByUserId(me.id).monthlyBudget.toStringAsFixed(0)
-            : '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -397,12 +392,6 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              if (me.role == Role.student)
-                TextField(
-                    controller: budgetCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                        labelText: tr('Monthly budget (USD)'))),
             ],
           ),
         ),
@@ -432,15 +421,13 @@ class ProfileScreen extends StatelessWidget {
         state.updateStudentProfile(me.id,
             name: nameCtrl.text,
             country: countryCtrl.text,
-            preferredTiming: extraCtrl.text,
-            monthlyBudget: double.tryParse(budgetCtrl.text.trim()));
+            preferredTiming: extraCtrl.text);
       }
       if (context.mounted) showSnack(context, 'Profile updated.');
     }
     nameCtrl.dispose();
     countryCtrl.dispose();
     extraCtrl.dispose();
-    budgetCtrl.dispose();
     numberCtrl.dispose();
   }
 

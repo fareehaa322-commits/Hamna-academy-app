@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamna_quran_academy/data/backend_sync.dart';
 import 'package:hamna_quran_academy/data/serialization.dart';
@@ -117,5 +118,56 @@ void main() {
     expect(find.text('Your local time'), findsOneWidget);
     expect(find.text('Their local time'), findsOneWidget);
     expect(find.textContaining('@'), findsNothing);
+  });
+
+  testWidgets('voice mic is visible and recording state starts', (tester) async {
+    const permissions = MethodChannel('hamna/permissions');
+    const device = MethodChannel('hamna/device');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        permissions, (call) async => {'microphone': true});
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(device,
+        (call) async {
+      if (call.method == 'startVoice') return true;
+      if (call.method == 'cancelVoice') return true;
+      if (call.method == 'stopVoicePlayback') return true;
+      return null;
+    });
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(permissions, null);
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(device, null);
+    });
+
+    final state = buildFixture();
+    state.login('teacher1@test.dev', 'teacher123');
+    await tester.pumpWidget(const MaterialApp(
+        home: ChatDetailScreen(conversationId: 'cv1')));
+    await tester.pump();
+    expect(find.byIcon(Icons.mic), findsOneWidget);
+    expect(find.byTooltip('Voice message'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Voice message'));
+    await tester.pump();
+    expect(find.textContaining('Recording 0 s'), findsOneWidget);
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel recording'));
+    await tester.pump();
+    expect(find.byIcon(Icons.mic), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('backend voice row keeps storage path and duration', () {
+    final m = messageFromRow({
+      'id': 'm2', 'sender_id': 's1',
+      'message_type': 'voice', 'body': null,
+      'attachment_path': 'user-id/voice_1.m4a',
+      'duration_seconds': 7,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }, (id) => id, 'cv1');
+    expect(m.attachmentPath, 'user-id/voice_1.m4a');
+    expect(m.attachmentName, 'voice_1.m4a');
+    expect(m.durationSeconds, 7);
   });
 }

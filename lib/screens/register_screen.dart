@@ -48,7 +48,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _gender = 'Female';
   String _preferredLanguage = 'English';
   String _preferredTiming = 'Evening';
-  final _budgetCtrl = TextEditingController(text: '40');
   final _referralCtrl = TextEditingController();
   final Set<String> _selectedLanguages = {'English', 'Urdu'};
   final _skillsCtrl = TextEditingController();
@@ -96,7 +95,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _introVideoCtrl.dispose();
     _teacherMobileCtrl.dispose();
     _previousProofCtrl.dispose();
-    _budgetCtrl.dispose();
     _referralCtrl.dispose();
     _skillsCtrl.dispose();
     super.dispose();
@@ -261,7 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         teacherGenderPreference: _genderPreference,
         preferredLanguage: _preferredLanguage,
         preferredTiming: _preferredTiming,
-        monthlyBudget: double.tryParse(_budgetCtrl.text.trim()) ?? 40,
+        monthlyBudget: 0,
       );
       AppState.instance.registerStudent(user, profile);
       final backend = await AppState.instance.syncRegistrationToBackend(
@@ -637,14 +635,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ],
                 onChanged: (v) =>
                     setState(() => _preferredTiming = v ?? 'Evening'),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _budgetCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: tr('Monthly budget (USD)'),
-                ),
               ),
               const SizedBox(height: 14),
               TextField(

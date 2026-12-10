@@ -502,8 +502,7 @@ class StudentsScreen extends StatelessWidget {
               'Course: ${st.course} (${courseCategoryLabel(st.course)})\n'
               'Level: ${st.level} • Age: ${st.age}\n'
               'Current surah: ${st.currentSurah} • Lessons: ${st.lessonsCompleted}\n'
-              'Attendance: $attended attended of ${classes.length} classes\n'
-              'Fee: ${money(state.effectiveFeeFor(st.userId, me.id))}/month',
+              'Attendance: $attended attended of ${classes.length} classes',
             ),
             subtitle: Text(
               classes.isEmpty

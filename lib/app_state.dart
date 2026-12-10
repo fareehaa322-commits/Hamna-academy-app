@@ -1999,7 +1999,8 @@ class AppState extends ChangeNotifier {
       'p_conversation_id': conv.backendId,
       'p_body': m.text.isEmpty ? null : m.text,
       'p_message_type': messageKindToBackend(m.kind),
-      'p_attachment_path': m.attachmentName,
+      'p_attachment_path': m.attachmentPath ?? m.attachmentName,
+      'p_duration_seconds': m.durationSeconds,
       'p_location_lat': m.latitude,
       'p_location_lng': m.longitude,
       'p_location_expires_at': m.liveUntil?.toUtc().toIso8601String(),
@@ -3663,6 +3664,65 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     return check;
+  }
+
+
+  /// Uploads real recorded audio to private chat storage, then sends it.
+  Future<PrivacyCheck> sendVoiceBackend(
+    String convId,
+    String senderId,
+    Uint8List bytes,
+    int durationSeconds,
+  ) async {
+    final block = _chatBlock(convId);
+    if (block != null) return block;
+    final conv = conversations.firstWhere((c) => c.id == convId);
+    final me = currentUser;
+    final myBid = me?.backendId ?? supabase.authUserId;
+    if (!hasBackendSession || conv.backendId == null || myBid == null) {
+      return const PrivacyCheck(
+          true, 'Please log in again so the message can be delivered.');
+    }
+    if (bytes.isEmpty) {
+      return const PrivacyCheck(true, 'Voice recording failed.');
+    }
+    final fileName = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    final path = '$myBid/$fileName';
+    try {
+      await supabase.uploadObject('chat-attachments', path, bytes, 'audio/mp4');
+    } catch (e) {
+      return PrivacyCheck(true, _backendError(e));
+    }
+    final msg = ChatMessage(
+      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+      conversationId: convId,
+      senderId: senderId,
+      text: '',
+      time: DateTime.now(),
+      kind: ChatMessageKind.voice,
+      attachmentName: fileName,
+      attachmentPath: path,
+      durationSeconds: durationSeconds,
+    );
+    try {
+      await _pushChatMessage(conv, msg);
+    } catch (e) {
+      return PrivacyCheck(true, _backendError(e));
+    }
+    messages.add(msg);
+    if (userById(senderId).role == Role.student) {
+      conv.lastStudentReplyAt = DateTime.now();
+    }
+    notifyListeners();
+    return const PrivacyCheck(false, '');
+  }
+
+  Future<Uint8List> downloadVoiceMessage(ChatMessage msg) async {
+    final path = msg.attachmentPath;
+    if (path == null || !path.contains('/')) {
+      throw StateError('Voice file is not available for this old message.');
+    }
+    return supabase.downloadObject('chat-attachments', path);
   }
 
   Future<PrivacyCheck> sendAttachmentBackend(

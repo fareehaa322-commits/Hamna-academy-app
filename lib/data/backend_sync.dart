@@ -634,6 +634,8 @@ ChatMessage messageFromRow(
   time: _dt(r['created_at']),
   kind: messageKindFromBackend(r['message_type']),
   attachmentName: _sn(r['attachment_path'])?.split('/').last,
+  attachmentPath: _sn(r['attachment_path']),
+  durationSeconds: r['duration_seconds'] is num ? _i(r['duration_seconds']) : null,
   latitude: r['location_lat'] is num ? _db(r['location_lat']) : null,
   longitude: r['location_lng'] is num ? _db(r['location_lng']) : null,
   liveUntil: _dtn(r['location_expires_at']),

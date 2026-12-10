@@ -5,6 +5,7 @@
 // Phone numbers are NEVER allowed in chat — the privacy filter blocks them
 // in message text, captions and file names (hard limit).
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../localization.dart';
@@ -13,6 +14,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../file_picker_service.dart';
+import '../permissions_service.dart';
 import 'points_wallet_screen.dart';
 
 class ChatDetailScreen extends StatefulWidget {
@@ -26,6 +28,10 @@ class ChatDetailScreen extends StatefulWidget {
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final _ctrl = TextEditingController();
   bool _recording = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+  String? _playingMessageId;
+  Timer? _playbackTimer;
   Timer? _refreshTimer;
 
   @override
@@ -43,6 +49,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _recordTimer?.cancel();
+    _playbackTimer?.cancel();
+    if (_recording) DeviceService.cancelVoiceRecording();
+    DeviceService.stopVoicePlayback();
     _ctrl.dispose();
     super.dispose();
   }
@@ -209,45 +219,108 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _ctrl.clear();
   }
 
+  Future<void> _toggleVoiceRecording() async {
+    final user = AppState.instance.currentUser;
+    if (user == null) return;
+    if (!_recording) {
+      final permissions = await PermissionsService.request(['microphone']);
+      if (permissions['microphone'] != true) {
+        if (mounted) {
+          showSnack(context,
+              tr('Microphone permission is needed for voice messages.'),
+              error: true);
+        }
+        return;
+      }
+      final started = await DeviceService.startVoiceRecording();
+      if (!started) {
+        if (mounted) {
+          showSnack(context, tr('Voice recording failed.'), error: true);
+        }
+        return;
+      }
+      setState(() {
+        _recording = true;
+        _recordSeconds = 0;
+      });
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _recordSeconds++);
+      });
+      return;
+    }
+
+    _recordTimer?.cancel();
+    final result = await DeviceService.stopVoiceRecording();
+    if (mounted) setState(() => _recording = false);
+    final bytes = result?['bytes'];
+    final duration = (result?['seconds'] as num?)?.toInt() ?? _recordSeconds;
+    if (bytes is! List<int> || bytes.isEmpty) {
+      if (mounted) {
+        showSnack(context, tr('Voice recording failed.'), error: true);
+      }
+      return;
+    }
+    final check = await AppState.instance.sendVoiceBackend(
+      widget.conversationId,
+      user.id,
+      Uint8List.fromList(bytes),
+      duration < 1 ? 1 : duration,
+    );
+    if (check.blocked) {
+      await _showBlocked(check.reason);
+      return;
+    }
+    if (mounted) showSnack(context, tr('Voice message sent.'));
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    _recordTimer?.cancel();
+    await DeviceService.cancelVoiceRecording();
+    if (mounted) {
+      setState(() {
+        _recording = false;
+        _recordSeconds = 0;
+      });
+    }
+  }
+
+  Future<void> _toggleVoicePlayback(ChatMessage message) async {
+    if (_playingMessageId == message.id) {
+      await DeviceService.stopVoicePlayback();
+      _playbackTimer?.cancel();
+      if (mounted) setState(() => _playingMessageId = null);
+      return;
+    }
+    try {
+      final bytes = await AppState.instance.downloadVoiceMessage(message);
+      final started = await DeviceService.playVoiceBytes(bytes);
+      if (!started) throw StateError('playback failed');
+      _playbackTimer?.cancel();
+      if (mounted) setState(() => _playingMessageId = message.id);
+      final seconds = (message.durationSeconds ?? 1).clamp(1, 3600);
+      _playbackTimer = Timer(Duration(seconds: seconds), () {
+        if (mounted) setState(() => _playingMessageId = null);
+      });
+    } catch (_) {
+      if (mounted) {
+        showSnack(context, tr('Voice message could not be played.'),
+            error: true);
+      }
+    }
+  }
+
   Future<void> _sendAttachment(ChatMessageKind kind) async {
+    if (kind == ChatMessageKind.voice) {
+      await _toggleVoiceRecording();
+      return;
+    }
     final user = AppState.instance.currentUser;
     if (user == null) return;
     final caption = _ctrl.text.trim();
-    String? name;
-    int? duration;
-    if (kind == ChatMessageKind.voice) {
-      if (!_recording) {
-        final started = await DeviceService.startVoiceRecording();
-        if (!started) {
-          if (mounted) {
-            showSnack(context,
-                'Microphone unavailable. Allow microphone permission and try again.',
-                error: true);
-          }
-          return;
-        }
-        setState(() => _recording = true);
-        if (mounted) {
-          showSnack(context, 'Recording… tap the mic again to send.');
-        }
-        return;
-      }
-      final result = await DeviceService.stopVoiceRecording();
-      setState(() => _recording = false);
-      if (result == null) {
-        if (mounted) {
-          showSnack(context, 'Voice recording failed.', error: true);
-        }
-        return;
-      }
-      name = (result['path'] as String?)?.split('/').last ?? 'voice.m4a';
-      duration = (result['seconds'] as num?)?.toInt() ?? 0;
-    } else {
-      name = await FilePickerService.pickFile();
-      if (name == null) {
-        if (mounted) showSnack(context, 'No file selected.', error: true);
-        return;
-      }
+    final name = await FilePickerService.pickFile();
+    if (name == null) {
+      if (mounted) showSnack(context, tr('No file selected.'), error: true);
+      return;
     }
     final check = await AppState.instance.sendAttachmentBackend(
       widget.conversationId,
@@ -255,7 +328,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       kind,
       name,
       caption: caption,
-      durationSeconds: duration,
     );
     if (check.blocked) {
       await _showBlocked(check.reason);
@@ -263,13 +335,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
     _ctrl.clear();
     if (mounted) {
-      showSnack(
-          context,
-          kind == ChatMessageKind.voice
-              ? 'Voice message sent (${duration ?? 0}s).'
-              : kind == ChatMessageKind.image
-                  ? 'Photo sent.'
-                  : 'File sent.');
+      showSnack(context,
+          tr(kind == ChatMessageKind.image ? 'Photo sent.' : 'File sent.'));
     }
   }
 
@@ -461,9 +528,27 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon,
-                        size: 16,
-                        color: mine ? Colors.white70 : HamnaColors.navy),
+                    if (m.kind == ChatMessageKind.voice)
+                      IconButton(
+                        tooltip: tr(_playingMessageId == m.id
+                            ? 'Stop voice message'
+                            : 'Play voice message'),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => _toggleVoicePlayback(m),
+                        icon: Icon(
+                          _playingMessageId == m.id
+                              ? Icons.stop_circle
+                              : Icons.play_circle_fill,
+                          size: 30,
+                          color: mine ? Colors.white : HamnaColors.navy,
+                        ),
+                      )
+                    else
+                      Icon(icon,
+                          size: 16,
+                          color: mine ? Colors.white70 : HamnaColors.navy),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(label ?? '',
@@ -481,7 +566,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         fontSize: 12,
                         color: mine ? Colors.white70 : Colors.grey)),
               if (m.attachmentName != null &&
-                  m.kind != ChatMessageKind.location)
+                  m.kind != ChatMessageKind.location &&
+                  m.kind != ChatMessageKind.voice)
                 Text(m.attachmentName!,
                     style: TextStyle(
                         fontSize: 12,
@@ -746,14 +832,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                                   subtitle: Text(tr('Tap to record, tap again to send.')),
                                   onTap: () {
                                     Navigator.pop(ctx);
-                                    setState(() => _recording = true);
-                                    Future.delayed(
-                                        const Duration(seconds: 1), () {
-                                      if (mounted) {
-                                        setState(() => _recording = false);
-                                      }
-                                      _sendAttachment(ChatMessageKind.voice);
-                                    });
+                                    _toggleVoiceRecording();
                                   },
                                 ),
                                 ListTile(
@@ -772,18 +851,49 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       },
                     ),
                     Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        decoration: InputDecoration(
-                            hintText: tr('Type a message…')),
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
+                      child: _recording
+                          ? Row(children: [
+                              const Icon(Icons.fiber_manual_record,
+                                  color: Colors.red, size: 16),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${tr('Recording')} $_recordSeconds s — ${tr('tap mic to send')}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: tr('Cancel recording'),
+                                onPressed: _cancelVoiceRecording,
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ])
+                          : TextField(
+                              controller: _ctrl,
+                              decoration: InputDecoration(
+                                  hintText: tr('Type a message…')),
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _send(),
+                            ),
+                    ),
+                    IconButton.filled(
+                      tooltip: tr(_recording
+                          ? 'Stop and send voice message'
+                          : 'Voice message'),
+                      onPressed: _toggleVoiceRecording,
+                      icon: Icon(_recording ? Icons.stop : Icons.mic),
+                      style: IconButton.styleFrom(
+                        backgroundColor:
+                            _recording ? Colors.red : HamnaColors.navy,
+                        foregroundColor: Colors.white,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     IconButton.filled(
+                      tooltip: tr('Send message'),
                       onPressed: _recording ? null : _send,
-                      icon: Icon(_recording ? Icons.mic : Icons.send),
+                      icon: const Icon(Icons.send),
                       style: IconButton.styleFrom(
                           backgroundColor: HamnaColors.gold,
                           foregroundColor: HamnaColors.navy),

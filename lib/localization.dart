@@ -53,6 +53,15 @@ const _extraArabic = {
   'Headline': 'العنوان', 'About': 'نبذة', 'Experience': 'الخبرة', 'years': 'سنوات',
   'Teaching languages': 'لغات التدريس', 'Your local time': 'وقتك المحلي',
   'Their local time': 'وقتهم المحلي', 'Sent': 'تم الإرسال', 'Delivered': 'تم التسليم', 'Read': 'تمت القراءة',
+  'Voice message': 'رسالة صوتية', 'Recording': 'جارٍ التسجيل',
+  'tap mic to send': 'اضغط الميكروفون للإرسال', 'Cancel recording': 'إلغاء التسجيل',
+  'Stop and send voice message': 'إيقاف وإرسال الرسالة الصوتية',
+  'Microphone permission is needed for voice messages.': 'إذن الميكروفون مطلوب للرسائل الصوتية.',
+  'Voice message sent.': 'تم إرسال الرسالة الصوتية.',
+  'Play voice message': 'تشغيل الرسالة الصوتية', 'Stop voice message': 'إيقاف الرسالة الصوتية',
+  'Voice message could not be played.': 'تعذر تشغيل الرسالة الصوتية.',
+  'Send message': 'إرسال الرسالة', 'No file selected.': 'لم يتم اختيار ملف.',
+  'Photo sent.': 'تم إرسال الصورة.', 'File sent.': 'تم إرسال الملف.',
 };
 const _extraChinese = {
   'MY ACCOUNT': '我的账户', 'PAYMENTS': '付款', 'CLASSES': '课程',
@@ -71,6 +80,15 @@ const _extraChinese = {
   'Headline': '简介标题', 'About': '关于', 'Experience': '经验', 'years': '年',
   'Teaching languages': '教学语言', 'Your local time': '您的当地时间',
   'Their local time': '对方的当地时间', 'Sent': '已发送', 'Delivered': '已送达', 'Read': '已读',
+  'Voice message': '语音消息', 'Recording': '录音中',
+  'tap mic to send': '点击麦克风发送', 'Cancel recording': '取消录音',
+  'Stop and send voice message': '停止并发送语音消息',
+  'Microphone permission is needed for voice messages.': '语音消息需要麦克风权限。',
+  'Voice message sent.': '语音消息已发送。',
+  'Play voice message': '播放语音消息', 'Stop voice message': '停止语音消息',
+  'Voice message could not be played.': '无法播放语音消息。',
+  'Send message': '发送消息', 'No file selected.': '未选择文件。',
+  'Photo sent.': '照片已发送。', 'File sent.': '文件已发送。',
 };
 const _extraMalay = {
   'MY ACCOUNT': 'AKAUN SAYA', 'PAYMENTS': 'PEMBAYARAN', 'CLASSES': 'KELAS',
@@ -89,6 +107,15 @@ const _extraMalay = {
   'Headline': 'Tajuk profil', 'About': 'Perihal', 'Experience': 'Pengalaman', 'years': 'tahun',
   'Teaching languages': 'Bahasa pengajaran', 'Your local time': 'Masa tempatan anda',
   'Their local time': 'Masa tempatan mereka', 'Sent': 'Dihantar', 'Delivered': 'Disampaikan', 'Read': 'Dibaca',
+  'Voice message': 'Mesej suara', 'Recording': 'Merakam',
+  'tap mic to send': 'ketik mikrofon untuk hantar', 'Cancel recording': 'Batal rakaman',
+  'Stop and send voice message': 'Berhenti dan hantar mesej suara',
+  'Microphone permission is needed for voice messages.': 'Kebenaran mikrofon diperlukan untuk mesej suara.',
+  'Voice message sent.': 'Mesej suara dihantar.',
+  'Play voice message': 'Main mesej suara', 'Stop voice message': 'Berhenti mesej suara',
+  'Voice message could not be played.': 'Mesej suara tidak dapat dimainkan.',
+  'Send message': 'Hantar mesej', 'No file selected.': 'Tiada fail dipilih.',
+  'Photo sent.': 'Foto dihantar.', 'File sent.': 'Fail dihantar.',
 };
 
 /// Translate an English UI string into the selected language.

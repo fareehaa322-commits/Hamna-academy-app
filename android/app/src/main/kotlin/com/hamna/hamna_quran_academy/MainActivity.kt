@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
+import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -22,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingKeys: List<String> = emptyList()
     private var pickResult: MethodChannel.Result? = null
     private var recorder: MediaRecorder? = null
+    private var player: MediaPlayer? = null
     private var recordPath: String? = null
     private var recordStart: Long = 0
     private var linksChannel: MethodChannel? = null
@@ -232,17 +234,54 @@ class MainActivity : FlutterFragmentActivity() {
                             recorder = null
                             val seconds =
                                 ((System.currentTimeMillis() - recordStart) / 1000)
-                                    .toInt()
-                            result.success(
-                                mapOf(
-                                    "path" to (recordPath ?: ""),
-                                    "seconds" to seconds
+                                    .toInt().coerceAtLeast(1)
+                            val bytes = recordPath?.let { java.io.File(it).readBytes() }
+                            if (bytes == null || bytes.isEmpty()) {
+                                result.success(null)
+                            } else {
+                                result.success(
+                                    mapOf(
+                                        "path" to (recordPath ?: ""),
+                                        "seconds" to seconds,
+                                        "bytes" to bytes
+                                    )
                                 )
-                            )
+                            }
                         } catch (e: Exception) {
                             recorder = null
                             result.success(null)
                         }
+                    }
+                    "cancelVoice" -> {
+                        try { recorder?.stop() } catch (_: Exception) {}
+                        recorder?.release(); recorder = null
+                        recordPath?.let { java.io.File(it).delete() }
+                        result.success(true)
+                    }
+                    "playVoice" -> {
+                        try {
+                            val bytes = call.argument<ByteArray>("bytes")
+                            if (bytes == null || bytes.isEmpty()) {
+                                result.success(false)
+                            } else {
+                                player?.stop(); player?.release()
+                                val file = java.io.File(cacheDir, "voice_playback.m4a")
+                                file.writeBytes(bytes)
+                                player = MediaPlayer().apply {
+                                    setDataSource(file.absolutePath)
+                                    setOnCompletionListener { it.release(); player = null }
+                                    prepare(); start()
+                                }
+                                result.success(true)
+                            }
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "stopVoicePlayback" -> {
+                        try { player?.stop() } catch (_: Exception) {}
+                        player?.release(); player = null
+                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }

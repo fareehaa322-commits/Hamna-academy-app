@@ -72,7 +72,7 @@ class DeviceService {
     }
   }
 
-  /// Stops recording; returns {path, seconds} or null.
+  /// Stops recording; returns {path, seconds, bytes} or null.
   static Future<Map<String, Object?>?> stopVoiceRecording() async {
     try {
       return await _channel.invokeMapMethod<String, Object?>('stopVoice');
@@ -80,6 +80,37 @@ class DeviceService {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  static Future<bool> cancelVoiceRecording() async {
+    try {
+      return await _channel.invokeMethod<bool>('cancelVoice') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  static Future<bool> playVoiceBytes(Uint8List bytes) async {
+    try {
+      return await _channel.invokeMethod<bool>('playVoice', {'bytes': bytes}) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  static Future<bool> stopVoicePlayback() async {
+    try {
+      return await _channel.invokeMethod<bool>('stopVoicePlayback') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 }
