@@ -1,7 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HAMNA International Quran Academy — Web Panel</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+async function downloadRecording(path){
+ const {data,error}=await sb.storage.from('class-recordings').createSignedUrl(path,600);
+ if(error||!data){alert('Recording could not be opened.');return;}
+ window.open(data.signedUrl,'_blank');}
+async function reviewFlag(id){
+ const {error}=await sb.rpc('review_activity_flag',{p_flag_id:id});
+ if(error){alert(error.message);return;}
+ const f=D.flags.find(x=>x.flag_id===id);if(f)f.status='reviewed';load();}
+</script>
 <style>
 :root{--green:#063d27;--green2:#075e3a;--green3:#0a7a4b;--gold:#c9a227;--gold2:#e6c65c;--cream:#f8f4e9;--card:#fff;--ink:#17352a;--muted:#6b7a72;--line:#e7e0cd;--shadow:0 6px 24px rgba(6,61,39,.08)}
 *{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--cream);color:var(--ink)}
@@ -257,7 +266,10 @@ async function boot(){
   safe('teacher_documents','id,teacher_id,document_type,verification_status,rejection_reason,created_at,verified_at'),
   safe('teacher_student_requests','id,teacher_id,student_id,status,allowance_source,plan_slug,created_at'),
   safe('student_profiles','user_id,age_years,preferred_course_id,preferred_teacher_gender,preferred_timing,preferred_language,country,timezone')]);
- D={profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles};
+ let recordings=[],flags=[];
+ try{const r=await sb.rpc('list_class_recordings');if(Array.isArray(r.data))recordings=r.data;}catch(e){}
+ try{const r=await sb.rpc('list_activity_flags');if(Array.isArray(r.data))flags=r.data;}catch(e){}
+ D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles};
  render();
 }
 const byId=id=>(D.profiles.find(p=>p.id===id)||{});
@@ -275,15 +287,15 @@ function navItems(){
  const r=role();
  if(r==='student')return[['dashboard','Dashboard','home'],['classes','My Classes','book'],['chat','Chat','ticket'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
  if(r==='teacher')return[['dashboard','Dashboard','home'],['classes','My Classes','book'],['students','Students','users'],['new','New Students','users'],['chat','Points Chat','ticket'],['points','Points Wallet','star'],['subscriptions','Subscription','check'],['documents','My Documents','book'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
- if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['teachers','Teachers','users'],['documents','Documents','book'],['leave','Leave Management','leave'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
+ if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['teachers','Teachers','users'],['documents','Documents','book'],['leave','Leave Management','leave'],['recordings','Class Recordings','book'],['flags','Activity Flags','ticket'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
  /* admin / ceo / super_admin / support */
- return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['classes','Classes','book'],['chat','Chat Monitoring','ticket'],['points','Points','star'],['subscriptions','Subscriptions','check'],['documents','Documents','book'],['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
+ return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['classes','Classes','book'],['chat','Chat Monitoring','ticket'],['points','Points','star'],['subscriptions','Subscriptions','check'],['documents','Documents','book'],...(isMgmt()?[['recordings','Class Recordings','book'],['flags','Activity Flags','ticket']]:[]),['trials','Trials','clock'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],['notifications','Notifications','bell'],['settings','Settings','gear']];
 }
 function render(){
  const unread=D.notifications.filter(n=>!n.read_at).length;
  const titles={dashboard:role()==='ceo'?'CEO Dashboard':role()==='hr'?'HR Dashboard':isMgmt()?'Admin Overview':'Dashboard',
   classes:'Classes',students:'Students',teachers:'Teachers',employees:'Employees',new:'New Students',trials:'Trials',
-  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents'};
+  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags'};
  document.getElementById('app').innerHTML=`<div class="layout">
  <aside><div class="brand">${mark}<div><b>HAMNA</b><span>Quran Academy</span></div></div>
  <nav>${navItems().map(p=>`<button class="${page===p[0]?'active':''}" onclick="page='${p[0]}';render()">${icon(p[2])}${p[1]}</button>`).join('')}</nav>
@@ -431,6 +443,20 @@ async function load(){
   ${listOr([...D.notifications].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))
    .map(n=>row(n.title||'Notification',[n.body,fmtDay(n.created_at)].filter(Boolean).join(' • '),n.read_at?'read':'new')).join(''),'No notifications.')}</div>`;
  }
+ else if(page==='recordings'){
+  el.innerHTML=`<div class="panel"><h3>Class Recordings (${D.recordings.length})</h3>
+  <p class="muted">Management only (HR / Admin / CEO / Super Admin). Teacher and student cannot view recordings.</p>
+  ${listOr(D.recordings.map(x=>rowH(esc((x.teacher_name||'Teacher')+' ↔ '+(x.student_name||'Student')),
+   esc([fmtDay(x.created_at),x.duration_seconds?Math.round(x.duration_seconds/60)+' min':''].filter(Boolean).join(' • ')),
+   '')+`<div style="margin:-6px 0 10px"><button class="btn small" onclick="downloadRecording('${esc(x.storage_path)}')">Download</button></div>`).join(''),'No recordings yet.')}</div>`;
+ }
+ else if(page==='flags'){
+  el.innerHTML=`<div class="panel"><h3>Activity Flags (${D.flags.length})</h3>
+  <p class="muted">Phone / email sharing and illegal activity flagged from chat and calls, with timestamp. HR / Admin / CEO / Super Admin are notified.</p>
+  ${listOr(D.flags.map(f=>rowH(esc((f.sender_name||'User')+' ('+(f.sender_role||'')+') — '+f.flag_type.replace(/_/g,' ')),
+   esc([f.source,fmtDay(f.created_at),f.excerpt].filter(Boolean).join(' • ')),f.status)
+   +(f.status==='open'?`<div style="margin:-6px 0 10px"><button class="btn small" onclick="reviewFlag('${f.flag_id}')">Mark reviewed</button></div>`:'')).join(''),'No flagged activity.')}</div>`;
+ }
  else if(page==='reports'){
   const weekly=reportMode==='weekly';
   const classBars=weekly?last7(D.sessions,'scheduled_start'):last6Months(D.sessions,'scheduled_start');
@@ -540,4 +566,13 @@ function exportReport(){
 }
 sb.auth.onAuthStateChange((e)=>{if(e==='SIGNED_OUT')login();});
 boot();
+
+async function downloadRecording(path){
+ const {data,error}=await sb.storage.from('class-recordings').createSignedUrl(path,600);
+ if(error||!data){alert('Recording could not be opened.');return;}
+ window.open(data.signedUrl,'_blank');}
+async function reviewFlag(id){
+ const {error}=await sb.rpc('review_activity_flag',{p_flag_id:id});
+ if(error){alert(error.message);return;}
+ const f=D.flags.find(x=>x.flag_id===id);if(f)f.status='reviewed';load();}
 </script></body></html>
