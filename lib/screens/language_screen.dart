@@ -6,7 +6,8 @@ const kAppLanguages = ['English', 'Arabic', 'Chinese', 'Malay'];
 String selectedAppLanguage = 'English';
 
 class LanguageScreen extends StatefulWidget {
-  const LanguageScreen({super.key});
+  final bool fromSettings;
+  const LanguageScreen({super.key, this.fromSettings = false});
   @override
   State<LanguageScreen> createState() => _LanguageScreenState();
 }
@@ -45,11 +46,15 @@ class _LanguageScreenState extends State<LanguageScreen> {
             ElevatedButton(
               onPressed: () {
                 selectedAppLanguage = _selected;
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
+                if (widget.fromSettings) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  );
+                }
               },
-              child: const Text('Next'),
+              child: Text(widget.fromSettings ? 'Save' : 'Next'),
             ),
           ],
         ),

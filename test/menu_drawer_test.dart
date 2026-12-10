@@ -41,7 +41,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Subscription Plans'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('TEACHER'), 120,
+    await tester.scrollUntilVisible(
+        find.text('Documents / Verification'), 120,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('TEACHER'), findsOneWidget);
     expect(find.text('Documents / Verification'), findsOneWidget);

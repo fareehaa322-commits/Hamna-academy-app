@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
-import '../file_picker_service.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -13,7 +12,6 @@ import 'complaints_screen.dart';
 import 'earnings_screen.dart';
 import 'email_verification_screen.dart';
 import 'face_verification_screen.dart';
-import 'language_screen.dart';
 import 'live_support_screen.dart';
 import 'login_screen.dart';
 import 'notifications_screen.dart';
@@ -24,7 +22,7 @@ import 'contact_us_screen.dart';
 import 'policies_screen.dart';
 import 'support_chatbot_screen.dart';
 import 'teacher_duty_screen.dart';
-import 'security_settings_screen.dart';
+import 'settings_screen.dart';
 import 'student_cards_screen.dart';
 import 'teacher_documents_screen.dart';
 import 'teacher_subscription_screen.dart';
@@ -107,25 +105,6 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                 const SectionTitle(title: 'My Account'),
-                MenuTile(
-                  icon: Icons.photo_camera_outlined,
-                  title: 'Profile Picture',
-                  subtitle: me.profilePhoto ?? 'Upload profile picture',
-                  onTap: () async {
-                    final picked = await FilePickerService.pickFile();
-                    if (picked == null) {
-                      if (context.mounted) {
-                        showSnack(context, 'No picture selected.',
-                            error: true);
-                      }
-                      return;
-                    }
-                    state.setProfilePicture(me.id, picked);
-                    if (context.mounted) {
-                      showSnack(context, 'Profile picture updated.');
-                    }
-                  },
-                ),
                 MenuTile(
                   icon: Icons.edit_outlined,
                   title: 'Edit profile',
@@ -253,28 +232,11 @@ class ProfileScreen extends StatelessWidget {
                 ],
                 const SectionTitle(title: 'More'),
                 MenuTile(
-                  icon: Icons.language,
-                  title: 'Change Language',
-                  onTap: () => pushScreen(context, const LanguageScreen()),
+                  icon: Icons.settings_outlined,
+                  title: 'Settings',
+                  subtitle: 'Profile picture / DP, password, language',
+                  onTap: () => pushScreen(context, const SettingsScreen()),
                 ),
-                MenuTile(
-                  icon: Icons.lock_outline,
-                  title: 'Change Password',
-                  onTap: () =>
-                      pushScreen(context, const SecuritySettingsScreen()),
-                ),
-                // Authenticator is teacher-only; students log in with
-                // email + password only.
-                if (isTeacher)
-                  MenuTile(
-                    icon: Icons.shield_outlined,
-                    title: 'Security / Authenticator App',
-                    subtitle: me.mfaEnrolled
-                        ? 'Authenticator enabled — code required at login'
-                        : 'Add 2-step login on top of your email',
-                    onTap: () =>
-                        pushScreen(context, const SecuritySettingsScreen()),
-                  ),
                 MenuTile(
                   icon: Icons.fact_check_outlined,
                   title: 'Attendance',

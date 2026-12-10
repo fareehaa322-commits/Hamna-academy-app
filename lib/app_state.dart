@@ -761,6 +761,22 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Change the signed-in user's password (Settings).
+  Future<bool> changePassword(String newPassword) async {
+    final me = currentUser;
+    if (me == null || newPassword.trim().length < 6) return false;
+    if (supabase.hasSession) {
+      try {
+        await supabase.updateAuthPassword(newPassword);
+      } catch (_) {
+        return false;
+      }
+    }
+    me.password = PasswordHasher.hash(me.email, newPassword);
+    notifyListeners();
+    return true;
+  }
+
   // ---------- email OTP verification (Supabase Auth) ----------
   /// Requests a 6-digit OTP for [email] from Supabase Auth. Returns true
   /// when the request was accepted by the backend. When Supabase is not

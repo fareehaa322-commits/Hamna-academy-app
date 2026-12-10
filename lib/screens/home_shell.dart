@@ -13,7 +13,7 @@ import 'earnings_screen.dart';
 import 'login_screen.dart';
 import 'payments_screen.dart';
 import 'policies_screen.dart';
-import 'security_settings_screen.dart';
+import 'settings_screen.dart';
 import 'student_cards_screen.dart';
 import 'teacher_documents_screen.dart';
 import 'teacher_subscription_screen.dart';
@@ -176,6 +176,26 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                 ],
               ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                tooltip: 'More options',
+                onSelected: (value) {
+                  if (value == 'settings') {
+                    Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const SettingsScreen()));
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem<String>(
+                    value: 'settings',
+                    child: ListTile(
+                      leading: Icon(Icons.settings_outlined),
+                      title: Text('Settings'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           body: Column(
@@ -279,8 +299,6 @@ class _HomeShellState extends State<HomeShell> {
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w800)),
-                  Text(me.email,
-                      style: const TextStyle(color: Colors.white70)),
                   Text(isTeacher ? 'Teacher account' : 'Student account',
                       style: const TextStyle(
                           color: HamnaColors.goldLight,
@@ -292,9 +310,8 @@ class _HomeShellState extends State<HomeShell> {
             item(Icons.person_outline, 'My Profile', () => tab(4)),
             item(Icons.notifications_outlined, 'Notifications',
                 () => push(const NotificationsScreen())),
-            if (isTeacher)
-              item(Icons.shield_outlined, 'Security / Authenticator App',
-                  () => push(const SecuritySettingsScreen())),
+            item(Icons.settings_outlined, 'Settings',
+                () => push(const SettingsScreen())),
             section('PAYMENTS'),
             if (!isTeacher) ...[
               item(Icons.payments_outlined, 'Pay Fee / My Payments',
