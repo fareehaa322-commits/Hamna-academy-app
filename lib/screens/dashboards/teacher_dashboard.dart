@@ -117,7 +117,10 @@ class TeacherDashboard extends StatelessWidget {
             .toList();
         final pendingTrials = state.trials
             .where(
-              (t) => t.teacherId == me.id && t.status == BookingStatus.pending,
+              (t) =>
+                  t.teacherId == me.id &&
+                  (t.status == BookingStatus.pending ||
+                      t.status == BookingStatus.confirmed),
             )
             .toList();
 
@@ -237,13 +240,24 @@ class TeacherDashboard extends StatelessWidget {
                     ),
                     subtitle: Text(tr('${t.course} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}'),
                     ),
-                    trailing: ElevatedButton(
-                      onPressed: () {
-                        state.confirmTrial(t.id);
-                        showSnack(context, 'Trial confirmed.');
-                      },
-                      child: Text(tr('Confirm')),
-                    ),
+                    trailing: t.status == BookingStatus.pending
+                        ? ElevatedButton(
+                            onPressed: () {
+                              state.confirmTrial(t.id);
+                              showSnack(context, 'Trial confirmed.');
+                            },
+                            child: Text(tr('Confirm')),
+                          )
+                        : ElevatedButton(
+                            onPressed: () async {
+                              final err = await state.completeTrial(t.id);
+                              if (context.mounted) {
+                                showSnack(context,
+                                    err ?? 'Trial completed. Admin notified.');
+                              }
+                            },
+                            child: Text(tr('Trial completed')),
+                          ),
                   ),
                 ),
               const SectionTitle(title: 'New students you can request'),

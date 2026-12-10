@@ -584,7 +584,21 @@ class _StudentsScreenState extends State<StudentsScreen> {
                             },
                             child: Text(tr('Confirm')),
                           )
-                        : chip(t.status.name),
+                        : t.status == BookingStatus.confirmed
+                            ? ElevatedButton(
+                                onPressed: () async {
+                                  final err =
+                                      await state.completeTrial(t.id);
+                                  if (context.mounted) {
+                                    showSnack(
+                                        context,
+                                        err ??
+                                            'Trial completed. Admin notified.');
+                                  }
+                                },
+                                child: Text(tr('Trial completed')),
+                              )
+                            : chip(t.status.name),
                   ),
                 ),
             ],

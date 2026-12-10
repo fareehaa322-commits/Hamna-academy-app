@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../file_picker_service.dart';
 import '../permissions_service.dart';
 import 'points_wallet_screen.dart';
+import 'voice_call_screen.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final String conversationId;
@@ -128,6 +129,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 )),
               ]),
               const SizedBox(height: 18),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => VoiceCallScreen(
+                      otherName: profile.name,
+                      isCaller: true,
+                      calleeBackendId: profile.userId,
+                      conversationBackendId: profile.conversationId,
+                    ),
+                  ));
+                },
+                icon: const Icon(Icons.call),
+                label: Text(tr('Voice call')),
+              ),
+              const SizedBox(height: 8),
               _profileRow(Icons.badge_outlined, profile.role == Role.student ? 'Student ID' : 'Teacher ID', profile.publicId),
               _profileRow(Icons.person_outline, 'Role', roleLabel(profile.role)),
               _profileRow(Icons.school_outlined, profile.role == Role.student ? 'Studying' : 'Teaching', profile.course),
@@ -697,6 +714,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ]),
                   ),
             actions: [
+              if (other != null && other.backendId != null)
+                IconButton(
+                  tooltip: tr('Voice call'),
+                  icon: const Icon(Icons.call),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => VoiceCallScreen(
+                        otherName: other.name,
+                        isCaller: true,
+                        calleeBackendId: other.backendId,
+                        conversationBackendId: conv.backendId,
+                      ),
+                    ),
+                  ),
+                ),
               if (isTeacherChat)
                 IconButton(
                   tooltip: tr('Set fee agreed in chat'),

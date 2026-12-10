@@ -1,4 +1,6 @@
 // Home shell: Teacher/Student navigation (FINAL spec — mobile app only).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../localization.dart';
 
@@ -26,6 +28,7 @@ import 'notifications_screen.dart';
 import 'profile_screen.dart';
 import 'support_chatbot_screen.dart';
 import 'teachers_screen.dart';
+import 'voice_call_screen.dart';
 
 class HomeShell extends StatefulWidget {
   final int initialIndex;
@@ -37,6 +40,8 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late int _index;
+  Timer? _callPoll;
+  String? _shownCallId;
 
   @override
   void initState() {
@@ -48,6 +53,19 @@ class _HomeShellState extends State<HomeShell> {
         AppState.instance.refreshFromBackend();
       }
     });
+    _callPoll = Timer.periodic(const Duration(seconds: 5), (_) async {
+      final call = await AppState.instance.incomingVoiceCall();
+      if (call == null || !mounted) return;
+      if (_shownCallId == '${call['call_id']}') return;
+      _shownCallId = '${call['call_id']}';
+      await showIncomingCall(context, call);
+    });
+  }
+
+  @override
+  void dispose() {
+    _callPoll?.cancel();
+    super.dispose();
   }
 
   Widget _homeTab(Role role) => role == Role.teacher

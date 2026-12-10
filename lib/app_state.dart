@@ -3121,6 +3121,77 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Teacher verifies the trial is completed; backend notifies admins
+  /// (CEO/Admin/Super Admin) and the student. Idempotent server-side.
+  Future<String?> completeTrial(String trialId) async {
+    final t = trials.firstWhere((t) => t.id == trialId);
+    if (t.backendId == null || !hasBackendSession) {
+      return 'Trial is not synced yet. Please try again in a moment.';
+    }
+    try {
+      await supabase.rpc('complete_trial', {'p_trial_id': t.backendId});
+    } catch (e) {
+      return 'Could not mark trial completed: $e';
+    }
+    t.status = BookingStatus.completed;
+    _notify(t.studentId, 'Trial completed',
+        'Your trial (${t.course}) is completed.');
+    notifyListeners();
+    return null;
+  }
+
+  // ---------- in-app voice calls (WebRTC + Supabase signaling) ----------
+  Future<Map<String, dynamic>> startVoiceCall(
+      String calleeBackendId, String? conversationBackendId) async {
+    final res = await supabase.rpc('start_voice_call', {
+      'p_callee_id': calleeBackendId,
+      'p_conversation_id': conversationBackendId,
+    });
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<Map<String, dynamic>?> incomingVoiceCall() async {
+    if (!hasBackendSession) return null;
+    try {
+      final res = await supabase.rpc('incoming_voice_call', {});
+      if (res == null) return null;
+      return Map<String, dynamic>.from(res as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> voiceCallStatus(String callId) async {
+    final res = await supabase.rpc('get_voice_call', {'p_call_id': callId});
+    if (res == null) return 'ended';
+    return '${(res as Map)['status']}';
+  }
+
+  Future<void> respondVoiceCall(String callId, bool accept) async {
+    await supabase.rpc('respond_voice_call',
+        {'p_call_id': callId, 'p_accept': accept});
+  }
+
+  Future<void> endVoiceCall(String callId) async {
+    try {
+      await supabase.rpc('end_voice_call', {'p_call_id': callId});
+    } catch (_) {}
+  }
+
+  Future<void> sendCallSignal(
+      String callId, String kind, Map<String, Object?> payload) async {
+    await supabase.rpc('send_call_signal',
+        {'p_call_id': callId, 'p_kind': kind, 'p_payload': payload});
+  }
+
+  Future<List<Map<String, dynamic>>> callSignals(
+      String callId, int after) async {
+    final res = await supabase
+        .rpc('get_call_signals', {'p_call_id': callId, 'p_after': after});
+    if (res is! List) return [];
+    return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   List<TrialBooking> trialsForTeacher(String teacherId) =>
       trials.where((t) => t.teacherId == teacherId).toList()
         ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
