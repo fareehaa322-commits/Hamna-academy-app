@@ -7,6 +7,7 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../links_service.dart';
 import '../support_chatbot.dart';
+import '../support_guide.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'contact_us_screen.dart';
@@ -29,12 +30,14 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   final List<_ChatLine> _lines = [];
+  SupportLanguage _language = supportLanguageForApp(appLanguage.value);
 
   @override
   void initState() {
     super.initState();
     // The chatbot talks first.
     _lines.add(_ChatLine(true, chatbotGreeting()));
+    _lines.add(_ChatLine(true, supportGuideIntro(_language)));
   }
 
   @override
@@ -48,12 +51,28 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
     final q = question.trim();
     if (q.isEmpty) return;
     final role = AppState.instance.currentUser?.role;
-    final reply = chatbotAnswer(q, role: role);
+    final reply = chatbotAnswer(q, role: role, language: _language);
     setState(() {
       _lines.add(_ChatLine(false, q));
       _lines.add(_ChatLine(true, reply.text));
     });
     _ctrl.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void _openTopic(SupportTopic topic) {
+    setState(() {
+      _lines.add(_ChatLine(false, supportTopicTitle(topic, _language)));
+      _lines.add(_ChatLine(true, supportGuideAnswer(topic, _language)));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(
@@ -126,7 +145,8 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(tr(line.fromBot ? 'HAMNA Support' : 'You'),
+                          Text(
+                            tr(line.fromBot ? 'HAMNA Support' : 'You'),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -143,6 +163,20 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    for (final l in SupportLanguage.values)
+                      ChoiceChip(
+                        label: Text(l.label),
+                        selected: _language == l,
+                        onSelected: (_) => setState(() {
+                          _language = l;
+                          _lines.add(_ChatLine(true, supportGuideIntro(l)));
+                        }),
+                      ),
+                    for (final topic in SupportTopic.values)
+                      ActionChip(
+                        label: Text(supportTopicTitle(topic, _language)),
+                        onPressed: () => _openTopic(topic),
+                      ),
                     for (final q in kChatbotQuickQuestions)
                       ActionChip(label: Text(q), onPressed: () => _ask(q)),
                   ],

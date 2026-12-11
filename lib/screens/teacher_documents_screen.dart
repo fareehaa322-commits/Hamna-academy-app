@@ -95,6 +95,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
   }) {
     final status = record?.status ?? VerificationStatus.notSubmitted;
     final isFace = kind == TeacherDocumentKind.faceVerification;
+    final locked = documentApprovedLocked(status);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -150,10 +151,22 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 ),
               ),
             const SizedBox(height: 10),
+            if (locked)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  tr(approvedDocumentLockedMessage),
+                  style: const TextStyle(
+                    color: HamnaColors.green,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: _busyKind != null
+                onPressed: locked || _busyKind != null
                     ? null
                     : () {
                         if (isFace) {
@@ -171,14 +184,18 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Icon(
-                        isFace
+                        locked
+                            ? Icons.lock_outline
+                            : isFace
                             ? Icons.face_retouching_natural_outlined
                             : kind.isIdentity
                             ? Icons.document_scanner_outlined
                             : Icons.upload_file_outlined,
                       ),
                 label: Text(
-                  isFace
+                  locked
+                      ? 'Approved — locked'
+                      : isFace
                       ? (status == VerificationStatus.notSubmitted
                             ? 'Start face verification'
                             : 'Redo face verification')

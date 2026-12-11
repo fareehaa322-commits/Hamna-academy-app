@@ -3418,6 +3418,23 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Calls missed while the net was off / app was away, claimed
+  /// server-side exactly once (see claim_missed_calls). Empty when
+  /// offline — the next poll that reaches the backend gets them.
+  Future<List<Map<String, dynamic>>> claimMissedCalls() async {
+    if (!hasBackendSession) return const [];
+    try {
+      final res = await supabase.rpc('claim_missed_calls', {});
+      if (res is! List) return const [];
+      return res
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<String> voiceCallStatus(String callId) async {
     final res = await supabase.rpc('get_voice_call', {'p_call_id': callId});
     if (res == null) return 'ended';
@@ -4939,6 +4956,13 @@ class AppState extends ChangeNotifier {
         'p_scan_metadata': {'liveness_passed': true, 'source': 'camera'},
       });
     } catch (e) {
+      if ('$e'.contains('DOCUMENT_APPROVED_LOCKED')) {
+        return approvedDocumentLockedMessage;
+      }
+      if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
+        return 'First 2 submissions of this document are free. '
+            'This submission needs the \$5 fee first.';
+      }
       return 'Upload failed. Check your internet and try again.';
     }
     final t = teacherByUserId(me.id);
@@ -5112,7 +5136,14 @@ class AppState extends ChangeNotifier {
         'p_storage_path': path,
         'p_scan_metadata': {'source': 'camera_scan'},
       });
-    } catch (_) {
+    } catch (e) {
+      if ('$e'.contains('DOCUMENT_APPROVED_LOCKED')) {
+        return approvedDocumentLockedMessage;
+      }
+      if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
+        return 'First 2 submissions of this document are free. '
+            'This submission needs the \$5 fee first.';
+      }
       return 'Scan upload failed. Check your internet and try again.';
     }
     await _clearQueuedDocument(me, kind);
@@ -5266,6 +5297,11 @@ class AppState extends ChangeNotifier {
         );
       }
       if (error == null) uploaded++;
+      if (error == approvedDocumentLockedMessage) {
+        // Approved since queueing: it must not reopen, so the queued
+        // copy is dropped instead of retrying forever.
+        await _clearQueuedDocument(user, item.kind);
+      }
     }
     if (queued.isNotEmpty) notifyListeners();
     return uploaded;
@@ -5391,6 +5427,9 @@ class AppState extends ChangeNotifier {
         });
       }
     } catch (e) {
+      if ('$e'.contains('DOCUMENT_APPROVED_LOCKED')) {
+        return approvedDocumentLockedMessage;
+      }
       if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
         return 'First 2 submissions of this document are free. '
             'This submission needs the \$5 fee first.';
@@ -5474,7 +5513,15 @@ class AppState extends ChangeNotifier {
       );
       if (rows is! List) return;
       final seen = <TeacherDocumentKind>{};
-      for (final r in rows.whereType<Map>()) {
+      // Approved wins over any newer pending row that predates the
+      // approved lock; otherwise latest row wins (query is desc).
+      final ordered = rows.whereType<Map>().toList()
+        ..sort((a, b) {
+          final aa = a['verification_status'] == 'approved' ? 0 : 1;
+          final bb = b['verification_status'] == 'approved' ? 0 : 1;
+          return aa.compareTo(bb);
+        });
+      for (final r in ordered) {
         final kind = teacherDocumentKindFromBackend(
           '${r['document_type'] ?? ''}',
         );

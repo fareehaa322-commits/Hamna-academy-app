@@ -326,4 +326,16 @@ const int kDocumentResubmissionFeeCents = 500;
 bool documentFeeRequired({
   required int priorSubmissions,
   required bool hasPaidCredit,
-}) => priorSubmissions >= kFreeDocumentSubmissions && !hasPaidCredit;
+  bool approved = false,
+}) =>
+    !approved && priorSubmissions >= kFreeDocumentSubmissions && !hasPaidCredit;
+
+/// User 2026-12-11 evening: an approved document must not reopen —
+/// no resubmit/replace/scan/redo and no $5 bypass. The database
+/// trigger (DOCUMENT_APPROVED_LOCKED) is the real gate.
+bool documentApprovedLocked(VerificationStatus status) =>
+    status == VerificationStatus.verified;
+
+const String approvedDocumentLockedMessage =
+    'Approved — locked. This document is approved and cannot be '
+    'submitted again.';

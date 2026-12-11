@@ -40,12 +40,13 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late int _index;
   Timer? _callPoll;
   String? _shownCallId;
   Timer? _alertDebounce;
   bool _exactAlarmWarned = false;
+  int _pollCount = 0;
 
   /// Hand synced class/trial times to Android alarms: notification
   /// 10 minutes before, ringing notification at class time. Re-run
@@ -99,11 +100,27 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Net off = the call cannot ring. The first poll/resume that
+  /// reaches the backend claims calls missed meanwhile (server-side,
+  /// exactly once) and shows a local missed-call notification.
+  /// App killed/force-stopped still needs FCM.
+  Future<void> _checkMissedCalls() async {
+    for (final call in await AppState.instance.claimMissedCalls()) {
+      await CallAlertsService.showMissedCall(call);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkMissedCalls();
+  }
+
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex;
     // Pull live backend data (teachers, trials, classes, chat, …).
+    WidgetsBinding.instance.addObserver(this);
     AppState.instance.addListener(_queueClassAlertSync);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _syncClassAlerts();
@@ -112,7 +129,11 @@ class _HomeShellState extends State<HomeShell> {
         await _syncClassAlerts();
       }
     });
+    _checkMissedCalls();
     _callPoll = Timer.periodic(const Duration(seconds: 5), (_) async {
+      // Every ~30s also claim missed calls: this is what fires when
+      // the internet comes back while the app is running.
+      if (++_pollCount % 6 == 0) await _checkMissedCalls();
       final call = await AppState.instance.incomingVoiceCall();
       if (call == null || !mounted) return;
       if (_shownCallId == '${call['call_id']}') return;
@@ -125,6 +146,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _callPoll?.cancel();
     _alertDebounce?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     AppState.instance.removeListener(_queueClassAlertSync);
     super.dispose();
   }

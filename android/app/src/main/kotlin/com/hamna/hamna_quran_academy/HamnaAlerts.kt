@@ -247,6 +247,58 @@ object HamnaAlerts {
             // Notifications revoked by the user.
         }
     }
+
+    /** One missed-call notification (backend claims each call once). */
+    fun showMissedCall(context: Context, id: Int, title: String, body: String) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
+            as NotificationManager
+        val channelId = "hamna_missed_calls"
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    channelId, "Missed calls", NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Calls missed while your internet was off"
+                    setSound(
+                        sound,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    enableVibration(true)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+            )
+        }
+        val open = PendingIntent.getActivity(
+            context, id,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            manager.notify(
+                id,
+                NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(android.R.drawable.sym_call_missed)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_CALL)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setSound(sound)
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build()
+            )
+        } catch (_: SecurityException) {
+            // Notifications revoked by the user.
+        }
+    }
 }
 
 class ClassAlertReceiver : BroadcastReceiver() {

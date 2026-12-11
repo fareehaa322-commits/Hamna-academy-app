@@ -3,6 +3,7 @@
 // common questions to fixed academy answers, then offers a live agent
 // and the single UK calling number.
 import 'models.dart';
+import 'support_guide.dart';
 
 /// The ONE calling number shown in support: UK only (user instruction).
 /// No Pakistan / USA number appears anywhere in the support area.
@@ -22,6 +23,7 @@ enum ChatbotTopic {
   googleSignIn,
   liveAgent,
   callUs,
+  supportGuide,
   unknown,
 }
 
@@ -69,10 +71,23 @@ String chatbotGreeting({bool urdu = false}) => urdu
 
 /// Answers one user message. [role] tailors teacher-only topics
 /// (documents, duty, authenticator).
-ChatbotReply chatbotAnswer(String message, {Role? role}) {
+ChatbotReply chatbotAnswer(
+  String message, {
+  Role? role,
+  SupportLanguage language = SupportLanguage.english,
+}) {
   final text = message.trim();
   final urdu = _isUrdu(text);
   final t = text.toLowerCase();
+  // Problem-solving knowledge base first, in the user's language, so
+  // "call not connecting" gets the fix here instead of a phone number.
+  final guideTopic = matchSupportTopic(text);
+  if (guideTopic != null) {
+    return ChatbotReply(
+      ChatbotTopic.supportGuide,
+      supportGuideAnswer(guideTopic, detectSupportLanguage(text, language)),
+    );
+  }
 
   if (_has(t, ['live agent', 'human', 'agent se', 'ایجنٹ', 'انسان سے'])) {
     return ChatbotReply(
@@ -128,8 +143,11 @@ ChatbotReply chatbotAnswer(String message, {Role? role}) {
   }
   if (_has(t, ['fee', 'price', 'cost', 'charge', 'فیس', 'قیمت', 'کتنے'])) {
     final plans = kStudentPlans
-        .map((p) => '${p.name} \$${p.monthlyFee.toStringAsFixed(0)}/month '
-            '(${p.classesPerWeek} classes/week)')
+        .map(
+          (p) =>
+              '${p.name} \$${p.monthlyFee.toStringAsFixed(0)}/month '
+              '(${p.classesPerWeek} classes/week)',
+        )
         .join(', ');
     return ChatbotReply(
       ChatbotTopic.fees,
@@ -150,15 +168,7 @@ ChatbotReply chatbotAnswer(String message, {Role? role}) {
                 'the app and tap "Book free trial".',
     );
   }
-  if (_has(t, [
-    'timing',
-    'time',
-    'schedule',
-    'when',
-    'اوقات',
-    'وقت',
-    'کب',
-  ])) {
+  if (_has(t, ['timing', 'time', 'schedule', 'when', 'اوقات', 'وقت', 'کب'])) {
     return ChatbotReply(
       ChatbotTopic.timings,
       urdu
@@ -263,10 +273,7 @@ ChatbotReply chatbotAnswer(String message, {Role? role}) {
     );
   }
   if (_has(t, ['salam', 'assalam', 'hello', 'hi', 'السلام', 'سلام'])) {
-    return ChatbotReply(
-      ChatbotTopic.greeting,
-      chatbotGreeting(urdu: urdu),
-    );
+    return ChatbotReply(ChatbotTopic.greeting, chatbotGreeting(urdu: urdu));
   }
   return ChatbotReply(
     ChatbotTopic.unknown,

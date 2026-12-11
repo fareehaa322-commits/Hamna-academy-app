@@ -180,6 +180,14 @@ class MainActivity : FlutterFragmentActivity() {
                             ?: emptyList()
                         result.success(HamnaAlerts.syncClassAlerts(this, alerts))
                     }
+                    "showMissedCall" -> {
+                        HamnaAlerts.showMissedCall(
+                            this,
+                            (call.argument<Number>("id"))?.toInt() ?: 1,
+                            call.argument<String>("title") ?: "Missed call",
+                            call.argument<String>("body") ?: ""
+                        ); result.success(true)
+                    }
                     "openExactAlarmSettings" -> {
                         HamnaAlerts.openExactAlarmSettings(this); result.success(true)
                     }

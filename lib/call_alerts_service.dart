@@ -143,6 +143,27 @@ List<ScheduledClassAlert> planClassAlerts({
   return alerts;
 }
 
+/// Pure missed-call notification content (unit-tested). The backend
+/// claims each missed call exactly once, so this is shown once.
+({int id, String title, String body}) missedCallNotification(
+  Map<String, dynamic> call,
+) {
+  final name = '${call['caller_name'] ?? ''}'.trim();
+  final who = name.isEmpty ? 'HAMNA user' : name;
+  final at = DateTime.tryParse('${call['created_at'] ?? ''}')?.toLocal();
+  final when = at == null
+      ? ''
+      : ' (${at.hour.toString().padLeft(2, '0')}:'
+            '${at.minute.toString().padLeft(2, '0')})';
+  return (
+    id: classAlertId('missed:${call['call_id']}'),
+    title: tr('Missed call'),
+    body:
+        '$who ${tr('called you while you were away or your internet was off.')}$when '
+        '${tr('Open the app to call back.')}',
+  );
+}
+
 class CallAlertsService {
   static const _channel = MethodChannel('hamna/alerts');
 
@@ -175,6 +196,15 @@ class CallAlertsService {
     } on PlatformException {
       return null;
     }
+  }
+
+  static Future<void> showMissedCall(Map<String, dynamic> call) {
+    final n = missedCallNotification(call);
+    return _call('showMissedCall', {
+      'id': n.id,
+      'title': n.title,
+      'body': n.body,
+    });
   }
 
   /// Android "Alarms & reminders" settings for this app, so the user

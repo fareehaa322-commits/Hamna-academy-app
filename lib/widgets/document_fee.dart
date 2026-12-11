@@ -19,6 +19,12 @@ Future<bool> ensureDocumentFeePaid(
   final status = await state.documentSubmissionStatus(kind);
   // No backend session: the queued path uploads later and the
   // database gate applies then. Status unknown must not invent a fee.
+  if (status?['locked'] == true || status?['approved'] == true) {
+    if (context.mounted) {
+      showSnack(context, approvedDocumentLockedMessage, error: true);
+    }
+    return false;
+  }
   if (status == null || status['requires_payment'] != true) return true;
   if (!context.mounted) return false;
   final pay = await showDialog<bool>(

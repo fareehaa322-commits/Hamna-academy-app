@@ -44,7 +44,7 @@ void main() {
       expect(chatbotAnswer('how do I pay by card?').topic,
           ChatbotTopic.payment);
       expect(chatbotAnswer('teacher ID card documents?').topic,
-          ChatbotTopic.teacherDocuments);
+          ChatbotTopic.supportGuide); // KB solves it in chat
     });
 
     test('Urdu answers', () {
