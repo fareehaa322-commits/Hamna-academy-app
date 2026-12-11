@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
+import '../call_alerts_service.dart';
+import '../permissions_service.dart';
 import '../logo_asset.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -42,15 +44,72 @@ class _HomeShellState extends State<HomeShell> {
   late int _index;
   Timer? _callPoll;
   String? _shownCallId;
+  Timer? _alertDebounce;
+  bool _exactAlarmWarned = false;
+
+  /// Hand synced class/trial times to Android alarms: notification
+  /// 10 minutes before, ringing notification at class time. Re-run
+  /// (debounced) on every state change, so cancellations and
+  /// reschedules replace their alarms instead of ringing wrongly.
+  Future<void> _syncClassAlerts() async {
+    final state = AppState.instance;
+    final me = state.currentUser;
+    if (me == null) {
+      await CallAlertsService.syncClassAlerts(const []);
+      return;
+    }
+    final alerts = planClassAlerts(
+      classes: state.classes,
+      trials: state.trials,
+      userId: me.id,
+      now: DateTime.now(),
+      nameFor: (id) =>
+          state.users.where((u) => u.id == id).firstOrNull?.name ?? '',
+    );
+    if (alerts.isNotEmpty) {
+      final status = await PermissionsService.check();
+      if (status['notifications'] == false) {
+        await PermissionsService.request(['notifications']);
+      }
+    }
+    final exact = await CallAlertsService.syncClassAlerts(alerts);
+    if (exact == false && alerts.isNotEmpty && !_exactAlarmWarned && mounted) {
+      _exactAlarmWarned = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Allow alarms for HAMNA so class reminders ring at the exact class time.',
+            ),
+          ),
+          action: SnackBarAction(
+            label: tr('Settings'),
+            onPressed: CallAlertsService.openExactAlarmSettings,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _queueClassAlertSync() {
+    _alertDebounce?.cancel();
+    _alertDebounce = Timer(
+      const Duration(seconds: 2),
+      () => _syncClassAlerts(),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex;
     // Pull live backend data (teachers, trials, classes, chat, …).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    AppState.instance.addListener(_queueClassAlertSync);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _syncClassAlerts();
       if (AppState.instance.hasBackendSession) {
-        AppState.instance.refreshFromBackend();
+        await AppState.instance.refreshFromBackend();
+        await _syncClassAlerts();
       }
     });
     _callPoll = Timer.periodic(const Duration(seconds: 5), (_) async {
@@ -65,6 +124,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _callPoll?.cancel();
+    _alertDebounce?.cancel();
+    AppState.instance.removeListener(_queueClassAlertSync);
     super.dispose();
   }
 
@@ -88,7 +149,8 @@ class _HomeShellState extends State<HomeShell> {
               shape: BoxShape.circle,
             ),
             constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-            child: Text(tr(count > 9 ? '9+' : '$count'),
+            child: Text(
+              tr(count > 9 ? '9+' : '$count'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
@@ -181,7 +243,8 @@ class _HomeShellState extends State<HomeShell> {
                           minWidth: 16,
                           minHeight: 16,
                         ),
-                        child: Text(tr(unreadNotifs > 9 ? '9+' : '$unreadNotifs'),
+                        child: Text(
+                          tr(unreadNotifs > 9 ? '9+' : '$unreadNotifs'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: HamnaColors.navy,
@@ -198,8 +261,9 @@ class _HomeShellState extends State<HomeShell> {
                 tooltip: tr('More options'),
                 onSelected: (value) {
                   if (value == 'settings') {
-                    Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const SettingsScreen()));
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    );
                   }
                 },
                 itemBuilder: (context) => [
@@ -273,28 +337,34 @@ class _HomeShellState extends State<HomeShell> {
       },
     );
   }
+
   // Three-lines (hamburger) menu: everything section-wise, role-aware.
   Widget _menuDrawer(BuildContext context, AppUser me, bool isTeacher) {
     Widget section(String title) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-          child: Text(tr(title),
-              style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: HamnaColors.textMuted)),
-        );
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+      child: Text(
+        tr(title),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.2,
+          color: HamnaColors.textMuted,
+        ),
+      ),
+    );
     Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
-          leading: Icon(icon, color: HamnaColors.navyMid),
-          title: Text(tr(label),
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          onTap: () {
-            Navigator.pop(context); // close drawer
-            onTap();
-          },
-        );
-    void push(Widget screen) => Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => screen));
+      leading: Icon(icon, color: HamnaColors.navyMid),
+      title: Text(
+        tr(label),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      onTap: () {
+        Navigator.pop(context); // close drawer
+        onTap();
+      },
+    );
+    void push(Widget screen) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     void tab(int i) => setState(() => _index = i);
 
     return Drawer(
@@ -304,80 +374,136 @@ class _HomeShellState extends State<HomeShell> {
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-              decoration:
-                  const BoxDecoration(gradient: HamnaColors.heroGradient),
+              decoration: const BoxDecoration(
+                gradient: HamnaColors.heroGradient,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const HamnaLogo(size: 52),
                   const SizedBox(height: 10),
-                  Text(me.name,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800)),
-                  Text(tr(isTeacher ? 'Teacher account' : 'Student account'),
-                      style: const TextStyle(
-                          color: HamnaColors.goldLight,
-                          fontWeight: FontWeight.w700)),
+                  Text(
+                    me.name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    tr(isTeacher ? 'Teacher account' : 'Student account'),
+                    style: const TextStyle(
+                      color: HamnaColors.goldLight,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
             section('MY ACCOUNT'),
             item(Icons.person_outline, 'My Profile', () => tab(4)),
-            item(Icons.notifications_outlined, 'Notifications',
-                () => push(const NotificationsScreen())),
-            item(Icons.settings_outlined, 'Settings',
-                () => push(const SettingsScreen())),
+            item(
+              Icons.notifications_outlined,
+              'Notifications',
+              () => push(const NotificationsScreen()),
+            ),
+            item(
+              Icons.settings_outlined,
+              'Settings',
+              () => push(const SettingsScreen()),
+            ),
             section('PAYMENTS'),
             if (!isTeacher) ...[
-              item(Icons.payments_outlined, 'Pay Fee / My Payments',
-                  () => push(const PaymentsScreen())),
-              item(Icons.credit_card, 'My Cards',
-                  () => push(const StudentCardsScreen())),
+              item(
+                Icons.payments_outlined,
+                'Pay Fee / My Payments',
+                () => push(const PaymentsScreen()),
+              ),
+              item(
+                Icons.credit_card,
+                'My Cards',
+                () => push(const StudentCardsScreen()),
+              ),
             ],
             if (isTeacher) ...[
-              item(Icons.workspace_premium_outlined, 'Subscription Plans',
-                  () => push(const TeacherSubscriptionScreen())),
-              item(Icons.attach_money, 'My Earnings / Withdrawals',
-                  () => push(const EarningsScreen())),
-              item(Icons.account_balance_outlined, 'Bank Account Details',
-                  () => push(const BankAccountScreen())),
+              item(
+                Icons.workspace_premium_outlined,
+                'Subscription Plans',
+                () => push(const TeacherSubscriptionScreen()),
+              ),
+              item(
+                Icons.attach_money,
+                'My Earnings / Withdrawals',
+                () => push(const EarningsScreen()),
+              ),
+              item(
+                Icons.account_balance_outlined,
+                'Bank Account Details',
+                () => push(const BankAccountScreen()),
+              ),
             ],
             section('CLASSES'),
             item(Icons.menu_book_outlined, 'My Classes', () => tab(1)),
             if (isTeacher) ...[
-              item(Icons.people_outline, 'My Students',
-                  () => push(const StudentsScreen(standalone: true))),
-              item(Icons.person_add_alt_outlined, 'New Students',
-                  () => push(const StudentsScreen(
-                      standalone: true, initialTab: 1))),
+              item(
+                Icons.people_outline,
+                'My Students',
+                () => push(const StudentsScreen(standalone: true)),
+              ),
+              item(
+                Icons.person_add_alt_outlined,
+                'New Students',
+                () =>
+                    push(const StudentsScreen(standalone: true, initialTab: 1)),
+              ),
             ] else
               item(Icons.groups_outlined, 'Browse Teachers', () => tab(2)),
-            item(Icons.fact_check_outlined, 'Attendance',
-                () => push(const AttendanceScreen())),
+            item(
+              Icons.fact_check_outlined,
+              'Attendance',
+              () => push(const AttendanceScreen()),
+            ),
             if (isTeacher) ...[
               section('TEACHER'),
-              item(Icons.verified_user_outlined, 'Documents / Verification',
-                  () => push(const TeacherDocumentsScreen())),
+              item(
+                Icons.verified_user_outlined,
+                'Documents / Verification',
+                () => push(const TeacherDocumentsScreen()),
+              ),
             ],
             section('SUPPORT'),
-            item(Icons.support_agent_outlined, 'Support Chat',
-                () => push(const SupportChatbotScreen())),
-            item(Icons.contact_mail_outlined, 'Contact Us',
-                () => push(const ContactUsScreen())),
-            item(Icons.privacy_tip_outlined, 'Policies',
-                () => push(const PoliciesScreen())),
+            item(
+              Icons.support_agent_outlined,
+              'Support Chat',
+              () => push(const SupportChatbotScreen()),
+            ),
+            item(
+              Icons.contact_mail_outlined,
+              'Contact Us',
+              () => push(const ContactUsScreen()),
+            ),
+            item(
+              Icons.privacy_tip_outlined,
+              'Policies',
+              () => push(const PoliciesScreen()),
+            ),
             const Divider(height: 24),
             ListTile(
               leading: const Icon(Icons.logout, color: HamnaColors.red),
-              title: Text(tr('Logout'),
-                  style: TextStyle(
-                      color: HamnaColors.red, fontWeight: FontWeight.w700)),
+              title: Text(
+                tr('Logout'),
+                style: TextStyle(
+                  color: HamnaColors.red,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               onTap: () async {
                 Navigator.pop(context);
                 final ok = await showConfirm(
-                    context, 'Logout', 'Are you sure you want to logout?');
+                  context,
+                  'Logout',
+                  'Are you sure you want to logout?',
+                );
                 if (ok == true && context.mounted) {
                   AppState.instance.logout();
                   Navigator.of(context).pushAndRemoveUntil(

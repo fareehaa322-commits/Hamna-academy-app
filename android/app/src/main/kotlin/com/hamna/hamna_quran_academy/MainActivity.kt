@@ -168,6 +168,24 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Incoming-call ringing + local class reminders (HamnaAlerts).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/alerts")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "startRinging" -> { HamnaAlerts.startRinging(this); result.success(true) }
+                    "stopRinging" -> { HamnaAlerts.stopRinging(this); result.success(true) }
+                    "syncClassAlerts" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val alerts = call.argument<List<Map<String, Any?>>>("alerts")
+                            ?: emptyList()
+                        result.success(HamnaAlerts.syncClassAlerts(this, alerts))
+                    }
+                    "openExactAlarmSettings" -> {
+                        HamnaAlerts.openExactAlarmSettings(this); result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         // Device GPS + voice recording.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/device")
             .setMethodCallHandler { call, result ->

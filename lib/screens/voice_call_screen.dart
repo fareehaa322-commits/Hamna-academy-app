@@ -11,6 +11,8 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../app_state.dart';
+import '../call_alerts_service.dart';
+import '../permissions_service.dart';
 import '../file_picker_service.dart';
 import '../share_service.dart';
 import '../localization.dart';
@@ -90,14 +92,47 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   @override
   void initState() {
     super.initState();
-    _localRenderer.initialize();
-    _remoteRenderer.initialize();
     _start();
   }
 
   Future<void> _start() async {
     final state = AppState.instance;
     try {
+      // Renderers must exist before a stream is attached, or the
+      // camera views can stay blank for the whole call.
+      await _localRenderer.initialize();
+      await _remoteRenderer.initialize();
+      // Camera/microphone at call time (first-launch choice may have
+      // been denied), and media BEFORE ringing the other side or
+      // accepting: a failed camera must not leave a phantom call.
+      final granted = await PermissionsService.request([
+        'microphone',
+        if (widget.video) 'camera',
+      ]);
+      if (granted.values.any((ok) => !ok)) {
+        _setStatus(
+          widget.video
+              ? 'Camera and microphone permission are needed for a video call.'
+              : 'Microphone permission is needed for a call.',
+        );
+        return;
+      }
+      _local = await navigator.mediaDevices.getUserMedia({
+        'audio': true,
+        'video': widget.video
+            ? {'facingMode': 'user', 'width': 640, 'height': 480}
+            : false,
+      });
+      // Both cameras on by default: never start muted/black. The
+      // in-call buttons remain the only way to turn them off.
+      for (final track in _local!.getTracks()) {
+        track.enabled = true;
+      }
+      _cameraOn = true;
+      _muted = false;
+      _localRenderer.srcObject = _local;
+      if (mounted) setState(() {});
+      await Helper.setSpeakerphoneOn(_speaker);
       if (widget.isCaller) {
         final res = await state.startVoiceCall(
           widget.calleeBackendId!,
@@ -111,13 +146,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
         await state.respondVoiceCall(_callId!, true);
         _setStatus('Connecting…');
       }
-      _local = await navigator.mediaDevices.getUserMedia({
-        'audio': true,
-        'video': widget.video
-            ? {'facingMode': 'user', 'width': 640, 'height': 480}
-            : false,
-      });
-      _localRenderer.srcObject = _local;
       _connectStartedAt = DateTime.now();
       final iceServers = await state.callIceServers(_callId!);
       _pc = await createPeerConnection({
@@ -128,13 +156,21 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
         final sender = await _pc!.addTrack(track, _local!);
         if (track.kind == 'video') _videoSender = sender;
       }
-      _pc!.onTrack = (event) {
-        if (event.streams.isNotEmpty) {
-          _remote = event.streams.first;
-          _remoteRenderer.srcObject = _remote;
-          if (mounted) setState(() {});
+      void showRemote(MediaStream stream) {
+        _remote = stream;
+        for (final track in stream.getTracks()) {
+          track.enabled = true;
         }
+        _remoteRenderer.srcObject = stream;
+        if (mounted) setState(() {});
+      }
+
+      _pc!.onTrack = (event) {
+        if (event.streams.isNotEmpty) showRemote(event.streams.first);
       };
+      // Older Android WebRTC paths deliver the remote stream here
+      // instead of onTrack; without this the other camera is blank.
+      _pc!.onAddStream = showRemote;
       _pc!.onIceCandidate = (c) {
         if (c.candidate == null || _callId == null) return;
         state
@@ -313,22 +349,25 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
       _boardOpen = true;
       if (op == 'stroke') {
         final pts = (payload['points'] as List? ?? [])
-            .map((e) => Offset(
-                  (e[0] as num).toDouble(),
-                  (e[1] as num).toDouble(),
-                ))
+            .map(
+              (e) => Offset((e[0] as num).toDouble(), (e[1] as num).toDouble()),
+            )
             .toList();
         if (pts.isNotEmpty) {
-          _strokes.add(_Stroke(
-            pts,
-            Color((payload['color'] as num).toInt()),
-            (payload['width'] as num).toDouble(),
-            payload['highlight'] == true,
-          ));
+          _strokes.add(
+            _Stroke(
+              pts,
+              Color((payload['color'] as num).toInt()),
+              (payload['width'] as num).toDouble(),
+              payload['highlight'] == true,
+            ),
+          );
         }
       } else if (op == 'erase') {
-        final c = Offset((payload['x'] as num).toDouble(),
-            (payload['y'] as num).toDouble());
+        final c = Offset(
+          (payload['x'] as num).toDouble(),
+          (payload['y'] as num).toDouble(),
+        );
         _eraseAt(c, sync: false);
       } else if (op == 'clear') {
         _strokes.clear();
@@ -380,10 +419,12 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('Screen share could not start: $e')),
-          backgroundColor: Colors.red,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Screen share could not start: $e')),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
   }
@@ -392,8 +433,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     final picked = await FilePickerService.pickFileWithBytes();
     if (picked == null) return;
     try {
-      final path = await AppState.instance
-          .uploadCallFile(picked.bytes, picked.name, picked.mimeType);
+      final path = await AppState.instance.uploadCallFile(
+        picked.bytes,
+        picked.name,
+        picked.mimeType,
+      );
       setState(() {
         _boardOpen = true;
         _sharedFileName = picked.name;
@@ -408,10 +452,12 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('File could not be shared: $e')),
-          backgroundColor: Colors.red,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('File could not be shared: $e')),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
   }
@@ -419,18 +465,19 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   Future<void> _openSharedFile() async {
     if (_sharedFilePath == null) return;
     try {
-      final bytes =
-          await AppState.instance.downloadCallFile(_sharedFilePath!);
+      final bytes = await AppState.instance.downloadCallFile(_sharedFilePath!);
       final dir = await getTemporaryDirectory();
       final f = File('${dir.path}/${_sharedFileName ?? 'shared-file'}');
       await f.writeAsBytes(bytes);
       await ShareService.shareFile(f.path);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('File could not be opened: $e')),
-          backgroundColor: Colors.red,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('File could not be opened: $e')),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
   }
@@ -485,7 +532,13 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                 ),
               for (final w in [2.0, 4.0, 8.0])
                 ChoiceChip(
-                  label: Text(w == 2 ? 'S' : w == 4 ? 'M' : 'L'),
+                  label: Text(
+                    w == 2
+                        ? 'S'
+                        : w == 4
+                        ? 'M'
+                        : 'L',
+                  ),
                   selected: _boardWidth == w,
                   onSelected: (_) => setState(() => _boardWidth = w),
                 ),
@@ -540,9 +593,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
           child: LayoutBuilder(
             builder: (context, box) {
               Offset toBoard(Offset local) => Offset(
-                    local.dx / box.maxWidth,
-                    local.dy / box.maxHeight + _boardScroll,
-                  );
+                local.dx / box.maxWidth,
+                local.dy / box.maxHeight + _boardScroll,
+              );
               return GestureDetector(
                 onPanStart: (d) {
                   final pt = toBoard(d.localPosition);
@@ -555,15 +608,15 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                 onPanUpdate: (d) {
                   if (_tool == _BoardTool.scroll) {
                     setState(() {
-                      _boardScroll = (_boardScroll -
-                              d.delta.dy / box.maxHeight)
+                      _boardScroll = (_boardScroll - d.delta.dy / box.maxHeight)
                           .clamp(0, 2);
                     });
                   } else if (_tool == _BoardTool.eraser) {
                     setState(() => _eraseAt(toBoard(d.localPosition)));
                   } else {
                     setState(
-                        () => _currentStroke?.add(toBoard(d.localPosition)));
+                      () => _currentStroke?.add(toBoard(d.localPosition)),
+                    );
                   }
                 },
                 onPanEnd: (_) {
@@ -585,8 +638,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                     });
                     _sendBoard({
                       'op': 'stroke',
-                      'points':
-                          stroke.points.map((pt) => [pt.dx, pt.dy]).toList(),
+                      'points': stroke.points
+                          .map((pt) => [pt.dx, pt.dy])
+                          .toList(),
                       'color': stroke.color.toARGB32(),
                       'width': stroke.width,
                       'highlight': stroke.highlight,
@@ -600,8 +654,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                     children: [
                       if (_boardImage != null)
                         Positioned.fill(
-                          child: Image.memory(_boardImage!,
-                              fit: BoxFit.contain),
+                          child: Image.memory(
+                            _boardImage!,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       Positioned.fill(
                         child: CustomPaint(
@@ -757,11 +813,23 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                               objectFit: RTCVideoViewObjectFit
                                   .RTCVideoViewObjectFitCover,
                             )
-                          : const Center(
-                              child: Icon(
-                                Icons.videocam,
-                                color: Colors.white54,
-                                size: 64,
+                          : Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.videocam,
+                                    color: Colors.white54,
+                                    size: 64,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    tr('Waiting for the other camera…'),
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                     ),
@@ -772,12 +840,20 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                       height: 150,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: RTCVideoView(
-                          _localRenderer,
-                          mirror: true,
-                          objectFit:
-                              RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                        ),
+                        child: _cameraOn && _local != null
+                            ? RTCVideoView(
+                                _localRenderer,
+                                mirror: true,
+                                objectFit: RTCVideoViewObjectFit
+                                    .RTCVideoViewObjectFitCover,
+                              )
+                            : Container(
+                                color: Colors.black,
+                                child: const Icon(
+                                  Icons.videocam_off,
+                                  color: Colors.white54,
+                                ),
+                              ),
                       ),
                     ),
                     if (_recording)
@@ -904,37 +980,25 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   }
 }
 
-/// Shows incoming-call dialog; returns true if handled.
+/// Full-screen incoming call that RINGS (phone ringtone + vibration)
+/// until answered, declined, the caller hangs up, or 60 seconds pass.
+/// Detection is the existing in-app poll, so this needs the app
+/// process running; a killed app needs FCM (not configured).
 Future<void> showIncomingCall(
   BuildContext context,
   Map<String, dynamic> call,
 ) async {
   final name = '${call['caller_name'] ?? 'HAMNA user'}';
   final callId = '${call['call_id']}';
-  final accept = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: Text(
-        tr(
-          call['call_type'] == 'video'
-              ? 'Incoming video call'
-              : 'Incoming voice call',
-        ),
-      ),
-      content: Text(tr('$name is calling you.')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(tr('Decline')),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(tr('Answer')),
-        ),
-      ],
+  final video = call['call_type'] == 'video';
+  final accept = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) =>
+          _IncomingCallScreen(name: name, callId: callId, video: video),
     ),
   );
+  await CallAlertsService.stopRinging();
   if (accept == true && context.mounted) {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -942,15 +1006,158 @@ Future<void> showIncomingCall(
           otherName: name,
           isCaller: false,
           existingCallId: callId,
-          video: call['call_type'] == 'video',
+          video: video,
         ),
       ),
     );
-  } else {
+  } else if (accept == false) {
     await AppState.instance.respondVoiceCall(callId, false);
   }
+  // accept == null: caller ended it or it timed out — nothing to send.
 }
 
+class _IncomingCallScreen extends StatefulWidget {
+  final String name;
+  final String callId;
+  final bool video;
+  const _IncomingCallScreen({
+    required this.name,
+    required this.callId,
+    required this.video,
+  });
+
+  @override
+  State<_IncomingCallScreen> createState() => _IncomingCallScreenState();
+}
+
+class _IncomingCallScreenState extends State<_IncomingCallScreen> {
+  Timer? _watch;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    CallAlertsService.startRinging();
+    final startedAt = DateTime.now();
+    _watch = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (_done) return;
+      if (DateTime.now().difference(startedAt).inSeconds >= 60) {
+        return _close(null);
+      }
+      try {
+        final status = await AppState.instance.voiceCallStatus(widget.callId);
+        if (status == 'ended' || status == 'missed' || status == 'declined') {
+          _close(null);
+        }
+      } catch (_) {
+        // Keep ringing; the 60-second cap still applies.
+      }
+    });
+  }
+
+  void _close(bool? accept) {
+    if (_done) return;
+    _done = true;
+    _watch?.cancel();
+    CallAlertsService.stopRinging();
+    if (mounted) Navigator.of(context).pop(accept);
+  }
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    CallAlertsService.stopRinging();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: HamnaColors.navy,
+        body: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(),
+              CircleAvatar(
+                radius: 56,
+                backgroundColor: HamnaColors.goldSoft,
+                child: Text(
+                  widget.name.trim().isEmpty
+                      ? '?'
+                      : widget.name.trim()[0].toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.w800,
+                    color: HamnaColors.navy,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                widget.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tr(
+                  widget.video ? 'Incoming video call' : 'Incoming voice call',
+                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Column(
+                    children: [
+                      FloatingActionButton.large(
+                        heroTag: 'decline-call',
+                        backgroundColor: Colors.red,
+                        onPressed: () => _close(false),
+                        child: const Icon(Icons.call_end, color: Colors.white),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr('Decline'),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                  Column(
+                    children: [
+                      FloatingActionButton.large(
+                        heroTag: 'answer-call',
+                        backgroundColor: HamnaColors.green,
+                        onPressed: () => _close(true),
+                        child: Icon(
+                          widget.video ? Icons.videocam : Icons.call,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr('Answer'),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 56),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _BoardPainter extends CustomPainter {
   final List<_Stroke> strokes;
@@ -970,10 +1177,16 @@ class _BoardPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke;
       final pts = stroke.points
-          .map((pt) => Offset(pt.dx * size.width, (pt.dy - scroll) * size.height))
+          .map(
+            (pt) => Offset(pt.dx * size.width, (pt.dy - scroll) * size.height),
+          )
           .toList();
       if (pts.length == 1) {
-        canvas.drawCircle(pts.first, stroke.width / 2, paint..style = PaintingStyle.fill);
+        canvas.drawCircle(
+          pts.first,
+          stroke.width / 2,
+          paint..style = PaintingStyle.fill,
+        );
       } else {
         final path = Path()..moveTo(pts.first.dx, pts.first.dy);
         for (final pt in pts.skip(1)) {
