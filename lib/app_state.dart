@@ -4887,10 +4887,15 @@ class AppState extends ChangeNotifier {
   /// recorded, and face_verification_status becomes 'pending' for
   /// admin/HR review — the app never marks a teacher face-verified
   /// itself. Returns an error message, or null on success.
-  Future<void> _clearQueuedDocument(AppUser me, TeacherDocumentKind kind) async {
+  Future<void> _clearQueuedDocument(
+    AppUser me,
+    TeacherDocumentKind kind,
+  ) async {
     final queued = pendingTeacherDocumentUploads
-        .where((e) =>
-            e.email.toLowerCase() == me.email.toLowerCase() && e.kind == kind)
+        .where(
+          (e) =>
+              e.email.toLowerCase() == me.email.toLowerCase() && e.kind == kind,
+        )
         .toList();
     for (final item in queued) {
       await _repository.deletePendingDocument(item.localPath);
@@ -5266,6 +5271,70 @@ class AppState extends ChangeNotifier {
     return uploaded;
   }
 
+  /// Backend count/credit for one document type (null when there is
+  /// no backend session — queued submissions are gated by the
+  /// database when they finally upload).
+  Future<Map<String, dynamic>?> documentSubmissionStatus(
+    TeacherDocumentKind kind,
+  ) async {
+    if (!AppConfig.hasBackend || !supabase.hasSession) return null;
+    try {
+      final res = await supabase.rpc('my_document_submission_status', {
+        'p_document_type': kind.backendType,
+      });
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pay the fixed $5 resubmission fee for one document type. The
+  /// amount and the "is a fee even due" check are server-side; the
+  /// unlock credit appears only after the server verifies the Stripe
+  /// payment (webhook, or PaymentIntent reconciliation). Returns an
+  /// error message, or null once the credit is really in the database.
+  Future<String?> payDocumentResubmissionFee(TeacherDocumentKind kind) async {
+    if (kPlayStoreBuild) {
+      return 'The \$5 document fee cannot be paid in the Play Store '
+          'version yet. Please contact the academy.';
+    }
+    if (!hasBackendSession) {
+      return 'Please log in again before paying. No money was taken.';
+    }
+    Future<Map<String, dynamic>> call() async {
+      final res = await supabase.callFunction('stripe-create-payment-intent', {
+        'payment_type': 'teacher_document_fee',
+        'document_type': kind.backendType,
+        'description': 'Document resubmission fee — ${kind.label}',
+      });
+      if (res is Map) return Map<String, dynamic>.from(res);
+      throw const StripePaymentException('Payment could not be started.');
+    }
+
+    try {
+      var intent = await call();
+      if (intent['already_paid'] != true) {
+        final secret = intent['client_secret'];
+        if (secret is! String || secret.isEmpty) {
+          return 'Payment could not be started. No money was taken.';
+        }
+        await StripeService.payWithClientSecret(secret);
+        // Server-side reconciliation: unlock only on verified payment.
+        intent = await call();
+      }
+    } on StripePaymentException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Payment could not be confirmed ($e). '
+          'Do not pay again; contact the academy if money was taken.';
+    }
+    final status = await documentSubmissionStatus(kind);
+    if (status?['has_credit'] == true) return null;
+    return 'Stripe finished, but the server has not confirmed the '
+        'payment yet, so nothing was uploaded. Do not pay again — '
+        'try submitting again later or contact the academy.';
+  }
+
   Future<String?> submitTeacherDocument(
     TeacherDocumentKind kind,
     PickedFile file,
@@ -5279,9 +5348,7 @@ class AppState extends ChangeNotifier {
       // session): save the real bytes on this phone and upload
       // automatically after email confirmation + login, instead of
       // failing the submission.
-      final queued = await queueRegistrationTeacherDocuments(me, {
-        kind: file,
-      });
+      final queued = await queueRegistrationTeacherDocuments(me, {kind: file});
       if (queued > 0) return queuedDocumentMessage;
       return 'Could not save this file on the phone. Please try again.';
     }
@@ -5324,6 +5391,10 @@ class AppState extends ChangeNotifier {
         });
       }
     } catch (e) {
+      if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
+        return 'First 2 submissions of this document are free. '
+            'This submission needs the \$5 fee first.';
+      }
       return 'Upload failed. Check your internet and try again.';
     }
     // Upload confirmed: clear any queued copy of this document.

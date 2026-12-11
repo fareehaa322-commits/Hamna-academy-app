@@ -315,3 +315,15 @@ class PendingTeacherDocumentUpload {
         queuedAt: DateTime.tryParse('${j['queuedAt'] ?? ''}') ?? DateTime.now(),
       );
 }
+
+/// User decision 2026-12-11: per document type, the first 2
+/// submissions are free; the 3rd and every later submission of that
+/// same document needs a verified $5 payment. The database trigger
+/// is the real gate; this mirrors it for display/tests only.
+const int kFreeDocumentSubmissions = 2;
+const int kDocumentResubmissionFeeCents = 500;
+
+bool documentFeeRequired({
+  required int priorSubmissions,
+  required bool hasPaidCredit,
+}) => priorSubmissions >= kFreeDocumentSubmissions && !hasPaidCredit;

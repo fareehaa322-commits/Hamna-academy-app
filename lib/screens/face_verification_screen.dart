@@ -18,13 +18,13 @@ import '../permissions_service.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/document_fee.dart';
 
 class FaceVerificationScreen extends StatefulWidget {
   const FaceVerificationScreen({super.key});
 
   @override
-  State<FaceVerificationScreen> createState() =>
-      _FaceVerificationScreenState();
+  State<FaceVerificationScreen> createState() => _FaceVerificationScreenState();
 }
 
 class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
@@ -100,13 +100,17 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       if (!mounted) return;
       setState(() {
         _starting = false;
-        _permissionDenied = e.code == 'CameraAccessDenied' ||
+        _permissionDenied =
+            e.code == 'CameraAccessDenied' ||
             e.code == 'CameraAccessDeniedWithoutPrompt' ||
             e.code == 'CameraAccessRestricted';
       });
       if (!_permissionDenied) {
-        showSnack(context, 'Camera could not start: ${e.description}',
-            error: true);
+        showSnack(
+          context,
+          'Camera could not start: ${e.description}',
+          error: true,
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _starting = false);
@@ -129,8 +133,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
               headEulerAngleX: faces.first.headEulerAngleX,
               smilingProbability: faces.first.smilingProbability,
               leftEyeOpenProbability: faces.first.leftEyeOpenProbability,
-              rightEyeOpenProbability:
-                  faces.first.rightEyeOpenProbability,
+              rightEyeOpenProbability: faces.first.rightEyeOpenProbability,
             );
       final done = _liveness.feed(observation);
       if (mounted) setState(() {});
@@ -145,8 +148,9 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   InputImage? _toInputImage(CameraImage image) {
     final camera = _camera?.description;
     if (camera == null) return null;
-    final rotation =
-        InputImageRotationValue.fromRawValue(camera.sensorOrientation);
+    final rotation = InputImageRotationValue.fromRawValue(
+      camera.sensorOrientation,
+    );
     if (rotation == null) return null;
     final format = InputImageFormatValue.fromRawValue(image.format.raw);
     if (format == null) return null;
@@ -176,9 +180,11 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       if (mounted) setState(() => _capturedPhoto = bytes);
     } catch (_) {
       if (mounted) {
-        showSnack(context,
-            'Photo capture failed. Please try again. / تصویر نہیں بن سکی، دوبارہ کوشش کریں۔',
-            error: true);
+        showSnack(
+          context,
+          'Photo capture failed. Please try again. / تصویر نہیں بن سکی، دوبارہ کوشش کریں۔',
+          error: true,
+        );
         _liveness.reset();
         await controller.startImageStream(_onFrame);
         setState(() {});
@@ -207,12 +213,22 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       if (password == null || !await state.ensureBackendSession(password)) {
         if (mounted) {
           setState(() => _submitting = false);
-          showSnack(context,
-              'Backend sign-in failed. Check your password and internet.',
-              error: true);
+          showSnack(
+            context,
+            'Backend sign-in failed. Check your password and internet.',
+            error: true,
+          );
         }
         return;
       }
+    }
+    if (!mounted ||
+        !await ensureDocumentFeePaid(
+          context,
+          TeacherDocumentKind.faceVerification,
+        )) {
+      if (mounted) setState(() => _submitting = false);
+      return;
     }
     final error = await state.submitFaceVerificationPhoto(photo);
     if (!mounted) return;
@@ -223,8 +239,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     } else if (error != null) {
       showSnack(context, error, error: true);
     } else {
-      showSnack(context,
-          'Face verification approved automatically. / چہرے کی تصدیق خودکار طور پر منظور ہو گئی۔');
+      showSnack(
+        context,
+        'Face verification approved automatically. / چہرے کی تصدیق خودکار طور پر منظور ہو گئی۔',
+      );
       Navigator.of(context).pop();
     }
   }
@@ -248,11 +266,13 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
           ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('Continue'))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Continue')),
+          ),
         ],
       ),
     );
@@ -292,8 +312,11 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.no_photography_outlined,
-              size: 56, color: HamnaColors.red),
+          const Icon(
+            Icons.no_photography_outlined,
+            size: 56,
+            color: HamnaColors.red,
+          ),
           const SizedBox(height: 12),
           const Text(
             'Camera permission is required for face verification. '
@@ -303,9 +326,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
           ),
           const SizedBox(height: 16),
           GoldButton(
-              label: tr('Allow camera / اجازت دیں'),
-              icon: Icons.camera_alt_outlined,
-              onPressed: _start),
+            label: tr('Allow camera / اجازت دیں'),
+            icon: Icons.camera_alt_outlined,
+            onPressed: _start,
+          ),
         ],
       );
     }
@@ -321,7 +345,8 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Text(tr('All liveness steps passed. Submit this photo for review?'),
+          Text(
+            tr('All liveness steps passed. Submit this photo for review?'),
             textAlign: TextAlign.center,
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
@@ -340,8 +365,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     }
     final controller = _camera;
     if (controller == null || !controller.value.isInitialized) {
-      return Center(
-          child: Text(tr('Camera unavailable on this device.')));
+      return Center(child: Text(tr('Camera unavailable on this device.')));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

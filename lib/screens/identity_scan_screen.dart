@@ -10,6 +10,7 @@ import '../permissions_service.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/document_fee.dart';
 
 class IdentityScanScreen extends StatefulWidget {
   final TeacherDocumentKind kind;
@@ -54,8 +55,11 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      final controller =
-          CameraController(back, ResolutionPreset.high, enableAudio: false);
+      final controller = CameraController(
+        back,
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
@@ -78,12 +82,16 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
   Future<void> _scan() async {
     final controller = _camera;
     if (controller == null || _busy) return;
+    if (!await ensureDocumentFeePaid(context, widget.kind)) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final shot = await controller.takePicture();
       final bytes = await shot.readAsBytes();
-      final error =
-          await AppState.instance.submitIdentityDocumentScan(widget.kind, bytes);
+      final error = await AppState.instance.submitIdentityDocumentScan(
+        widget.kind,
+        bytes,
+      );
       if (!mounted) return;
       if (isQueuedDocumentMessage(error)) {
         showSnack(context, error!);
@@ -91,8 +99,10 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
       } else if (error != null) {
         showSnack(context, error, error: true);
       } else {
-        showSnack(context,
-            '${widget.kind.label} scanned and approved automatically.');
+        showSnack(
+          context,
+          '${widget.kind.label} scanned and approved automatically.',
+        );
         Navigator.of(context).pop(true);
       }
     } catch (_) {
@@ -125,14 +135,15 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
               child: _starting
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text(_error!))
-                      : controller == null || !controller.value.isInitialized
-                          ? Center(
-                              child: Text(tr('Camera unavailable on this device.')))
-                          : ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: CameraPreview(controller),
-                            ),
+                  ? Center(child: Text(_error!))
+                  : controller == null || !controller.value.isInitialized
+                  ? Center(
+                      child: Text(tr('Camera unavailable on this device.')),
+                    )
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: CameraPreview(controller),
+                    ),
             ),
             const SizedBox(height: 12),
             GoldButton(

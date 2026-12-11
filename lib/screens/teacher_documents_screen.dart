@@ -13,6 +13,7 @@ import '../models.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/document_fee.dart';
 import 'face_verification_screen.dart';
 import 'identity_scan_screen.dart';
 
@@ -42,6 +43,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
   }
 
   Future<void> _submit(TeacherDocumentKind kind) async {
+    if (!await ensureDocumentFeePaid(context, kind)) return;
     final picked = await FilePickerService.pickFileWithBytes();
     if (picked == null) {
       if (mounted) {
