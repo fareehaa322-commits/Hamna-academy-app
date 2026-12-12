@@ -8,6 +8,7 @@ import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/home_banners.dart';
+import '../announcements_screen.dart';
 import '../attendance_screen.dart';
 import '../classes_screen.dart';
 import '../fee_payment_screen.dart';
@@ -136,6 +137,7 @@ class StudentDashboard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              const AnnouncementBar(),
               HomeBanners(
                 role: Role.student,
                 referralCode: profile.referralCode,

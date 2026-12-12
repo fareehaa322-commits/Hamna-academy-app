@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../daily_rotation.dart';
 import '../../widgets/common.dart';
 import '../../widgets/home_banners.dart';
+import '../announcements_screen.dart';
 import '../new_student_detail_screen.dart';
 import '../teacher_documents_screen.dart';
 
@@ -175,6 +176,7 @@ class TeacherDashboard extends StatelessWidget {
               const SizedBox(height: 12),
               const DocumentsBanner(),
               const SizedBox(height: 12),
+              const AnnouncementBar(),
               HomeBanners(
                 role: Role.teacher,
                 referralCode: profile.referralCode,

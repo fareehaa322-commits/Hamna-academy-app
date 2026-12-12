@@ -98,6 +98,12 @@ const _extraArabic = {
   'Dark': 'داكن',
   'System': 'حسب النظام',
   'Light, dark or follow your phone': 'فاتح أو داكن أو حسب هاتفك',
+  'Announcements': 'الإعلانات',
+  'No announcements yet.': 'لا توجد إعلانات بعد.',
+  'Academy announcements will appear here.': 'ستظهر إعلانات الأكاديمية هنا.',
+  'For teachers': 'للمعلمين',
+  'For students': 'للطلاب',
+  'For everyone': 'للجميع',
 };
 const _extraChinese = {
   'MY ACCOUNT': '我的账户',
@@ -160,6 +166,12 @@ const _extraChinese = {
   'Dark': '深色',
   'System': '跟随系统',
   'Light, dark or follow your phone': '浅色、深色或跟随手机',
+  'Announcements': '公告',
+  'No announcements yet.': '暂无公告。',
+  'Academy announcements will appear here.': '学院公告将显示在这里。',
+  'For teachers': '面向教师',
+  'For students': '面向学生',
+  'For everyone': '面向所有人',
 };
 const _extraMalay = {
   'MY ACCOUNT': 'AKAUN SAYA',
@@ -223,6 +235,13 @@ const _extraMalay = {
   'Dark': 'Gelap',
   'System': 'Sistem',
   'Light, dark or follow your phone': 'Cerah, gelap atau ikut telefon anda',
+  'Announcements': 'Pengumuman',
+  'No announcements yet.': 'Belum ada pengumuman.',
+  'Academy announcements will appear here.':
+      'Pengumuman akademi akan dipaparkan di sini.',
+  'For teachers': 'Untuk guru',
+  'For students': 'Untuk pelajar',
+  'For everyone': 'Untuk semua',
 };
 
 /// Translate an English UI string into the selected language.

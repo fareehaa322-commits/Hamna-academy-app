@@ -176,12 +176,12 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fbf8ee}
 const SUPABASE_URL='https://ibwmivrnruzjcarxyhop.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlid21pdnJucnV6amNhcnh5aG9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTkzODksImV4cCI6MjExMjI5NTM4OX0.6umM53LsAD_NRKL3fucBosTcWofmc0_BtGpRMWdWbGE';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null,personId=null,personDetail=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
+let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null,personId=null,personDetail=null,editAnnouncementId=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=n=>String(n||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const fmtD=d=>d?new Date(d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'';
 const fmtDay=d=>d?new Date(d).toLocaleDateString([],{dateStyle:'medium'}):'';
-const ICONS={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',book:'M5 4h13v16H5zM5 4v16M9 8h6M9 12h6',users:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a4 4 0 1 0-3-7M22 21c0-3-2-5-5-6',cal:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',bell:'M18 16H6c2-2 2-5 2-8a4 4 0 0 1 8 0c0 3 0 6 2 8zM10 20a2 2 0 0 0 4 0',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',ticket:'M4 8h16v4a2 2 0 0 0 0 4v2H4v-2a2 2 0 0 0 0-4zM13 8v2M13 14v2',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3',star:'M12 3l3 6 6 1-4.5 4 1 6.5L12 17l-5.5 3.5 1-6.5L3 10l6-1z',check:'M4 12l5 5L20 6',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',leave:'M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5',chat:'M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5zM8.5 11h.01M12 11h.01M15.5 11h.01',card:'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M7 15h4',shield:'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4',video:'M3 7h12v10H3zM15 11l6-3v8l-6-3',award:'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9 14l-2 7 5-3 5 3-2-7',globe:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z',wallet:'M3 7a2 2 0 0 1 2-2h13v3M5 5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16v-9H6a2 2 0 0 1-2-2',file:'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',flag:'M5 21V4h11l-2 4 2 4H5',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',menu:'M4 7h16M4 12h16M4 17h16',x:'M6 6l12 12M18 6L6 18',send:'M22 2L11 13M22 2l-7 20-4-9-9-4z',money:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.1 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.6-3-1.6'};
+const ICONS={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',book:'M5 4h13v16H5zM5 4v16M9 8h6M9 12h6',users:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a4 4 0 1 0-3-7M22 21c0-3-2-5-5-6',cal:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',bell:'M18 16H6c2-2 2-5 2-8a4 4 0 0 1 8 0c0 3 0 6 2 8zM10 20a2 2 0 0 0 4 0',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',ticket:'M4 8h16v4a2 2 0 0 0 0 4v2H4v-2a2 2 0 0 0 0-4zM13 8v2M13 14v2',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3',star:'M12 3l3 6 6 1-4.5 4 1 6.5L12 17l-5.5 3.5 1-6.5L3 10l6-1z',check:'M4 12l5 5L20 6',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',leave:'M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5',chat:'M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5zM8.5 11h.01M12 11h.01M15.5 11h.01',card:'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M7 15h4',shield:'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4',video:'M3 7h12v10H3zM15 11l6-3v8l-6-3',award:'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9 14l-2 7 5-3 5 3-2-7',globe:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z',wallet:'M3 7a2 2 0 0 1 2-2h13v3M5 5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16v-9H6a2 2 0 0 1-2-2',file:'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',flag:'M5 21V4h11l-2 4 2 4H5',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',menu:'M4 7h16M4 12h16M4 17h16',mega:'M3 11v3l4 1 2 6h3l-2-6 11 4V5L7 9H3zM21 9a4 4 0 0 1 0 6',x:'M6 6l12 12M18 6L6 18',send:'M22 2L11 13M22 2l-7 20-4-9-9-4z',money:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.1 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.6-3-1.6'};
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[n]||ICONS.home}"/></svg>`;
 const mark=`<svg class="mark" viewBox="0 0 64 64" fill="none" stroke="#c9a227" stroke-width="2"><path d="M32 6c6 7 14 9 14 18 0 5-4 8-8 8H26c-4 0-8-3-8-8 0-9 8-11 14-18z"/><path d="M32 12v20M12 44c7-4 13-4 20 1 7-5 13-5 20-1v10c-7-4-13-4-20 1-7-5-13-5-20-1z"/><path d="M32 45v11"/></svg>`;
 const mosque=`<svg class="mosque" viewBox="0 0 520 130" aria-hidden="true"><path fill="#021f13" d="M0 130V96h34V72h14V58l10-16 10 16v14h16V84c0-22 16-30 26-44 4-6 8-14 10-24 2 10 6 18 10 24 10 14 26 22 26 44v12h34V84c0-22 16-30 26-44 4-6 8-14 10-24 2 10 6 18 10 24 10 14 26 22 26 44v12h34V84c0-22 16-30 26-44 4-6 8-14 10-24 2 10 6 18 10 24 10 14 26 22 26 44v12h34V58l10-16 10 16v14h14v24h34v34z"/><g fill="#e6c65c" opacity=".9"><rect x="118" y="96" width="9" height="16" rx="4"/><rect x="232" y="96" width="9" height="16" rx="4"/><rect x="346" y="96" width="9" height="16" rx="4"/><rect x="52" y="104" width="8" height="13" rx="4"/><rect x="450" y="104" width="8" height="13" rx="4"/></g></svg>`;
@@ -353,7 +353,7 @@ async function boot(){
   .eq('id',session.user.id).maybeSingle();
  if(error||!data)return login('Profile not found for this account. Complete registration in the app first.');
  profile=data;page='dashboard';
- const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks]=await Promise.all([
+ const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks,announcements]=await Promise.all([
   safe('profiles','id,public_id,role,full_name,email,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
   safe('courses','id,name,slug,is_active'),
   safe('teacher_student_assignments','id,teacher_id,student_id,course_id,status,started_at,created_at,fee_amount_cents,fee_currency'),
@@ -391,11 +391,11 @@ async function boot(){
   safe('teacher_courses','teacher_id,course_id'),
   safe('reviews','id,direction,reviewer_id,reviewee_id,rating,comment,status,created_at'),
   safe('employee_profiles','user_id,designation,department,employee_code,joined_at,status'),
-  safe('zoom_connections','teacher_id,status,connected_at'),safe('points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('request_points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('teacher_daily_face_checks','id,teacher_id,check_date,storage_path,status,created_at',1000)]);
+  safe('zoom_connections','teacher_id,status,connected_at'),safe('points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('request_points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('teacher_daily_face_checks','id,teacher_id,check_date,storage_path,status,created_at',1000),safe('announcements','id,audience,title,body,picture_path,is_active,starts_at,ends_at,created_at,updated_at',200)]);
  let recordings=[],flags=[];
  try{const r=await sb.rpc('list_class_recordings');if(Array.isArray(r.data))recordings=r.data;}catch(e){}
  try{const r=await sb.rpc('list_activity_flags');if(Array.isArray(r.data))flags=r.data;}catch(e){}
- D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks};
+ D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks,announcements};
  render();startLive();
 }
 const byId=id=>(D.profiles.find(p=>p.id===id)||{});
@@ -410,13 +410,13 @@ const myReqWallet=()=>D.requestWallets.find(w=>w.teacher_id===profile.id)||{bala
 
 /* ================= SHELL ================= */
 const PORTALS={student:'Student Portal',teacher:'Teacher Portal',hr:'HR Portal',admin:'Admin Portal',super_admin:'Super Admin Portal',ceo:'CEO Portal',support_manager:'Support Portal',support_agent:'Support Portal'};
-const I18N={ar:{Dashboard:'لوحة التحكم',Students:'الطلاب',Teachers:'المعلمون','My Classes':'حصصي',Classes:'الحصص',Chat:'المحادثة',Reports:'التقارير',Notifications:'الإشعارات',Settings:'الإعدادات','Support Tickets':'تذاكر الدعم',Trials:'الحصص التجريبية',Employees:'الموظفون',Complaints:'الشكاوى',Tasks:'المهام',Courses:'الدورات'},
-zh:{Dashboard:'仪表板',Students:'学生',Teachers:'教师','My Classes':'我的课程',Classes:'课程',Chat:'聊天',Reports:'报告',Notifications:'通知',Settings:'设置','Support Tickets':'支持工单',Trials:'试听课',Employees:'员工',Complaints:'投诉',Tasks:'任务',Courses:'课程'},
-ms:{Dashboard:'Papan Pemuka',Students:'Pelajar',Teachers:'Guru','My Classes':'Kelas Saya',Classes:'Kelas',Chat:'Sembang',Reports:'Laporan',Notifications:'Pemberitahuan',Settings:'Tetapan','Support Tickets':'Tiket Sokongan',Trials:'Percubaan',Employees:'Pekerja',Complaints:'Aduan',Tasks:'Tugasan',Courses:'Kursus'}};
+const I18N={ar:{Dashboard:'لوحة التحكم',Students:'الطلاب',Teachers:'المعلمون','My Classes':'حصصي',Classes:'الحصص',Chat:'المحادثة',Reports:'التقارير',Notifications:'الإشعارات',Settings:'الإعدادات','Support Tickets':'تذاكر الدعم',Trials:'الحصص التجريبية',Employees:'الموظفون',Complaints:'الشكاوى',Tasks:'المهام',Courses:'الدورات',Announcements:'الإعلانات'},
+zh:{Dashboard:'仪表板',Students:'学生',Teachers:'教师','My Classes':'我的课程',Classes:'课程',Chat:'聊天',Reports:'报告',Notifications:'通知',Settings:'设置','Support Tickets':'支持工单',Trials:'试听课',Employees:'员工',Complaints:'投诉',Tasks:'任务',Courses:'课程',Announcements:'公告'},
+ms:{Dashboard:'Papan Pemuka',Students:'Pelajar',Teachers:'Guru','My Classes':'Kelas Saya',Classes:'Kelas',Chat:'Sembang',Reports:'Laporan',Notifications:'Pemberitahuan',Settings:'Tetapan','Support Tickets':'Tiket Sokongan',Trials:'Percubaan',Employees:'Pekerja',Complaints:'Aduan',Tasks:'Tugasan',Courses:'Kursus',Announcements:'Pengumuman'}};
 const lang=()=>String(profile?.preferred_language||'en').toLowerCase().slice(0,2);
 const tr=t=>(I18N[lang()]||{})[t]||t;
 function navItems(){
- const r=role(),common=[['notifications','Notifications','bell'],['settings','Settings','gear']];
+ const r=role(),common=[['announcements','Announcements','mega'],['notifications','Notifications','bell'],['settings','Settings','gear']];
  if(r==='student')return[['dashboard','Dashboard','home'],['teachers','Browse Teachers','users'],['courses','Courses','book'],['classes','My Classes','book'],['trials','Free Trial','clock'],['requests','My Requests','check'],['chat','Chat','chat'],['payments','My Payments & Cards','card'],['complaints','Complaints','ticket'],['tickets','Support Tickets','ticket'],['reports','Reports','chart'],...common];
  if(r==='teacher')return[['dashboard','Dashboard','home'],['students','My Students','users'],['new','New Students','users'],['classes','My Classes','book'],['attendance','Attendance','check'],['chat','Points Chat','chat'],['points','Points Wallet','wallet'],['subscriptions','Subscription','award'],['documents','My Documents','file'],['earnings','Earnings','money'],['withdrawals','Withdrawals & Bank','wallet'],['trials','Trials','clock'],['complaints','Complaints','ticket'],['tickets','Support Tickets','ticket'],['reports','Reports','chart'],...common];
  if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['recruitment','Recruitment','users'],['teachers','Teachers','users'],['students','Students','users'],['documents','Document Review','shield'],['attendance','Attendance','check'],['leave','Leave Management','leave'],['tasks','Tasks','check'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
@@ -436,7 +436,7 @@ function render(){
  document.documentElement.lang=lang()==='ar'?'ar':lang();document.documentElement.dir=lang()==='ar'?'rtl':'ltr';
  const titles={dashboard:role()==='ceo'?'CEO Dashboard':role()==='hr'?'HR Dashboard':role()==='super_admin'?'Super Admin Dashboard':role()==='admin'?'Admin Dashboard':isMgmt()?'Admin Overview':'Dashboard',
   classes:'Classes',students:'Students',teachers:'Teachers',employees:'Employees',new:'New Students',trials:'Trials',
-  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags',courses:'Courses',requests:'Student Requests',payments:'Payments',complaints:'Complaints',attendance:'Attendance',earnings:'Teacher Earnings',withdrawals:'Withdrawals & Bank',recruitment:'Recruitment',enrollments:'Enrollments',users:'All Users',roles:'Roles & Permissions',refunds:'Refunds',system:'System Configuration',security:'Security Logs',analytics:'Analytics',growth:'Academy Growth',country:'Country Reports',subreport:'Subscription Reports',teacherperf:'Teacher Performance',tasks:'Tasks',bluetick:'Blue Tick Approvals',person:'Person Details (A-to-Z)'};
+  reports:'Reports & Analytics',tickets:'Support Tickets',notifications:'Notifications',leave:'Leave Management',settings:'Settings',chat:'Chat',points:'Points Wallet',subscriptions:'Subscriptions',documents:'Documents',recordings:'Class Recordings',flags:'Activity Flags',courses:'Courses',requests:'Student Requests',payments:'Payments',complaints:'Complaints',attendance:'Attendance',earnings:'Teacher Earnings',withdrawals:'Withdrawals & Bank',recruitment:'Recruitment',enrollments:'Enrollments',users:'All Users',roles:'Roles & Permissions',refunds:'Refunds',system:'System Configuration',security:'Security Logs',analytics:'Analytics',growth:'Academy Growth',country:'Country Reports',subreport:'Subscription Reports',teacherperf:'Teacher Performance',tasks:'Tasks',bluetick:'Blue Tick Approvals',announcements:'Announcements',person:'Person Details (A-to-Z)'};
  document.body.classList.toggle('sb-collapsed',localStorage.getItem('hamna_sb')==='1');
  document.getElementById('app').innerHTML=`<div class="layout">
  <div class="scrim" onclick="closeDrawer()"></div>
@@ -881,6 +881,27 @@ async function load(){
   ${sec('Reviews',arr(d.reviews,r=>row('★ '+r.rating,[r.direction,r.comment,fmtDay(r.created_at)].filter(Boolean).join(' • '),r.status)))}
   ${sec('Notifications',arr(d.notifications,n=>row(n.title||'Notification',[n.body,fmtDay(n.created_at)].filter(Boolean).join(' • '),n.read_at?'read':'new')))}`;
  }
+ else if(page==='announcements'){
+  const mgr=isMgmt();
+  const ed=mgr?(D.announcements||[]).find(x=>x.id===editAnnouncementId):null;
+  const list=[...(D.announcements||[])].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const audOpts=[['all','Everyone (teachers + students)'],['teacher','Teachers only'],['student','Students only']];
+  el.innerHTML=`${mgr?`<div class="panel" style="max-width:720px"><h3>${ed?'Edit Announcement':'New Announcement'}</h3>
+  <p class="muted">HR / Admin / CEO / Super Admin only. Teachers and students see it in the app (dashboard bar + Announcements) only if they are in the chosen audience, it is active, and the date window has started.</p>
+  <div class="formgrid">
+  <label>Audience<select id="annaud">${audOpts.map(o=>`<option value="${o[0]}" ${(ed?.audience||'all')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+  <label>Title<input id="anntitle" maxlength="200" value="${esc(ed?.title||'')}" placeholder="Announcement title"></label>
+  <label>Announcement<textarea id="annbody" rows="5" maxlength="5000" placeholder="Write the announcement exactly as teachers/students should read it">${esc(ed?.body||'')}</textarea></label>
+  <label>Picture (optional, JPG/PNG/WebP/GIF, max 10 MB)${ed?.picture_path?' — a picture is already attached; choose a file only to replace it':''}<input id="annfile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+  <label>Show from (optional)<input id="annstarts" type="datetime-local" value="${annLocal(ed?.starts_at)}"></label>
+  <label>Show until (optional)<input id="annends" type="datetime-local" value="${annLocal(ed?.ends_at)}"></label>
+  <label><input id="annactive" type="checkbox" style="width:auto" ${ed&&!ed.is_active?'':'checked'}> Active</label>
+  <div class="actions"><button class="btn small" onclick="saveAnnouncement()">${ed?'Save Changes':'Publish Announcement'}</button>${ed?`<button class="btn small alt" onclick="editAnnouncementId=null;load()">Cancel edit</button>`:''}</div>
+  <div class="err ok" id="annmsg"></div></div></div>`:''}
+  <div class="panel" style="margin-top:16px"><h3>Announcements (${list.length})</h3>
+  ${listOr(list.map(a=>rowH(esc(a.title),[annAudience(a.audience),fmtDay(a.created_at),a.starts_at?'from '+fmtD(a.starts_at):'',a.ends_at?'until '+fmtD(a.ends_at):''].filter(Boolean).join(' • '),a.is_active?'active':'inactive')
+   +`<p class="muted" style="white-space:pre-wrap;margin:6px 0">${esc(a.body)}</p><div class="actions">${a.picture_path?`<button class="btn small alt" onclick="viewAnnouncementPicture('${esc(a.picture_path)}')">View picture</button>`:''}${mgr?`<button class="btn small" onclick="editAnnouncementId='${a.id}';load();window.scrollTo(0,0)">Edit</button><button class="btn small alt" onclick="toggleAnnouncement('${a.id}',${a.is_active?'false':'true'})">${a.is_active?'Deactivate':'Activate'}</button><button class="btn small alt" onclick="deleteAnnouncement('${a.id}')">Delete</button>`:''}</div>`).join(''),'No announcements yet.')}</div><div class="err ok" id="actmsg"></div>`;
+ }
  else if(page==='settings'){
   const langs=[['en','English (UK)'],['en-US','English (US)'],['ar','العربية (Arabic)'],['zh','中文 (Chinese)'],['ms','Bahasa Melayu (Malay)']];
   el.innerHTML=`<div class="panel" style="max-width:640px"><h3>Settings</h3>
@@ -1266,4 +1287,57 @@ async function reviewFlag(id){
  const {error}=await sb.rpc('review_activity_flag',{p_flag_id:id});
  if(error){alert(error.message);return;}
  const f=D.flags.find(x=>x.flag_id===id);if(f)f.status='reviewed';load();}
+
+/* ===== Announcements (management publishes; RLS decides readers) ===== */
+const annAudience=a=>a==='teacher'?'Teachers only':a==='student'?'Students only':'Everyone';
+function annLocal(d){if(!d)return '';const x=new Date(d);
+ x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16);}
+async function saveAnnouncement(){
+ if(!isMgmt())return actMsg('Only HR / Admin / CEO / Super Admin can publish announcements.','annmsg');
+ const title=anntitle.value.trim(),body=annbody.value.trim();
+ if(!title||!body)return actMsg('Title and announcement text are both required.','annmsg');
+ const starts=annstarts.value?new Date(annstarts.value):null;
+ const ends=annends.value?new Date(annends.value):null;
+ if(starts&&ends&&ends<=starts)return actMsg('Show until must be after show from.','annmsg');
+ const ed=(D.announcements||[]).find(x=>x.id===editAnnouncementId);
+ const id=ed?ed.id:crypto.randomUUID();
+ let picture=ed?.picture_path||null,uploaded=null;
+ const f=annfile.files[0];
+ if(f){
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(f.type))
+   return actMsg('Picture must be JPG, PNG, WebP or GIF.','annmsg');
+  if(f.size>10485760)return actMsg('Picture must be 10 MB or smaller.','annmsg');
+  uploaded=id+'/'+Date.now()+'-'+f.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const {error}=await sb.storage.from('announcements').upload(uploaded,f,{contentType:f.type});
+  if(error)return actMsg(error.message,'annmsg');
+  picture=uploaded;}
+ const row={audience:annaud.value,title,body,picture_path:picture,
+  is_active:annactive.checked,starts_at:starts?starts.toISOString():null,
+  ends_at:ends?ends.toISOString():null};
+ const {error}=ed?await sb.from('announcements').update(row).eq('id',id)
+  :await sb.from('announcements').insert({id,...row,created_by:profile.id});
+ if(error){ // never leave an orphan picture behind a failed save
+  if(uploaded)await sb.storage.from('announcements').remove([uploaded]);
+  return actMsg(error.message,'annmsg');}
+ if(uploaded&&ed?.picture_path&&ed.picture_path!==uploaded)
+  await sb.storage.from('announcements').remove([ed.picture_path]);
+ editAnnouncementId=null;
+ actMsg(ed?'Announcement saved.':'Announcement published.','annmsg');
+ setTimeout(refreshSoft,800);}
+async function toggleAnnouncement(id,active){
+ const {error}=await sb.from('announcements').update({is_active:active}).eq('id',id);
+ actMsg(error?error.message:(active?'Announcement activated.':'Announcement deactivated — it is now hidden in the app.'));
+ if(!error)setTimeout(refreshSoft,800);}
+async function deleteAnnouncement(id){
+ const a=(D.announcements||[]).find(x=>x.id===id);
+ if(!confirm('Delete this announcement permanently?'))return;
+ const {error}=await sb.from('announcements').delete().eq('id',id);
+ if(error)return actMsg(error.message);
+ if(a?.picture_path)await sb.storage.from('announcements').remove([a.picture_path]);
+ if(editAnnouncementId===id)editAnnouncementId=null;
+ actMsg('Announcement deleted.');setTimeout(refreshSoft,800);}
+async function viewAnnouncementPicture(path){
+ const {data,error}=await sb.storage.from('announcements').createSignedUrl(path,600);
+ if(error||!data)return actMsg('Picture could not be opened.');
+ window.open(data.signedUrl,'_blank');}
 </script></body></html>

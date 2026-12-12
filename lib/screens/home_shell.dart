@@ -11,6 +11,7 @@ import '../logo_asset.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'announcements_screen.dart';
 import 'attendance_screen.dart';
 import 'bank_account_screen.dart';
 import 'contact_us_screen.dart';
@@ -440,6 +441,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               Icons.notifications_outlined,
               'Notifications',
               () => push(const NotificationsScreen()),
+            ),
+            // Same option for teachers and students; the backend
+            // decides which announcements each audience can read.
+            item(
+              Icons.campaign_outlined,
+              'Announcements',
+              () => push(const AnnouncementsScreen()),
             ),
             item(
               Icons.settings_outlined,
