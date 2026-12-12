@@ -134,11 +134,12 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                         return@setMethodCallHandler
                     }
-                    var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    if (bitmap == null) {
+                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (decoded == null) {
                         result.success(null)
                         return@setMethodCallHandler
                     }
+                    var bitmap: Bitmap = decoded
                     if (Build.VERSION.SDK_INT >= 24) {
                         val orientation = ExifInterface(ByteArrayInputStream(bytes))
                             .getAttributeInt(
