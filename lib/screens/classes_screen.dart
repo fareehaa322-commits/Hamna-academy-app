@@ -133,6 +133,22 @@ class _ClassesScreenState extends State<ClassesScreen> {
             ? upcoming
             : completed;
         final isStudent = user.role == Role.student;
+        // Earliest class that has not finished yet (today's ongoing
+        // class included — the default Upcoming tab hides it), so the
+        // top Zoom card always names the next class time.
+        final upcomingAll =
+            all
+                .where(
+                  (c) =>
+                      (c.status == ClassStatus.scheduled ||
+                          c.status == ClassStatus.rescheduled) &&
+                      c.dateTime
+                          .add(Duration(minutes: c.durationMin))
+                          .isAfter(now),
+                )
+                .toList()
+              ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+        final nextClass = upcomingAll.isEmpty ? null : upcomingAll.first;
         final cards = isStudent
             ? AppState.instance.cardsForStudent(user.id)
             : const [];
@@ -165,6 +181,84 @@ class _ClassesScreenState extends State<ClassesScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
+              // Zoom FIRST, before the tabs and the class list, even
+              // when no class is scheduled (build 48950031456 buried it
+              // under the class list and the student cards, and the
+              // user reported there was no Zoom in the app).
+              Card(
+                key: const Key('zoom-top-card'),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.videocam_outlined,
+                            color: HamnaColors.navyMid,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              tr('Zoom Integration'),
+                              style: hamnaHeading(16),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr(
+                          user.role == Role.teacher
+                              ? 'Account ID, Client ID and Client Secret '
+                                    '— connect once and each class Zoom '
+                                    'meeting is created automatically '
+                                    'at that class time.'
+                              : 'If the in-app call does not work, join '
+                                    'the same class on Zoom at the class '
+                                    'time shown here.',
+                        ),
+                        style: const TextStyle(color: HamnaColors.textMuted),
+                      ),
+                      const SizedBox(height: 10),
+                      if (nextClass != null) ...[
+                        Text(
+                          '${tr('Next class')}: ${nextClass.course} • '
+                          '${fmtDate(nextClass.dateTime)} • '
+                          '${fmtTime(nextClass.dateTime)} '
+                          '(${tr('Your local time')}) • '
+                          '${nextClass.durationMin} min',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 10),
+                        ZoomClassButton(classSession: nextClass),
+                        const SizedBox(height: 10),
+                      ] else ...[
+                        Text(
+                          tr(
+                            'No class scheduled yet. Zoom stays here '
+                            'and the class time will show when a class '
+                            'is scheduled.',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      GoldButton(
+                        key: const Key('zoom-top-button'),
+                        label: user.role == Role.teacher
+                            ? 'Connect your own Zoom'
+                            : 'Open Zoom',
+                        icon: Icons.videocam_outlined,
+                        onPressed: () =>
+                            pushScreen(context, const ZoomScreen()),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               // Ongoing / Upcoming / Completed pills (design reference).
               Row(
                 children: [
@@ -324,7 +418,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   )
                 else
                   SizedBox(
-                    height: 150,
+                    height: 168,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: cards.length,
@@ -384,25 +478,6 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   ),
               ],
               const SizedBox(height: 18),
-              Card(
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.videocam_outlined,
-                    color: HamnaColors.navyMid,
-                  ),
-                  title: Text(tr('Zoom Integration')),
-                  subtitle: Text(
-                    tr(
-                      user.role == Role.teacher
-                          ? 'Connect your own Zoom for class fallback.'
-                          : 'Zoom fallback if the in-app call does not work.',
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => pushScreen(context, const ZoomScreen()),
-                ),
-              ),
-              const SizedBox(height: 12),
               // Support & Help card (design reference).
               Card(
                 child: Padding(

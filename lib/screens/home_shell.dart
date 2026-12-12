@@ -33,6 +33,7 @@ import 'profile_screen.dart';
 import 'support_chatbot_screen.dart';
 import 'teachers_screen.dart';
 import 'voice_call_screen.dart';
+import 'zoom_screen.dart';
 
 class HomeShell extends StatefulWidget {
   final int initialIndex;
@@ -487,6 +488,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ],
             section('CLASSES'),
             item(Icons.menu_book_outlined, 'My Classes', () => tab(1)),
+            // Zoom must be findable without a scheduled class (user
+            // tested build 48950031456 and could not find Zoom at all:
+            // it was only a card under the class list). Teachers get
+            // the Account ID / Client ID / Client Secret form; students
+            // get the honest Zoom class status (no credential form).
+            item(
+              Icons.videocam_outlined,
+              isTeacher ? 'Zoom Integration' : 'Zoom class (fallback)',
+              () => push(const ZoomScreen()),
+            ),
             if (isTeacher) ...[
               item(
                 Icons.people_outline,

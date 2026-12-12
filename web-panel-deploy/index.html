@@ -701,17 +701,18 @@ async function load(){
   const docs=[...D.documents].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const canReview=['hr','admin','ceo','super_admin'].includes(role());
   const matchTeachers=[...new Set(docs.map(d=>d.teacher_id))].filter(tid=>
-    docs.some(d=>d.teacher_id===tid&&d.document_type==='id_card_front')&&
-    docs.some(d=>d.teacher_id===tid&&d.document_type==='face_verification'));
+    currentDocument(docs,tid,IDENTITY_FRONT_TYPES)&&
+    (currentDocument(docs,tid,['face_verification'])||currentDocument(docs,tid,['profile_picture'])));
   el.innerHTML=`<div class="stats">${stat('book','Documents',docs.length,'Live submissions',50)}${stat('check','Approved',docs.filter(d=>d.verification_status==='approved').length,'Verified documents',60)}${stat('clock','Pending',docs.filter(d=>['pending','submitted','under_review'].includes(d.verification_status)).length,'Awaiting review',35)}${stat('users','Teachers',new Set(docs.map(d=>d.teacher_id)).size,'With documents',40)}</div>
-  ${canReview&&matchTeachers.length?`<div class="panel" style="margin-bottom:16px"><h3>Live Picture vs ID Card — Manual Match Check</h3>
-  <p class="muted">Compare the live face picture with the ID card photo yourself before approving. No facial-recognition matching is used.</p>
-  ${matchTeachers.map(tid=>{const idDoc=docs.find(d=>d.teacher_id===tid&&d.document_type==='id_card_front');
-    const liveDoc=docs.find(d=>d.teacher_id===tid&&d.document_type==='face_verification');
-    return `<div style="margin:14px 0"><b>${esc(byId(tid).full_name||'Teacher')}</b>${tick(tid)}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
-    <figure style="margin:0"><img data-docimg="${idDoc.id}" alt="ID card front" style="width:100%;border-radius:12px;border:1px solid #e7dfc8;min-height:120px;object-fit:contain;background:#faf7ec"><figcaption class="muted">ID Card (front) — ${esc(idDoc.verification_status)}</figcaption></figure>
-    <figure style="margin:0"><img data-docimg="${liveDoc.id}" alt="Live face picture" style="width:100%;border-radius:12px;border:1px solid #e7dfc8;min-height:120px;object-fit:contain;background:#faf7ec"><figcaption class="muted">Live Picture — ${esc(liveDoc.verification_status)}</figcaption></figure>
+  ${canReview&&matchTeachers.length?`<div class="panel" style="margin-bottom:16px"><h3>Picture Match — Manual Human Review Only</h3>
+  <p class="muted">Compare the ID card front, profile photo and live face photo yourself. A small normal difference (for example lighting, age or glasses) can be approved. If a picture clearly does not match the ID, reject that picture — the teacher sees the reason and can submit it again under the existing document-round rules. No automatic matching is used. Click a picture to view it larger.</p>
+  ${matchTeachers.map(tid=>{const idDoc=currentDocument(docs,tid,IDENTITY_FRONT_TYPES);
+    const profileDoc=currentDocument(docs,tid,['profile_picture']);
+    const liveDoc=currentDocument(docs,tid,['face_verification']);
+    const idLabel=idDoc.document_type==='id_card_front'?'ID Card Front':String(idDoc.document_type||'Identity document').replaceAll('_',' ');
+    return `<div style="margin:18px 0"><b>${esc(byId(tid).full_name||'Teacher')}</b>${tick(tid)}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:8px">
+    ${matchFigure(idDoc,idLabel,false)}${matchFigure(profileDoc,'Profile Photo',true)}${matchFigure(liveDoc,'Live Face Photo',true)}
     </div></div>`;}).join('')}</div>`:''}
   <div class="panel"><h3>Teacher Documents (${docs.length})</h3>
   ${listOr(docs.map(d=>rowH(esc(byId(d.teacher_id).full_name||'Teacher')+tick(d.teacher_id),[String(d.document_type||'').replaceAll('_',' '),fmtDay(d.created_at),d.rejection_reason].filter(Boolean).join(' • '),d.verification_status)
@@ -1188,8 +1189,37 @@ async function viewDailyFace(id){
  const {data,error}=await sb.storage.from('identity-documents').createSignedUrl(c.storage_path,600);
  if(error||!data)return actMsg('Daily face photo could not be opened.');
  window.open(data.signedUrl,'_blank');}
-async function reviewDocument(id,approve){
- const reason=approve?null:(prompt('Reason for rejecting this document (teacher will see it):','')||'');
+/* Manual picture-match review (user 2026-12-12): a person compares
+   the ID front, profile photo and live face photo side by side and
+   chooses approve/reject. No automatic matching of any kind, and no
+   numeric similarity is shown or claimed. Decisions use the existing
+   review_teacher_document RPC (audit log + teacher notification);
+   a rejected teacher resubmits through the existing document rounds
+   (first 2 complete rounds free, then one $5 per round) and an
+   approved document stays locked for the teacher in the database. */
+const IDENTITY_FRONT_TYPES=['id_card_front','passport','driving_licence','b_form'];
+const PICTURE_MISMATCH_REASON='Picture does not match ID card. Please submit your own clear picture again.';
+function currentDocument(docs,teacherId,types){
+ /* Docs arrive newest first. An approved row wins over newer rows,
+    mirroring the app and the database approved lock, so management
+    reviews the row that actually counts. */
+ for(const type of types){const rows=docs.filter(d=>d.teacher_id===teacherId&&d.document_type===type);
+  if(rows.length)return rows.find(d=>d.verification_status==='approved')||rows[0];}
+ return null;}
+function matchFigure(d,label,isPicture){
+ if(!d)return `<figure style="margin:0"><div style="min-height:160px;display:flex;align-items:center;justify-content:center;border:1px dashed #e7dfc8;border-radius:12px;background:#faf7ec" class="muted">Not submitted yet</div><figcaption class="muted"><b>${esc(label)}</b></figcaption></figure>`;
+ const approved=d.verification_status==='approved';
+ return `<figure style="margin:0"><img data-docimg="${esc(d.id)}" alt="${esc(label)}" title="Click to view larger" onclick="viewDocument('${esc(d.id)}')" style="width:100%;height:220px;cursor:zoom-in;border-radius:12px;border:1px solid #e7dfc8;object-fit:contain;background:#faf7ec">
+ <figcaption class="muted"><b>${esc(label)}</b> — ${esc(d.verification_status)}${approved?' (locked for teacher)':''}${d.created_at?' • '+esc(fmtDay(d.created_at)):''}${d.rejection_reason?'<br>'+esc(d.rejection_reason):''}</figcaption>
+ <div class="actions"><button class="btn small alt" onclick="viewDocument('${esc(d.id)}')">View Larger</button>
+ ${approved?'':`<button class="btn small" onclick="reviewDocument('${esc(d.id)}',true)">Approve</button>`}
+ ${isPicture?`<button class="btn small alt" onclick="rejectPictureMismatch('${esc(d.id)}')">Reject: picture does not match ID</button>`:''}
+ <button class="btn small alt" onclick="reviewDocument('${esc(d.id)}',false)">Reject${isPicture?' (other reason)':''}</button></div></figure>`;}
+async function rejectPictureMismatch(id){
+ if(!confirm('Reject this picture because it does not match the ID card? The teacher will see this reason and can submit it again.'))return;
+ await reviewDocument(id,false,PICTURE_MISMATCH_REASON);}
+async function reviewDocument(id,approve,presetReason){
+ const reason=approve?null:(presetReason||prompt('Reason for rejecting this document (teacher will see it):','')||'');
  if(!approve&&!reason.trim())return actMsg('Rejection reason is required.');
  const {error}=await sb.rpc('review_teacher_document',{p_document_id:id,p_approve:approve,p_reason:reason});
  actMsg(error?error.message:(approve?'Document approved.':'Document rejected.'));

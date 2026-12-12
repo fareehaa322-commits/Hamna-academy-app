@@ -194,6 +194,18 @@ const _extraArabic = {
       'إن حدثت مشكلة في مكالمة التطبيق، خذ هذه الحصة على Zoom.',
   'Class is not synced yet. Please reopen the app and try again.':
       'الحصة غير متزامنة بعد. أعد فتح التطبيق وحاول مجدداً.',
+  'Account ID, Client ID and Client Secret — connect once and each class Zoom meeting is created automatically at that class time.':
+      'Account ID وClient ID وClient Secret — صِل مرة واحدة ويُنشأ اجتماع Zoom لكل حصة تلقائياً في وقت الحصة.',
+  'If the in-app call does not work, join the same class on Zoom at the class time shown here.':
+      'إن لم تعمل مكالمة التطبيق، انضم إلى الحصة نفسها على Zoom في وقت الحصة الظاهر هنا.',
+  'Next class': 'الحصة القادمة',
+  'No class scheduled yet. Zoom stays here and the class time will show when a class is scheduled.':
+      'لا توجد حصة مجدولة بعد. يبقى Zoom هنا وسيظهر وقت الحصة عند جدولة حصة.',
+  'Open Zoom': 'فتح Zoom',
+  'Each class Zoom meeting is created automatically with that class date, time and duration.':
+      'يُنشأ اجتماع Zoom لكل حصة تلقائياً بتاريخ الحصة ووقتها ومدتها.',
+  'Zoom could not be reached. Please try again in a few minutes.':
+      'تعذر الوصول إلى Zoom. حاول مجدداً بعد بضع دقائق.',
 };
 const _extraChinese = {
   'MY ACCOUNT': '我的账户',
@@ -343,6 +355,18 @@ const _extraChinese = {
       '如果应用内通话有问题，在 Zoom 上这节课。',
   'Class is not synced yet. Please reopen the app and try again.':
       '课程尚未同步。请重新打开应用后重试。',
+  'Account ID, Client ID and Client Secret — connect once and each class Zoom meeting is created automatically at that class time.':
+      'Account ID、Client ID 和 Client Secret — 连接一次，每节课的 Zoom 会议都会在该课程时间自动创建。',
+  'If the in-app call does not work, join the same class on Zoom at the class time shown here.':
+      '如果应用内通话不行，请在此处显示的课程时间在 Zoom 加入同一课程。',
+  'Next class': '下一节课',
+  'No class scheduled yet. Zoom stays here and the class time will show when a class is scheduled.':
+      '尚未安排课程。Zoom 会留在这里，安排课程后会显示课程时间。',
+  'Open Zoom': '打开 Zoom',
+  'Each class Zoom meeting is created automatically with that class date, time and duration.':
+      '每节课的 Zoom 会议都会按该课程的日期、时间和时长自动创建。',
+  'Zoom could not be reached. Please try again in a few minutes.':
+      '无法连接 Zoom。请过几分钟再试。',
 };
 const _extraMalay = {
   'MY ACCOUNT': 'AKAUN SAYA',
@@ -505,6 +529,18 @@ const _extraMalay = {
       'Jika panggilan aplikasi ada masalah, ambil kelas ini di Zoom.',
   'Class is not synced yet. Please reopen the app and try again.':
       'Kelas belum disegerakkan. Buka semula aplikasi dan cuba lagi.',
+  'Account ID, Client ID and Client Secret — connect once and each class Zoom meeting is created automatically at that class time.':
+      'Account ID, Client ID dan Client Secret — sambung sekali dan mesyuarat Zoom setiap kelas dicipta secara automatik pada masa kelas itu.',
+  'If the in-app call does not work, join the same class on Zoom at the class time shown here.':
+      'Jika panggilan aplikasi tidak boleh, sertai kelas yang sama di Zoom pada masa kelas yang ditunjukkan di sini.',
+  'Next class': 'Kelas seterusnya',
+  'No class scheduled yet. Zoom stays here and the class time will show when a class is scheduled.':
+      'Tiada kelas dijadualkan lagi. Zoom kekal di sini dan masa kelas akan ditunjukkan apabila kelas dijadualkan.',
+  'Open Zoom': 'Buka Zoom',
+  'Each class Zoom meeting is created automatically with that class date, time and duration.':
+      'Mesyuarat Zoom setiap kelas dicipta secara automatik dengan tarikh, masa dan tempoh kelas itu.',
+  'Zoom could not be reached. Please try again in a few minutes.':
+      'Zoom tidak dapat dicapai. Cuba lagi dalam beberapa minit.',
 };
 
 /// Translate an English UI string into the selected language.

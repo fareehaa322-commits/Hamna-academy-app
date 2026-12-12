@@ -125,7 +125,10 @@ void main() {
       state.refundPayment(record.id);
       for (final n in state.notificationsFor('s1')) {
         expect(n.body, isNot(contains('\$')), reason: n.body);
-        expect(n.body, isNot(contains('35')), reason: n.body);
+        // Receipt numbers are random and may contain the digits 35;
+        // the fee amount must not appear anywhere else.
+        final withoutReceipt = n.body.replaceAll(RegExp(r'RCPT-\d+'), '');
+        expect(withoutReceipt, isNot(contains('35')), reason: n.body);
       }
     });
   });

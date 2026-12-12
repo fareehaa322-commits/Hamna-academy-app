@@ -3515,7 +3515,12 @@ class AppState extends ChangeNotifier {
       if (msg.contains('teachers_only')) {
         return 'Only teachers can connect their own Zoom account.';
       }
-      return 'Zoom could not be connected. ($e)';
+      if (msg.contains('zoom_unreachable')) {
+        return 'Zoom could not be reached. Please try again in a few minutes.';
+      }
+      // Never echo the raw server error here: this request carried the
+      // Client Secret, and no error text may show it back.
+      return 'Zoom could not be connected. Please try again.';
     }
   }
 

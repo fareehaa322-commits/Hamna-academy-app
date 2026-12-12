@@ -332,6 +332,18 @@ const String approvedDocumentLockedMessage =
     'Approved — locked. This document is approved and cannot be '
     'submitted again.';
 
+/// Manual picture-match review (user 2026-12-12): management compares
+/// the ID card front, profile photo and live face photo by eye. There
+/// is no automatic matching and no similarity number. If a picture is
+/// rejected (for example "Picture does not match ID card"), the teacher
+/// sees that exact reason here and can do it again through the existing
+/// document rounds: first 2 complete rounds free, then one $5 per round.
+const String rejectedDocumentResubmitMessage =
+    'You can do this again: add it again below, complete anything else '
+    'that is missing, then press the final Submit button at the bottom. '
+    'The first 2 complete submissions are free; after that one \$5 '
+    'payment covers all documents in the submission.';
+
 /// File-type validation (2026-12-12: a WhatsApp .mp4 video was
 /// accepted as a Profile photo, used up a free submission, and the
 /// next try then asked for the $5 fee). Checked when the file is

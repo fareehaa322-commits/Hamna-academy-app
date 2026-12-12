@@ -173,6 +173,14 @@ class _ZoomScreenState extends State<ZoomScreen> {
                     ),
                     style: const TextStyle(color: HamnaColors.textMuted),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr(
+                      'Each class Zoom meeting is created automatically '
+                      'with that class date, time and duration.',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 12),
                   if (_loading)
                     const LinearProgressIndicator()
@@ -232,6 +240,7 @@ class _ZoomScreenState extends State<ZoomScreen> {
                     ),
                     const SizedBox(height: 12),
                     TextField(
+                      key: const Key('zoom-account-id'),
                       controller: _accountCtrl,
                       autocorrect: false,
                       decoration: const InputDecoration(
@@ -240,14 +249,17 @@ class _ZoomScreenState extends State<ZoomScreen> {
                     ),
                     const SizedBox(height: 10),
                     TextField(
+                      key: const Key('zoom-client-id'),
                       controller: _clientCtrl,
                       autocorrect: false,
                       decoration: const InputDecoration(labelText: 'Client ID'),
                     ),
                     const SizedBox(height: 10),
                     TextField(
+                      key: const Key('zoom-client-secret'),
                       controller: _secretCtrl,
                       autocorrect: false,
+                      enableSuggestions: false,
                       obscureText: true,
                       decoration: const InputDecoration(
                         labelText: 'Client Secret',

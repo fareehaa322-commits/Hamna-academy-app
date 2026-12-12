@@ -192,6 +192,17 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   style: const TextStyle(color: HamnaColors.red, fontSize: 12),
                 ),
               ),
+            if (status == VerificationStatus.rejected)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  tr(rejectedDocumentResubmitMessage),
+                  style: const TextStyle(
+                    color: HamnaColors.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
             const SizedBox(height: 10),
             if (locked)
               Padding(
