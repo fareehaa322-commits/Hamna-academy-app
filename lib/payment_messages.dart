@@ -35,6 +35,19 @@ String paymentNotStartedMessage(Object e) {
         'fee is agreed with your teacher after the free trial. '
         'No money was taken.';
   }
+  if (text.contains('subscription_attempt_in_progress')) {
+    return 'A previous subscription payment is still open, so no new '
+        'payment was started and no new money was taken. Please try '
+        'again later or contact the academy.';
+  }
+  if (text.contains('payment_processing')) {
+    return 'Your previous payment is still processing, so no new '
+        'payment was started. Please wait a little and check again.';
+  }
+  if (text.contains('reconcile_failed')) {
+    return 'Your previous payment could not be checked, so no new '
+        'payment was started. Please try again later.';
+  }
   if (text.contains('document_fee_not_required')) {
     return 'No fee is due for this document. No money was taken.';
   }

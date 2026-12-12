@@ -16,6 +16,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../app_state.dart';
 import '../document_upload.dart';
 import '../face_verification.dart';
+import '../models.dart';
 import '../permissions_service.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
@@ -48,10 +49,35 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   Uint8List? _capturedPhoto;
   bool _submitting = false;
 
+  /// Onboarding face verification already approved: locked, the
+  /// camera never even starts (user 2026-12-12: once verified it
+  /// must close and not open again). The separate daily morning
+  /// liveness check is not the onboarding document and stays open.
+  bool _locked = false;
+
   @override
   void initState() {
     super.initState();
-    _start();
+    if (!widget.daily) {
+      final state = AppState.instance;
+      final me = state.currentUser;
+      if (me != null && me.role == Role.teacher) {
+        _locked =
+            state
+                    .teacherDocumentsFor(
+                      me.id,
+                    )[TeacherDocumentKind.faceVerification]
+                    ?.status ==
+                VerificationStatus.verified ||
+            state.teacherByUserId(me.id).faceVerificationStatus ==
+                VerificationStatus.verified;
+      }
+    }
+    if (_locked) {
+      _starting = false;
+    } else {
+      _start();
+    }
   }
 
   @override
@@ -334,6 +360,20 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   }
 
   Widget _body() {
+    if (_locked) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.lock_outline, size: 56, color: HamnaColors.green),
+          const SizedBox(height: 12),
+          Text(
+            tr(approvedDocumentLockedMessage),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ],
+      );
+    }
     if (_starting) {
       return const Center(child: CircularProgressIndicator());
     }

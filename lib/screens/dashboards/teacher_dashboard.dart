@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../daily_rotation.dart';
 import '../../widgets/common.dart';
 import '../../widgets/home_banners.dart';
+import '../../widgets/teacher_referral_card.dart';
 import '../announcements_screen.dart';
 import '../new_student_detail_screen.dart';
 import '../teacher_documents_screen.dart';
@@ -181,6 +182,11 @@ class TeacherDashboard extends StatelessWidget {
                 role: Role.teacher,
                 referralCode: profile.referralCode,
               ),
+              const SizedBox(height: 12),
+              // Own referral code, always in view near the top with
+              // Copy / Share — not only on a banner that rotates away
+              // or at the very bottom of the dashboard.
+              TeacherReferralCard(code: profile.referralCode),
               const SizedBox(height: 16),
               GridView.count(
                 crossAxisCount: 2,
@@ -372,27 +378,9 @@ class TeacherDashboard extends StatelessWidget {
                     subtitle: Text('${s.course} • ${s.level}'),
                   ),
                 ),
-              const SectionTitle(title: 'My referral code'),
-              Card(
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.card_giftcard,
-                    color: HamnaColors.gold,
-                  ),
-                  title: SelectableText(
-                    profile.referralCode,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: HamnaColors.navy,
-                    ),
-                  ),
-                  subtitle: Text(
-                    tr(
-                      'Referred students: ${state.referredStudents(me.id).length} • Referral reward earned: ${_money(state.referralRewardEarned(me.id))} (${state.commission.referralRewardPct.toStringAsFixed(0)}% share on referred students). Share your code — students you refer earn you a higher share. Long-press to copy.',
-                    ),
-                  ),
-                ),
-              ),
+              // The referral code card itself is near the top of the
+              // dashboard. No percent/dollar figure is shown for
+              // referrals: the share is unconfirmed and academy-set.
               if (state.referredStudents(me.id).isNotEmpty) ...[
                 const SectionTitle(title: 'Students you referred'),
                 for (final s in state.referredStudents(me.id))
@@ -406,11 +394,7 @@ class TeacherDashboard extends StatelessWidget {
                         state.userById(s.userId).name,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        tr(
-                          '${s.course} • Your share: ${state.commission.referralRewardPct.toStringAsFixed(0)}%',
-                        ),
-                      ),
+                      subtitle: Text(tr(s.course)),
                     ),
                   ),
               ],

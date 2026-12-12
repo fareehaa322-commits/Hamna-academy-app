@@ -12,6 +12,7 @@ import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../document_upload.dart';
 import '../teacher_documents.dart';
 import '../file_picker_service.dart';
 import '../widgets/common.dart';
@@ -120,20 +121,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   ) async {
     // Real bytes, not just a file name: registration must be able to
     // upload the document itself once a backend session exists.
-    final picked = await FilePickerService.pickFileWithBytes();
+    // Same picker as My Documents: a large gallery photo is resized
+    // on the phone before any size check, and cancelled / too large /
+    // wrong type / could-not-open are told apart plainly.
+    final prepared = await pickTeacherDocument(kind);
+    final picked = prepared.file;
     if (picked == null) {
-      if (mounted) {
-        showSnack(
-          context,
-          'No file selected (or file too large).',
-          error: true,
-        );
+      if (mounted && prepared.message != null) {
+        showSnack(context, prepared.message!, error: prepared.isError);
       }
-      return;
-    }
-    final wrongType = documentFileTypeError(kind, picked.name, picked.mimeType);
-    if (wrongType != null) {
-      if (mounted) showSnack(context, wrongType, error: true);
       return;
     }
     setState(() {
@@ -379,7 +375,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     setState(() => _busy = true);
     final id = 'u_${DateTime.now().millisecondsSinceEpoch}';
-    final referral = AppState.instance.shortReferralCode(name);
+    // Name-based short code (e.g. BILAL); the backend confirms the
+    // final unique code on sync, so the message below reads the
+    // profile, not this local first guess.
+    final referral = AppState.instance.teacherReferralCode(name);
     final user = AppUser(
       id: id,
       name: name,
@@ -484,12 +483,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (notUploaded == 0 && uploaded > 0) {
       _showDone(
         'Application submitted — documents under review',
-        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is $referral.',
+        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is ${profile.referralCode}.',
       );
     } else {
       _showDone(
         'Application saved — documents not uploaded yet',
-        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; added files are safely stored on this phone and are NOT under review yet. Confirm your email, log in, complete all documents in My Documents / Verification (profile photo first, intro video optional), then press the one final Submit button. Your referral code is $referral.',
+        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; added files are safely stored on this phone and are NOT under review yet. Confirm your email, log in, complete all documents in My Documents / Verification (profile photo first, intro video optional), then press the one final Submit button. Your referral code is ${profile.referralCode}.',
       );
     }
   }

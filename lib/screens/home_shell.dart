@@ -488,16 +488,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ],
             section('CLASSES'),
             item(Icons.menu_book_outlined, 'My Classes', () => tab(1)),
-            // Zoom must be findable without a scheduled class (user
-            // tested build 48950031456 and could not find Zoom at all:
-            // it was only a card under the class list). Teachers get
-            // the Account ID / Client ID / Client Secret form; students
-            // get the honest Zoom class status (no credential form).
-            item(
-              Icons.videocam_outlined,
-              isTeacher ? 'Zoom Integration' : 'Zoom class (fallback)',
-              () => push(const ZoomScreen()),
-            ),
+            // Zoom connect/setup is TEACHER ONLY (user correction
+            // 2026-12-12 15:51: Zoom was to be inside TEACHER, not
+            // STUDENT). Students get no drawer Zoom entry at all;
+            // they only see Join on Zoom on a scheduled/rescheduled
+            // class itself.
+            if (isTeacher)
+              item(
+                Icons.videocam_outlined,
+                'Zoom Integration',
+                () => push(const ZoomScreen()),
+              ),
             if (isTeacher) ...[
               item(
                 Icons.people_outline,

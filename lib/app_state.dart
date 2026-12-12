@@ -17,6 +17,7 @@ import 'payment_messages.dart';
 import 'play_billing_service.dart';
 import 'stripe_service.dart';
 import 'teacher_documents.dart';
+import 'teacher_referral_code.dart' as teacher_code;
 import 'theme.dart';
 import 'data/backend_sync.dart';
 import 'data/password_hasher.dart';
@@ -645,6 +646,10 @@ class AppState extends ChangeNotifier {
       }
       if (local != null) {
         user = local;
+        // profiles.role is authoritative. The cached local role was
+        // previously never corrected, so a teacher whose phone cache
+        // said student kept seeing the student UI (and vice versa).
+        user.role = role;
         user.backendId = authId;
         user.suspended = false;
         if (profile['email_verified_at'] != null) {
@@ -1171,21 +1176,19 @@ class AppState extends ChangeNotifier {
     if (user.role == Role.teacher) {
       final t = teachers.where((x) => x.userId == user.id).firstOrNull;
       if (t != null) {
-        final teacherResults = await Future.wait<dynamic>([
-          supabase.updateReturning(
-            'teacher_profiles',
-            'user_id=eq.$bid',
-            teacherProfileDetailsRow(t, user),
-          ),
-          if (RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(t.referralCode))
-            supabase.upsert('referral_codes', {
-              'teacher_id': bid,
-              'code': t.referralCode,
-            }, onConflict: 'teacher_id'),
-        ]);
-        if (_rows(teacherResults.first).isEmpty) {
+        final teacherRow = await supabase.updateReturning(
+          'teacher_profiles',
+          'user_id=eq.$bid',
+          teacherProfileDetailsRow(t, user),
+        );
+        if (_rows(teacherRow).isEmpty) {
           throw StateError('Backend teacher profile row missing.');
         }
+        // Referral code: the backend assigns/keeps it (name-based for a
+        // new teacher, the existing code untouched otherwise). No direct
+        // upsert here any more — that could overwrite a backend code or
+        // fail this whole profile push on a code another account holds.
+        await _syncTeacherReferral(user);
         final selectedCourseIds = <String>{};
         var allCoursesResolved = true;
         for (final course in t.courses) {
@@ -1549,16 +1552,10 @@ class AppState extends ChangeNotifier {
               ..faceVerificationPhotoPath = synced.faceVerificationPhotoPath;
           }
         }
-        final ref = _rows(
-          await supabase.select(
-            'referral_codes',
-            query: 'select=code&teacher_id=eq.$myBid&limit=1',
-          ),
-        );
-        if (ref.isNotEmpty) {
-          final t = teachers.where((x) => x.userId == me.id).firstOrNull;
-          if (t != null) t.referralCode = '${ref.first['code']}';
-        }
+        // Own referral code: ensure one exists (a teacher account with
+        // no referral_codes row used to show a blank code forever),
+        // keeping any code the backend already holds exactly as it is.
+        await _syncTeacherReferral(me);
       } else {
         final rows2 = _rows(
           await supabase.select(
@@ -2766,6 +2763,11 @@ class AppState extends ChangeNotifier {
 
   void registerTeacher(AppUser user, TeacherProfile profile) {
     user.password = PasswordHasher.hash(user.email, user.password);
+    // Every teacher has a code from the start; one already assigned is
+    // kept exactly as it is.
+    if (profile.referralCode.trim().isEmpty) {
+      profile.referralCode = teacherReferralCode(user.name);
+    }
     users.add(user);
     teachers.add(profile);
     notifyListeners();
@@ -3002,26 +3004,26 @@ class AppState extends ChangeNotifier {
 
   Future<Map<String, dynamic>> _callPaymentFunction(
     String name,
-    Map<String, Object?> body, {
-    bool serverMayCharge = false,
-  }) async {
+    Map<String, Object?> body,
+  ) async {
     _requireBackendSession();
     dynamic res;
     try {
       res = await supabase.callFunction(name, body);
     } catch (e) {
-      // One-off intents charge nothing until the sheet is shown, so a
-      // failure here took no money. A subscription upgrade can
-      // prorate/charge server-side, so a lost response there is
-      // "not confirmed", never a false "no money was taken".
-      throw StripePaymentException(
-        serverMayCharge
-            ? paymentConfirmationPendingMessage
-            : paymentNotStartedMessage(e),
-      );
+      // The sheet has not been shown and the server charges nothing
+      // itself (one-off intents are unconfirmed; subscriptions are
+      // default_incomplete), so a failure here took NO money -- never
+      // "Stripe finished" (2026-12-12 $19.99 Premium: the server call
+      // failed before any card stage and the teacher was told the
+      // payment was merely unconfirmed). A still-open earlier attempt
+      // gets its own no-new-payment message.
+      throw StripePaymentException(paymentNotStartedMessage(e));
     }
     if (res is Map &&
-        (res['client_secret'] is String || res['upgraded'] == true)) {
+        (res['client_secret'] is String ||
+            res['already_paid'] == true ||
+            res['already_active'] == true)) {
       return Map<String, dynamic>.from(res);
     }
     throw StripePaymentException(
@@ -3029,6 +3031,17 @@ class AppState extends ChangeNotifier {
         res is Map ? '${res['error'] ?? 'unknown'}' : 'unknown',
       ),
     );
+  }
+
+  /// After PaymentSheet succeeds, ask the server to reconcile the
+  /// same attempt directly with Stripe (the webhook may be
+  /// unconfigured). Best-effort: polling the backend still decides.
+  Future<void> _reconcilePaymentQuietly(Map<String, Object?> body) async {
+    try {
+      await supabase.callFunction('stripe-create-payment-intent', body);
+    } catch (e) {
+      debugPrint('payment reconciliation pending: $e');
+    }
   }
 
   /// Poll the backend payment row briefly for the webhook-written
@@ -3295,31 +3308,49 @@ class AppState extends ChangeNotifier {
         'This subscription plan is not available yet. No money was taken.',
       );
     }
-    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+    final body = <String, Object?>{
       'payment_type': 'teacher_subscription',
       'subscription_plan_id': '${match['id']}',
       'description': '${plan.name} teacher subscription',
       'save_card': true,
-    }, serverMayCharge: true);
+    };
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      body,
+    );
     final clientSecret = intent['client_secret'];
+    var sheetShown = false;
     if (clientSecret is String && clientSecret.isNotEmpty) {
       await StripeService.payWithClientSecret(clientSecret);
+      sheetShown = true;
+      await _reconcilePaymentQuietly({...body, 'reconcile_only': true});
     }
     for (var i = 0; i < 10; i++) {
       await refreshFromBackend();
       final sub = teacherAppSubscription(teacherId);
       if (sub != null && sub.active && sub.planName == plan.name) {
+        final paidCents = intent['amount_cents'];
         _sendAppEmail(
           'subscription_receipt',
           name: userById(teacherId).name,
-          amount: '\$${plan.monthlyFee.toStringAsFixed(2)}',
+          // What the invoice actually charged (prorated on a plan
+          // change), not always the full monthly price.
+          amount:
+              '\$${(paidCents is num ? paidCents / 100 : plan.monthlyFee).toStringAsFixed(2)}',
           detail: 'Plan: ${plan.name}.',
         );
         return true;
       }
       await Future<void>.delayed(const Duration(seconds: 1));
     }
-    return false;
+    if (sheetShown) {
+      throw const StripePaymentException(paymentConfirmationPendingMessage);
+    }
+    throw const StripePaymentException(
+      'Your previous subscription payment is confirmed, so no new '
+      'payment was taken. Please check your plan and tap again if '
+      'you still want to change it.',
+    );
   }
 
   /// Cancel renewal (at period end) or resume, via Stripe.
@@ -3365,13 +3396,22 @@ class AppState extends ChangeNotifier {
       throw const StripePaymentException('Only teachers buy request points.');
     }
     final before = requestWalletBalance;
-    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+    final body = <String, Object?>{
       'payment_type': 'teacher_request_points',
       'request_points_package_id': pkg.id,
       'description': '${pkg.points} teacher request points',
       'save_card': true,
-    });
-    await StripeService.payWithClientSecret('${intent['client_secret']}');
+    };
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      body,
+    );
+    // already_paid: the server reconciled an earlier attempt and
+    // credited it; showing a sheet would charge a second time.
+    if (intent['already_paid'] != true) {
+      await StripeService.payWithClientSecret('${intent['client_secret']}');
+      await _reconcilePaymentQuietly(body);
+    }
     for (var i = 0; i < 8; i++) {
       await refreshFromBackend();
       if (requestWalletBalance >= before + pkg.points) return true;
@@ -3489,6 +3529,10 @@ class AppState extends ChangeNotifier {
     if (!hasBackendSession) {
       return 'Please log in again before connecting Zoom.';
     }
+    // Teacher only (backend also enforces teachers_only / 403).
+    if (currentUser?.role != Role.teacher) {
+      return 'Only teachers can connect their own Zoom account.';
+    }
     try {
       final res = await supabase.callFunction('zoom-create-meeting', {
         'action': 'save_credentials',
@@ -3528,6 +3572,9 @@ class AppState extends ChangeNotifier {
   Future<String?> disconnectZoomCredentials() async {
     if (!hasBackendSession) {
       return 'Please log in again before disconnecting Zoom.';
+    }
+    if (currentUser?.role != Role.teacher) {
+      return 'Only teachers can connect their own Zoom account.';
     }
     try {
       final res = await supabase.callFunction('zoom-create-meeting', {
@@ -4048,8 +4095,66 @@ class AppState extends ChangeNotifier {
         !students.any((st) => st.referralCode.toUpperCase() == c);
   }
 
-  /// Short 6-character referral code for new teachers, e.g. HB4821.
-  /// Existing longer codes keep working unchanged.
+  /// New TEACHER code (2026-12-12): name-based and short, e.g. BILAL
+  /// (BILAL2 when the name is taken), never a big/long random code and
+  /// never built from a phone or email. Local uniqueness only — the
+  /// backend ensure RPC is authoritative across all accounts. A code
+  /// already assigned is never regenerated.
+  String teacherReferralCode(String name) =>
+      teacher_code.nameBasedTeacherReferralCode(
+        name,
+        isTaken: (code) => !isReferralCodeUnique(code),
+      );
+
+  /// Backend: this teacher's own code, assigned name-based if the
+  /// account has none and returned unchanged if it already has one
+  /// (however old or long), so shared codes and attributions never
+  /// break. Best-effort: before the migration is deployed the own row
+  /// is read, and only a teacher with no row at all writes the local
+  /// name code; a failure leaves the local code shown for the next sync.
+  Future<void> _syncTeacherReferral(AppUser user) async {
+    final t = teachers.where((x) => x.userId == user.id).firstOrNull;
+    if (t == null) return;
+    if (t.referralCode.trim().isEmpty) {
+      t.referralCode = teacherReferralCode(user.name);
+    }
+    if (!hasBackendSession) return;
+    try {
+      final code = await supabase.rpc('ensure_my_teacher_referral_code', {});
+      if (code is String && code.trim().isNotEmpty) {
+        t.referralCode = code.trim();
+        return;
+      }
+    } catch (_) {
+      // Migration not deployed yet / backend unreachable: fall through.
+    }
+    final bid = user.backendId ?? supabase.authUserId;
+    if (bid == null) return;
+    try {
+      final ref = _rows(
+        await supabase.select(
+          'referral_codes',
+          query: 'select=code&teacher_id=eq.$bid&limit=1',
+        ),
+      );
+      if (ref.isNotEmpty) {
+        // The backend code wins, unchanged — never overwritten locally.
+        t.referralCode = '${ref.first['code']}';
+      } else if (RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(t.referralCode)) {
+        await supabase.upsert('referral_codes', {
+          'teacher_id': bid,
+          'code': t.referralCode,
+        }, onConflict: 'teacher_id');
+      }
+    } catch (_) {
+      // Code held by another account, or offline: the ensure RPC gives
+      // this teacher a free name code on the next sync.
+    }
+  }
+
+  /// Short 6-character referral code for new students, e.g. HB4821.
+  /// Teachers get the name-based [teacherReferralCode] instead;
+  /// existing codes of either kind keep working unchanged.
   String shortReferralCode(String name) {
     final letters = name.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
     final prefix = '${letters}HA'.substring(0, 2);
@@ -5028,13 +5133,22 @@ class AppState extends ChangeNotifier {
       throw const StripePaymentException('Only teachers buy points.');
     }
     final before = pointsBalance ?? 0;
-    final intent = await _callPaymentFunction('stripe-create-payment-intent', {
+    final body = <String, Object?>{
       'payment_type': 'teacher_points',
       'points_package_id': pkg.id,
       'description': '${pkg.points} teacher chat points',
       'save_card': true,
-    });
-    await StripeService.payWithClientSecret('${intent['client_secret']}');
+    };
+    final intent = await _callPaymentFunction(
+      'stripe-create-payment-intent',
+      body,
+    );
+    // already_paid: the server reconciled an earlier attempt and
+    // credited it; showing a sheet would charge a second time.
+    if (intent['already_paid'] != true) {
+      await StripeService.payWithClientSecret('${intent['client_secret']}');
+      await _reconcilePaymentQuietly(body);
+    }
     for (var i = 0; i < 8; i++) {
       await refreshFromBackend();
       if ((pointsBalance ?? 0) >= before + pkg.points) return true;
@@ -5446,6 +5560,9 @@ class AppState extends ChangeNotifier {
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can do face verification.';
     }
+    if (_documentApproved(me.id, TeacherDocumentKind.faceVerification)) {
+      return approvedDocumentLockedMessage;
+    }
     if (roundId == null) {
       // Collection step only: staged on the phone until final Submit.
       final queued = await queueRegistrationTeacherDocuments(me, {
@@ -5573,6 +5690,9 @@ class AppState extends ChangeNotifier {
       for (final q in pendingTeacherDocumentUploads.where(
         (e) => e.email.toLowerCase() == owner.email.toLowerCase(),
       )) {
+        // An approved document stays locked: a copy staged earlier
+        // must never cover it up and reopen it in the UI.
+        if (out[q.kind]?.status == VerificationStatus.verified) continue;
         out[q.kind] = TeacherDocumentRecord(
           kind: q.kind,
           status: VerificationStatus.queued,
@@ -5599,6 +5719,21 @@ class AppState extends ChangeNotifier {
     teacherByUserId(teacherId).identityDocumentType,
     courses: teacherByUserId(teacherId).courses,
   );
+
+  /// Approved (locked) in what the app already knows, including the
+  /// legacy face-status field. The database trigger stays the real
+  /// gate; this keeps every screen and staging path closed too.
+  bool _documentApproved(String teacherId, TeacherDocumentKind kind) {
+    final t = teachers.where((t) => t.userId == teacherId).firstOrNull;
+    if (t == null) return false;
+    if (kind == TeacherDocumentKind.faceVerification &&
+        t.faceVerificationStatus == VerificationStatus.verified) {
+      return true;
+    }
+    return t.documents.any(
+      (d) => d.kind == kind && d.status == VerificationStatus.verified,
+    );
+  }
 
   void _upsertDocumentRecord(String teacherId, TeacherDocumentRecord rec) {
     final t = teacherByUserId(teacherId);
@@ -5629,6 +5764,9 @@ class AppState extends ChangeNotifier {
       return 'Only a signed-in teacher can submit documents.';
     }
     if (!kind.isIdentity) return 'Not an identity document.';
+    if (_documentApproved(me.id, kind)) {
+      return approvedDocumentLockedMessage;
+    }
     if (roundId == null) {
       final queued = await queueRegistrationTeacherDocuments(me, {
         kind: PickedFile(
@@ -5726,6 +5864,9 @@ class AppState extends ChangeNotifier {
           ) !=
           null) {
         continue; // wrong type (e.g. video as profile photo): never queue
+      }
+      if (_documentApproved(user.id, entry.key)) {
+        continue; // approved is locked: never stage a replacement
       }
       final id =
           '${DateTime.now().millisecondsSinceEpoch}-${entry.key.backendType}';
@@ -6053,6 +6194,9 @@ class AppState extends ChangeNotifier {
     final me = currentUser;
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can submit documents.';
+    }
+    if (_documentApproved(me.id, kind)) {
+      return approvedDocumentLockedMessage;
     }
     final wrongType = documentFileTypeError(kind, file.name, file.mimeType);
     if (wrongType != null) return wrongType;
@@ -6822,6 +6966,8 @@ class AppState extends ChangeNotifier {
         );
         users.add(local);
       }
+      // Backend role wins over any stale cached role (as above).
+      local.role = role;
       local
         ..backendId = authId
         ..emailVerified = true

@@ -245,8 +245,11 @@ DocumentsSummary summarizeDocuments(
   List<String> courses = const [],
 }) {
   final mandatory = mandatoryDocumentKinds(identityType, courses: courses);
+  // Display status, not the raw row: a wrong-type legacy row (the
+  // .mp4 "profile photo", 2026-12-12) is missing/action-needed,
+  // never under review.
   VerificationStatus statusOf(TeacherDocumentKind k) =>
-      records[k]?.status ?? VerificationStatus.notSubmitted;
+      documentDisplayStatus(k, records[k]);
   final missing = mandatory
       .where(
         (k) =>
@@ -350,11 +353,12 @@ const String rejectedDocumentResubmitMessage =
 /// picked, BEFORE any fee is collected or anything uploads. Existing
 /// submitted rows are untouched. Returns a simple message, or null
 /// when the file type fits the document.
-String? documentFileTypeError(
-  TeacherDocumentKind kind,
-  String fileName,
-  String mimeType,
-) {
+/// 'image' / 'video' / 'document' / 'unknown'. Extension decides
+/// when it is a known one (picker MIME types are often
+/// application/octet-stream); otherwise fall back to MIME, so a
+/// normal gallery photo with an odd or missing extension still
+/// counts as a photo when the phone says image/*.
+String documentFileCategory(String fileName, String mimeType) {
   const imageExts = {'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'};
   const videoExts = {'mp4', 'mov', 'm4v', 'webm', 'mkv', '3gp'};
   const docExts = {'pdf', 'doc', 'docx'};
@@ -362,26 +366,28 @@ String? documentFileTypeError(
       ? fileName.split('.').last.toLowerCase().trim()
       : '';
   final mime = mimeType.toLowerCase().split(';').first.trim();
-  // Extension decides when it is a known one (picker MIME types are
-  // often application/octet-stream); otherwise fall back to MIME.
-  final String category;
-  if (imageExts.contains(ext)) {
-    category = 'image';
-  } else if (videoExts.contains(ext)) {
-    category = 'video';
-  } else if (docExts.contains(ext)) {
-    category = 'document';
-  } else if (mime.startsWith('image/')) {
-    category = 'image';
-  } else if (mime.startsWith('video/')) {
-    category = 'video';
-  } else if (mime == 'application/pdf' ||
+  if (imageExts.contains(ext)) return 'image';
+  if (videoExts.contains(ext)) return 'video';
+  if (docExts.contains(ext)) return 'document';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime == 'application/pdf' ||
       mime == 'application/msword' ||
       mime.contains('wordprocessingml')) {
-    category = 'document';
-  } else {
-    category = 'unknown';
+    return 'document';
   }
+  return 'unknown';
+}
+
+bool documentFileIsImage(String fileName, String mimeType) =>
+    documentFileCategory(fileName, mimeType) == 'image';
+
+String? documentFileTypeError(
+  TeacherDocumentKind kind,
+  String fileName,
+  String mimeType,
+) {
+  final category = documentFileCategory(fileName, mimeType);
   final (Set<String> allowed, String wanted) = switch (kind) {
     TeacherDocumentKind.profilePicture ||
     TeacherDocumentKind.faceVerification ||
@@ -423,6 +429,91 @@ const String stagedDocumentMessage =
 
 bool isStagedDocumentMessage(String? m) => m == stagedDocumentMessage;
 
+/// Honest explanation for a wrong-type file our earlier app version
+/// accepted. The money side is unchanged: legacy rows are zero
+/// submission rounds, so replacing one is never charged as a 3rd
+/// per-document try.
+const String invalidLegacyDocumentMessage =
+    'This file is the wrong type and does not count. '
+    'Please add the correct file - you will not be '
+    'charged for our earlier mistake.';
+
+/// A pending backend row or a staged-on-phone file whose type can
+/// never count for this document (legacy .mp4 "profile photo",
+/// screenshot 2026-12-12 15:52 PKT: it still showed an "Under
+/// review" chip and a Submitted date next to the red explanation).
+/// Approved rows are never second-guessed here — approved stays
+/// locked — and a rejected row already reads as action needed with
+/// management's own reason.
+bool documentRecordWrongType(
+  TeacherDocumentKind kind,
+  TeacherDocumentRecord? record,
+) {
+  if (record == null) return false;
+  if (record.status != VerificationStatus.pending &&
+      record.status != VerificationStatus.queued) {
+    return false;
+  }
+  final name = record.storagePath ?? record.fileName ?? '';
+  if (name.isEmpty) return false;
+  return documentFileTypeError(kind, name, '') != null;
+}
+
+/// What the teacher should SEE for this document. A wrong-type
+/// legacy file is not submitted and not under review, whatever the
+/// old row says; everything else shows its real status.
+VerificationStatus documentDisplayStatus(
+  TeacherDocumentKind kind,
+  TeacherDocumentRecord? record,
+) => documentRecordWrongType(kind, record)
+    ? VerificationStatus.notSubmitted
+    : record?.status ?? VerificationStatus.notSubmitted;
+
+/// Status chip for one document row: "Action needed" for a
+/// wrong-type legacy file, never "Under review".
+String documentRowChipLabel(
+  TeacherDocumentKind kind,
+  TeacherDocumentRecord? record,
+) => documentRecordWrongType(kind, record)
+    ? 'Action needed'
+    : documentStatusChipLabel(documentDisplayStatus(kind, record));
+
+/// Picker button for a file that is added from the phone (not a
+/// camera scan). A picture is a picture, not a document (user
+/// 2026-12-12 15:53 PKT): the profile photo button says "Change
+/// picture", the intro video "Change video", the CV "Change CV".
+/// A wrong-type legacy profile photo asks for the photo again; it
+/// does not offer to "change" a valid picture.
+String documentPickButtonLabel(
+  TeacherDocumentKind kind,
+  TeacherDocumentRecord? record,
+) {
+  final missing =
+      documentDisplayStatus(kind, record) == VerificationStatus.notSubmitted;
+  return switch (kind) {
+    TeacherDocumentKind.profilePicture =>
+      missing ? 'Add profile photo' : 'Change picture',
+    TeacherDocumentKind.introVideo =>
+      missing ? 'Add intro video' : 'Change video',
+    TeacherDocumentKind.cv => missing ? 'Add CV' : 'Change CV',
+    _ => missing ? 'Add document' : 'Change document',
+  };
+}
+
+/// Profile-photo guidance (user 2026-12-12): only the teacher's own
+/// picture, checked by a person in management. No automatic
+/// matching of any kind is used or claimed.
+const String profilePhotoGuidance =
+    'Your own profile photo is mandatory and comes first '
+    '- in hijab or otherwise. A photo only, not a video. '
+    'The picture must be only of you: no other person, no group '
+    'photo, no logo and no scenery. Management checks the picture '
+    'by hand against your ID, and any other picture will not be '
+    'approved. Once your picture is approved it is locked and '
+    'cannot be changed. Then complete all documents and face '
+    'verification, and press the one final Submit button at the '
+    'bottom.';
+
 /// A backend row that really counts as present. The legacy .mp4
 /// "profile photo" our app wrongly accepted does NOT count and must
 /// be replaced with a photo (legacy rows are zero rounds, so this
@@ -434,13 +525,15 @@ bool documentRecordPresent(
   if (record == null) return false;
   if (record.status == VerificationStatus.verified) return true;
   if (record.status != VerificationStatus.pending) return false;
-  final name = record.storagePath ?? record.fileName ?? '';
-  if (name.isEmpty) return true;
-  return documentFileTypeError(kind, name, '') == null;
+  return !documentRecordWrongType(kind, record);
 }
 
+/// Staged on this phone AND the right type: a wrong-type file staged
+/// by an older app version must not unlock the other documents or
+/// the final Submit.
 bool documentStaged(TeacherDocumentRecord? r) =>
-    r?.status == VerificationStatus.queued;
+    r?.status == VerificationStatus.queued &&
+    !documentRecordWrongType(r!.kind, r);
 
 /// Mandatory kinds still missing: not approved, not validly pending,
 /// and not staged on this phone.

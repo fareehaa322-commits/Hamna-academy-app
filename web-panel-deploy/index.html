@@ -705,7 +705,7 @@ async function load(){
     (currentDocument(docs,tid,['face_verification'])||currentDocument(docs,tid,['profile_picture'])));
   el.innerHTML=`<div class="stats">${stat('book','Documents',docs.length,'Live submissions',50)}${stat('check','Approved',docs.filter(d=>d.verification_status==='approved').length,'Verified documents',60)}${stat('clock','Pending',docs.filter(d=>['pending','submitted','under_review'].includes(d.verification_status)).length,'Awaiting review',35)}${stat('users','Teachers',new Set(docs.map(d=>d.teacher_id)).size,'With documents',40)}</div>
   ${canReview&&matchTeachers.length?`<div class="panel" style="margin-bottom:16px"><h3>Picture Match — Manual Human Review Only</h3>
-  <p class="muted">Compare the ID card front, profile photo and live face photo yourself. A small normal difference (for example lighting, age or glasses) can be approved. If a picture clearly does not match the ID, reject that picture — the teacher sees the reason and can submit it again under the existing document-round rules. No automatic matching is used. Click a picture to view it larger.</p>
+  <p class="muted">Compare the ID card front, profile photo and live face photo yourself. The profile picture must be only of the teacher: do not approve another person, a group photo, a logo, scenery or any other picture. A small normal difference (for example lighting, age or glasses) can be approved. If a picture clearly does not match the ID, reject that picture — the teacher sees the reason and can submit it again under the existing document-round rules. Once a picture is approved it is locked and cannot be changed or reopened here. No automatic matching is used. Click a picture to view it larger.</p>
   ${matchTeachers.map(tid=>{const idDoc=currentDocument(docs,tid,IDENTITY_FRONT_TYPES);
     const profileDoc=currentDocument(docs,tid,['profile_picture']);
     const liveDoc=currentDocument(docs,tid,['face_verification']);
@@ -717,7 +717,7 @@ async function load(){
   <div class="panel"><h3>Teacher Documents (${docs.length})</h3>
   ${listOr(docs.map(d=>rowH(esc(byId(d.teacher_id).full_name||'Teacher')+tick(d.teacher_id),[String(d.document_type||'').replaceAll('_',' '),fmtDay(d.created_at),d.rejection_reason].filter(Boolean).join(' • '),d.verification_status)
    +`<div class="actions"><button class="btn small alt" onclick="viewDocument('${d.id}')">View / Check</button>
-   ${canReview?`<button class="btn small" onclick="reviewDocument('${d.id}',true)">Approve</button><button class="btn small alt" onclick="reviewDocument('${d.id}',false)">Reject</button>`:''}</div>`).join(''),'No documents visible. ID card / B-Form, profile picture, CV, intro video and Aalim certificate are submitted in the app.')}</div>
+   ${canReview&&d.verification_status!=='approved'?`<button class="btn small" onclick="reviewDocument('${d.id}',true)">Approve</button><button class="btn small alt" onclick="reviewDocument('${d.id}',false)">Reject</button>`:''}${d.verification_status==='approved'?'<span class="muted">Approved — locked</span>':''}</div>`).join(''),'No documents visible. ID card / B-Form, profile picture, CV, intro video and Aalim certificate are submitted in the app.')}</div>
   ${canReview?`<div class="panel" style="margin-top:16px"><h3>Daily Face Checks (${(D.dailyFaceChecks||[]).length})</h3>
   <p class="muted">Private daily liveness photos saved with the teacher documents for later checking. Liveness only - no facial-recognition same-person matching. Teachers/students cannot delete these records.</p>
   ${listOr([...(D.dailyFaceChecks||[])].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(c=>rowH(esc(byId(c.teacher_id).full_name||'Teacher')+tick(c.teacher_id),[c.check_date,new Date(c.created_at).toLocaleString(),'Daily face check'].filter(Boolean).join(' • '),c.status)+`<div class="actions"><button class="btn small alt" onclick="viewDailyFace('${c.id}')">View Photo</button></div>`).join(''),'No daily face checks yet.')}</div>`:''}
@@ -1212,9 +1212,9 @@ function matchFigure(d,label,isPicture){
  return `<figure style="margin:0"><img data-docimg="${esc(d.id)}" alt="${esc(label)}" title="Click to view larger" onclick="viewDocument('${esc(d.id)}')" style="width:100%;height:220px;cursor:zoom-in;border-radius:12px;border:1px solid #e7dfc8;object-fit:contain;background:#faf7ec">
  <figcaption class="muted"><b>${esc(label)}</b> — ${esc(d.verification_status)}${approved?' (locked for teacher)':''}${d.created_at?' • '+esc(fmtDay(d.created_at)):''}${d.rejection_reason?'<br>'+esc(d.rejection_reason):''}</figcaption>
  <div class="actions"><button class="btn small alt" onclick="viewDocument('${esc(d.id)}')">View Larger</button>
- ${approved?'':`<button class="btn small" onclick="reviewDocument('${esc(d.id)}',true)">Approve</button>`}
+ ${approved?'<span class="muted">Approved — locked, cannot be reopened</span>':`<button class="btn small" onclick="reviewDocument('${esc(d.id)}',true)">Approve</button>
  ${isPicture?`<button class="btn small alt" onclick="rejectPictureMismatch('${esc(d.id)}')">Reject: picture does not match ID</button>`:''}
- <button class="btn small alt" onclick="reviewDocument('${esc(d.id)}',false)">Reject${isPicture?' (other reason)':''}</button></div></figure>`;}
+ <button class="btn small alt" onclick="reviewDocument('${esc(d.id)}',false)">Reject${isPicture?' (other reason)':''}</button>`}</div></figure>`;}
 async function rejectPictureMismatch(id){
  if(!confirm('Reject this picture because it does not match the ID card? The teacher will see this reason and can submit it again.'))return;
  await reviewDocument(id,false,PICTURE_MISMATCH_REASON);}

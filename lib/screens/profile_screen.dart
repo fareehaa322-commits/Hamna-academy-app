@@ -6,9 +6,11 @@ import '../localization.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/student_course_picker.dart';
+import '../widgets/teacher_referral_card.dart';
 import 'attendance_screen.dart';
 import 'bank_account_screen.dart';
 import 'complaints_screen.dart';
@@ -164,7 +166,8 @@ class ProfileScreen extends StatelessWidget {
                   _info('Teaching languages', teacher.languages.join(', ')),
                   _info('Available timings', teacher.timings.join(' • ')),
                   _info('Verification status', teacher.verificationStatusLabel),
-                  _info('Referral code', teacher.referralCode),
+                  // Same clear card as the dashboard: big code, Copy, Share.
+                  TeacherReferralCard(code: teacher.referralCode),
                   MenuTile(
                     icon: Icons.folder_open_outlined,
                     title: 'My Documents / Verification',
@@ -181,13 +184,35 @@ class ProfileScreen extends StatelessWidget {
                     onTap: () =>
                         pushScreen(context, const TeacherDocumentsScreen()),
                   ),
-                  MenuTile(
-                    icon: Icons.face_retouching_natural_outlined,
-                    title: 'Face Verification',
-                    subtitle:
-                        'Liveness check with camera • ${teacher.faceVerificationStatusLabel}',
-                    onTap: () =>
-                        pushScreen(context, const FaceVerificationScreen()),
+                  Builder(
+                    builder: (context) {
+                      // Approved face verification is locked: no
+                      // camera, no redo, from here either.
+                      final faceLocked =
+                          state
+                                  .teacherDocumentsFor(
+                                    me.id,
+                                  )[TeacherDocumentKind.faceVerification]
+                                  ?.status ==
+                              VerificationStatus.verified ||
+                          teacher.faceVerificationStatus ==
+                              VerificationStatus.verified;
+                      return MenuTile(
+                        icon: faceLocked
+                            ? Icons.lock_outline
+                            : Icons.face_retouching_natural_outlined,
+                        title: 'Face Verification',
+                        subtitle: faceLocked
+                            ? approvedDocumentLockedMessage
+                            : 'Liveness check with camera • ${teacher.faceVerificationStatusLabel}',
+                        onTap: () => faceLocked
+                            ? showSnack(context, approvedDocumentLockedMessage)
+                            : pushScreen(
+                                context,
+                                const FaceVerificationScreen(),
+                              ),
+                      );
+                    },
                   ),
                   MenuTile(
                     icon: Icons.schedule_outlined,

@@ -1,4 +1,4 @@
-const Map<String,String> kChineseStrings = {
+const Map<String, String> kChineseStrings = {
   'Whiteboard': '白板',
   'Pencil': '铅笔',
   'Highlight': '荧光笔',
@@ -63,10 +63,12 @@ const Map<String,String> kChineseStrings = {
   'Account Holder Name (as on ID card)': '账户持有人姓名（与身份证一致）',
   'Add / change bank account': '添加/更改银行账户',
   'Add Card / Save Card': '添加银行卡/保存银行卡',
-  'Add a verified bank account first (Bank Account Details).': '请先添加已验证的银行账户（银行账户详情）。',
+  'Add a verified bank account first (Bank Account Details).':
+      '请先添加已验证的银行账户（银行账户详情）。',
   'Add your bank account to receive withdrawals.': '添加您的银行账户以接收提现。',
   'Add your card to pay your fee.': '添加您的银行卡以支付学费。',
-  'Add your country code + number to complete your profile. It is never shown to the other party.': '添加您的国家代码+号码以完善个人资料。绝不会向对方显示。',
+  'Add your country code + number to complete your profile. It is never shown to the other party.':
+      '添加您的国家代码+号码以完善个人资料。绝不会向对方显示。',
   'After registration, complete the real face ': '注册后，完成真人面部 ',
   'After trial: choose plan & pay fee': '试听课后：选择套餐并支付学费',
   'Afternoon': '下午',
@@ -74,19 +76,22 @@ const Map<String,String> kChineseStrings = {
   'Age': '年龄',
   'Age / Level': '年龄/水平',
   'All': '全部',
-  'All liveness steps passed. Submit this photo for review?': '所有活体检测步骤均已通过。提交此照片审核吗？',
+  'All liveness steps passed. Submit this photo for review?':
+      '所有活体检测步骤均已通过。提交此照片审核吗？',
   'All notifications marked as read.': '所有通知已标记为已读。',
   'Allow camera / اجازت دیں': '允许使用相机',
   'Already have an account? Login': '已有账户？登录',
   'An account with this email already exists.': '该邮箱已存在账户。',
   'App': '应用',
-  'Approval SLA: you will get a decision within 24 hours of submitting your application.': '审批时限：提交申请后24小时内您将收到决定。',
+  'Approval SLA: you will get a decision within 24 hours of submitting your application.':
+      '审批时限：提交申请后24小时内您将收到决定。',
   'Approved teachers for this course': '本课程的已批准教师',
   'Ask a question… / سوال پوچھیں…': '提问…',
   'Assalamu Alaikum,': 'Assalamu Alaikum，',
   'Attach': '附件',
   'Attach photo, file or voice message': '附加照片、文件或语音消息',
-  'Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.': '在应用内的直播课程中参加试听课。试听后，选择套餐并支付学费。',
+  'Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.':
+      '在应用内的直播课程中参加试听课。试听后，选择套餐并支付学费。',
   'Attendance': '出勤',
   'Attendance (Hazri)': '出勤（Hazri）',
   'Attendance marked: attended.': '出勤已标记：已出席。',
@@ -94,26 +99,31 @@ const Map<String,String> kChineseStrings = {
   'Authenticator Guide': '身份验证器指南',
   'Authenticator Guide — step by step (English / اردو)': '身份验证器指南——分步说明',
   'Authenticator app (2-step login)': '身份验证器应用（两步登录）',
-  'Authenticator check could not reach the server. Check your internet and try again.': '身份验证器检查无法连接服务器。请检查网络后重试。',
+  'Authenticator check could not reach the server. Check your internet and try again.':
+      '身份验证器检查无法连接服务器。请检查网络后重试。',
   'Authenticator code': '身份验证器验证码',
   'Authenticator disabled.': '身份验证器已禁用。',
-  'Authenticator enabled. Login will now ask for the code after your password.': '身份验证器已启用。今后登录时将在输入密码后要求输入验证码。',
+  'Authenticator enabled. Login will now ask for the code after your password.':
+      '身份验证器已启用。今后登录时将在输入密码后要求输入验证码。',
   'Available Time': '可用时间',
   'Available balance': '可用余额',
   'Available plans': '可选套餐',
   'Available timings': '可用时段',
   'B-Form': 'B-Form',
   'B-Form photo': 'B-Form 照片',
-  'Backend sign-in failed. Check your password and internet.': '后端登录失败。请检查密码和网络。',
+  'Backend sign-in failed. Check your password and internet.':
+      '后端登录失败。请检查密码和网络。',
   'Bank Account Details': '银行账户详情',
   'Bank Country': '银行所在国家',
   'Bank account title must match your ID card name': '银行账户户名必须与身份证姓名一致',
-  'Below are your scheduled classes. Start a class inside the app.': '以下是您已安排的课程。在应用内开始上课。',
+  'Below are your scheduled classes. Start a class inside the app.':
+      '以下是您已安排的课程。在应用内开始上课。',
   'Book Free Trial': '预约免费试听课',
   'Book Trial': '预约试听课',
   'Book a free trial to get started.': '预约免费试听课以开始。',
   'Browse Teachers': '浏览教师',
-  'Browse teachers and book a free trial first; after the trial you choose a plan and pay here.': '先浏览教师并预约免费试听课；试听后在此选择套餐并付款。',
+  'Browse teachers and book a free trial first; after the trial you choose a plan and pay here.':
+      '先浏览教师并预约免费试听课；试听后在此选择套餐并付款。',
   'Browse teachers to book a free trial.': '浏览教师以预约免费试听课。',
   'Buy points': '购买积分',
   'CV': 'CV',
@@ -135,10 +145,12 @@ const Map<String,String> kChineseStrings = {
   'Chat history': '聊天记录',
   'Chat not found.': '未找到聊天。',
   'Chat with Support': '与客服聊天',
-  'Chat with a support agent. This is separate from Complaints.': '与客服人员聊天。这与投诉分开。',
+  'Chat with a support agent. This is separate from Complaints.':
+      '与客服人员聊天。这与投诉分开。',
   'Chatbot first, then live agent / call us': '先使用聊天机器人，然后联系真人客服/致电我们',
   'Chats': '聊天',
-  'Chats show names only. Never share phone numbers or emails.': '聊天仅显示姓名。切勿分享电话号码或邮箱。',
+  'Chats show names only. Never share phone numbers or emails.':
+      '聊天仅显示姓名。切勿分享电话号码或邮箱。',
   'Choose a picture from your gallery.': '从相册中选择一张图片。',
   'Choose a qualified tutor for you': '为您选择一位合格的教师',
   'Choose one and scan it with your camera: national ID ': '选择一种并用相机扫描：国民身份证 ',
@@ -160,19 +172,25 @@ const Map<String,String> kChineseStrings = {
   'Confirm new password': '确认新密码',
   'Confirm your password': '确认您的密码',
   'Connect Zoom': '连接 Zoom',
-  'Connect your Zoom account so class meetings are created under your account.': '连接您的 Zoom 账户，以便在您的账户下创建课程会议。',
+  'Connect your Zoom account so class meetings are created under your account.':
+      '连接您的 Zoom 账户，以便在您的账户下创建课程会议。',
   'Contact Us': '联系我们',
   'Contact number (required)': '联系电话（必填）',
-  'Contact number is required: choose country code and enter a valid number.': '联系电话为必填项：请选择国家代码并输入有效号码。',
-  'Contact number is required: country code + valid number.': '联系电话为必填项：国家代码+有效号码。',
+  'Contact number is required: choose country code and enter a valid number.':
+      '联系电话为必填项：请选择国家代码并输入有效号码。',
+  'Contact number is required: country code + valid number.':
+      '联系电话为必填项：国家代码+有效号码。',
   'Contact number required': '需要联系电话',
   'Continue': '继续',
   'Continue Learning': '继续学习',
   'Continue ›': '继续 ›',
   'Copy secret': '复制密钥',
-  'Could not change authenticator. Check the current code and try again.': '无法更改身份验证器。请检查当前验证码后重试。',
-  'Could not complete your profile. Check your internet and try again.': '无法完善您的个人资料。请检查网络后重试。',
-  'Could not disable. You may need to log in again with your authenticator code first.': '无法禁用。您可能需要先使用身份验证器验证码重新登录。',
+  'Could not change authenticator. Check the current code and try again.':
+      '无法更改身份验证器。请检查当前验证码后重试。',
+  'Could not complete your profile. Check your internet and try again.':
+      '无法完善您的个人资料。请检查网络后重试。',
+  'Could not disable. You may need to log in again with your authenticator code first.':
+      '无法禁用。您可能需要先使用身份验证器验证码重新登录。',
   'Could not start authenticator setup. Please try again.': '无法开始身份验证器设置。请重试。',
   'Country': '国家',
   'Country code': '国家代码',
@@ -201,20 +219,25 @@ const Map<String,String> kChineseStrings = {
   'Enter a valid fee amount.': '请输入有效的学费金额。',
   'Enter the 6-digit code from your authenticator app.': '输入身份验证器应用中的6位验证码。',
   'Enter the 6-digit code.': '输入6位验证码。',
-  'Enter the current 6-digit code from your authenticator app to confirm.': '输入身份验证器应用中的当前6位验证码以确认。',
-  'Enter the full number to save or change it. It is only ever shown masked.': '输入完整号码以保存或更改。它仅会以掩码形式显示。',
-  'Enter your account email. We will send a 6-digit reset code.': '输入您的账户邮箱。我们将发送6位重置验证码。',
+  'Enter the current 6-digit code from your authenticator app to confirm.':
+      '输入身份验证器应用中的当前6位验证码以确认。',
+  'Enter the full number to save or change it. It is only ever shown masked.':
+      '输入完整号码以保存或更改。它仅会以掩码形式显示。',
+  'Enter your account email. We will send a 6-digit reset code.':
+      '输入您的账户邮箱。我们将发送6位重置验证码。',
   'Evening': '晚上',
   'Experience (years)': '经验（年）',
   'Expiry ': '有效期 ',
   'Face Verification': '面部验证',
   'Face verification': '面部验证',
-  'Face verification approved automatically. / چہرے کی تصدیق خودکار طور پر منظور ہو گئی۔': '面部验证已自动批准。',
+  'Face verification approved automatically. / چہرے کی تصدیق خودکار طور پر منظور ہو گئی۔':
+      '面部验证已自动批准。',
   'Fee plans': '学费套餐',
   'Female': '女',
   'File / attachment': '文件/附件',
   'Flag this message for academy review.': '标记此消息以供学院审核。',
-  'For teachers: please add a bio, experience years, a monthly fee and at least one course.': '教师请添加简介、经验年数、月学费和至少一门课程。',
+  'For teachers: please add a bio, experience years, a monthly fee and at least one course.':
+      '教师请添加简介、经验年数、月学费和至少一门课程。',
   'Forgot Password': '忘记密码',
   'Forgot Password?': '忘记密码？',
   'Full name': '全名',
@@ -222,7 +245,8 @@ const Map<String,String> kChineseStrings = {
   'Give feedback': '提供反馈',
   'Gmail address': 'Gmail 地址',
   'Google Pay': 'Google Pay',
-  'Google sign-in could not start. Check your internet and try again.': '无法启动 Google 登录。请检查网络后重试。',
+  'Google sign-in could not start. Check your internet and try again.':
+      '无法启动 Google 登录。请检查网络后重试。',
   'HAMNA': 'HAMNA',
   'HAMNA International Quran Academy': 'HAMNA International Quran Academy',
   'Hamna International': 'Hamna International',
@@ -231,7 +255,8 @@ const Map<String,String> kChineseStrings = {
   'Homework, notes, PDFs.': '作业、笔记、PDF。',
   'I am registering as': '我注册为',
   'ID card': '身份证',
-  'ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.': '身份证正反面，或没有身份证时提供 B-Form。两者必须提供其一。',
+  'ID card front + back, OR a B-Form if you have no ID card. One of the two is mandatory.':
+      '身份证正反面，或没有身份证时提供 B-Form。两者必须提供其一。',
   'ID card — back photo': '身份证——背面照片',
   'ID card — front photo': '身份证——正面照片',
   'Identity Verification / Upload ID': '身份验证/上传身份证件',
@@ -250,12 +275,14 @@ const Map<String,String> kChineseStrings = {
   'Learn  •  Recite  •  Reflect': '学习 • 诵读 • 反思',
   'Learn Quran. Teach Quran. Grow Together.': '学习《古兰经》。教授《古兰经》。共同成长。',
   'Lessons Completed': '已完成课程',
-  'Live 1-on-1 Quran classes online for kids and adults.': '面向儿童和成人的在线一对一《古兰经》直播课程。',
+  'Live 1-on-1 Quran classes online for kids and adults.':
+      '面向儿童和成人的在线一对一《古兰经》直播课程。',
   'Live Classes': '直播课程',
   'Live Support': '在线客服',
   'Live class (in-app)': '直播课程（应用内）',
   'Live classes use the ': '直播课程使用 ',
-  'Location unavailable. Allow location permission and turn on GPS.': '无法获取位置。请允许位置权限并开启 GPS。',
+  'Location unavailable. Allow location permission and turn on GPS.':
+      '无法获取位置。请允许位置权限并开启 GPS。',
   'Login to continue your\\nQuran journey': '登录以继续您的\\n古兰经学习之旅',
   'Logout': '退出登录',
   'Long-press to copy.': '长按复制。',
@@ -264,7 +291,8 @@ const Map<String,String> kChineseStrings = {
   'Mark attendance': '标记出勤',
   'Mark attended': '标记为已出席',
   'Meeting ID': '会议 ID',
-  'Meetings are auto-created when classes are scheduled. No duplicates.': '安排课程时会自动创建会议。不会重复。',
+  'Meetings are auto-created when classes are scheduled. No duplicates.':
+      '安排课程时会自动创建会议。不会重复。',
   'Mention your previous teaching experience — where you ': '提及您以往的教学经验——您曾在 ',
   'Menu': '菜单',
   'Message': '消息',
@@ -272,7 +300,8 @@ const Map<String,String> kChineseStrings = {
   'Message reported. The academy will review it.': '消息已举报。学院将进行审核。',
   'Message support…': '给客服发消息…',
   'Message teacher': '给教师发消息',
-  'Microphone unavailable. Allow microphone permission and try again.': '麦克风不可用。请允许麦克风权限后重试。',
+  'Microphone unavailable. Allow microphone permission and try again.':
+      '麦克风不可用。请允许麦克风权限后重试。',
   'Monthly budget (USD)': '每月预算（USD）',
   'Monthly fee': '月学费',
   'More': '更多',
@@ -292,13 +321,18 @@ const Map<String,String> kChineseStrings = {
   'My complaints': '我的投诉',
   'My fee plan': '我的学费套餐',
   'My referral code': '我的推荐码',
+  'Copy': '复制',
+  'Referral code copied.': '推荐码已复制。',
+  'Your referral code will appear here after sync.': '同步后，您的推荐码会显示在这里。',
+  'Share this code with a new student. When they join with it, the referral is recorded on your account.': '把此码分享给新学生。他们用此码加入时，推荐会记录在您的账户中。',
   'My students': '我的学生',
   'My students & fees': '我的学生与学费',
   'My teacher': '我的教师',
   'My trial bookings': '我的试听课预约',
   'Name': '姓名',
   'Need any help?\\nOur team is here for you.': '需要帮助吗？\\n我们的团队随时为您服务。',
-  'Needed once to manage authenticator security on your account.': '在您的账户上管理身份验证器安全时需要一次。',
+  'Needed once to manage authenticator security on your account.':
+      '在您的账户上管理身份验证器安全时需要一次。',
   'Needed once to upload your verification photo securely.': '安全上传您的验证照片时需要一次。',
   'New password': '新密码',
   'New password (min 6 characters)': '新密码（至少6个字符）',
@@ -315,7 +349,8 @@ const Map<String,String> kChineseStrings = {
   'No classes scheduled for today.': '今天没有安排课程。',
   'No complaints yet.': '暂无投诉。',
   'No fee plan paid yet.': '尚未支付学费套餐。',
-  'No fee plan paid yet. Book a free trial, then choose a plan and pay the fee.': '尚未支付学费套餐。请预约免费试听课，然后选择套餐并支付学费。',
+  'No fee plan paid yet. Book a free trial, then choose a plan and pay the fee.':
+      '尚未支付学费套餐。请预约免费试听课，然后选择套餐并支付学费。',
   'No file selected (or file too large).': '未选择文件（或文件过大）。',
   'No file selected.': '未选择文件。',
   'No messages yet.': '暂无消息。',
@@ -331,7 +366,8 @@ const Map<String,String> kChineseStrings = {
   'No students assigned yet.': '尚未分配学生。',
   'No subscription payments yet.': '暂无订阅付款。',
   'No support sessions yet.': '暂无客服会话。',
-  'No support tickets yet. Tap New ticket to contact the academy.': '暂无客服工单。点击“新建工单”联系学院。',
+  'No support tickets yet. Tap New ticket to contact the academy.':
+      '暂无客服工单。点击“新建工单”联系学院。',
   'No teacher assigned yet': '尚未分配教师',
   'No teacher assigned yet. Book a free trial first.': '尚未分配教师。请先预约免费试听课。',
   'No teacher feedback yet.': '暂无教师反馈。',
@@ -347,10 +383,12 @@ const Map<String,String> kChineseStrings = {
   'Notes (optional)': '备注（可选）',
   'Notifications': '通知',
   'OK': '确定',
-  'Old authenticator removed. Scan the new QR code and confirm.': '旧身份验证器已移除。请扫描新的二维码并确认。',
+  'Old authenticator removed. Scan the new QR code and confirm.':
+      '旧身份验证器已移除。请扫描新的二维码并确认。',
   'Only brand/last4/expiry/': '仅品牌/后4位/有效期/',
   'Only students can book a free trial.': '只有学生可以预约免费试听课。',
-  'Only students can book a free trial. Sign in as a student.': '只有学生可以预约免费试听课。请以学生身份登录。',
+  'Only students can book a free trial. Sign in as a student.':
+      '只有学生可以预约免费试听课。请以学生身份登录。',
   'Only students can review teachers.': '只有学生可以评价教师。',
   'Only students pay the fee. Sign in as a student.': '只有学生支付学费。请以学生身份登录。',
   'Opening Google sign-in…': '正在打开 Google 登录…',
@@ -376,7 +414,8 @@ const Map<String,String> kChineseStrings = {
   'Pending earnings': '待结算收入',
   'Pending payments': '待付款项',
   'Pending payout': '待支付款项',
-  'Photo capture failed. Please try again. / تصویر نہیں بن سکی، دوبارہ کوشش کریں۔': '照片拍摄失败。请重试。',
+  'Photo capture failed. Please try again. / تصویر نہیں بن سکی، دوبارہ کوشش کریں۔':
+      '照片拍摄失败。请重试。',
   'Photo from gallery': '从相册选择照片',
   'Please add a subject and description.': '请添加主题和描述。',
   'Please attach your intro video (mandatory).': '请附上您的介绍视频（必填）。',
@@ -405,7 +444,8 @@ const Map<String,String> kChineseStrings = {
   'Previous teaching proof (optional)': '以往教学证明（可选）',
   'Priority': '优先级',
   'Privacy Policy': '隐私政策',
-  'Privacy, Refund/Return, Terms & Conditions, Account Deletion': '隐私、退款/退货、条款与条件、账户删除',
+  'Privacy, Refund/Return, Terms & Conditions, Account Deletion':
+      '隐私、退款/退货、条款与条件、账户删除',
   'Profile': '个人资料',
   'Profile photo': '个人资料照片',
   'Profile picture / DP, password, language': '头像/DP、密码、语言',
@@ -413,11 +453,13 @@ const Map<String,String> kChineseStrings = {
   'Profile updated.': '个人资料已更新。',
   'Qualifications': '资质',
   'Rate the support service:': '为客服打分：',
-  'Read-only view. Your teacher manages attendance and scheduling.': '只读视图。您的教师负责管理出勤和排课。',
+  'Read-only view. Your teacher manages attendance and scheduling.':
+      '只读视图。您的教师负责管理出勤和排课。',
   'Real face verification: follow the steps on screen. ': '真人面部验证：按照屏幕上的步骤操作。 ',
   'Recent payments': '最近付款',
   'Recording… tap the mic again to send.': '正在录音…再次点击麦克风发送。',
-  'Reference code not found. Please check the code or leave it empty.': '未找到推荐码。请检查代码或留空。',
+  'Reference code not found. Please check the code or leave it empty.':
+      '未找到推荐码。请检查代码或留空。',
   'Referral code': '推荐码',
   'Refund': '退款',
   'Refund / Return Policy': '退款/退货政策',
@@ -430,7 +472,8 @@ const Map<String,String> kChineseStrings = {
   'Request withdrawal': '申请提现',
   'Request withdrawal to bank account': '申请提现至银行账户',
   'Required documents': '必需文件',
-  'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.': '每位教师和学生都必须提供。仅用于管理员/验证记录——绝不会在教师与学生之间显示。',
+  'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.':
+      '每位教师和学生都必须提供。仅用于管理员/验证记录——绝不会在教师与学生之间显示。',
   'Reschedule': '改期',
   'Reset password': '重置密码',
   'Resolution': '解决方案',
@@ -462,17 +505,24 @@ const Map<String,String> kChineseStrings = {
   'Set the hours you are on duty each day': '设置您每天的工作时间',
   'Settings': '设置',
   'Setup required: Zoom is not connected yet.': '需要设置：Zoom 尚未连接。',
-  'Setup required: card saving is not connected yet. It will work once Stripe is configured.': '需要设置：保存银行卡功能尚未连接。配置 Stripe 后即可使用。',
-  'Setup required: email verification is not connected yet. ': '需要设置：邮箱验证尚未连接。 ',
-  'Setup required: password reset email is not connected yet. ': '需要设置：密码重置邮件尚未连接。 ',
-  'Setup required: payments are not connected yet. Your plan choice is saved; pay once Stripe is configured.': '需要设置：付款尚未连接。您的套餐选择已保存；配置 Stripe 后再付款。',
-  'Setup required: subscription payments are not connected yet.': '需要设置：订阅付款尚未连接。',
+  'Setup required: card saving is not connected yet. It will work once Stripe is configured.':
+      '需要设置：保存银行卡功能尚未连接。配置 Stripe 后即可使用。',
+  'Setup required: email verification is not connected yet. ':
+      '需要设置：邮箱验证尚未连接。 ',
+  'Setup required: password reset email is not connected yet. ':
+      '需要设置：密码重置邮件尚未连接。 ',
+  'Setup required: payments are not connected yet. Your plan choice is saved; pay once Stripe is configured.':
+      '需要设置：付款尚未连接。您的套餐选择已保存；配置 Stripe 后再付款。',
+  'Setup required: subscription payments are not connected yet.':
+      '需要设置：订阅付款尚未连接。',
   'Share live location': '分享实时位置',
   'Share your device location.': '分享您的设备位置。',
   'Short bio': '简短简介',
-  'Shown in the secure payment sheet if available on this device': '如本设备可用，将显示在安全付款页面中',
+  'Shown in the secure payment sheet if available on this device':
+      '如本设备可用，将显示在安全付款页面中',
   'Sign up with Google': '使用 Google 注册',
-  'Sign-in failed. Check your password and internet connection.': '登录失败。请检查密码和网络连接。',
+  'Sign-in failed. Check your password and internet connection.':
+      '登录失败。请检查密码和网络连接。',
   'Skills': '技能',
   'Skills (comma separated)': '技能（以逗号分隔）',
   'Status: pending confirmation': '状态：待确认',
@@ -482,7 +532,8 @@ const Map<String,String> kChineseStrings = {
   'Student account required.': '需要学生账户。',
   'Student details': '学生详情',
   'Student profile': '学生个人资料',
-  'Students log in with email and password only. The authenticator app is for teachers.': '学生仅使用邮箱和密码登录。身份验证器应用供教师使用。',
+  'Students log in with email and password only. The authenticator app is for teachers.':
+      '学生仅使用邮箱和密码登录。身份验证器应用供教师使用。',
   'Students you referred': '您推荐的学生',
   'Subject': '主题',
   'Subject and description are required.': '主题和描述为必填项。',
@@ -499,7 +550,8 @@ const Map<String,String> kChineseStrings = {
   'Support chat': '客服聊天',
   'Support session ended. JazakAllah!': '客服会话已结束。JazakAllah！',
   'Talk to live agent': '与真人客服交谈',
-  'Tap "Add Card / Save Card" above to add your card.': '点击上方“添加银行卡/保存银行卡”添加您的银行卡。',
+  'Tap "Add Card / Save Card" above to add your card.':
+      '点击上方“添加银行卡/保存银行卡”添加您的银行卡。',
   'Tap the button below and enter your card in ': '点击下方按钮并在以下位置输入您的银行卡 ',
   'Tap to record, tap again to send.': '点击录音，再次点击发送。',
   'Teacher account required.': '需要教师账户。',
@@ -509,14 +561,18 @@ const Map<String,String> kChineseStrings = {
   'Teacher gender preference': '教师性别偏好',
   'Teacher profile': '教师个人资料',
   'Teacher reference code (optional)': '教师推荐码（可选）',
-  'Teachers mark attendance after each class. Students see the same record here.': '教师在每节课后标记出勤。学生在此查看相同记录。',
+  'Teachers mark attendance after each class. Students see the same record here.':
+      '教师在每节课后标记出勤。学生在此查看相同记录。',
   'Teachers only. Please log in.': '仅限教师。请登录。',
   'Teaching languages': '教学语言',
   'Terms & Conditions': '条款与条件',
-  'That slot is already booked with this teacher. Please pick another time.': '该时段已与这位教师预约。请选择其他时间。',
+  'That slot is already booked with this teacher. Please pick another time.':
+      '该时段已与这位教师预约。请选择其他时间。',
   'The account must be in your own name — the same ': '账户必须以您本人姓名开立——与 ',
-  'The fee is set by the teacher — it can be agreed in chat and goes live immediately.': '学费由教师设定——可在聊天中商定并立即生效。',
-  'This account cannot sign in to the mobile app (suspended, or a management account). Please contact the academy.': '此账户无法登录移动应用（已暂停，或为管理账户）。请联系学院。',
+  'The fee is set by the teacher — it can be agreed in chat and goes live immediately.':
+      '学费由教师设定——可在聊天中商定并立即生效。',
+  'This account cannot sign in to the mobile app (suspended, or a management account). Please contact the academy.':
+      '此账户无法登录移动应用（已暂停，或为管理账户）。请联系学院。',
   'This email is already verified.': '此邮箱已验证。',
   'This month': '本月',
   'Ticket updated.': '工单已更新。',
@@ -545,12 +601,14 @@ const Map<String,String> kChineseStrings = {
   'Voice recording failed.': '语音录制失败。',
   'Warning: this account title does not look like ': '警告：此账户户名看起来不像 ',
   'Watch intro video': '观看介绍视频',
-  'We will send a 6-digit code to your email. Enter it below to verify your email.': '我们将向您的邮箱发送6位验证码。请在下方输入以验证邮箱。',
+  'We will send a 6-digit code to your email. Enter it below to verify your email.':
+      '我们将向您的邮箱发送6位验证码。请在下方输入以验证邮箱。',
   'Welcome Back': '欢迎回来',
   'WhatsApp (UK) — tap to message': 'WhatsApp（UK）——点击发消息',
   'Withdrawable balance': '可提现余额',
   'Withdrawal requests': '提现请求',
-  'Withdrawals are paid to bank accounts only. Your account ': '提现仅支付至银行账户。您的账户 ',
+  'Withdrawals are paid to bank accounts only. Your account ':
+      '提现仅支付至银行账户。您的账户 ',
   'Write a review': '写评价',
   'Write your bank name': '写下您的银行名称',
   'Written feedback (no contact details)': '书面反馈（不含联系方式）',
@@ -560,12 +618,16 @@ const Map<String,String> kChineseStrings = {
   'Wrong email or password. Please try again.': '邮箱或密码错误。请重试。',
   'Wrong or expired code. Try again or resend.': '验证码错误或已过期。请重试或重新发送。',
   'Wrong/expired code or password too short.': '验证码错误/已过期，或密码太短。',
-  'You decide this student\\\'s fee. It goes live immediately and you can change it any time.': '您决定该学生的学费。立即生效，您可随时更改。',
-  'You simply pay the decided fee — there is no student subscription.': '您只需支付已决定的学费——学生无需订阅。',
+  'You decide this student\\\'s fee. It goes live immediately and you can change it any time.':
+      '您决定该学生的学费。立即生效，您可随时更改。',
+  'You simply pay the decided fee — there is no student subscription.':
+      '您只需支付已决定的学费——学生无需订阅。',
   'Your CV should contain:\\n': '您的 CV 应包含：\\n',
   'Your Details': '您的详情',
-  'Your Zoom connection is stored securely on the server. It refreshes automatically; you never need to paste it anywhere.': '您的 Zoom 连接安全存储在服务器上。它会自动刷新；您无需将其粘贴到任何地方。',
-  'Your card is saved in Stripe\\\'s vault (for charging) and in our database (for academy records). The full card number is never stored.': '您的银行卡保存在 Stripe 的保险库中（用于扣款）和我们的数据库中（用于学院记录）。完整卡号绝不会被存储。',
+  'Your Zoom connection is stored securely on the server. It refreshes automatically; you never need to paste it anywhere.':
+      '您的 Zoom 连接安全存储在服务器上。它会自动刷新；您无需将其粘贴到任何地方。',
+  'Your card is saved in Stripe\\\'s vault (for charging) and in our database (for academy records). The full card number is never stored.':
+      '您的银行卡保存在 Stripe 的保险库中（用于扣款）和我们的数据库中（用于学院记录）。完整卡号绝不会被存储。',
   'Your documents are checked carefully — face photo, ': '您的文件会经过仔细检查——面部照片、 ',
   'Your feedback on this student': '您对该学生的反馈',
   'Your saved cards are used to pay your decided fee. ': '您保存的银行卡用于支付已决定的学费。 ',
@@ -578,8 +640,10 @@ const Map<String,String> kChineseStrings = {
   'Zoom connected.': 'Zoom 已连接。',
   'Zoom connection': 'Zoom 连接',
   'Zoom disconnected.': 'Zoom 已断开连接。',
-  'e.g. 3 years teaching Noorani Qaida and Nazra ': '例如3年 Noorani Qaida 和 Nazra 教学经验 ',
-  'hamnainternationalquranacademy.com\\n': 'hamnainternationalquranacademy.com\\n',
+  'e.g. 3 years teaching Noorani Qaida and Nazra ':
+      '例如3年 Noorani Qaida 和 Nazra 教学经验 ',
+  'hamnainternationalquranacademy.com\\n':
+      'hamnainternationalquranacademy.com\\n',
   'or continue with': '或使用以下方式继续',
   'Starter': '入门版',
   'White tick': '白色对勾',
@@ -607,7 +671,8 @@ const Map<String,String> kChineseStrings = {
   '100 Free Chat Points': '100 个免费聊天积分',
   '5 Free Student Requests per Month': '每月 5 次免费学生请求',
   'Student Profile Access': '学生主页访问',
-  'Blue Tick Eligibility (after Admin verification and approval)': '蓝标资格（经管理员验证和批准后）',
+  'Blue Tick Eligibility (after Admin verification and approval)':
+      '蓝标资格（经管理员验证和批准后）',
   '500 Free Chat Points': '500 个免费聊天积分',
   '25 Free Student Requests per Month': '每月 25 次免费学生请求',
   'Priority Profile Visibility': '优先展示主页',
@@ -646,15 +711,53 @@ const Map<String,String> kChineseStrings = {
   'Update my Zoom keys': '更新我的 Zoom 密钥',
   'Disconnect my Zoom': '断开我的 Zoom',
   'Your Zoom has been disconnected.': '您的 Zoom 已断开。',
-  'Your classes are created on your own Zoom account. Tap Start on a class below.': '您的课程在您自己的 Zoom 账户上创建。点击下方课程的开始。',
-  'Connect your own Zoom below and your classes will be created on your Zoom account.': '在下方连接您自己的 Zoom，课程将在您的账户上创建。',
-  'Zoom is not connected yet. Once your teacher connects Zoom, Join will open your class meeting.': 'Zoom 尚未连接。老师连接后，点击加入即可打开课程会议。',
-  'Please enter your Zoom Account ID, Client ID and Client Secret.': '请输入您的 Zoom 账户 ID、客户端 ID 和客户端密钥。',
-  'Your Zoom is connected. Your classes will now be created on your own Zoom account.': '您的 Zoom 已连接。课程现在将在您自己的 Zoom 账户上创建。',
-  'Your keys are verified with Zoom, stored encrypted on the server, and never shown again. Do not share them with anyone.': '您的密钥会向 Zoom 验证，加密存储在服务器上，且不会再显示。切勿与任何人分享。',
-  '1. Go to marketplace.zoom.us and sign in with your Zoom account.\n2. Develop > Build App > Server-to-Server OAuth, name it HAMNA Academy.\n3. Add scope meeting:write:meeting:admin and Activate the app.\n4. Paste your Account ID, Client ID and Client Secret here.': '1. 前往 marketplace.zoom.us 并用您的 Zoom 账户登录。\n2. Develop > Build App > Server-to-Server OAuth，命名为 HAMNA Academy。\n3. 添加范围 meeting:write:meeting:admin 并激活应用。\n4. 在此处粘贴您的账户 ID、客户端 ID 和客户端密钥。',
+  'Your classes are created on your own Zoom account. Tap Start on a class below.':
+      '您的课程在您自己的 Zoom 账户上创建。点击下方课程的开始。',
+  'Connect your own Zoom below and your classes will be created on your Zoom account.':
+      '在下方连接您自己的 Zoom，课程将在您的账户上创建。',
+  'Zoom is not connected yet. Once your teacher connects Zoom, Join will open your class meeting.':
+      'Zoom 尚未连接。老师连接后，点击加入即可打开课程会议。',
+  'Please enter your Zoom Account ID, Client ID and Client Secret.':
+      '请输入您的 Zoom 账户 ID、客户端 ID 和客户端密钥。',
+  'Your Zoom is connected. Your classes will now be created on your own Zoom account.':
+      '您的 Zoom 已连接。课程现在将在您自己的 Zoom 账户上创建。',
+  'Your keys are verified with Zoom, stored encrypted on the server, and never shown again. Do not share them with anyone.':
+      '您的密钥会向 Zoom 验证，加密存储在服务器上，且不会再显示。切勿与任何人分享。',
+  '1. Go to marketplace.zoom.us and sign in with your Zoom account.\n2. Develop > Build App > Server-to-Server OAuth, name it HAMNA Academy.\n3. Add scope meeting:write:meeting:admin and Activate the app.\n4. Paste your Account ID, Client ID and Client Secret here.':
+      '1. 前往 marketplace.zoom.us 并用您的 Zoom 账户登录。\n2. Develop > Build App > Server-to-Server OAuth，命名为 HAMNA Academy。\n3. 添加范围 meeting:write:meeting:admin 并激活应用。\n4. 在此处粘贴您的账户 ID、客户端 ID 和客户端密钥。',
   'You can send unlimited messages.': '您可以发送无限条消息。',
   'Wait for the student to reply.': '请等待学生回复。',
   'A student reply resets this limit.': '学生回复后此限制将重置。',
   'Unlimited messages': '无限消息',
+  // My Documents picker + action-needed picture (2026-12-12)
+  'Action needed': '需要处理',
+  'Not submitted': '未提交',
+  'Under review': '审核中',
+  'Approved': '已批准',
+  'Rejected': '已拒绝',
+  'Added — not submitted yet': '已添加 — 尚未提交',
+  'Approved — locked': '已批准 — 已锁定',
+  'Add profile photo': '添加头像照片',
+  'Change picture': '更换照片',
+  'Add intro video': '添加介绍视频',
+  'Change video': '更换视频',
+  'Add CV': '添加简历',
+  'Change CV': '更换简历',
+  'Add document': '添加文件',
+  'Change document': '更换文件',
+  'Start face verification': '开始人脸验证',
+  'Redo face verification': '重新人脸验证',
+  'Scan with camera': '用相机扫描',
+  'Scan again': '重新扫描',
+  'This file is the wrong type and does not count. Please add the correct file - you will not be charged for our earlier mistake.':
+      '此文件类型不正确，不予计算。请添加正确的文件 - 我们之前的错误不会向您收费。',
+  'Approved — locked. This document is approved and cannot be submitted again.':
+      '已批准 — 已锁定。此文件已获批准，不能再次提交。',
+  'No file was chosen. Nothing changed.': '未选择任何文件。没有任何变化。',
+  'That file could not be opened on this phone. Nothing was added - please choose the file again, or choose another copy of it.':
+      '此文件无法在本手机上打开。未添加任何内容 - 请重新选择该文件，或选择它的另一个副本。',
+  'This file is too large (maximum 45 MB). Please use a smaller / shorter file. Nothing was uploaded.':
+      '此文件过大（最大 45 MB）。请使用更小 / 更短的文件。未上传任何内容。',
+  'Your own profile photo is mandatory and comes first - in hijab or otherwise. A photo only, not a video. The picture must be only of you: no other person, no group photo, no logo and no scenery. Management checks the picture by hand against your ID, and any other picture will not be approved. Once your picture is approved it is locked and cannot be changed. Then complete all documents and face verification, and press the one final Submit button at the bottom.':
+      '您本人的头像照片是必填的，并且排在第一位 - 戴头巾或不戴都可以。只能是照片，不能是视频。照片必须只有您本人：不能有其他人、不能是合影、不能是标志、不能是风景。管理团队会人工将照片与您的身份证核对，任何其他照片都不会获批。照片一经批准即被锁定，无法更改。然后完成所有文件和人脸验证，并按底部的最终提交按钮。',
 };

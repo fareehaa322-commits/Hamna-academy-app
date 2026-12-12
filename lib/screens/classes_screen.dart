@@ -31,10 +31,18 @@ Future<void> startClassCall(BuildContext context, ClassSession c) async {
       SnackBar(
         content: Text(tr(message)),
         duration: const Duration(seconds: 10),
-        action: SnackBarAction(
-          label: tr(me.role == Role.teacher ? 'Start on Zoom' : 'Join on Zoom'),
-          onPressed: () => openZoomClass(context, c),
-        ),
+        // Zoom join exists only for an existing scheduled or
+        // rescheduled class, never as a general student entry.
+        action:
+            (c.status == ClassStatus.scheduled ||
+                c.status == ClassStatus.rescheduled)
+            ? SnackBarAction(
+                label: tr(
+                  me.role == Role.teacher ? 'Start on Zoom' : 'Join on Zoom',
+                ),
+                onPressed: () => openZoomClass(context, c),
+              )
+            : null,
       ),
     );
   }
@@ -181,83 +189,80 @@ class _ClassesScreenState extends State<ClassesScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              // Zoom FIRST, before the tabs and the class list, even
-              // when no class is scheduled (build 48950031456 buried it
-              // under the class list and the student cards, and the
-              // user reported there was no Zoom in the app).
-              Card(
-                key: const Key('zoom-top-card'),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.videocam_outlined,
-                            color: HamnaColors.navyMid,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              tr('Zoom Integration'),
-                              style: hamnaHeading(16),
+              // TEACHER ONLY: Zoom setup FIRST in teacher My Classes,
+              // before the tabs and the class list, even when no class
+              // is scheduled (build 48950031456 buried it under the
+              // class list). Students get NO top Zoom setup/integration
+              // card; Join on Zoom appears only on their scheduled or
+              // rescheduled class (card/detail/live/snackbar).
+              if (user.role == Role.teacher)
+                Card(
+                  key: const Key('zoom-top-card'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.videocam_outlined,
+                              color: HamnaColors.navyMid,
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        tr(
-                          user.role == Role.teacher
-                              ? 'Account ID, Client ID and Client Secret '
-                                    '— connect once and each class Zoom '
-                                    'meeting is created automatically '
-                                    'at that class time.'
-                              : 'If the in-app call does not work, join '
-                                    'the same class on Zoom at the class '
-                                    'time shown here.',
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                tr('Zoom Integration'),
+                                style: hamnaHeading(16),
+                              ),
+                            ),
+                          ],
                         ),
-                        style: const TextStyle(color: HamnaColors.textMuted),
-                      ),
-                      const SizedBox(height: 10),
-                      if (nextClass != null) ...[
-                        Text(
-                          '${tr('Next class')}: ${nextClass.course} • '
-                          '${fmtDate(nextClass.dateTime)} • '
-                          '${fmtTime(nextClass.dateTime)} '
-                          '(${tr('Your local time')}) • '
-                          '${nextClass.durationMin} min',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        ZoomClassButton(classSession: nextClass),
-                        const SizedBox(height: 10),
-                      ] else ...[
+                        const SizedBox(height: 8),
                         Text(
                           tr(
-                            'No class scheduled yet. Zoom stays here '
-                            'and the class time will show when a class '
-                            'is scheduled.',
+                            'Account ID, Client ID and Client Secret '
+                            '— connect once and each class Zoom '
+                            'meeting is created automatically '
+                            'at that class time.',
                           ),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(color: HamnaColors.textMuted),
                         ),
                         const SizedBox(height: 10),
+                        if (nextClass != null) ...[
+                          Text(
+                            '${tr('Next class')}: ${nextClass.course} • '
+                            '${fmtDate(nextClass.dateTime)} • '
+                            '${fmtTime(nextClass.dateTime)} '
+                            '(${tr('Your local time')}) • '
+                            '${nextClass.durationMin} min',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 10),
+                          ZoomClassButton(classSession: nextClass),
+                          const SizedBox(height: 10),
+                        ] else ...[
+                          Text(
+                            tr(
+                              'No class scheduled yet. Zoom stays here '
+                              'and the class time will show when a class '
+                              'is scheduled.',
+                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        GoldButton(
+                          key: const Key('zoom-top-button'),
+                          label: 'Connect your own Zoom',
+                          icon: Icons.videocam_outlined,
+                          onPressed: () =>
+                              pushScreen(context, const ZoomScreen()),
+                        ),
                       ],
-                      GoldButton(
-                        key: const Key('zoom-top-button'),
-                        label: user.role == Role.teacher
-                            ? 'Connect your own Zoom'
-                            : 'Open Zoom',
-                        icon: Icons.videocam_outlined,
-                        onPressed: () =>
-                            pushScreen(context, const ZoomScreen()),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(height: 12),
               // Ongoing / Upcoming / Completed pills (design reference).
               Row(

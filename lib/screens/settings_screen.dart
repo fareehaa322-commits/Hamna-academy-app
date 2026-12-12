@@ -7,6 +7,7 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../file_picker_service.dart';
 import '../models.dart';
+import '../teacher_documents.dart';
 import '../share_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -29,6 +30,17 @@ class SettingsScreen extends StatelessWidget {
           return Scaffold(body: Center(child: Text(tr('Please log in.'))));
         }
         final isTeacher = me.role == Role.teacher;
+        // A teacher's approved profile picture is locked everywhere,
+        // Settings included: no picker, no change (2026-12-12).
+        // Students have no verified picture and keep their DP.
+        final pictureLocked =
+            isTeacher &&
+            state
+                    .teacherDocumentsFor(
+                      me.id,
+                    )[TeacherDocumentKind.profilePicture]
+                    ?.status ==
+                VerificationStatus.verified;
         return Scaffold(
           appBar: AppBar(title: Text(tr('Settings'))),
           body: SingleChildScrollView(
@@ -38,10 +50,18 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 const SectionTitle(title: 'Profile'),
                 MenuTile(
-                  icon: Icons.photo_camera_outlined,
+                  icon: pictureLocked
+                      ? Icons.lock_outline
+                      : Icons.photo_camera_outlined,
                   title: 'Change Profile Picture / DP',
-                  subtitle: me.profilePhoto ?? 'Upload profile picture',
+                  subtitle: pictureLocked
+                      ? approvedDocumentLockedMessage
+                      : me.profilePhoto ?? 'Upload profile picture',
                   onTap: () async {
+                    if (pictureLocked) {
+                      showSnack(context, approvedDocumentLockedMessage);
+                      return;
+                    }
                     final picked = await FilePickerService.pickFile();
                     if (picked == null) {
                       if (context.mounted) {

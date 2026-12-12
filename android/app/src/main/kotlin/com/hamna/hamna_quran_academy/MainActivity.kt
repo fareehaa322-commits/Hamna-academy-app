@@ -12,6 +12,8 @@ import android.provider.OpenableColumns
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.os.Build
@@ -28,6 +30,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private var pendingKeys: List<String> = emptyList()
     private var pickResult: MethodChannel.Result? = null
+    private var pickMaxBytes: Long = 30L * 1024 * 1024
+    private var pickCompressImages: Boolean = false
+    private var pickImageMaxDimension: Int = 1600
     private var recorder: MediaRecorder? = null
     private var player: MediaPlayer? = null
     private var recordPath: String? = null
@@ -66,6 +71,191 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         return out
+    }
+
+
+    // ---- picked-photo compression + honest picker outcomes ----
+    // 2026-12-12: the picker used to return null for a cancel, an
+    // oversize file and a read failure alike, and the app showed one
+    // red "No file selected (or file too large)." A large photo is
+    // now resized from its image stream BEFORE the size cap, and
+    // every outcome is named.
+
+    private fun exifDegrees(input: java.io.InputStream): Float {
+        if (Build.VERSION.SDK_INT < 24) return 0f
+        return try {
+            val orientation = ExifInterface(input).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } catch (e: Exception) {
+            0f
+        }
+    }
+
+    private fun jpegBytes(
+        source: Bitmap,
+        degrees: Float,
+        maxDim: Int,
+        quality: Int,
+        centerSquare: Boolean = false
+    ): ByteArray {
+        var bitmap: Bitmap = source
+        if (degrees != 0f) {
+            val matrix = Matrix().apply { postRotate(degrees) }
+            bitmap = Bitmap.createBitmap(
+                bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
+            )
+        }
+        if (centerSquare && bitmap.width != bitmap.height) {
+            // Face verification round preview: keep only the
+            // centre square the circle showed.
+            val side = minOf(bitmap.width, bitmap.height)
+            bitmap = Bitmap.createBitmap(
+                bitmap,
+                (bitmap.width - side) / 2,
+                (bitmap.height - side) / 2,
+                side,
+                side
+            )
+        }
+        val longest = maxOf(bitmap.width, bitmap.height)
+        if (longest > maxDim) {
+            val scale = maxDim.toFloat() / longest
+            bitmap = Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        }
+        if (bitmap.hasAlpha()) {
+            // JPEG has no transparency: flatten on white, not black,
+            // so a PNG certificate stays readable.
+            val flat = Bitmap.createBitmap(
+                bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888
+            )
+            Canvas(flat).apply {
+                drawColor(Color.WHITE)
+                drawBitmap(bitmap, 0f, 0f, null)
+            }
+            bitmap = flat
+        }
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        return out.toByteArray()
+    }
+
+    /** Decode a picked photo down-sampled straight from its stream
+     *  (the full camera file is never loaded into memory) and return
+     *  a review-quality JPEG. Null when this phone cannot decode the
+     *  format (for example HEIC on an old phone) - the caller then
+     *  falls back to the original file. */
+    private fun compressPickedImage(uri: Uri, maxDim: Int): ByteArray? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: return null
+            val degrees = contentResolver.openInputStream(uri)?.use {
+                exifDegrees(it)
+            } ?: 0f
+            jpegBytes(decoded, degrees, maxDim, 82)
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    /** Read one picked file and name the outcome: picked / too_large
+     *  / error. Photos are compressed before the size cap is applied. */
+    private fun readPickedFile(uri: Uri): Map<String, Any?> {
+        var name = uri.lastPathSegment ?: "file"
+        var size: Long? = null
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0) name = c.getString(nameIdx) ?: name
+                    val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0 && !c.isNull(sizeIdx)) size = c.getLong(sizeIdx)
+                }
+            }
+        } catch (e: Exception) {
+            // Name/size are best effort; the bytes below decide.
+        }
+        val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+        val ext = name.substringAfterLast('.', "").lowercase()
+        val isImage = mime.startsWith("image/") ||
+            ext in setOf("jpg", "jpeg", "png", "webp", "heic", "heif")
+        if (pickCompressImages && isImage &&
+            (size == null || size!! > 2L * 1024 * 1024)
+        ) {
+            val compressed = compressPickedImage(uri, pickImageMaxDimension)
+            if (compressed != null && compressed.isNotEmpty() &&
+                (size == null || compressed.size < size!!)
+            ) {
+                val base = name.substringBeforeLast('.').ifEmpty { "photo" }
+                return mapOf(
+                    "outcome" to "picked",
+                    "name" to "$base.jpg",
+                    "mimeType" to "image/jpeg",
+                    "bytes" to compressed,
+                    "imageCompressed" to true
+                )
+            }
+            // Undecodable here: the original file is tried below.
+        }
+        if (size != null && size!! > pickMaxBytes) {
+            return mapOf("outcome" to "too_large", "sizeBytes" to size)
+        }
+        val bytes: ByteArray?
+        try {
+            var overCap = false
+            bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArrayOutputStream()
+                val chunk = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n < 0) break
+                    total += n
+                    if (total > pickMaxBytes) {
+                        overCap = true
+                        return@use null
+                    }
+                    buf.write(chunk, 0, n)
+                }
+                buf.toByteArray()
+            }
+            if (overCap) {
+                return mapOf("outcome" to "too_large", "sizeBytes" to size)
+            }
+        } catch (e: Exception) {
+            return mapOf("outcome" to "error")
+        }
+        if (bytes == null || bytes.isEmpty()) return mapOf("outcome" to "error")
+        return mapOf(
+            "outcome" to "picked",
+            "name" to name,
+            "mimeType" to mime,
+            "bytes" to bytes,
+            "imageCompressed" to false
+        )
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -140,51 +330,15 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                         return@setMethodCallHandler
                     }
-                    var bitmap: Bitmap = decoded
-                    if (Build.VERSION.SDK_INT >= 24) {
-                        val orientation = ExifInterface(ByteArrayInputStream(bytes))
-                            .getAttributeInt(
-                                ExifInterface.TAG_ORIENTATION,
-                                ExifInterface.ORIENTATION_NORMAL
-                            )
-                        val degrees = when (orientation) {
-                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                            else -> 0f
-                        }
-                        if (degrees != 0f) {
-                            val matrix = Matrix().apply { postRotate(degrees) }
-                            bitmap = Bitmap.createBitmap(
-                                bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
-                            )
-                        }
-                    }
-                    if (centerSquare && bitmap.width != bitmap.height) {
-                        // Face verification round preview: keep only the
-                        // centre square the circle showed.
-                        val side = minOf(bitmap.width, bitmap.height)
-                        bitmap = Bitmap.createBitmap(
-                            bitmap,
-                            (bitmap.width - side) / 2,
-                            (bitmap.height - side) / 2,
-                            side,
-                            side
+                    result.success(
+                        jpegBytes(
+                            decoded,
+                            exifDegrees(ByteArrayInputStream(bytes)),
+                            maxDim,
+                            quality,
+                            centerSquare
                         )
-                    }
-                    val longest = maxOf(bitmap.width, bitmap.height)
-                    if (longest > maxDim) {
-                        val scale = maxDim.toFloat() / longest
-                        bitmap = Bitmap.createScaledBitmap(
-                            bitmap,
-                            (bitmap.width * scale).toInt().coerceAtLeast(1),
-                            (bitmap.height * scale).toInt().coerceAtLeast(1),
-                            true
-                        )
-                    }
-                    val out = ByteArrayOutputStream()
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                    result.success(out.toByteArray())
+                    )
                 } catch (e: Exception) {
                     result.success(null)
                 }
@@ -203,11 +357,32 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "pickFileWithBytes" -> {
                         pickResult = result
+                        pickMaxBytes = (call.argument<Number>("maxBytes"))
+                            ?.toLong() ?: (30L * 1024 * 1024)
+                        pickCompressImages =
+                            call.argument<Boolean>("compressImages") ?: false
+                        pickImageMaxDimension =
+                            call.argument<Int>("imageMaxDimension") ?: 1600
+                        val mimeTypes = call.argument<List<String>>("mimeTypes")
+                            ?: emptyList()
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "*/*"
+                            // A profile photo picker shows pictures only,
+                            // so a video cannot be chosen for it again.
+                            type = if (mimeTypes.size == 1) mimeTypes[0] else "*/*"
+                            if (mimeTypes.isNotEmpty()) {
+                                putExtra(
+                                    Intent.EXTRA_MIME_TYPES,
+                                    mimeTypes.toTypedArray()
+                                )
+                            }
                         }
-                        startActivityForResult(intent, 2002)
+                        try {
+                            startActivityForResult(intent, 2002)
+                        } catch (e: Exception) {
+                            pickResult = null
+                            result.success(mapOf("outcome" to "error"))
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -518,44 +693,24 @@ class MainActivity : FlutterFragmentActivity() {
             pickResult = null
         }
         if (requestCode == 2002) {
-            val uri: Uri? = if (resultCode == Activity.RESULT_OK) data?.data else null
-            if (uri == null) {
-                pickResult?.success(null)
-            } else {
-                var name = uri.lastPathSegment ?: "file"
-                contentResolver.query(uri, null, null, null, null)?.use { c ->
-                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0 && c.moveToFirst()) name = c.getString(idx) ?: name
-                }
-                val mime = contentResolver.getType(uri)
-                    ?: "application/octet-stream"
-                // Read real bytes for upload; cap at 30 MB (intro videos).
-                val bytes: ByteArray? = try {
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        val buf = java.io.ByteArrayOutputStream()
-                        val chunk = ByteArray(64 * 1024)
-                        var total = 0
-                        while (true) {
-                            val n = input.read(chunk)
-                            if (n < 0) break
-                            total += n
-                            if (total > 30 * 1024 * 1024) return@use null
-                            buf.write(chunk, 0, n)
-                        }
-                        buf.toByteArray()
-                    }
-                } catch (e: Exception) {
-                    null
-                }
-                if (bytes == null || bytes.isEmpty()) {
-                    pickResult?.success(null)
-                } else {
-                    pickResult?.success(
-                        mapOf("name" to name, "mimeType" to mime, "bytes" to bytes)
-                    )
-                }
-            }
+            val result = pickResult
             pickResult = null
+            val uri: Uri? = if (resultCode == Activity.RESULT_OK) data?.data else null
+            when {
+                resultCode != Activity.RESULT_OK ->
+                    result?.success(mapOf("outcome" to "cancelled"))
+                uri == null -> result?.success(mapOf("outcome" to "error"))
+                else -> Thread {
+                    // Reading / compressing a big gallery photo must not
+                    // block the UI thread.
+                    val out = try {
+                        readPickedFile(uri)
+                    } catch (e: Throwable) {
+                        mapOf<String, Any?>("outcome" to "error")
+                    }
+                    runOnUiThread { result?.success(out) }
+                }.start()
+            }
         }
     }
 

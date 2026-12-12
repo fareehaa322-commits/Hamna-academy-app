@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hamna_quran_academy/app_state.dart';
 import 'package:hamna_quran_academy/localization.dart';
 import 'package:hamna_quran_academy/models.dart';
+import 'package:hamna_quran_academy/screens/class_detail_screen.dart';
 import 'package:hamna_quran_academy/screens/classes_screen.dart';
 import 'package:hamna_quran_academy/screens/home_shell.dart';
 import 'package:hamna_quran_academy/screens/zoom_screen.dart';
@@ -102,11 +103,12 @@ void main() {
     );
     expect(secret.obscureText, isTrue);
     expect(secret.controller!.text, isEmpty); // never shown back
+    expect(find.text('Zoom Setup Guide'), findsOneWidget);
   });
 
-  testWidgets('student drawer has a Zoom class entry, no key form', (
-    tester,
-  ) async {
+  // User correction 2026-12-12 15:51: Zoom setup is inside TEACHER
+  // only. A student must have no Zoom drawer entry whatsoever.
+  testWidgets('student drawer has NO Zoom entry', (tester) async {
     _tall(tester);
     final state = buildFixture();
     state.classes.clear();
@@ -116,11 +118,28 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
 
-    expect(find.text('Zoom class (fallback)'), findsOneWidget);
-    await tester.tap(find.text('Zoom class (fallback)'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ZoomScreen), findsOneWidget);
+    expect(find.text('Zoom Integration'), findsNothing);
+    expect(find.text('Zoom class (fallback)'), findsNothing);
+    expect(find.textContaining('Zoom'), findsNothing);
+  });
+
+  testWidgets('student reaching ZoomScreen gets guard, no form/guide', (
+    tester,
+  ) async {
+    _tall(tester);
+    final state = buildFixture();
+    state.login('student1@test.dev', 'student123');
+    await tester.pumpWidget(const MaterialApp(home: ZoomScreen()));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byKey(const Key('zoom-teachers-only')), findsOneWidget);
+    expect(find.textContaining('available to teachers only'), findsOneWidget);
+    expect(find.byKey(const Key('zoom-account-id')), findsNothing);
+    expect(find.byKey(const Key('zoom-client-id')), findsNothing);
     expect(find.byKey(const Key('zoom-client-secret')), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Zoom Setup Guide'), findsNothing);
+    expect(find.text('Connect your own Zoom'), findsNothing);
   });
 
   testWidgets('My Classes shows Zoom at the top with no class scheduled', (
@@ -173,25 +192,79 @@ void main() {
     );
   });
 
-  testWidgets('student My Classes top Zoom card opens Zoom', (tester) async {
+  testWidgets('student My Classes: no top setup, Join only on class', (
+    tester,
+  ) async {
+    _tall(tester);
+    final state = buildFixture();
+    // Upcoming (not today) scheduled class, visible in default tab.
+    state.classes.first.dateTime = DateTime.now().add(const Duration(days: 2));
+    state.login('student1@test.dev', 'student123');
+    await tester.pumpWidget(const MaterialApp(home: ClassesScreen()));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byKey(const Key('zoom-top-card')), findsNothing);
+    expect(find.byKey(const Key('zoom-top-button')), findsNothing);
+    expect(find.text('Zoom Integration'), findsNothing);
+    expect(find.text('Open Zoom'), findsNothing);
+    expect(find.textContaining('Client Secret'), findsNothing);
+    expect(find.text('Join on Zoom'), findsOneWidget);
+  });
+
+  testWidgets('student with no class sees no Zoom at all in My Classes', (
+    tester,
+  ) async {
     _tall(tester);
     final state = buildFixture();
     state.classes.clear();
     state.login('student1@test.dev', 'student123');
     await tester.pumpWidget(const MaterialApp(home: ClassesScreen()));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Zoom'), findsNothing);
+  });
 
-    expect(find.byKey(const Key('zoom-top-card')), findsOneWidget);
-    expect(find.text('Open Zoom'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('zoom-top-button')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ZoomScreen), findsOneWidget);
-    expect(find.byKey(const Key('zoom-client-secret')), findsNothing);
+  testWidgets('class detail: student Join only, teacher also setup', (
+    tester,
+  ) async {
+    _tall(tester);
+    final state = buildFixture();
+    state.login('student1@test.dev', 'student123');
+    await tester.pumpWidget(
+      const MaterialApp(home: ClassDetailScreen(classId: 'cls1')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Join on Zoom'), findsOneWidget);
+    expect(find.text('Zoom Integration'), findsNothing);
+    expect(find.text('Zoom Setup Guide'), findsNothing);
+
+    state.logout();
+    state.login('teacher1@test.dev', 'teacher123');
+    await tester.pumpWidget(
+      const MaterialApp(home: ClassDetailScreen(classId: 'cls1')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Start on Zoom'), findsOneWidget);
+    expect(find.text('Zoom Integration'), findsOneWidget);
+  });
+
+  testWidgets('no Zoom join for a completed/cancelled class', (tester) async {
+    final state = buildFixture();
+    state.classes.first.status = ClassStatus.completed;
+    state.login('student1@test.dev', 'student123');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ZoomClassButton(classSession: state.classes.first),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Join on Zoom'), findsNothing);
   });
 
   test('new Zoom strings exist in Arabic, Chinese and Malay', () {
     const strings = [
-      'Open Zoom',
+      'Zoom Integration is available to teachers only. ',
       'Next class',
       'Account ID, Client ID and Client Secret — connect once and each '
           'class Zoom meeting is created automatically at that class time.',

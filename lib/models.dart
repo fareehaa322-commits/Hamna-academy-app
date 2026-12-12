@@ -130,7 +130,9 @@ class AppUser {
   String name;
   final String email;
   String password; // salted hash locally; Supabase Auth in production
-  final Role role;
+  // Mutable only so a backend login can correct a stale cached role
+  // (profiles.role is authoritative; see AppState login).
+  Role role;
   String country;
   String timezone;
   final int avatarColor; // ARGB

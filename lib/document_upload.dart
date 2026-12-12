@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'data/repository.dart';
+import 'file_picker_service.dart';
 import 'teacher_documents.dart';
 
 const String documentFeeRequiredMessage =
@@ -156,4 +157,120 @@ Future<Uint8List> compressPhotoForUpload(
     // Tests / iOS / decode failure: original photo still uploads.
   }
   return bytes;
+}
+
+/// Plain picker messages (2026-12-12): cancelling is not an error,
+/// a file the phone could not open is not "too large", and neither
+/// is the old red "No file selected (or file too large)."
+const String filePickCancelledMessage = 'No file was chosen. Nothing changed.';
+const String filePickErrorMessage =
+    'That file could not be opened on this phone. Nothing was '
+    'added - please choose the file again, or choose another copy '
+    'of it.';
+const String documentTooLargeUnknownSizeMessage =
+    'This file is too large (maximum 45 MB). Please use a smaller / '
+    'shorter file. Nothing was uploaded.';
+
+/// Longest side kept when a picked photo is resized on the phone:
+/// a profile picture needs no more than the face photo, a document
+/// photo keeps extra detail so management can read it.
+int documentImageMaxDimension(TeacherDocumentKind kind) =>
+    kind == TeacherDocumentKind.profilePicture ? 1280 : 1600;
+
+/// One picked document, ready to stage, or the plain reason it is
+/// not. [isError] is false for a cancel, so the screen never shows
+/// a red banner because the teacher simply went back.
+class PreparedDocumentPick {
+  final PickedFile? file;
+  final String? message;
+  final bool isError;
+  const PreparedDocumentPick.ready(this.file) : message = null, isError = false;
+  const PreparedDocumentPick.notReady(this.message, {this.isError = true})
+    : file = null;
+}
+
+typedef DocumentImageCompressor =
+    Future<Uint8List> Function(Uint8List bytes, int maxDimension);
+
+Future<Uint8List> _compressDocumentImage(Uint8List bytes, int maxDimension) =>
+    compressPhotoForUpload(bytes, maxDimension: maxDimension);
+
+/// Turn a picker result into a document that can be staged.
+///
+/// Order matters and is unit-tested:
+/// 1. cancelled / too large / could-not-open stay distinct;
+/// 2. wrong type is refused before anything else (a video is never
+///    compressed into a "photo", and nothing uploads or is charged);
+/// 3. a photo is resized/re-encoded on the phone BEFORE the size
+///    check — natively while picking when the phone can, here as the
+///    fallback — so a normal high-resolution gallery photo is not
+///    rejected for size;
+/// 4. only what is still over the limit after that is too large.
+Future<PreparedDocumentPick> preparePickedDocument(
+  TeacherDocumentKind kind,
+  FilePickResult result, {
+  DocumentImageCompressor compressor = _compressDocumentImage,
+}) async {
+  switch (result.outcome) {
+    case FilePickOutcome.cancelled:
+      return const PreparedDocumentPick.notReady(
+        filePickCancelledMessage,
+        isError: false,
+      );
+    case FilePickOutcome.tooLarge:
+      final size = result.sizeBytes;
+      return PreparedDocumentPick.notReady(
+        (size == null ? null : documentTooLargeMessage(size)) ??
+            documentTooLargeUnknownSizeMessage,
+      );
+    case FilePickOutcome.error:
+      return const PreparedDocumentPick.notReady(filePickErrorMessage);
+    case FilePickOutcome.picked:
+      break;
+  }
+  var file = result.file;
+  if (file == null) {
+    return const PreparedDocumentPick.notReady(filePickErrorMessage);
+  }
+  final wrongType = documentFileTypeError(kind, file.name, file.mimeType);
+  if (wrongType != null) return PreparedDocumentPick.notReady(wrongType);
+  if (!file.imageCompressed && documentFileIsImage(file.name, file.mimeType)) {
+    final compressed = await compressor(
+      file.bytes,
+      documentImageMaxDimension(kind),
+    );
+    if (compressed.isNotEmpty && !identical(compressed, file.bytes)) {
+      final base = file.name.contains('.')
+          ? file.name.substring(0, file.name.lastIndexOf('.'))
+          : file.name;
+      file = PickedFile(
+        name: '${base.isEmpty ? 'photo' : base}.jpg',
+        mimeType: 'image/jpeg',
+        bytes: compressed,
+        imageCompressed: true,
+      );
+    }
+  }
+  final tooLarge = documentTooLargeMessage(file.bytes.length);
+  if (tooLarge != null) return PreparedDocumentPick.notReady(tooLarge);
+  return PreparedDocumentPick.ready(file);
+}
+
+/// Open the phone picker for one teacher document and prepare the
+/// result. A profile photo picker shows pictures only, so a video
+/// cannot be chosen for it again; other documents keep the full
+/// picker (a CV saved by another app is not always labelled PDF)
+/// and are type-checked in [preparePickedDocument].
+Future<PreparedDocumentPick> pickTeacherDocument(
+  TeacherDocumentKind kind,
+) async {
+  final result = await FilePickerService.pickFileDetailed(
+    maxBytes: kMaxDocumentUploadBytes,
+    compressImages: true,
+    imageMaxDimension: documentImageMaxDimension(kind),
+    mimeTypes: kind == TeacherDocumentKind.profilePicture
+        ? const ['image/*']
+        : null,
+  );
+  return preparePickedDocument(kind, result);
 }

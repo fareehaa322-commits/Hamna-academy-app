@@ -247,13 +247,17 @@ class ClassDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           ZoomClassButton(classSession: c),
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: () =>
-                                pushScreen(context, const ZoomScreen()),
-                            icon: const Icon(Icons.settings_outlined),
-                            label: Text(tr('Zoom Integration')),
-                          ),
+                          // Setup entry teacher only; a student sees
+                          // only Join on Zoom for this class.
+                          if (isTeacher) ...[
+                            const SizedBox(height: 8),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  pushScreen(context, const ZoomScreen()),
+                              icon: const Icon(Icons.settings_outlined),
+                              label: Text(tr('Zoom Integration')),
+                            ),
+                          ],
                         ],
                       ],
                     ),

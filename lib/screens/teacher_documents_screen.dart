@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
-import '../file_picker_service.dart';
+import '../document_upload.dart';
 import '../models.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
@@ -67,20 +67,15 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     // Pick and validate FIRST: nobody pays the $5 fee and then
     // finds the file was the wrong type (2026-12-12 .mp4 profile
     // photo), and a wrong file never uses up a free submission.
-    final picked = await FilePickerService.pickFileWithBytes();
+    // A large gallery photo is resized on the phone before any size
+    // check, and cancelled / too large / wrong type / could-not-open
+    // each say what really happened (a cancel is not a red error).
+    final prepared = await pickTeacherDocument(kind);
+    final picked = prepared.file;
     if (picked == null) {
-      if (mounted) {
-        showSnack(
-          context,
-          'No file selected (or file too large).',
-          error: true,
-        );
+      if (mounted && prepared.message != null) {
+        showSnack(context, prepared.message!, error: prepared.isError);
       }
-      return;
-    }
-    final wrongType = documentFileTypeError(kind, picked.name, picked.mimeType);
-    if (wrongType != null) {
-      if (mounted) showSnack(context, wrongType, error: true);
       return;
     }
     if (!mounted) return;
@@ -106,28 +101,37 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     VerificationStatus.rejected => HamnaColors.red,
   };
 
-  Widget _statusChip(VerificationStatus s) => Chip(
-    label: Text(
-      documentStatusChipLabel(s),
-      style: TextStyle(
-        color: _chipColor(s),
-        fontWeight: FontWeight.w700,
-        fontSize: 12,
+  Widget _statusChip(TeacherDocumentKind kind, TeacherDocumentRecord? record) {
+    final wrongType = documentRecordWrongType(kind, record);
+    final s = documentDisplayStatus(kind, record);
+    final color = wrongType ? HamnaColors.red : _chipColor(s);
+    return Chip(
+      label: Text(
+        tr(documentRowChipLabel(kind, record)),
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
-    ),
-    side: BorderSide(color: _chipColor(s)),
-    backgroundColor: Colors.transparent,
-    visualDensity: VisualDensity.compact,
-  );
+      side: BorderSide(color: color),
+      backgroundColor: Colors.transparent,
+      visualDensity: VisualDensity.compact,
+    );
+  }
 
   Widget _documentRow(
     TeacherDocumentKind kind,
     TeacherDocumentRecord? record, {
     required bool mandatory,
   }) {
-    final status = record?.status ?? VerificationStatus.notSubmitted;
+    // Display status: a wrong-type legacy file is action needed,
+    // not under review, whatever the old row says.
+    final status = documentDisplayStatus(kind, record);
     final isFace = kind == TeacherDocumentKind.faceVerification;
-    final locked = documentApprovedLocked(status);
+    final locked = documentApprovedLocked(
+      record?.status ?? VerificationStatus.notSubmitted,
+    );
     final meNow = AppState.instance.currentUser;
     final allRecords = meNow == null
         ? const <TeacherDocumentKind, TeacherDocumentRecord>{}
@@ -135,9 +139,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     final blockedByPhoto =
         kind != TeacherDocumentKind.profilePicture &&
         !profilePhotoReady(allRecords);
-    final invalidPending =
-        status == VerificationStatus.pending &&
-        !documentRecordPresent(kind, record);
+    final invalidWrongType = documentRecordWrongType(kind, record);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -155,7 +157,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                     ),
                   ),
                 ),
-                _statusChip(status),
+                _statusChip(kind, record),
               ],
             ),
             const SizedBox(height: 4),
@@ -166,7 +168,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                 fontSize: 12,
               ),
             ),
-            if (record?.fileName != null)
+            if (!invalidWrongType && record?.fileName != null)
               Text(
                 tr('File: ${record!.fileName}'),
                 style: const TextStyle(
@@ -174,7 +176,7 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   fontSize: 12,
                 ),
               ),
-            if (record?.submittedAt != null)
+            if (!invalidWrongType && record?.submittedAt != null)
               Text(
                 tr('Submitted: ${fmtDate(record!.submittedAt!)}'),
                 style: const TextStyle(
@@ -216,14 +218,12 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   ),
                 ),
               ),
-            if (invalidPending)
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
+            if (invalidWrongType)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'This file is the wrong type and does not count. '
-                  'Please add the correct file - you will not be '
-                  'charged for our earlier mistake.',
-                  style: TextStyle(color: HamnaColors.red, fontSize: 12),
+                  tr(invalidLegacyDocumentMessage),
+                  style: const TextStyle(color: HamnaColors.red, fontSize: 12),
                 ),
               ),
             if (blockedByPhoto)
@@ -264,19 +264,19 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                             : Icons.upload_file_outlined,
                       ),
                 label: Text(
-                  locked
-                      ? 'Approved — locked'
-                      : isFace
-                      ? (status == VerificationStatus.notSubmitted
-                            ? 'Start face verification'
-                            : 'Redo face verification')
-                      : kind.isIdentity
-                      ? (status == VerificationStatus.notSubmitted
-                            ? 'Scan with camera'
-                            : 'Scan again')
-                      : (status == VerificationStatus.notSubmitted
-                            ? 'Add document'
-                            : 'Change document'),
+                  tr(
+                    locked
+                        ? 'Approved — locked'
+                        : isFace
+                        ? (status == VerificationStatus.notSubmitted
+                              ? 'Start face verification'
+                              : 'Redo face verification')
+                        : kind.isIdentity
+                        ? (status == VerificationStatus.notSubmitted
+                              ? 'Scan with camera'
+                              : 'Scan again')
+                        : documentPickButtonLabel(kind, record),
+                  ),
                 ),
               ),
             ),
@@ -338,12 +338,9 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   ),
                 ),
                 const SectionTitle(title: '1. Your profile photo (first)'),
-                const Text(
-                  'Your own profile photo is mandatory and comes first '
-                  '- in hijab or otherwise. A photo only, not a video. '
-                  'Then complete all documents and face verification, '
-                  'and press the one final Submit button at the bottom.',
-                  style: TextStyle(color: HamnaColors.textMuted),
+                Text(
+                  tr(profilePhotoGuidance),
+                  style: const TextStyle(color: HamnaColors.textMuted),
                 ),
                 const SizedBox(height: 8),
                 _documentRow(

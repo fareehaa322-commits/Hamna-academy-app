@@ -53,6 +53,11 @@ class ZoomClassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Only an existing scheduled/rescheduled class has a Zoom join.
+    if (classSession.status != ClassStatus.scheduled &&
+        classSession.status != ClassStatus.rescheduled) {
+      return const SizedBox.shrink();
+    }
     final isTeacher = AppState.instance.currentUser?.role == Role.teacher;
     return OutlinedButton.icon(
       onPressed: () => openZoomClass(context, classSession),
@@ -79,7 +84,13 @@ class _ZoomScreenState extends State<ZoomScreen> {
   @override
   void initState() {
     super.initState();
-    _refresh();
+    // Setup/status is teacher only; a student who somehow reaches
+    // this screen gets the guard message and no status fetch.
+    if (AppState.instance.currentUser?.role == Role.teacher) {
+      _refresh();
+    } else {
+      _loading = false;
+    }
   }
 
   @override
@@ -138,6 +149,41 @@ class _ZoomScreenState extends State<ZoomScreen> {
     final isTeacher = user?.role == Role.teacher;
     final own = _status?['own_connected'] == true;
     final academy = _status?['academy_configured'] == true;
+    if (!isTeacher) {
+      // Defence in depth: no keys form, no setup guide, no status.
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Zoom Integration'))),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Card(
+            key: const Key('zoom-teachers-only'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Zoom Integration is available to teachers only. '),
+                    style: hamnaHeading(16),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr(
+                      'Zoom for your class depends on your teacher '
+                      'or the academy account. Tap Join on Zoom in '
+                      'My Classes — if setup is still required, the '
+                      'app will tell you honestly.',
+                    ),
+                    style: const TextStyle(color: HamnaColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(tr('Zoom Integration'))),
       body: ListView(
@@ -283,13 +329,13 @@ class _ZoomScreenState extends State<ZoomScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () => pushScreen(context, const ZoomGuideScreen()),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: Text(tr('Zoom Setup Guide')),
+            ),
           ],
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: () => pushScreen(context, const ZoomGuideScreen()),
-            icon: const Icon(Icons.menu_book_outlined),
-            label: Text(tr('Zoom Setup Guide')),
-          ),
         ],
       ),
     );
