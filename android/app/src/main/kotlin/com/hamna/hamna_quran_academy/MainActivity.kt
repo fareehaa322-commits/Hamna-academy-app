@@ -130,6 +130,7 @@ class MainActivity : FlutterFragmentActivity() {
                     val bytes = call.argument<ByteArray>("bytes")
                     val maxDim = call.argument<Int>("maxDimension") ?: 1280
                     val quality = call.argument<Int>("quality") ?: 80
+                    val centerSquare = call.argument<Boolean>("centerSquare") ?: false
                     if (bytes == null) {
                         result.success(null)
                         return@setMethodCallHandler
@@ -158,6 +159,18 @@ class MainActivity : FlutterFragmentActivity() {
                                 bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
                             )
                         }
+                    }
+                    if (centerSquare && bitmap.width != bitmap.height) {
+                        // Face verification round preview: keep only the
+                        // centre square the circle showed.
+                        val side = minOf(bitmap.width, bitmap.height)
+                        bitmap = Bitmap.createBitmap(
+                            bitmap,
+                            (bitmap.width - side) / 2,
+                            (bitmap.height - side) / 2,
+                            side,
+                            side
+                        )
                     }
                     val longest = maxOf(bitmap.width, bitmap.height)
                     if (longest > maxDim) {

@@ -242,6 +242,7 @@ const Map<String, String> kMalayStrings = {
   'In-class chat': 'Sembang dalam kelas',
   'Intro video': 'Video pengenalan',
   'Intro video (mandatory)': 'Video pengenalan (wajib)',
+  'Intro video (optional)': 'Video pengenalan (pilihan)',
   'Intro video approved and available on request.': 'Video pengenalan diluluskan dan tersedia atas permintaan.',
   'Invitation history': 'Sejarah jemputan',
   'Join Now': 'Sertai Sekarang',

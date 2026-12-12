@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
+import '../daily_rotation.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -67,13 +68,17 @@ class _TeachersScreenState extends State<TeachersScreen> {
           )
           .toList();
     }
-    // Rank by plan: Premium/Pro (priority visibility) first.
-    list.sort((a, b) {
-      double fee(TeacherProfile t) =>
-          state.teacherAppSubscription(t.userId)?.monthlyFee ?? 0;
-      return fee(b).compareTo(fee(a));
-    });
-    return list;
+    // Rank by plan: Premium/Pro (priority visibility) first. Inside the
+    // same plan tier the real profiles rotate by day, so the same teacher
+    // is not shown first every day.
+    double fee(TeacherProfile t) =>
+        state.teacherAppSubscription(t.userId)?.monthlyFee ?? 0;
+    final tiers = <double, List<TeacherProfile>>{};
+    for (final t in list) {
+      tiers.putIfAbsent(fee(t), () => []).add(t);
+    }
+    final fees = tiers.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [for (final f in fees) ...dailyRotated(tiers[f]!, (t) => t.userId)];
   }
 
   Widget _filterDropdown(
@@ -439,6 +444,14 @@ class _StudentsScreenState extends State<StudentsScreen> {
   String _language = 'All';
   String _teacherType = 'All';
   String _country = 'All';
+  final _countrySearchCtrl = TextEditingController();
+  String _countryQuery = '';
+
+  @override
+  void dispose() {
+    _countrySearchCtrl.dispose();
+    super.dispose();
+  }
 
   List<String> _options(Iterable<String> values) => [
     'All',
@@ -504,6 +517,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
             return false;
           }
           if (_country != 'All' && ns.country != _country) return false;
+          // Country search over REAL registered students only: a country
+          // with no real student simply stays empty.
+          final q = _countryQuery.trim().toLowerCase();
+          if (q.isNotEmpty && !ns.country.toLowerCase().contains(q)) {
+            return false;
+          }
           if (_teacherType != 'All' &&
               ns.preferredTeacherGender.trim().toLowerCase() !=
                   _teacherType.toLowerCase()) {
@@ -511,6 +530,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
           }
           return true;
         }).toList();
+        // Shown profiles rotate by day (same real students, new order).
+        final shownNewStudents = dailyRotated(
+          filtered,
+          (n) => n.studentBackendId,
+        );
 
         final myPage = SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -535,6 +559,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
             children: [
               const SectionTitle(title: 'New Students'),
               const SizedBox(height: 14),
+              TextField(
+                controller: _countrySearchCtrl,
+                decoration: InputDecoration(
+                  hintText: tr('Search students by country...'),
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() => _countryQuery = v),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   _filter(
@@ -571,12 +605,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (filtered.isEmpty)
+              if (shownNewStudents.isEmpty)
                 Text(
-                  tr('No new students available right now.'),
+                  tr(
+                    _countryQuery.trim().isNotEmpty || _country != 'All'
+                        ? 'No registered students in this country yet.'
+                        : 'No new students available right now.',
+                  ),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
-              for (final ns in filtered)
+              for (final ns in shownNewStudents)
                 Card(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),

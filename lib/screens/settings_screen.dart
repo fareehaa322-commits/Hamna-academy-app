@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../file_picker_service.dart';
 import '../models.dart';
 import '../share_service.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import 'language_screen.dart';
 import 'notifications_screen.dart';
@@ -44,8 +45,7 @@ class SettingsScreen extends StatelessWidget {
                     final picked = await FilePickerService.pickFile();
                     if (picked == null) {
                       if (context.mounted) {
-                        showSnack(context, 'No picture selected.',
-                            error: true);
+                        showSnack(context, 'No picture selected.', error: true);
                       }
                       return;
                     }
@@ -74,12 +74,15 @@ class SettingsScreen extends StatelessWidget {
                         pushScreen(context, const SecuritySettingsScreen()),
                   ),
                 const SectionTitle(title: 'App'),
+                const _ThemePicker(),
                 MenuTile(
                   icon: Icons.language,
                   title: 'Change Language',
                   subtitle: selectedAppLanguage,
                   onTap: () => pushScreen(
-                      context, const LanguageScreen(fromSettings: true)),
+                    context,
+                    const LanguageScreen(fromSettings: true),
+                  ),
                 ),
                 MenuTile(
                   icon: Icons.share,
@@ -90,8 +93,7 @@ class SettingsScreen extends StatelessWidget {
                 MenuTile(
                   icon: Icons.notifications_outlined,
                   title: 'Notifications',
-                  onTap: () =>
-                      pushScreen(context, const NotificationsScreen()),
+                  onTap: () => pushScreen(context, const NotificationsScreen()),
                 ),
                 MenuTile(
                   icon: Icons.privacy_tip_outlined,
@@ -123,29 +125,36 @@ class SettingsScreen extends StatelessWidget {
               obscureText: true,
               decoration: InputDecoration(labelText: tr('New password')),
             ),
+            const SizedBox(height: 12),
             TextField(
               controller: confirmCtrl,
               obscureText: true,
-              decoration:
-                  InputDecoration(labelText: tr('Confirm new password')),
+              decoration: InputDecoration(
+                labelText: tr('Confirm new password'),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
           ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('Save'))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Save')),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     if (newCtrl.text.trim().length < 6) {
       if (context.mounted) {
-        showSnack(context, 'Password must be at least 6 characters.',
-            error: true);
+        showSnack(
+          context,
+          'Password must be at least 6 characters.',
+          error: true,
+        );
       }
       return;
     }
@@ -158,11 +167,85 @@ class SettingsScreen extends StatelessWidget {
     final done = await AppState.instance.changePassword(newCtrl.text);
     if (context.mounted) {
       showSnack(
-          context,
-          done
-              ? 'Password changed.'
-              : 'Could not change password. Please log in again and retry.',
-          error: !done);
+        context,
+        done
+            ? 'Password changed.'
+            : 'Could not change password. Please log in again and retry.',
+        error: !done,
+      );
     }
+  }
+}
+
+/// Light / Dark / System. Applies immediately to the whole app and
+/// persists in the app snapshot (same route as the language choice).
+class _ThemePicker extends StatelessWidget {
+  const _ThemePicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = appThemeMode.value;
+    const options = [
+      (ThemeMode.light, 'Light', Icons.light_mode_outlined),
+      (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+      (ThemeMode.system, 'System', Icons.phone_android_outlined),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.palette_outlined, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Theme'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        tr('Light, dark or follow your phone'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (mode, label, icon) in options)
+                  ChoiceChip(
+                    avatar: Icon(
+                      icon,
+                      size: 18,
+                      color: selected == mode ? Colors.white : null,
+                    ),
+                    label: Text(
+                      tr(label),
+                      style: selected == mode
+                          ? const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            )
+                          : null,
+                    ),
+                    selected: selected == mode,
+                    onSelected: (_) => AppState.instance.setAppThemeMode(mode),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

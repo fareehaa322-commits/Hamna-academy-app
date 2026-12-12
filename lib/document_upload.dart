@@ -137,15 +137,19 @@ Future<Uint8List> compressPhotoForUpload(
   Uint8List bytes, {
   int maxDimension = 1280,
   int quality = 80,
+  bool centerSquare = false,
 }) async {
-  if (bytes.length < 200 * 1024) return bytes;
+  if (!centerSquare && bytes.length < 200 * 1024) return bytes;
   try {
     final out = await _imagesChannel.invokeMethod<Uint8List>('compressJpeg', {
       'bytes': bytes,
       'maxDimension': maxDimension,
       'quality': quality,
+      'centerSquare': centerSquare,
     });
-    if (out != null && out.isNotEmpty && out.length < bytes.length) {
+    if (out != null &&
+        out.isNotEmpty &&
+        (centerSquare || out.length < bytes.length)) {
       return out;
     }
   } catch (_) {

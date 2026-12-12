@@ -221,7 +221,7 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
       final style = TextStyle(
         fontSize: bold ? 16 : 14,
         fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-        color: bold ? HamnaColors.textDark : HamnaColors.textMuted,
+        color: bold ? hamnaBodyTextColor() : HamnaColors.textMuted,
       );
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),

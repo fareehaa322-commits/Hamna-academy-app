@@ -166,6 +166,9 @@ Map<String, Object?> studentToJson(StudentProfile s) => {
   'preferredTiming': s.preferredTiming,
   'monthlyBudget': s.monthlyBudget,
   'profilePhoto': s.profilePhoto,
+  'referralCode': s.referralCode,
+  'referredByStudentId': s.referredByStudentId,
+  'pendingReferralCode': s.pendingReferralCode,
 };
 StudentProfile studentFromJson(Map<String, dynamic> j) => StudentProfile(
   userId: _s(j['userId']),
@@ -186,6 +189,9 @@ StudentProfile studentFromJson(Map<String, dynamic> j) => StudentProfile(
   preferredTiming: _s(j['preferredTiming']),
   monthlyBudget: _db(j['monthlyBudget']),
   profilePhoto: _sn(j['profilePhoto']),
+  referralCode: _s(j['referralCode']),
+  referredByStudentId: _sn(j['referredByStudentId']),
+  pendingReferralCode: _sn(j['pendingReferralCode']),
 );
 
 Map<String, Object?> classToJson(ClassSession c) => {

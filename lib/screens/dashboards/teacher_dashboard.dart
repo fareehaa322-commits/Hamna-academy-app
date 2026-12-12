@@ -7,7 +7,9 @@ import '../../localization.dart';
 import '../../app_state.dart';
 import '../../models.dart';
 import '../../theme.dart';
+import '../../daily_rotation.dart';
 import '../../widgets/common.dart';
+import '../../widgets/home_banners.dart';
 import '../new_student_detail_screen.dart';
 import '../teacher_documents_screen.dart';
 
@@ -141,7 +143,8 @@ class TeacherDashboard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(tr('Assalamu Alaikum,'),
+                          Text(
+                            tr('Assalamu Alaikum,'),
                             style: TextStyle(color: HamnaColors.goldLight),
                           ),
                           const SizedBox(height: 2),
@@ -150,9 +153,12 @@ class TeacherDashboard extends StatelessWidget {
                             style: hamnaHeading(24, color: Colors.white),
                           ),
                           const SizedBox(height: 4),
-                          Text(tr(profile.status == TeacherStatus.approved
-                                ? 'Your teaching dashboard'
-                                : 'Your profile is ${profile.status.name} — approval pending'),
+                          Text(
+                            tr(
+                              profile.status == TeacherStatus.approved
+                                  ? 'Your teaching dashboard'
+                                  : 'Your profile is ${profile.status.name} — approval pending',
+                            ),
                             style: const TextStyle(color: Colors.white70),
                           ),
                         ],
@@ -168,6 +174,11 @@ class TeacherDashboard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const DocumentsBanner(),
+              const SizedBox(height: 12),
+              HomeBanners(
+                role: Role.teacher,
+                referralCode: profile.referralCode,
+              ),
               const SizedBox(height: 16),
               GridView.count(
                 crossAxisCount: 2,
@@ -203,7 +214,8 @@ class TeacherDashboard extends StatelessWidget {
               ),
               const SectionTitle(title: "Today's classes"),
               if (todaysClasses.isEmpty)
-                Text(tr('No classes scheduled for today.'),
+                Text(
+                  tr('No classes scheduled for today.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final c in todaysClasses)
@@ -223,7 +235,8 @@ class TeacherDashboard extends StatelessWidget {
                 ),
               const SectionTitle(title: 'New students'),
               if (pendingTrials.isEmpty)
-                Text(tr('No new student requests.'),
+                Text(
+                  tr('No new student requests.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final t in pendingTrials)
@@ -237,7 +250,10 @@ class TeacherDashboard extends StatelessWidget {
                       state.userById(t.studentId).name,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(tr('${t.course} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}'),
+                    subtitle: Text(
+                      tr(
+                        '${t.course} • ${fmtDate(t.dateTime)} ${fmtTime(t.dateTime)}',
+                      ),
                     ),
                     trailing: t.status == BookingStatus.pending
                         ? ElevatedButton(
@@ -251,8 +267,10 @@ class TeacherDashboard extends StatelessWidget {
                             onPressed: () async {
                               final err = await state.completeTrial(t.id);
                               if (context.mounted) {
-                                showSnack(context,
-                                    err ?? 'Trial completed. Admin notified.');
+                                showSnack(
+                                  context,
+                                  err ?? 'Trial completed. Admin notified.',
+                                );
                               }
                             },
                             child: Text(tr('Trial completed')),
@@ -261,15 +279,22 @@ class TeacherDashboard extends StatelessWidget {
                 ),
               const SectionTitle(title: 'New students you can request'),
               Text(
-                tr('Student requests this month: ${state.studentRequestsUsedThisMonth}/${state.studentRequestMonthlyLimit} (${state.studentRequestPlanName} plan) • Request Wallet: ${state.requestWalletBalance} points'),
+                tr(
+                  'Student requests this month: ${state.studentRequestsUsedThisMonth}/${state.studentRequestMonthlyLimit} (${state.studentRequestPlanName} plan) • Request Wallet: ${state.requestWalletBalance} points',
+                ),
                 style: TextStyle(color: HamnaColors.textMuted),
               ),
               const SizedBox(height: 8),
               if (state.newStudents.isEmpty)
-                Text(tr('No new students available right now.'),
+                Text(
+                  tr('No new students available right now.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
-              for (final ns in state.newStudents)
+              // Real new students, order rotates by day.
+              for (final ns in dailyRotated(
+                state.newStudents,
+                (n) => n.studentBackendId,
+              ))
                 Card(
                   child: ListTile(
                     onTap: () => Navigator.of(context).push(
@@ -278,47 +303,55 @@ class TeacherDashboard extends StatelessWidget {
                       ),
                     ),
                     leading: StudentAvatar(student: ns),
-                    title: Row(children: [
-                      Flexible(
-                        child: Text(ns.displayName,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            ns.displayName,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const BlueTick(size: 17),
+                      ],
+                    ),
+                    subtitle: Text(
+                      tr(
+                        [
+                          if (ns.publicId.isNotEmpty)
+                            '${tr('Student ID')}: ${ns.publicId}',
+                          if (ns.courseName.isNotEmpty) ns.courseName,
+                          if (ns.country.isNotEmpty) ns.country,
+                          if (ns.preferredLanguage.isNotEmpty)
+                            ns.preferredLanguage,
+                          if (ns.ageYears != null) 'Age ${ns.ageYears}',
+                        ].join(' • '),
                       ),
-                      const SizedBox(width: 4),
-                      const BlueTick(size: 17),
-                    ]),
-                    subtitle: Text(tr([
-                      if (ns.publicId.isNotEmpty)
-                        '${tr('Student ID')}: ${ns.publicId}',
-                      if (ns.courseName.isNotEmpty) ns.courseName,
-                      if (ns.country.isNotEmpty) ns.country,
-                      if (ns.preferredLanguage.isNotEmpty)
-                        ns.preferredLanguage,
-                      if (ns.ageYears != null) 'Age ${ns.ageYears}',
-                    ].join(' • '))),
+                    ),
                     trailing: ElevatedButton(
-                      onPressed: ns.alreadyRequested ||
+                      onPressed:
+                          ns.alreadyRequested ||
                               state.studentRequestsRemainingToday <= 0
                           ? null
                           : () async {
-                              final err =
-                                  await state.sendStudentRequest(ns);
+                              final err = await state.sendStudentRequest(ns);
                               if (!context.mounted) return;
                               showSnack(
-                                  context,
-                                  err ??
-                                      'Request sent to ${ns.displayName}.',
-                                  error: err != null);
+                                context,
+                                err ?? 'Request sent to ${ns.displayName}.',
+                                error: err != null,
+                              );
                             },
-                      child: Text(tr(ns.alreadyRequested
-                          ? 'Requested'
-                          : 'Send request')),
+                      child: Text(
+                        tr(ns.alreadyRequested ? 'Requested' : 'Send request'),
+                      ),
                     ),
                   ),
                 ),
               const SectionTitle(title: 'My students'),
               if (myStudents.isEmpty)
-                Text(tr('No students assigned yet.'),
+                Text(
+                  tr('No students assigned yet.'),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
               for (final s in myStudents)
@@ -349,7 +382,10 @@ class TeacherDashboard extends StatelessWidget {
                       color: HamnaColors.navy,
                     ),
                   ),
-                  subtitle: Text(tr('Referred students: ${state.referredStudents(me.id).length} • Referral reward earned: ${_money(state.referralRewardEarned(me.id))} (${state.commission.referralRewardPct.toStringAsFixed(0)}% share on referred students). Share your code — students you refer earn you a higher share. Long-press to copy.'),
+                  subtitle: Text(
+                    tr(
+                      'Referred students: ${state.referredStudents(me.id).length} • Referral reward earned: ${_money(state.referralRewardEarned(me.id))} (${state.commission.referralRewardPct.toStringAsFixed(0)}% share on referred students). Share your code — students you refer earn you a higher share. Long-press to copy.',
+                    ),
                   ),
                 ),
               ),
@@ -366,7 +402,10 @@ class TeacherDashboard extends StatelessWidget {
                         state.userById(s.userId).name,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(tr('${s.course} • Your share: ${state.commission.referralRewardPct.toStringAsFixed(0)}%'),
+                      subtitle: Text(
+                        tr(
+                          '${s.course} • Your share: ${state.commission.referralRewardPct.toStringAsFixed(0)}%',
+                        ),
                       ),
                     ),
                   ),

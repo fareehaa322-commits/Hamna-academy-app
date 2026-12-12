@@ -242,6 +242,7 @@ const Map<String,String> kChineseStrings = {
   'In-class chat': '课内聊天',
   'Intro video': '介绍视频',
   'Intro video (mandatory)': '介绍视频（必填）',
+  'Intro video (optional)': '介绍视频（可选）',
   'Intro video approved and available on request.': '介绍视频已批准，可应要求提供。',
   'Invitation history': '邀请记录',
   'Join Now': '立即加入',

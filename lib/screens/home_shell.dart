@@ -387,7 +387,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
     );
     Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
-      leading: Icon(icon, color: HamnaColors.navyMid),
+      leading: Icon(icon, color: hamnaAccentColor()),
       title: Text(
         tr(label),
         style: const TextStyle(fontWeight: FontWeight.w600),

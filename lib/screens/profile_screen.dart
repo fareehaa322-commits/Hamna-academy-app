@@ -334,8 +334,8 @@ class ProfileScreen extends StatelessWidget {
             style: const TextStyle(
                 color: HamnaColors.textMuted, fontWeight: FontWeight.w700)),
         subtitle: Text(value.isEmpty ? '—' : value,
-            style: const TextStyle(
-                color: HamnaColors.textDark, fontWeight: FontWeight.w600)),
+            style: TextStyle(
+                color: hamnaBodyTextColor(), fontWeight: FontWeight.w600)),
       ),
     );
   }

@@ -10,9 +10,11 @@ import '../localization.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 import '../app_state.dart';
+import '../document_upload.dart';
 import '../face_verification.dart';
 import '../permissions_service.dart';
 import '../teacher_documents.dart';
@@ -176,7 +178,14 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     try {
       await controller.stopImageStream();
       final shot = await controller.takePicture();
-      final bytes = await shot.readAsBytes();
+      // Crop to the centre square the round preview showed, so the
+      // saved photo is the face area, not the whole room. Native
+      // Android JPEG re-encode; on any failure/other platform the
+      // original photo is returned unchanged and still uploads.
+      final bytes = await compressPhotoForUpload(
+        await shot.readAsBytes(),
+        centerSquare: true,
+      );
       if (mounted) setState(() => _capturedPhoto = bytes);
     } catch (_) {
       if (mounted) {
@@ -241,11 +250,13 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Real face verification: follow the steps on screen. '
               'Your photo is checked by the academy team against your ID. '
               '/ اصل چہرے کی تصدیق: اسکرین کے مراحل پر عمل کریں۔',
-              style: TextStyle(color: HamnaColors.textMuted),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 12),
             Expanded(child: _body()),
@@ -256,6 +267,68 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Round circle in the centre (user instruction 2026-12-12): only
+  /// the face shows, on the academy's green background with a gold ring.
+  Widget _circleStage(Widget Function(double diameter) child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final diameter = faceCircleDiameter(
+          constraints.maxWidth,
+          constraints.maxHeight,
+        );
+        if (diameter <= 16) return const SizedBox.shrink();
+        return Container(
+          decoration: BoxDecoration(
+            gradient: HamnaColors.heroGradient,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Center(
+            child: Container(
+              width: diameter,
+              height: diameter,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: HamnaColors.gold, width: 4),
+              ),
+              child: ClipOval(child: child(diameter - 16)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Camera preview filling the circle without distortion: scale the
+  /// preview so its shorter side matches the circle, centre-crop rest.
+  /// Orientation is read exactly the way the camera plugin's
+  /// CameraPreview reads it (device/locked orientation, not screen
+  /// size), so our box always matches the aspect the plugin lays the
+  /// texture out at. This clips only what is *shown*: ML Kit still
+  /// gets the full image stream, so liveness detection is unchanged.
+  Widget _circleCamera(CameraController controller, double diameter) {
+    final value = controller.value;
+    final orientation =
+        value.previewPauseOrientation ??
+        value.lockedCaptureOrientation ??
+        value.deviceOrientation;
+    final size = facePreviewCoverSize(
+      diameter: diameter,
+      sensorAspectRatio: value.aspectRatio,
+      landscape:
+          orientation == DeviceOrientation.landscapeLeft ||
+          orientation == DeviceOrientation.landscapeRight,
+    );
+    return FittedBox(
+      fit: BoxFit.cover,
+      child: SizedBox(
+        width: size.width,
+        height: size.height,
+        child: CameraPreview(controller),
       ),
     );
   }
@@ -295,9 +368,9 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.memory(photo, fit: BoxFit.cover),
+            child: _circleStage(
+              (d) =>
+                  Image.memory(photo, fit: BoxFit.cover, width: d, height: d),
             ),
           ),
           const SizedBox(height: 12),
@@ -340,11 +413,13 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: CameraPreview(controller),
-          ),
+        Expanded(child: _circleStage((d) => _circleCamera(controller, d))),
+        const SizedBox(height: 12),
+        const Text(
+          'Bring your face inside the circle / '
+          'اپنا چہرہ گول دائرے کے اندر لائیں',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         LinearProgressIndicator(value: _liveness.progress.clamp(0, 1)),
@@ -358,7 +433,9 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
         Text(
           _liveness.guidance,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: HamnaColors.textMuted),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

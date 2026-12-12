@@ -152,7 +152,6 @@ class _LoginScreenState extends State<LoginScreen> {
     // Design reference: cream background, academy logo, serif
     // "Welcome Back", green gradient Login, Continue with Google.
     return Scaffold(
-      backgroundColor: HamnaColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),

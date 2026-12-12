@@ -17,6 +17,7 @@ import 'payment_messages.dart';
 import 'play_billing_service.dart';
 import 'stripe_service.dart';
 import 'teacher_documents.dart';
+import 'theme.dart';
 import 'data/backend_sync.dart';
 import 'data/password_hasher.dart';
 import 'data/repository.dart';
@@ -219,6 +220,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Set + persist Light/Dark/System and rebuild the whole app
+  /// (same snapshot route as the language choice above).
+  void setAppThemeMode(ThemeMode mode) {
+    if (appThemeMode.value == mode) return;
+    appThemeMode.value = mode;
+    notifyListeners();
+  }
+
   @override
   void notifyListeners() {
     super.notifyListeners();
@@ -267,6 +276,7 @@ class AppState extends ChangeNotifier {
         .map((e) => e.toJson())
         .toList(),
     'appLanguage': appLanguage.value,
+    'appThemeMode': themeModeName(appThemeMode.value),
   };
 
   void _applySnapshot(Map<String, dynamic> j) {
@@ -330,6 +340,9 @@ class AppState extends ChangeNotifier {
     if (lang is String && kAppLanguages.contains(lang)) {
       appLanguage.value = lang;
     }
+    if (j.containsKey('appThemeMode')) {
+      appThemeMode.value = themeModeFromName(j['appThemeMode']);
+    }
     pendingTeacherDocumentUploads = list(
       'pendingTeacherDocumentUploads',
       PendingTeacherDocumentUpload.fromJson,
@@ -353,6 +366,7 @@ class AppState extends ChangeNotifier {
 
   void resetForTest() {
     appLanguage.value = 'English';
+    appThemeMode.value = ThemeMode.light;
     _applySnapshot(const {});
     currentUser = null;
     _presenceTimer?.cancel();
@@ -1005,6 +1019,19 @@ class AppState extends ChangeNotifier {
   String? _courseIdFor(String appCourse) =>
       _courseIdByBackendName[backendCourseName(appCourse)];
 
+  /// Warm the course-id cache while the registration form is being
+  /// filled (courses are anon-readable, RLS courses_select), so the
+  /// submit itself does not wait for this GET. Best-effort: the
+  /// profile push still loads them if this did not finish.
+  Future<void> prefetchCoursesForSignup() async {
+    if (!AppConfig.hasBackend || _courseIdByBackendName.isNotEmpty) return;
+    try {
+      await _loadCourses();
+    } catch (_) {
+      // Offline now; submit path retries and reports honestly.
+    }
+  }
+
   /// Creates the Supabase Auth account for a locally-registered user
   /// (metadata {role, full_name} -> trigger creates profiles +
   /// teacher/student_profiles), then pushes profile details, the
@@ -1072,45 +1099,39 @@ class AppState extends ChangeNotifier {
       throw StateError('No backend session for profile sync.');
     }
     user.backendId = bid;
-    final updated = _rows(
-      await supabase.updateReturning(
-        'profiles',
-        'id=eq.$bid',
-        profileDetailsRow(user),
-      ),
-    );
-    if (updated.isEmpty) {
-      throw StateError('Backend profile row missing for this account.');
-    }
+    // Independent rows (all keyed by the trigger-created profile id):
+    // run them together instead of paying a round trip each. Same
+    // calls, same checks, same errors — only the waiting changes.
     final contact = contactRow(bid, user.phoneNumber);
-    if (contact != null) {
-      await supabase.upsert('profile_contacts', contact, onConflict: 'user_id');
-    }
-    if (_courseIdByBackendName.isEmpty) {
-      try {
-        await _loadCourses();
-      } catch (_) {
-        /* course links are best-effort here */
-      }
+    final results = await Future.wait<dynamic>([
+      supabase.updateReturning('profiles', 'id=eq.$bid', profileDetailsRow(user)),
+      if (contact != null)
+        supabase.upsert('profile_contacts', contact, onConflict: 'user_id'),
+      if (_courseIdByBackendName.isEmpty)
+        _loadCourses().catchError((_) {
+          /* course links are best-effort here */
+        }),
+    ]);
+    if (_rows(results.first).isEmpty) {
+      throw StateError('Backend profile row missing for this account.');
     }
     if (user.role == Role.teacher) {
       final t = teachers.where((x) => x.userId == user.id).firstOrNull;
       if (t != null) {
-        final tp = _rows(
-          await supabase.updateReturning(
+        final teacherResults = await Future.wait<dynamic>([
+          supabase.updateReturning(
             'teacher_profiles',
             'user_id=eq.$bid',
             teacherProfileDetailsRow(t, user),
           ),
-        );
-        if (tp.isEmpty) {
+          if (RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(t.referralCode))
+            supabase.upsert('referral_codes', {
+              'teacher_id': bid,
+              'code': t.referralCode,
+            }, onConflict: 'teacher_id'),
+        ]);
+        if (_rows(teacherResults.first).isEmpty) {
           throw StateError('Backend teacher profile row missing.');
-        }
-        if (RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(t.referralCode)) {
-          await supabase.upsert('referral_codes', {
-            'teacher_id': bid,
-            'code': t.referralCode,
-          }, onConflict: 'teacher_id');
         }
         final selectedCourseIds = <String>{};
         var allCoursesResolved = true;
@@ -1121,16 +1142,23 @@ class AppState extends ChangeNotifier {
             continue;
           }
           selectedCourseIds.add(cid);
-          try {
-            await supabase.upsert('teacher_courses', {
-              'teacher_id': bid,
-              'course_id': cid,
-            }, onConflict: 'teacher_id,course_id');
-          } catch (_) {
-            // Aalim courses link only after the Aalim certificate
-            // is approved (backend guard); other courses still sync.
-          }
         }
+        // One upsert per course (NOT one batch: the backend Aalim
+        // guard would reject a whole batch over a single unapproved
+        // Aalim course), but all together instead of one by one.
+        await Future.wait([
+          for (final cid in selectedCourseIds)
+            supabase
+                .upsert('teacher_courses', {
+                  'teacher_id': bid,
+                  'course_id': cid,
+                }, onConflict: 'teacher_id,course_id')
+                .catchError((_) {
+                  // Aalim courses link only after the Aalim certificate
+                  // is approved (backend guard); other courses still sync.
+                  return null;
+                }),
+        ]);
         // Multi-select edits: remove courses the teacher deselected.
         // Skipped if any selected course could not be resolved, so a
         // failed course load can never wipe existing links.
@@ -1158,6 +1186,7 @@ class AppState extends ChangeNotifier {
         if (sp.isEmpty) {
           throw StateError('Backend student profile row missing.');
         }
+        await _syncStudentReferral(user);
       }
     }
   }
@@ -1373,6 +1402,7 @@ class AppState extends ChangeNotifier {
                   : existing.monthlyBudget;
           }
         }
+        await _syncStudentReferral(me);
       }
     });
 
@@ -3698,6 +3728,9 @@ class AppState extends ChangeNotifier {
   // ---------- student registration (SPEC v2 onboarding) ----------
   void registerStudent(AppUser user, StudentProfile profile) {
     user.password = PasswordHasher.hash(user.email, user.password);
+    if (profile.referralCode.trim().isEmpty) {
+      profile.referralCode = shortReferralCode(user.name);
+    }
     users.add(user);
     students.add(profile);
     notifyListeners();
@@ -3722,8 +3755,11 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- referrals (SPEC v2) ----------
-  bool isReferralCodeUnique(String code) =>
-      !teachers.any((t) => t.referralCode == code);
+  bool isReferralCodeUnique(String code) {
+    final c = code.trim().toUpperCase();
+    return !teachers.any((t) => t.referralCode.toUpperCase() == c) &&
+        !students.any((st) => st.referralCode.toUpperCase() == c);
+  }
 
   /// Short 6-character referral code for new teachers, e.g. HB4821.
   /// Existing longer codes keep working unchanged.
@@ -3744,6 +3780,80 @@ class AppState extends ChangeNotifier {
     final c = code.trim().toUpperCase();
     if (c.isEmpty) return null;
     return teachers.where((t) => t.referralCode.toUpperCase() == c).firstOrNull;
+  }
+
+  /// Student on this device who owns a referral code, if any.
+  StudentProfile? studentByReferralCode(String code) {
+    final c = code.trim().toUpperCase();
+    if (c.isEmpty) return null;
+    return students
+        .where((st) => st.referralCode.toUpperCase() == c)
+        .firstOrNull;
+  }
+
+  /// Resolves a signup referral code to a teacher OR a student referrer.
+  /// Local records first, then the backend RPC (which returns only the
+  /// role — never a name, email or phone). Null = code not found.
+  Future<ReferralResolution?> resolveReferralCode(String code) async {
+    final c = code.trim().toUpperCase();
+    if (c.isEmpty) return null;
+    final teacher = teacherByReferralCode(c);
+    if (teacher != null) {
+      return ReferralResolution(Role.teacher, c, localUserId: teacher.userId);
+    }
+    final student = studentByReferralCode(c);
+    if (student != null) {
+      return ReferralResolution(Role.student, c, localUserId: student.userId);
+    }
+    if (!AppConfig.hasBackend) return null;
+    try {
+      final res = await supabase.rpc('resolve_referral_code', {'p_code': c});
+      if (res is Map && res['found'] == true) {
+        return ReferralResolution(
+            res['role'] == 'teacher' ? Role.teacher : Role.student, c);
+      }
+    } catch (_) {
+      // Backend unreachable / migration not applied: not found, never guessed.
+    }
+    return null;
+  }
+
+  /// Applies a resolved STUDENT referral to a new student profile:
+  /// attribution only. No bonus percent/amount exists in the app; any
+  /// bonus is an academy backend setting, unset until the academy sets it.
+  void applyStudentReferral(StudentProfile profile, ReferralResolution ref) {
+    if (ref.role != Role.student) return;
+    profile.source = StudentSource.studentReferral;
+    profile.referredByStudentId = ref.localUserId;
+    profile.pendingReferralCode = ref.code;
+  }
+
+  /// Backend: confirm/assign this student's own unique code and record a
+  /// pending signup attribution. Best-effort — a failure leaves the local
+  /// code and pending attribution in place for the next sync, and never
+  /// credits anything.
+  Future<void> _syncStudentReferral(AppUser user) async {
+    final s = students.where((x) => x.userId == user.id).firstOrNull;
+    if (s == null) return;
+    if (s.referralCode.trim().isEmpty) {
+      s.referralCode = shortReferralCode(user.name);
+    }
+    if (!hasBackendSession) return;
+    try {
+      final code = await supabase.rpc('ensure_my_student_referral_code',
+          {'p_preferred': s.referralCode});
+      if (code is String && code.trim().isNotEmpty) s.referralCode = code.trim();
+      final pending = s.pendingReferralCode;
+      if (pending != null && pending.isNotEmpty) {
+        final res = await supabase
+            .rpc('record_my_student_referral', {'p_code': pending});
+        if (res is Map && (res['recorded'] == true || res['already'] == true)) {
+          s.pendingReferralCode = null;
+        }
+      }
+    } catch (_) {
+      // Retried on the next profile sync; local code still shown.
+    }
   }
 
   /// Blue-tick verified: documents approved (or identity + face

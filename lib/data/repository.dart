@@ -150,6 +150,17 @@ class SupabaseRepository {
   String? refreshToken;
   String? authUserId; // Supabase Auth user id of the signed-in session
 
+  /// ONE keep-alive client for every call. This used to create and
+  /// close a fresh HttpClient per request, so each call paid a new
+  /// DNS + TCP + TLS handshake to Supabase — on a phone in Pakistan
+  /// that is roughly 0.3-1s per call, and signup / first login make
+  /// many calls back to back. Reusing the connection removes that
+  /// from every call after the first. Never closed: it lives as long
+  /// as the app, idle sockets are dropped by [HttpClient.idleTimeout].
+  final HttpClient _http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 20)
+    ..idleTimeout = const Duration(seconds: 90);
+
   bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
 
   Map<String, String> get _headers => {
@@ -175,10 +186,19 @@ class SupabaseRepository {
           refreshToken!.isEmpty) {
         rethrow;
       }
-      await refreshSession();
+      await _refreshOnce();
       return action();
     }
   }
+
+  Future<void>? _refreshInFlight;
+
+  /// Concurrent calls (signup now runs independent writes together)
+  /// can all hit 401 at once; refresh tokens rotate, so parallel
+  /// refreshes could invalidate each other. They share one refresh.
+  Future<void> _refreshOnce() => _refreshInFlight ??= refreshSession()
+      .then((_) {})
+      .whenComplete(() => _refreshInFlight = null);
 
   Future<dynamic> _request(
     String method,
@@ -199,35 +219,34 @@ class SupabaseRepository {
     if (!isConfigured) {
       throw StateError('Supabase is not configured (setup required).');
     }
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final req = await client
-          .openUrl(method, Uri.parse('$url$path'))
-          .timeout(const Duration(seconds: 20));
-      _headers.forEach(req.headers.set);
-      extraHeaders?.forEach(req.headers.set);
-      if (body != null) {
-        final bytes = encodeJsonRequestBody(body);
-        req.contentLength = bytes.length;
-        req.add(bytes);
-      }
-      final res = await req.close().timeout(const Duration(seconds: 20));
-      final text = await res.transform(utf8.decoder).join();
-      if (res.statusCode >= 400) {
-        throw SupabaseHttpException(
-          res.statusCode,
-          'Supabase $method $path -> ${res.statusCode}: $text',
-        );
-      }
-      final decoded = text.isEmpty ? null : jsonDecode(text);
-      // Only Auth responses may set the session identity; a REST row
-      // also has an `id` and must never overwrite authUserId.
-      if (path.startsWith('/auth/v1/')) _captureSession(decoded);
-      return decoded;
-    } finally {
-      client.close();
+    final req = await _http
+        .openUrl(method, Uri.parse('$url$path'))
+        .timeout(const Duration(seconds: 20));
+    _headers.forEach(req.headers.set);
+    extraHeaders?.forEach(req.headers.set);
+    if (body != null) {
+      final bytes = encodeJsonRequestBody(body);
+      req.contentLength = bytes.length;
+      req.add(bytes);
     }
+    final res = await req.close().timeout(const Duration(seconds: 20));
+    // The body had no timeout at all: a stalled response hung the
+    // screen forever instead of failing with a retryable error.
+    final text = await res
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode >= 400) {
+      throw SupabaseHttpException(
+        res.statusCode,
+        'Supabase $method $path -> ${res.statusCode}: $text',
+      );
+    }
+    final decoded = text.isEmpty ? null : jsonDecode(text);
+    // Only Auth responses may set the session identity; a REST row
+    // also has an `id` and must never overwrite authUserId.
+    if (path.startsWith('/auth/v1/')) _captureSession(decoded);
+    return decoded;
   }
 
   /// Records the access token / auth user id from an Auth response
@@ -377,27 +396,24 @@ class SupabaseRepository {
     if (!isConfigured) {
       throw StateError('Supabase is not configured (setup required).');
     }
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 20);
-    try {
-      final req = await client
-          .openUrl('POST', Uri.parse('$url/storage/v1/object/$bucket/$path'))
-          .timeout(const Duration(seconds: 30));
-      req.headers.set('apikey', anonKey);
-      req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
-      req.headers.set('Content-Type', contentType);
-      req.headers.set('x-upsert', 'true');
-      req.add(bytes);
-      final res = await req.close().timeout(uploadTimeoutFor(bytes.length));
-      final text = await res.transform(utf8.decoder).join();
-      if (res.statusCode >= 400) {
-        throw SupabaseHttpException(
-          res.statusCode,
-          'Supabase storage upload -> ${res.statusCode}: $text',
-        );
-      }
-    } finally {
-      client.close();
+    final req = await _http
+        .openUrl('POST', Uri.parse('$url/storage/v1/object/$bucket/$path'))
+        .timeout(const Duration(seconds: 30));
+    req.headers.set('apikey', anonKey);
+    req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
+    req.headers.set('Content-Type', contentType);
+    req.headers.set('x-upsert', 'true');
+    req.add(bytes);
+    final res = await req.close().timeout(uploadTimeoutFor(bytes.length));
+    final text = await res
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 30));
+    if (res.statusCode >= 400) {
+      throw SupabaseHttpException(
+        res.statusCode,
+        'Supabase storage upload -> ${res.statusCode}: $text',
+      );
     }
   }
 
@@ -405,29 +421,24 @@ class SupabaseRepository {
     if (!isConfigured) {
       throw StateError('Supabase is not configured (setup required).');
     }
-    final client = HttpClient();
-    try {
-      final req = await client.openUrl(
-        'GET',
-        Uri.parse('$url/storage/v1/object/$bucket/$path'),
+    final req = await _http.openUrl(
+      'GET',
+      Uri.parse('$url/storage/v1/object/$bucket/$path'),
+    );
+    req.headers.set('apikey', anonKey);
+    req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
+    final res = await req.close();
+    final bytes = await res.fold<List<int>>(
+      <int>[],
+      (all, chunk) => all..addAll(chunk),
+    );
+    if (res.statusCode >= 400) {
+      throw SupabaseHttpException(
+        res.statusCode,
+        'Supabase storage download -> ${res.statusCode}: ${utf8.decode(bytes, allowMalformed: true)}',
       );
-      req.headers.set('apikey', anonKey);
-      req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
-      final res = await req.close();
-      final bytes = await res.fold<List<int>>(
-        <int>[],
-        (all, chunk) => all..addAll(chunk),
-      );
-      if (res.statusCode >= 400) {
-        throw SupabaseHttpException(
-          res.statusCode,
-          'Supabase storage download -> ${res.statusCode}: ${utf8.decode(bytes, allowMalformed: true)}',
-        );
-      }
-      return Uint8List.fromList(bytes);
-    } finally {
-      client.close();
     }
+    return Uint8List.fromList(bytes);
   }
 
   // --- PostgREST tables (RLS-protected) ---

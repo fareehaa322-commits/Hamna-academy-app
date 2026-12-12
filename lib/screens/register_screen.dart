@@ -1,6 +1,6 @@
 // Registration: Teacher or Student only (FINAL spec).
 // Teacher onboarding collects: ID card (front + back) OR B-Form,
-// profile photo, CV, intro video (mandatory), mobile number, previous
+// profile photo, CV, intro video (optional), mobile number, previous
 // teaching proof (optional), face verification.
 // Student onboarding collects: name, age, Gmail, country/timezone,
 // course/subject wanted, teacher gender preference, mobile (optional,
@@ -76,6 +76,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _busy = false;
   final Map<TeacherDocumentKind, PickedFile> _pickedDocuments = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // While the form is being filled, not after Register is pressed.
+    AppState.instance.prefetchCoursesForSignup();
+  }
 
   @override
   void dispose() {
@@ -241,10 +248,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
       final refCode = _referralCtrl.text.trim();
-      final refTeacher = refCode.isEmpty
+      // A code may belong to a teacher OR to another student.
+      final ref = refCode.isEmpty
           ? null
-          : AppState.instance.teacherByReferralCode(refCode);
-      if (refCode.isNotEmpty && refTeacher == null) {
+          : await AppState.instance.resolveReferralCode(refCode);
+      if (!mounted) return;
+      final refTeacher = ref?.role == Role.teacher
+          ? AppState.instance.teacherByReferralCode(refCode)
+          : null;
+      if (refCode.isNotEmpty && ref == null) {
         showSnack(
           context,
           'Reference code not found. Please check the code or leave it empty.',
@@ -283,6 +295,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         preferredTiming: _preferredTiming,
         monthlyBudget: 0,
       );
+      if (ref != null && ref.role == Role.student) {
+        AppState.instance.applyStudentReferral(profile, ref);
+      }
       AppState.instance.registerStudent(user, profile);
       final backend = await AppState.instance.syncRegistrationToBackend(
         user,
@@ -319,8 +334,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    // Mandatory documents: ID card (front + back) OR B-Form, intro video,
-    // mobile number.
+    // Mandatory documents: ID card (front + back) OR B-Form, mobile number.
     final idOk = _idDocType == 'id_card'
         ? _pickedDocuments.containsKey(TeacherDocumentKind.idCardFront) &&
               _pickedDocuments.containsKey(TeacherDocumentKind.idCardBack)
@@ -335,14 +349,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    if (!_pickedDocuments.containsKey(TeacherDocumentKind.introVideo)) {
-      showSnack(
-        context,
-        'Please attach your intro video (mandatory).',
-        error: true,
-      );
-      return;
-    }
+    // Intro video is optional (user rule 2026-12-12); it never blocks signup.
     if (mobile.isEmpty) {
       showSnack(context, 'Please enter your mobile number.', error: true);
       return;
@@ -431,7 +438,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         submittedAt: DateTime.now(),
       ),
     );
-    final queued = await AppState.instance.queueRegistrationTeacherDocuments(
+    // Copying the picked files into app storage (an intro video can
+    // be up to 30 MB, written with flush) used to finish completely
+    // before the signup call even started. The two are independent —
+    // staged documents only upload inside the final Submit round,
+    // never at registration — so run the local copy and the network
+    // signup together and wait for both before reporting anything.
+    final queuedFuture = AppState.instance.queueRegistrationTeacherDocuments(
       user,
       _pickedDocuments,
     );
@@ -439,6 +452,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       user,
       password,
     );
+    final queued = await queuedFuture;
     if (!mounted) return;
     setState(() => _busy = false);
     final stillQueued = AppState.instance.pendingTeacherDocumentCountFor(email);
@@ -871,7 +885,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 12),
               _attachRow(
-                label: tr('Intro video (mandatory)'),
+                label: tr('Intro video (optional)'),
                 ctrl: _introVideoCtrl,
                 kind: TeacherDocumentKind.introVideo,
               ),

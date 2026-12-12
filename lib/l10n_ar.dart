@@ -242,6 +242,7 @@ const Map<String,String> kArabicStrings = {
   'In-class chat': 'الدردشة داخل الحصة',
   'Intro video': 'فيديو تعريفي',
   'Intro video (mandatory)': 'فيديو تعريفي (إلزامي)',
+  'Intro video (optional)': 'فيديو تعريفي (اختياري)',
   'Intro video approved and available on request.': 'تمت الموافقة على الفيديو التعريفي وهو متاح عند الطلب.',
   'Invitation history': 'سجل الدعوات',
   'Join Now': 'انضم الآن',

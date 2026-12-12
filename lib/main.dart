@@ -87,13 +87,19 @@ class _HamnaAppState extends State<HamnaApp> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge([AppState.instance, appLanguage]),
+      animation: Listenable.merge([
+        AppState.instance,
+        appLanguage,
+        appThemeMode,
+      ]),
       builder: (context, _) {
         return MaterialApp(
           navigatorKey: _navigatorKey,
           title: 'HAMNA International Quran Academy',
           debugShowCheckedModeBanner: false,
           theme: hamnaTheme(),
+          darkTheme: hamnaDarkTheme(),
+          themeMode: appThemeMode.value,
           locale: localeForLanguage(appLanguage.value),
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,

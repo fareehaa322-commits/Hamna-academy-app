@@ -82,7 +82,17 @@ enum ComplaintStatus {
   closed,
 }
 
-enum StudentSource { academy, teacherReferral }
+enum StudentSource { academy, teacherReferral, studentReferral }
+
+/// Who a referral code belongs to. [localUserId] is set only when that
+/// person is already known on this device; a backend-only student
+/// referrer stays anonymous here (the backend records the attribution).
+class ReferralResolution {
+  final Role role;
+  final String code;
+  final String? localUserId;
+  const ReferralResolution(this.role, this.code, {this.localUserId});
+}
 
 String roleLabel(Role r) => switch (r) {
   Role.teacher => 'Teacher',
@@ -336,6 +346,11 @@ class StudentProfile {
   String preferredTiming;
   double monthlyBudget; // USD
   String? profilePhoto;
+  String referralCode; // the student's OWN code (every student gets one)
+  String? referredByStudentId; // local id, when known on this device
+  String? pendingReferralCode; // student code entered at signup, until
+  // the backend has recorded the attribution (no bonus is credited
+  // locally; any bonus is an unset backend setting).
   StudentProfile({
     required this.userId,
     required this.age,
@@ -353,6 +368,9 @@ class StudentProfile {
     this.preferredTiming = 'Evening',
     this.monthlyBudget = 40,
     this.profilePhoto,
+    this.referralCode = '',
+    this.referredByStudentId,
+    this.pendingReferralCode,
   });
 }
 
@@ -918,9 +936,10 @@ class CommissionSettings {
     this.bankFeePct = 9,
     this.academyFeePct = 6,
   });
-  double academyPctFor(StudentSource s) => s == StudentSource.academy
-      ? academyProvidedAcademyPct
-      : teacherProvidedAcademyPct;
+  double academyPctFor(StudentSource s) =>
+      s == StudentSource.teacherReferral
+      ? teacherProvidedAcademyPct
+      : academyProvidedAcademyPct;
 
   /// Referral reward (SPEC v2): the share a referring teacher keeps on a
   /// student they referred via their referral code. It is the flip side of

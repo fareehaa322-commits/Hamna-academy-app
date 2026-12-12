@@ -4,6 +4,17 @@ import '../localization.dart';
 import '../config.dart';
 import '../theme.dart';
 
+bool _dark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+/// Soft green circle behind icons: pale in light, deep tint in dark
+/// (the pale circle glared and hid nothing, but looked like a hole).
+Color _iconTint(BuildContext context) =>
+    _dark(context) ? HamnaDarkColors.greenTint : HamnaColors.greenSoft;
+
+Color _iconColor(BuildContext context) =>
+    _dark(context) ? HamnaColors.goldLight : HamnaColors.navyMid;
+
 class GoldButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -16,7 +27,9 @@ class GoldButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         gradient: onPressed == null ? null : HamnaColors.greenGradient,
-        color: onPressed == null ? HamnaColors.cardBorder : null,
+        color: onPressed == null
+            ? (_dark(context) ? HamnaDarkColors.border : HamnaColors.cardBorder)
+            : null,
         borderRadius: BorderRadius.circular(14),
         boxShadow: onPressed == null
             ? null
@@ -31,12 +44,14 @@ class GoldButton extends StatelessWidget {
       child: ElevatedButton.icon(
         onPressed: onPressed,
         icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 20),
-        label: Text(tr(label)),
+        label: Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis),
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
           foregroundColor: Colors.white,
-          disabledForegroundColor: HamnaColors.textMuted,
+          disabledForegroundColor: _dark(context)
+              ? HamnaDarkColors.textMuted
+              : HamnaColors.textMuted,
         ),
       ),
     );
@@ -65,20 +80,27 @@ class StatCard extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: HamnaColors.greenSoft,
+              decoration: BoxDecoration(
+                color: _iconTint(context),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: color ?? HamnaColors.navyMid, size: 20),
+              child: Icon(icon, color: color ?? _iconColor(context), size: 20),
             ),
             const SizedBox(height: 8),
-            Text(value, style: hamnaHeading(20)),
+            Text(
+              value,
+              style: hamnaHeading(20),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 2),
             Text(
               tr(label),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: HamnaColors.textMuted,
+                color: _dark(context)
+                    ? HamnaDarkColors.textMuted
+                    : HamnaColors.textMuted,
               ),
             ),
           ],
@@ -99,7 +121,7 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(tr(title), style: hamnaHeading(18)),
+          Expanded(child: Text(tr(title), style: hamnaHeading(18))),
           if (onSeeAll != null)
             TextButton(onPressed: onSeeAll, child: Text(tr('See All'))),
         ],
@@ -120,18 +142,24 @@ class StatusChip extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
+    // Callers pass pale light-theme pairs (dark red on pink etc.).
+    // In dark, keep the same meaning with a tinted background and a
+    // lightened label instead of a bright pill / unreadable text.
+    final dark = _dark(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: bg,
+        color: dark ? color.withValues(alpha: 0.22) : bg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         tr(label),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: color,
+          color: dark ? Color.lerp(color, Colors.white, 0.6) : color,
         ),
       ),
     );
@@ -177,8 +205,8 @@ class BlueTick extends StatelessWidget {
   final double size;
   const BlueTick({super.key, this.size = 18});
   @override
-  Widget build(BuildContext context) => Icon(Icons.verified,
-      size: size, color: const Color(0xFF1D9BF0));
+  Widget build(BuildContext context) =>
+      Icon(Icons.verified, size: size, color: const Color(0xFF1D9BF0));
 }
 
 class AvatarCircle extends StatelessWidget {
@@ -206,9 +234,9 @@ class AvatarCircle extends StatelessWidget {
     final imageUrl = path.startsWith('http')
         ? path
         : path.isEmpty
-            ? null
-            : '${AppConfig.supabaseUrl}/storage/v1/object/public/'
-                'teacher-profile-pictures/$path';
+        ? null
+        : '${AppConfig.supabaseUrl}/storage/v1/object/public/'
+              'teacher-profile-pictures/$path';
     return CircleAvatar(
       radius: radius,
       backgroundColor: Color(color),
@@ -217,13 +245,13 @@ class AvatarCircle extends StatelessWidget {
       child: imageUrl != null
           ? null
           : Text(
-        initials,
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-              fontSize: radius * 0.7,
+              initials,
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: radius * 0.7,
+              ),
             ),
-          ),
     );
   }
 }
@@ -293,14 +321,19 @@ class MenuTile extends StatelessWidget {
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(9),
-          decoration: const BoxDecoration(
-            color: HamnaColors.greenSoft,
+          decoration: BoxDecoration(
+            color: _iconTint(context),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: HamnaColors.navyMid, size: 20),
+          child: Icon(icon, color: _iconColor(context), size: 20),
         ),
-        title: Text(tr(title), style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: subtitle == null ? null : Text(tr(subtitle!)),
+        title: Text(
+          tr(title),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(tr(subtitle!), maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),
