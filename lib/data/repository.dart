@@ -11,6 +11,7 @@
 // device) and live external services show honest "setup required"
 // states. Connecting Supabase does not require rewriting screens:
 // AppState talks to this layer.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -111,6 +112,22 @@ class LocalRepository implements AppRepository {
   }
 }
 
+/// An HTTP response with status >= 400 from Supabase. Carries the
+/// status so callers can tell a server decision (401/403/413/5xx)
+/// apart from a real network failure instead of blaming the internet.
+class SupabaseHttpException extends HttpException {
+  SupabaseHttpException(this.statusCode, String message) : super(message);
+  final int statusCode;
+}
+
+/// Upload timeout scaled to size: a 400 KB face photo on slow 4G
+/// gets a full minute, a large intro video proportionally more
+/// (about 25 KB/s worst case), capped at 15 minutes.
+Duration uploadTimeoutFor(int byteLength) {
+  final seconds = 60 + byteLength ~/ (25 * 1024);
+  return Duration(seconds: seconds > 900 ? 900 : seconds);
+}
+
 /// Supabase client (REST/Auth/Storage/Edge Functions) using only the
 /// anon key + the signed-in user's JWT. RLS policies on the backend
 /// enforce per-user access; this client never bypasses them.
@@ -133,7 +150,39 @@ class SupabaseRepository {
     'Content-Type': 'application/json',
   };
 
+  /// One automatic session refresh on 401: access tokens expire
+  /// after about an hour, and the app only refreshed at startup, so
+  /// a teacher submitting later got a bogus failure. Auth calls
+  /// themselves are never retried this way.
+  Future<T> _withSessionRefresh<T>(
+    Future<T> Function() action, {
+    bool isAuthCall = false,
+  }) async {
+    try {
+      return await action();
+    } on SupabaseHttpException catch (e) {
+      if (e.statusCode != 401 ||
+          isAuthCall ||
+          refreshToken == null ||
+          refreshToken!.isEmpty) {
+        rethrow;
+      }
+      await refreshSession();
+      return action();
+    }
+  }
+
   Future<dynamic> _request(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? extraHeaders,
+  }) => _withSessionRefresh(
+    () => _requestOnce(method, path, body: body, extraHeaders: extraHeaders),
+    isAuthCall: path.startsWith('/auth/v1/'),
+  );
+
+  Future<dynamic> _requestOnce(
     String method,
     String path, {
     Object? body,
@@ -154,7 +203,8 @@ class SupabaseRepository {
       final res = await req.close().timeout(const Duration(seconds: 20));
       final text = await res.transform(utf8.decoder).join();
       if (res.statusCode >= 400) {
-        throw HttpException(
+        throw SupabaseHttpException(
+          res.statusCode,
           'Supabase $method $path -> ${res.statusCode}: $text',
         );
       }
@@ -302,25 +352,35 @@ class SupabaseRepository {
     String path,
     Uint8List bytes,
     String contentType,
+  ) => _withSessionRefresh(
+    () => _uploadObjectOnce(bucket, path, bytes, contentType),
+  );
+
+  Future<void> _uploadObjectOnce(
+    String bucket,
+    String path,
+    Uint8List bytes,
+    String contentType,
   ) async {
     if (!isConfigured) {
       throw StateError('Supabase is not configured (setup required).');
     }
-    final client = HttpClient();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
     try {
-      final req = await client.openUrl(
-        'POST',
-        Uri.parse('$url/storage/v1/object/$bucket/$path'),
-      );
+      final req = await client
+          .openUrl('POST', Uri.parse('$url/storage/v1/object/$bucket/$path'))
+          .timeout(const Duration(seconds: 30));
       req.headers.set('apikey', anonKey);
       req.headers.set('Authorization', 'Bearer ${userJwt ?? anonKey}');
       req.headers.set('Content-Type', contentType);
       req.headers.set('x-upsert', 'true');
       req.add(bytes);
-      final res = await req.close();
+      final res = await req.close().timeout(uploadTimeoutFor(bytes.length));
       final text = await res.transform(utf8.decoder).join();
       if (res.statusCode >= 400) {
-        throw HttpException(
+        throw SupabaseHttpException(
+          res.statusCode,
           'Supabase storage upload -> ${res.statusCode}: $text',
         );
       }
@@ -347,7 +407,8 @@ class SupabaseRepository {
         (all, chunk) => all..addAll(chunk),
       );
       if (res.statusCode >= 400) {
-        throw HttpException(
+        throw SupabaseHttpException(
+          res.statusCode,
           'Supabase storage download -> ${res.statusCode}: ${utf8.decode(bytes, allowMalformed: true)}',
         );
       }

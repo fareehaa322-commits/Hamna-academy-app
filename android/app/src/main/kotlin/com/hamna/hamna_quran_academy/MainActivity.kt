@@ -10,7 +10,13 @@ import android.media.MediaRecorder
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.os.Build
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -109,6 +115,64 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "documentsPath" -> result.success(filesDir.absolutePath)
                     else -> result.notImplemented()
+                }
+            }
+        // Camera-photo compression for slow mobile data: resize to a
+        // review-quality JPEG, EXIF rotation applied. Any failure
+        // returns null and Dart uploads the original bytes.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/images")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "compressJpeg") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val maxDim = call.argument<Int>("maxDimension") ?: 1280
+                    val quality = call.argument<Int>("quality") ?: 80
+                    if (bytes == null) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bitmap == null) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    if (Build.VERSION.SDK_INT >= 24) {
+                        val orientation = ExifInterface(ByteArrayInputStream(bytes))
+                            .getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )
+                        val degrees = when (orientation) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                        if (degrees != 0f) {
+                            val matrix = Matrix().apply { postRotate(degrees) }
+                            bitmap = Bitmap.createBitmap(
+                                bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
+                            )
+                        }
+                    }
+                    val longest = maxOf(bitmap.width, bitmap.height)
+                    if (longest > maxDim) {
+                        val scale = maxDim.toFloat() / longest
+                        bitmap = Bitmap.createScaledBitmap(
+                            bitmap,
+                            (bitmap.width * scale).toInt().coerceAtLeast(1),
+                            (bitmap.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                    }
+                    val out = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                    result.success(out.toByteArray())
+                } catch (e: Exception) {
+                    result.success(null)
                 }
             }
         // Real system document picker.

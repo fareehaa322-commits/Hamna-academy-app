@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'config.dart';
+import 'document_upload.dart';
 import 'file_picker_service.dart';
 import 'google_auth.dart';
 import 'links_service.dart';
@@ -4944,26 +4945,24 @@ class AppState extends ChangeNotifier {
     }
     final path =
         '$authId/face-verification-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final photo = await compressPhotoForUpload(jpegBytes);
     try {
-      await supabase.uploadObject(
-        'identity-documents',
-        path,
-        jpegBytes,
-        'image/jpeg',
-      );
-      await supabase.rpc('submit_face_verification_scan', {
-        'p_storage_path': path,
-        'p_scan_metadata': {'liveness_passed': true, 'source': 'camera'},
-      });
+      // Same path on every attempt: upload upserts and the scan RPC
+      // is idempotent, so retrying a dropped connection is safe.
+      await withUploadRetry(() async {
+        await supabase.uploadObject(
+          'identity-documents',
+          path,
+          photo,
+          'image/jpeg',
+        );
+        await supabase.rpc('submit_face_verification_scan', {
+          'p_storage_path': path,
+          'p_scan_metadata': {'liveness_passed': true, 'source': 'camera'},
+        });
+      }, byteLength: photo.length);
     } catch (e) {
-      if ('$e'.contains('DOCUMENT_APPROVED_LOCKED')) {
-        return approvedDocumentLockedMessage;
-      }
-      if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
-        return 'First 2 submissions of this document are free. '
-            'This submission needs the \$5 fee first.';
-      }
-      return 'Upload failed. Check your internet and try again.';
+      return documentUploadErrorMessage(e);
     }
     final t = teacherByUserId(me.id);
     t.faceVerificationStatus = VerificationStatus.verified;
@@ -5123,28 +5122,29 @@ class AppState extends ChangeNotifier {
     }
     final path =
         '$authId/${kind.backendType}-scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    // 1600px keeps ID-card text legible for review.
+    final photo = await compressPhotoForUpload(
+      jpegBytes,
+      maxDimension: 1600,
+      quality: 82,
+    );
     try {
-      await supabase.uploadObject(
-        'identity-documents',
-        path,
-        jpegBytes,
-        'image/jpeg',
-      );
-      await supabase.rpc('submit_identity_document_scan', {
-        'p_identity_kind': kind.identityKind,
-        'p_document_type': kind.backendType,
-        'p_storage_path': path,
-        'p_scan_metadata': {'source': 'camera_scan'},
-      });
+      await withUploadRetry(() async {
+        await supabase.uploadObject(
+          'identity-documents',
+          path,
+          photo,
+          'image/jpeg',
+        );
+        await supabase.rpc('submit_identity_document_scan', {
+          'p_identity_kind': kind.identityKind,
+          'p_document_type': kind.backendType,
+          'p_storage_path': path,
+          'p_scan_metadata': {'source': 'camera_scan'},
+        });
+      }, byteLength: photo.length);
     } catch (e) {
-      if ('$e'.contains('DOCUMENT_APPROVED_LOCKED')) {
-        return approvedDocumentLockedMessage;
-      }
-      if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
-        return 'First 2 submissions of this document are free. '
-            'This submission needs the \$5 fee first.';
-      }
-      return 'Scan upload failed. Check your internet and try again.';
+      return documentUploadErrorMessage(e);
     }
     await _clearQueuedDocument(me, kind);
     _upsertDocumentRecord(
@@ -5405,36 +5405,44 @@ class AppState extends ChangeNotifier {
     if (authId == null) {
       return 'Backend session incomplete. Please log in again.';
     }
-    final ext = file.name.contains('.')
+    final tooLarge = documentTooLargeMessage(file.bytes.length);
+    if (tooLarge != null) return tooLarge;
+    var bytes = file.bytes;
+    var mimeType = file.mimeType;
+    var ext = file.name.contains('.')
         ? file.name.split('.').last.toLowerCase()
         : 'bin';
+    if (kind == TeacherDocumentKind.profilePicture &&
+        mimeType.startsWith('image/')) {
+      final compressed = await compressPhotoForUpload(bytes);
+      if (!identical(compressed, bytes)) {
+        bytes = compressed;
+        mimeType = 'image/jpeg';
+        ext = 'jpg';
+      }
+    }
     final suffix = queueId ?? '${DateTime.now().millisecondsSinceEpoch}';
     final path = '$authId/${kind.backendType}-$suffix.$ext';
     try {
-      await supabase.uploadObject(kind.bucket, path, file.bytes, file.mimeType);
-      final existing = await supabase.select(
-        'teacher_documents',
-        query:
-            'select=id&teacher_id=eq.$authId&document_type=eq.${kind.backendType}&storage_path=eq.${Uri.encodeQueryComponent(path)}&limit=1',
-      );
-      if (existing is! List || existing.isEmpty) {
-        await supabase.insert('teacher_documents', {
-          'teacher_id': authId,
-          'document_type': kind.backendType,
-          'storage_bucket': kind.bucket,
-          'storage_path': path,
-          'verification_status': 'pending',
-        });
-      }
+      await withUploadRetry(() async {
+        await supabase.uploadObject(kind.bucket, path, bytes, mimeType);
+        final existing = await supabase.select(
+          'teacher_documents',
+          query:
+              'select=id&teacher_id=eq.$authId&document_type=eq.${kind.backendType}&storage_path=eq.${Uri.encodeQueryComponent(path)}&limit=1',
+        );
+        if (existing is! List || existing.isEmpty) {
+          await supabase.insert('teacher_documents', {
+            'teacher_id': authId,
+            'document_type': kind.backendType,
+            'storage_bucket': kind.bucket,
+            'storage_path': path,
+            'verification_status': 'pending',
+          });
+        }
+      }, byteLength: bytes.length);
     } catch (e) {
-      if ('$e'.contains('DOCUMENT_APPROVED_LOCKED')) {
-        return approvedDocumentLockedMessage;
-      }
-      if ('$e'.contains('DOCUMENT_FEE_REQUIRED')) {
-        return 'First 2 submissions of this document are free. '
-            'This submission needs the \$5 fee first.';
-      }
-      return 'Upload failed. Check your internet and try again.';
+      return documentUploadErrorMessage(e);
     }
     // Upload confirmed: clear any queued copy of this document.
     final queued = pendingTeacherDocumentUploads

@@ -351,6 +351,16 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
+          if (_submitting) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 8),
+            const Text(
+              'Uploading… please keep the app open. On slow internet '
+              'this can take a minute. / اپ لوڈ ہو رہا ہے، ایپ بند نہ کریں۔',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+          ],
           GoldButton(
             label: _submitting ? 'Submitting…' : 'Submit for review',
             icon: Icons.verified_user_outlined,
