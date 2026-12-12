@@ -225,19 +225,37 @@ void main() {
     });
   });
 
-  test('migration backfills and ensures, rewrites no existing code', () {
-    final sql = File(
-      '../supabase/migrations/20261212006500_teacher_referral_codes.sql',
-    ).readAsStringSync();
-    expect(sql, contains('ensure_my_teacher_referral_code'));
-    expect(sql, contains('teacher_profiles_referral_code'));
-    expect(sql, contains('student_referral_codes')); // cross-table unique
-    expect(sql, contains('pg_advisory_xact_lock'));
-    // No statement updates/deletes assigned codes or attributions, and
-    // no commission/reward setting is touched.
-    expect(RegExp(r'update public\.referral_codes').hasMatch(sql), isFalse);
-    expect(sql.contains('delete from public.referral'), isFalse);
-    expect(sql.contains('referral_reward_percent'), isFalse);
-    expect(sql.contains('app_settings'), isFalse);
+  test('app asks the backend to ensure its own teacher code', () {
+    final state = File('lib/app_state.dart').readAsStringSync();
+    expect(state, contains("rpc('ensure_my_teacher_referral_code'"));
+    // An assigned backend code wins unchanged; it is never regenerated.
+    expect(state, contains('The backend code wins, unchanged'));
   });
+
+  // The backend migrations live beside the app in the academy workspace,
+  // not in the app repository that CI checks out on its own. Assert the
+  // SQL invariants whenever the migration is there; in an isolated app
+  // checkout this is an honest skip, not a pass and not a missing file.
+  final migration = File(
+    '../supabase/migrations/20261212006500_teacher_referral_codes.sql',
+  );
+  test(
+    'migration backfills and ensures, rewrites no existing code',
+    () {
+      final sql = migration.readAsStringSync();
+      expect(sql, contains('ensure_my_teacher_referral_code'));
+      expect(sql, contains('teacher_profiles_referral_code'));
+      expect(sql, contains('student_referral_codes')); // cross-table unique
+      expect(sql, contains('pg_advisory_xact_lock'));
+      // No statement updates/deletes assigned codes or attributions, and
+      // no commission/reward setting is touched.
+      expect(RegExp(r'update public\.referral_codes').hasMatch(sql), isFalse);
+      expect(sql.contains('delete from public.referral'), isFalse);
+      expect(sql.contains('referral_reward_percent'), isFalse);
+      expect(sql.contains('app_settings'), isFalse);
+    },
+    skip: migration.existsSync()
+        ? false
+        : 'backend migration is not part of the app repository',
+  );
 }
