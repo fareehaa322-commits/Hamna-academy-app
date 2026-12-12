@@ -353,7 +353,7 @@ async function boot(){
   .eq('id',session.user.id).maybeSingle();
  if(error||!data)return login('Profile not found for this account. Complete registration in the app first.');
  profile=data;page='dashboard';
- const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages]=await Promise.all([
+ const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks]=await Promise.all([
   safe('profiles','id,public_id,role,full_name,email,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
   safe('courses','id,name,slug,is_active'),
   safe('teacher_student_assignments','id,teacher_id,student_id,course_id,status,started_at,created_at,fee_amount_cents,fee_currency'),
@@ -391,11 +391,11 @@ async function boot(){
   safe('teacher_courses','teacher_id,course_id'),
   safe('reviews','id,direction,reviewer_id,reviewee_id,rating,comment,status,created_at'),
   safe('employee_profiles','user_id,designation,department,employee_code,joined_at,status'),
-  safe('zoom_connections','teacher_id,status,connected_at'),safe('points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('request_points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order')]);
+  safe('zoom_connections','teacher_id,status,connected_at'),safe('points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('request_points_packages','id,slug,name,amount_cents,currency,points,is_active,sort_order'),safe('teacher_daily_face_checks','id,teacher_id,check_date,storage_path,status,created_at',1000)]);
  let recordings=[],flags=[];
  try{const r=await sb.rpc('list_class_recordings');if(Array.isArray(r.data))recordings=r.data;}catch(e){}
  try{const r=await sb.rpc('list_activity_flags');if(Array.isArray(r.data))flags=r.data;}catch(e){}
- D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages};
+ D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks};
  render();startLive();
 }
 const byId=id=>(D.profiles.find(p=>p.id===id)||{});
@@ -716,6 +716,9 @@ async function load(){
   ${listOr(docs.map(d=>rowH(esc(byId(d.teacher_id).full_name||'Teacher')+tick(d.teacher_id),[String(d.document_type||'').replaceAll('_',' '),fmtDay(d.created_at),d.rejection_reason].filter(Boolean).join(' • '),d.verification_status)
    +`<div class="actions"><button class="btn small alt" onclick="viewDocument('${d.id}')">View / Check</button>
    ${canReview?`<button class="btn small" onclick="reviewDocument('${d.id}',true)">Approve</button><button class="btn small alt" onclick="reviewDocument('${d.id}',false)">Reject</button>`:''}</div>`).join(''),'No documents visible. ID card / B-Form, profile picture, CV, intro video and Aalim certificate are submitted in the app.')}</div>
+  ${canReview?`<div class="panel" style="margin-top:16px"><h3>Daily Face Checks (${(D.dailyFaceChecks||[]).length})</h3>
+  <p class="muted">Private daily liveness photos saved with the teacher documents for later checking. Liveness only - no facial-recognition same-person matching. Teachers/students cannot delete these records.</p>
+  ${listOr([...(D.dailyFaceChecks||[])].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(c=>rowH(esc(byId(c.teacher_id).full_name||'Teacher')+tick(c.teacher_id),[c.check_date,new Date(c.created_at).toLocaleString(),'Daily face check'].filter(Boolean).join(' • '),c.status)+`<div class="actions"><button class="btn small alt" onclick="viewDailyFace('${c.id}')">View Photo</button></div>`).join(''),'No daily face checks yet.')}</div>`:''}
   <div class="err ok" id="actmsg"></div>`;
   if(canReview)document.querySelectorAll('[data-docimg]').forEach(async img=>{
     const d=D.documents.find(x=>x.id===img.dataset.docimg);if(!d)return;
@@ -1156,6 +1159,11 @@ async function viewDocument(id){
  try{await sb.rpc('log_document_view',{p_document_id:id});}catch(e){}
  const {data,error}=await sb.storage.from(d.storage_bucket).createSignedUrl(d.storage_path,600);
  if(error||!data)return actMsg('Document could not be opened.');
+ window.open(data.signedUrl,'_blank');}
+async function viewDailyFace(id){
+ const c=(D.dailyFaceChecks||[]).find(x=>x.id===id);if(!c)return;
+ const {data,error}=await sb.storage.from('identity-documents').createSignedUrl(c.storage_path,600);
+ if(error||!data)return actMsg('Daily face photo could not be opened.');
  window.open(data.signedUrl,'_blank');}
 async function reviewDocument(id,approve){
  const reason=approve?null:(prompt('Reason for rejecting this document (teacher will see it):','')||'');
