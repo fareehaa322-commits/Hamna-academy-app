@@ -9,30 +9,56 @@ import 'class_detail_screen.dart';
 import 'student_cards_screen.dart';
 import 'support_chatbot_screen.dart';
 import 'voice_call_screen.dart';
+import 'zoom_screen.dart';
 
-/// Start (teacher) / Join (student) the class on the in-app video call
-/// (old decision: no Zoom class — classes run inside the app, and the
-/// call auto-records for management only).
+/// Start (teacher) / Join (student) the class on the in-app video call.
+/// Primary option; Zoom is the fallback in the same place (2026-12-12:
+/// never remove Zoom — if the in-app call does not work, the class can
+/// also be taken on Zoom).
 Future<void> startClassCall(BuildContext context, ClassSession c) async {
   final state = AppState.instance;
   final me = state.currentUser;
   if (me == null) return;
   final other = state.userById(
-      me.role == Role.teacher ? c.studentId : c.teacherId);
-  if (other.backendId == null || other.backendId!.isEmpty) {
+    me.role == Role.teacher ? c.studentId : c.teacherId,
+  );
+  // Zoom fallback for this same class, reachable straight from a call
+  // problem — not hidden in a menu. The class card/detail button stays
+  // visible too.
+  void offerZoom(String message) {
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('Class is not synced yet. Please reopen the app and try again.'))),
+      SnackBar(
+        content: Text(tr(message)),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: tr(me.role == Role.teacher ? 'Start on Zoom' : 'Join on Zoom'),
+          onPressed: () => openZoomClass(context, c),
+        ),
+      ),
     );
+  }
+
+  if (other.backendId == null || other.backendId!.isEmpty) {
+    offerZoom('Class is not synced yet. Please reopen the app and try again.');
     return;
   }
-  await Navigator.of(context).push(MaterialPageRoute(
-    builder: (_) => VoiceCallScreen(
-      otherName: other.name,
-      isCaller: true,
-      calleeBackendId: other.backendId,
-      video: true,
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => VoiceCallScreen(
+        otherName: other.name,
+        isCaller: true,
+        calleeBackendId: other.backendId,
+        video: true,
+      ),
     ),
-  ));
+  );
+  // Back from the call screen: if the in-app call had a problem, the
+  // same class can be taken on Zoom with one tap.
+  if (c.status == ClassStatus.scheduled ||
+      c.status == ClassStatus.rescheduled) {
+    offerZoom('If the in-app call had a problem, take this class on Zoom.');
+  }
 }
 
 String _statusLabel(ClassStatus s) => switch (s) {
@@ -206,7 +232,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                         color: HamnaColors.textMuted,
                                       ),
                                     ),
-                                    Text(tr('${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} (your local time) • ${c.durationMin} min'),
+                                    Text(
+                                      tr(
+                                        '${fmtDate(c.dateTime)} • ${fmtTime(c.dateTime)} (your local time) • ${c.durationMin} min',
+                                      ),
                                       style: const TextStyle(
                                         color: HamnaColors.textMuted,
                                       ),
@@ -227,9 +256,12 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                     Icons.video_call_outlined,
                                     size: 19,
                                   ),
-                                  label: Text(tr(user.role == Role.teacher
-                                        ? 'Start Class'
-                                        : 'Join'),
+                                  label: Text(
+                                    tr(
+                                      user.role == Role.teacher
+                                          ? 'Start Class'
+                                          : 'Join',
+                                    ),
                                   ),
                                 ),
                               ),
@@ -246,6 +278,25 @@ class _ClassesScreenState extends State<ClassesScreen> {
                               ),
                             ],
                           ),
+                          if (c.status == ClassStatus.scheduled ||
+                              c.status == ClassStatus.rescheduled) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ZoomClassButton(classSession: c),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              tr(
+                                'In-app call first — use Zoom if the '
+                                'in-app call does not work.',
+                              ),
+                              style: const TextStyle(
+                                color: HamnaColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -293,7 +344,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(tr('HAMNA'),
+                              Text(
+                                tr('HAMNA'),
                                 style: hamnaHeading(
                                   18,
                                   color: i.isEven
@@ -304,7 +356,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(tr('${card.brand} ${card.maskedNumber}'),
+                                  Text(
+                                    tr('${card.brand} ${card.maskedNumber}'),
                                     style: TextStyle(
                                       color: i.isEven
                                           ? Colors.white
@@ -313,7 +366,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                                       fontSize: 16,
                                     ),
                                   ),
-                                  Text(tr('Expires ${card.expiryLabel}'),
+                                  Text(
+                                    tr('Expires ${card.expiryLabel}'),
                                     style: TextStyle(
                                       color: i.isEven
                                           ? Colors.white70
@@ -330,6 +384,25 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   ),
               ],
               const SizedBox(height: 18),
+              Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.videocam_outlined,
+                    color: HamnaColors.navyMid,
+                  ),
+                  title: Text(tr('Zoom Integration')),
+                  subtitle: Text(
+                    tr(
+                      user.role == Role.teacher
+                          ? 'Connect your own Zoom for class fallback.'
+                          : 'Zoom fallback if the in-app call does not work.',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => pushScreen(context, const ZoomScreen()),
+                ),
+              ),
+              const SizedBox(height: 12),
               // Support & Help card (design reference).
               Card(
                 child: Padding(
@@ -344,7 +417,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                             color: HamnaColors.navyMid,
                           ),
                           SizedBox(width: 10),
-                          Text(tr('Support & Help'),
+                          Text(
+                            tr('Support & Help'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -353,7 +427,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(tr('Need any help?\nOur team is here for you.'),
+                      Text(
+                        tr('Need any help?\nOur team is here for you.'),
                         style: TextStyle(color: HamnaColors.textMuted),
                       ),
                       const SizedBox(height: 12),

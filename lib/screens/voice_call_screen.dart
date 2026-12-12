@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../app_state.dart';
 import '../call_alerts_service.dart';
+import '../call_recording_mixer.dart';
 import '../permissions_service.dart';
 import '../file_picker_service.dart';
 import '../share_service.dart';
@@ -36,15 +37,19 @@ class _Stroke {
 /// channel per file: INPUT is this phone's microphone and OUTPUT is
 /// the other person's playout. The old code recorded OUTPUT only and
 /// the backend kept only the first phone's file, so exactly one voice
-/// survived. Parts keep both voices (and video/screen) with an offset
-/// from call-recording start; they are not claimed to be one mixed
-/// file.
+/// survived. Parts keep both voices (and video/screen) with a
+/// millisecond offset from call-recording start, and after hang-up
+/// CallRecordingMixer mixes the voices into ONE file (with the remote
+/// camera copied in for a video call when that validates). The parts
+/// themselves are only uploaded if mixing fails, plus screen segments
+/// the mixed file does not contain.
 class _RecordingPart {
   final String kind;
   final String path;
   final MediaRecorder recorder;
   final DateTime startedAt;
-  final int offsetSeconds;
+  final int offsetMs;
+  int get offsetSeconds => offsetMs ~/ 1000;
   int? durationSeconds;
   bool stopped = false;
   _RecordingPart({
@@ -52,7 +57,7 @@ class _RecordingPart {
     required this.path,
     required this.recorder,
     required this.startedAt,
-    required this.offsetSeconds,
+    required this.offsetMs,
   });
 }
 
@@ -1070,10 +1075,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     final dir = _recordDir;
     final callStart = _recordStartedAt;
     if (!_recording || dir == null || callStart == null) return null;
-    final startedAt = DateTime.now();
+    final requestedAt = DateTime.now();
     final path =
         '$dir/hamna_${kind}_${_recordingSequence++}_'
-        '${startedAt.microsecondsSinceEpoch}.mp4';
+        '${requestedAt.microsecondsSinceEpoch}.mp4';
     try {
       final recorder = MediaRecorder();
       await recorder.start(
@@ -1081,12 +1086,22 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
         videoTrack: videoTrack,
         audioChannel: audioChannel,
       );
+      // Capture really begins somewhere inside that native call, so
+      // the midpoint is a better alignment point than either end.
+      // Whole seconds (the old offset) could put the two voices up to
+      // a second apart in the mixed file; this is milliseconds.
+      final startedAt = requestedAt.add(
+        Duration(
+          microseconds:
+              DateTime.now().difference(requestedAt).inMicroseconds ~/ 2,
+        ),
+      );
       final part = _RecordingPart(
         kind: kind,
         path: path,
         recorder: recorder,
         startedAt: startedAt,
-        offsetSeconds: startedAt.difference(callStart).inSeconds,
+        offsetMs: startedAt.difference(callStart).inMilliseconds,
       );
       _recordingParts.add(part);
       return part;
@@ -1129,9 +1144,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
       _recordDir = (await getTemporaryDirectory()).path;
       _recordStartedAt = DateTime.now();
       _recording = true;
-      // Both voices, always as separate synchronized parts because
-      // flutter_webrtc cannot mix INPUT + OUTPUT into one file:
-      // OUTPUT = other person, INPUT = this phone's microphone.
+      // Both voices as synchronized parts during the call, because
+      // flutter_webrtc cannot mix INPUT + OUTPUT while recording:
+      // OUTPUT = other person, INPUT = this phone's microphone. They
+      // become one mixed file after hang-up (see _stopRecording).
       await _startRecordingPart(
         'remote_voice',
         audioChannel: RecorderAudioChannel.OUTPUT,
@@ -1170,7 +1186,70 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
 
     var saved = 0;
     var failed = _recordingFailures.length;
-    for (final part in _recordingParts) {
+
+    // ONE mixed recording first: everybody's voice in one file, with
+    // the remote camera in the same MP4 for a video call when the
+    // native mux validates. Null on any failure, and then every part
+    // uploads exactly as before -- mixing must never lose a recording.
+    // Both phones do this; the backend keeps the first mixed file for
+    // a call and answers the second as a duplicate, so management
+    // sees one mixed recording, not two.
+    MixedCallRecording? mixed;
+    final dir = _recordDir;
+    if (dir != null) {
+      final segments = <RecordingVoiceSegment>[];
+      for (final part in _recordingParts) {
+        if (part.kind != 'local_voice' && part.kind != 'remote_voice') {
+          continue;
+        }
+        final file = File(part.path);
+        if (await file.exists() && await file.length() > 0) {
+          segments.add(
+            RecordingVoiceSegment(
+              kind: part.kind,
+              path: part.path,
+              offsetMs: part.offsetMs,
+            ),
+          );
+        }
+      }
+      final remoteVideo = _recordingParts
+          .where((part) => part.kind == 'remote_video')
+          .firstOrNull;
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final candidate = await CallRecordingMixerService.mix(
+        segments: segments,
+        audioOutputPath: '$dir/hamna_mixed_audio_$stamp.mp4',
+        videoOutputPath: '$dir/hamna_mixed_video_$stamp.mp4',
+        remoteVideoPath: remoteVideo?.path,
+        remoteVideoOffsetMs: remoteVideo?.offsetMs ?? 0,
+      );
+      if (candidate != null) {
+        try {
+          final file = File(candidate.path);
+          await AppState.instance.saveClassRecording(
+            callId: _callId,
+            bytes: await file.readAsBytes(),
+            durationSeconds: candidate.durationSeconds,
+            recordingKind: candidate.kind,
+          );
+          mixed = candidate;
+          saved++;
+          try {
+            await file.delete();
+          } catch (_) {}
+        } catch (_) {
+          // Mixed upload failed: keep mixed null so the original
+          // voice parts below are still uploaded instead.
+        }
+      }
+    }
+
+    for (final part in supplementaryRecordingParts(
+      _recordingParts,
+      (part) => part.kind,
+      mixed,
+    )) {
       try {
         final file = File(part.path);
         if (!await file.exists()) {
@@ -1190,6 +1269,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
               DateTime.now().difference(part.startedAt).inSeconds,
           recordingKind: part.kind,
           startedOffsetSeconds: part.offsetSeconds,
+          startedOffsetMs: part.offsetMs,
         );
         saved++;
         try {

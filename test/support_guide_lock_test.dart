@@ -54,7 +54,7 @@ void main() {
     expect(supportLanguageForApp('Malay'), SupportLanguage.malay);
   });
 
-  test('intent matching across languages, Zoom goes to in-app call', () {
+  test('intent matching across languages, Zoom fallback kept', () {
     expect(matchSupportTopic('call not connecting'), SupportTopic.callProblem);
     expect(matchSupportTopic('Zoom not connecting'), SupportTopic.callProblem);
     expect(matchSupportTopic('میری دستاویز منظور ہے'), SupportTopic.documents);
@@ -68,7 +68,8 @@ void main() {
     expect(matchSupportTopic('camera permission'), SupportTopic.cameraMic);
     final zoom = chatbotAnswer('Zoom call not connecting');
     expect(zoom.topic, ChatbotTopic.supportGuide);
-    expect(zoom.text, contains('no Zoom link is needed'));
+    expect(zoom.text, contains('Zoom is the fallback'));
+    expect(zoom.text, contains('Start/Join on Zoom'));
   });
 
   test('language detection: Urdu, Arabic, Chinese, Malay, selected', () {

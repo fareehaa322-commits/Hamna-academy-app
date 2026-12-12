@@ -128,7 +128,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _syncClassAlerts();
       if (AppState.instance.hasBackendSession) {
-        await AppState.instance.refreshFromBackend();
+        // Reuse the pull login already started/awaited, not a second one.
+        await AppState.instance.refreshFromBackend(reuseLoginPull: true);
         await _syncClassAlerts();
       }
       // Daily teacher liveness check, once per local day after

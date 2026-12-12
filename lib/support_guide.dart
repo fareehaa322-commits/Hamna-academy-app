@@ -4,8 +4,8 @@
 // matching — NOT live AI (no AI API/key exists in this app), and it
 // never claims to be. No student private details or phone numbers
 // appear here. Unresolved problems escalate to the live-agent ticket.
-// Classes are in the in-app call system (Zoom was removed by the
-// academy's decision), so guidance never sends anyone to Zoom.
+// Classes run on the in-app call first, with Zoom as the fallback in
+// My Classes (restored 2026-12-12 — never remove Zoom).
 
 enum SupportLanguage { english, urdu, arabic, chinese, malay }
 
@@ -528,36 +528,36 @@ const Map<SupportTopic, Map<SupportLanguage, String>> _answers = {
   },
   SupportTopic.callProblem: {
     SupportLanguage.english:
-        'Classes are inside the app call — no Zoom link is needed.\n'
+        'Classes run on the in-app call first; Zoom is the fallback in the same class.\n'
         '1) Both phones: internet on, app open and logged in, latest APK.\n'
         '2) Allow camera, mic and notification permission.\n3) If it stays '
         'on Connecting: end the call, switch Wi-Fi/mobile data, turn off '
         'VPN, and call again.\n4) Net off: the call cannot ring. When the '
         'internet comes back, open the app — a missed-call notification '
         'arrives.\n5) Keep the app open at class time; if the app is '
-        'force-stopped, ringing cannot reach the phone yet.',
+        'force-stopped, ringing cannot reach the phone yet.\n6) Still not working: open My Classes, open the same class and tap Start/Join on Zoom. If it says setup required, the teacher or academy Zoom is not connected yet — do not use any outside link.',
     SupportLanguage.urdu:
-        'کلاسز app کی اپنی کال میں ہوتی ہیں — Zoom link نہیں چاہیے۔\n'
+        'کلاس پہلے app کی اپنی کال پر ہوتی ہے؛ اسی کلاس میں Zoom متبادل موجود ہے۔\n'
         '1) دونوں فون: انٹرنیٹ on، app کھلی اور login، تازہ APK۔\n'
         '2) Camera، mic اور notification کی اجازت دیں۔\n3) Connecting پر رک '
         'جائے تو کال بند کریں، Wi-Fi/mobile data بدلیں، VPN بند کریں اور '
         'دوبارہ کال کریں۔\n4) نیٹ off ہو تو کال نہیں بجے گی۔ نیٹ واپس آئے تو '
         'app کھولیں — missed-call notification آئے گی۔\n5) کلاس کے وقت app '
-        'کھلی رکھیں؛ app force-stop ہو تو ringing ابھی فون تک نہیں پہنچتی۔',
+        'کھلی رکھیں؛ app force-stop ہو تو ringing ابھی فون تک نہیں پہنچتی۔\n6) پھر بھی نہ چلے تو My Classes میں اسی کلاس پر Start/Join on Zoom دبائیں۔ Setup required آئے تو استاد یا اکیڈمی کا Zoom ابھی منسلک نہیں — باہر کا لنک استعمال نہ کریں۔',
     SupportLanguage.arabic:
-        'الحصص داخل مكالمة التطبيق — لا حاجة لرابط Zoom.\n1) الهاتفان: '
+        'الحصة أولاً في مكالمة التطبيق، وZoom بديل في الحصة نفسها.\n1) الهاتفان: '
         'الإنترنت يعمل، التطبيق مفتوح ومسجّل، وأحدث نسخة.\n2) اسمح بالكاميرا '
         'والميكروفون والإشعارات.\n3) إن توقفت عند Connecting: أنهِ المكالمة، '
         'بدّل Wi-Fi/البيانات، أوقف VPN واتصل مجدداً.\n4) بلا إنترنت لا ترن '
         'المكالمة؛ عند عودته افتح التطبيق وسيصل إشعار مكالمة فائتة.\n5) أبقِ '
-        'التطبيق مفتوحاً وقت الحصة؛ الإيقاف القسري يمنع الرنين حالياً.',
+        'التطبيق مفتوحاً وقت الحصة؛ الإيقاف القسري يمنع الرنين حالياً.\n6) إن لم تعمل: افتح My Classes والحصة نفسها واضغط Start/Join on Zoom. إن ظهر setup required فZoom المعلم أو الأكاديمية غير متصل بعد.',
     SupportLanguage.chinese:
-        '课程在应用内通话中进行，无需 Zoom 链接。\n1）双方手机：网络开启、应用已打开并登录、最新版本。\n'
+        '课程先在应用内通话进行，同一课程也有 Zoom 备用。\n1）双方手机：网络开启、应用已打开并登录、最新版本。\n'
         '2）允许摄像头、麦克风和通知权限。\n3）卡在 Connecting：挂断，切换 Wi-Fi/移动数据，关闭 VPN 后重拨。\n'
         '4）无网络时无法响铃；网络恢复后打开应用，会收到未接来电通知。\n'
-        '5）上课时保持应用打开；强制停止后目前无法响铃。',
+        '5）上课时保持应用打开；强制停止后目前无法响铃。\n6）仍不行：打开 My Classes 中同一课程，点 Start/Join on Zoom。若显示 setup required，教师或学院 Zoom 尚未连接。',
     SupportLanguage.malay:
-        'Kelas dalam panggilan aplikasi — pautan Zoom tidak diperlukan.\n'
+        'Kelas dalam panggilan aplikasi dahulu; Zoom ialah sandaran dalam kelas yang sama.\n'
         '1) Kedua-dua telefon: internet hidup, aplikasi dibuka dan log '
         'masuk, versi terbaru.\n2) Benarkan kamera, mikrofon dan '
         'notifikasi.\n3) Tersangkut pada Connecting: tamatkan, tukar '
@@ -565,7 +565,7 @@ const Map<SupportTopic, Map<SupportLanguage, String>> _answers = {
         'panggilan tidak berdering. Bila internet kembali, buka aplikasi '
         '— notifikasi panggilan terlepas akan sampai.\n5) Pastikan '
         'aplikasi dibuka waktu kelas; force-stop menghalang deringan buat '
-        'masa ini.',
+        'masa ini.\n6) Masih tidak boleh: buka My Classes, kelas yang sama, ketik Start/Join on Zoom. Jika setup required, Zoom guru atau akademi belum disambungkan.',
   },
   SupportTopic.cameraMic: {
     SupportLanguage.english:
@@ -727,27 +727,27 @@ const Map<SupportTopic, Map<SupportLanguage, String>> _answers = {
         '1) Open Classes and pull down to refresh; check you are in the '
         'right account.\n2) Only a confirmed trial/class has a meeting '
         'time and reminder.\n3) Join from the class/chat call button at '
-        'class time — no Zoom link.\n4) Mark attendance after the class; '
+        'class time; if the in-app call fails, use the Zoom button in the same class.\n4) Mark attendance after the class; '
         'if the class is missing, note the date and time in a live-agent '
         'ticket (no phone numbers).',
     SupportLanguage.urdu:
         '1) Classes کھول کر نیچے کھینچ کر refresh کریں؛ صحیح account دیکھیں۔\n'
         '2) صرف confirmed trial/class کا وقت اور reminder ہوتا ہے۔\n3) کلاس '
-        'کے وقت class/chat کے call button سے شامل ہوں — Zoom link نہیں۔\n'
+        'کے وقت class/chat کے call button سے شامل ہوں؛ کال نہ چلے تو اسی کلاس کا Zoom بٹن استعمال کریں۔\n'
         '4) کلاس کے بعد حاضری لگائیں؛ کلاس نہ ملے تو live-agent ticket میں '
         'تاریخ اور وقت لکھیں (فون نمبر نہیں)۔',
     SupportLanguage.arabic:
         '1) افتح Classes وحدّث بالسحب؛ تأكد من الحساب الصحيح.\n2) الحصة/'
         'التجريبية المؤكدة فقط لها وقت وتذكير.\n3) انضم من زر مكالمة الحصة/'
-        'الدردشة — بلا رابط Zoom.\n4) سجّل الحضور بعد الحصة؛ إن غابت الحصة '
+        'الدردشة؛ إن فشلت المكالمة استخدم زر Zoom في الحصة نفسها.\n4) سجّل الحضور بعد الحصة؛ إن غابت الحصة '
         'اكتب التاريخ والوقت في تذكرة (بلا أرقام هاتف).',
     SupportLanguage.chinese:
         '1）打开 Classes 下拉刷新，确认账号正确。\n2）只有已确认的试听/课程才有时间和提醒。\n'
-        '3）上课时从课程/聊天通话按钮加入，无需 Zoom 链接。\n4）课后标记考勤；课程不见时工单写日期时间（勿写电话）。',
+        '3）上课时从课程/聊天通话按钮加入；通话失败时用同一课程的 Zoom 按钮。\n4）课后标记考勤；课程不见时工单写日期时间（勿写电话）。',
     SupportLanguage.malay:
         '1) Buka Classes dan tarik ke bawah; pastikan akaun betul.\n2) Hanya '
         'percubaan/kelas yang disahkan ada masa dan peringatan.\n3) Sertai '
-        'dari butang panggilan kelas/sembang — tiada pautan Zoom.\n4) Tanda '
+        'dari butang panggilan kelas/sembang; jika panggilan gagal guna butang Zoom dalam kelas yang sama.\n4) Tanda '
         'kehadiran selepas kelas; jika kelas hilang, tulis tarikh dan masa '
         'dalam tiket (tanpa nombor telefon).',
   },

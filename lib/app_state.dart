@@ -156,6 +156,13 @@ class AppState extends ChangeNotifier {
 
   // --- live backend sync state (honest, surfaced in UI) ---
   bool syncingFromBackend = false;
+  // The one pull started by _finishLogin, kept so HomeShell's first
+  // refresh reuses that same pull instead of repeating it. Consumed
+  // once, only by refreshFromBackend(reuseLoginPull: true); ordinary
+  // pull-to-refresh and post-mutation refreshes never touch it.
+  Future<bool>? _loginPull;
+  String? _loginPullUserId;
+  DateTime? _loginPullStartedAt;
   String? lastSyncError;
   String? lastEmailOtpError;
   DateTime? lastSyncedAt;
@@ -526,6 +533,9 @@ class AppState extends ChangeNotifier {
   // Pending authenticator step during login.
   AppUser? _pendingMfaUser;
   String? _pendingMfaFactorId;
+  // No cached account on this phone: the first pull must land before
+  // Home, even when the authenticator step comes in between.
+  bool _pendingMfaWaitForFirstPull = false;
   bool get hasPendingMfaLogin => _pendingMfaUser != null;
 
   /// Backend-first login. Supabase Auth is tried first; a successful
@@ -657,12 +667,14 @@ class AppState extends ChangeNotifier {
       return LoginResult.invalidCredentials;
     }
     _ensureLocalRoleProfile(user);
-    await _syncMyAuthState(user);
+    // A known local user was already auth-state-synced above, before
+    // the profile read; only a cross-device user still needs it.
+    if (local == null) await _syncMyAuthState(user);
     // Authenticator (TOTP) is TEACHER-ONLY — students never get the
     // challenge. For teachers it is never bypassed.
     if (user.role != Role.teacher) {
       user.mfaEnrolled = false;
-      return _finishLogin(user);
+      return _finishLogin(user, waitForFirstPull: local == null);
     }
     try {
       final factors = MfaFactor.listFromUserJson(await supabase.authUser());
@@ -670,6 +682,7 @@ class AppState extends ChangeNotifier {
       if (mfaChallengeRequired(factors, aalFromJwt(supabase.userJwt))) {
         _pendingMfaUser = user;
         _pendingMfaFactorId = verifiedTotpFactor(factors)!.id;
+        _pendingMfaWaitForFirstPull = local == null;
         notifyListeners();
         return LoginResult.mfaRequired;
       }
@@ -679,12 +692,15 @@ class AppState extends ChangeNotifier {
         return LoginResult.mfaUnavailable;
       }
     }
-    return _finishLogin(user);
+    return _finishLogin(user, waitForFirstPull: local == null);
   }
 
   String _emailOf(BackendRow profile) => '${profile['email'] ?? ''}';
 
-  Future<LoginResult> _finishLogin(AppUser user) async {
+  Future<LoginResult> _finishLogin(
+    AppUser user, {
+    required bool waitForFirstPull,
+  }) async {
     currentUser = user;
     notifyListeners();
     if (user.backendSyncPending && supabase.hasSession) {
@@ -697,7 +713,25 @@ class AppState extends ChangeNotifier {
       }
     }
     await flushPendingTeacherDocuments(user);
-    await refreshFromBackend();
+    // Auth, role/suspension and (for teachers) MFA are all settled
+    // by here. A returning user has a local cache, so Home shows now
+    // and the full backend pull (13 student / 17 teacher sections)
+    // runs behind it, notifying as each stage lands, instead of
+    // holding the login spinner. A first login on this phone
+    // (cross-device, or a just-completed Google account) has NO
+    // cache: Home would be empty, so that pull is still awaited
+    // here, as before -- only now its sections run concurrently.
+    // Either way HomeShell reuses this same pull (see _loginPull),
+    // so it is not repeated, and the daily face check remains its
+    // own server RPC after it.
+    final pull = refreshFromBackend();
+    _loginPull = pull;
+    _loginPullUserId = user.id;
+    _loginPullStartedAt = DateTime.now();
+    // Listener from the start, so a background pull can never surface
+    // as an unhandled error before HomeShell consumes it.
+    unawaited(pull.then((_) {}, onError: (Object _) {}));
+    if (waitForFirstPull) await pull;
     notifyListeners();
     return LoginResult.success;
   }
@@ -742,16 +776,19 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+    final waitForFirstPull = _pendingMfaWaitForFirstPull;
     _pendingMfaUser = null;
     _pendingMfaFactorId = null;
+    _pendingMfaWaitForFirstPull = false;
     user.mfaEnrolled = true;
-    await _finishLogin(user);
+    await _finishLogin(user, waitForFirstPull: waitForFirstPull);
     return true;
   }
 
   void cancelPendingMfaLogin() {
     _pendingMfaUser = null;
     _pendingMfaFactorId = null;
+    _pendingMfaWaitForFirstPull = false;
     supabase.clearSession();
   }
 
@@ -866,6 +903,10 @@ class AppState extends ChangeNotifier {
     currentUser = null;
     _pendingMfaUser = null;
     _pendingMfaFactorId = null;
+    _pendingMfaWaitForFirstPull = false;
+    _loginPull = null;
+    _loginPullUserId = null;
+    _loginPullStartedAt = null;
     supabase.clearSession();
     notifyListeners();
   }
@@ -1354,12 +1395,27 @@ class AppState extends ChangeNotifier {
   /// withdrawals and masked bank accounts. Offline/failure keeps the
   /// local cache and sets [lastSyncError]; returns true only when
   /// every section succeeded.
-  Future<bool> refreshFromBackend() async {
+  Future<bool> refreshFromBackend({bool reuseLoginPull = false}) async {
     final me = currentUser;
     if (me == null || !hasBackendSession) {
       lastSyncError = 'Not signed in to the backend; showing local data.';
       notifyListeners();
       return false;
+    }
+    if (reuseLoginPull && _loginPull != null) {
+      final pull = _loginPull!;
+      final sameUser = _loginPullUserId == me.id;
+      final fresh =
+          _loginPullStartedAt != null &&
+          DateTime.now().difference(_loginPullStartedAt!) <
+              const Duration(minutes: 5);
+      _loginPull = null;
+      _loginPullUserId = null;
+      _loginPullStartedAt = null;
+      // Same pull, whether still running behind Home or already
+      // finished for a first login. A failed pull falls through to
+      // a real retry below, as the old second Home pull would have.
+      if (sameUser && fresh && await pull) return true;
     }
     if (syncingFromBackend) return false;
     final myBid = me.backendId ?? supabase.authUserId;
@@ -1372,21 +1428,47 @@ class AppState extends ChangeNotifier {
     syncingFromBackend = true;
     notifyListeners();
     final errors = <String>[];
+    // Sections are QUEUED, not run on the spot: runQueuedSections()
+    // runs everything queued since the last barrier concurrently.
+    // Barriers stay only where data really depends on earlier data
+    // (own profile/timezone, then teachers+assignments so backend
+    // ids resolve); every later section touches its own lists, and
+    // _ensureDisplayUsers re-checks ids after its await, so shared
+    // display users cannot be added twice. One section failing
+    // still never stops the others.
+    final queued = <Future<void> Function()>[];
     Future<void> section(String name, Future<void> Function() fn) async {
-      try {
-        await fn();
-      } catch (e) {
-        errors.add('$name: $e');
-      }
+      queued.add(() async {
+        try {
+          await fn();
+        } catch (e) {
+          errors.add('$name: $e');
+        }
+      });
     }
 
-    try {
-      await _loadCourses();
-    } catch (e) {
-      syncingFromBackend = false;
-      lastSyncError = 'Backend unreachable; showing saved local data. ($e)';
+    Future<void> runQueuedSections() async {
+      final batch = List.of(queued);
+      queued.clear();
+      await Future.wait(batch.map((run) => run()));
+      // Show this stage on Home straight away, not at the very end.
       notifyListeners();
-      return false;
+    }
+
+    if (_courseIdByBackendName.isEmpty) {
+      try {
+        await _loadCourses();
+      } catch (e) {
+        syncingFromBackend = false;
+        lastSyncError = 'Backend unreachable; showing saved local data. ($e)';
+        notifyListeners();
+        return false;
+      }
+    } else {
+      // Already prefetched (login screen) or loaded this session:
+      // refresh the id/name maps in the background, do not gate the
+      // whole pull on a list we already have.
+      unawaited(_loadCourses().catchError((Object _) {}));
     }
 
     await section('profile', () async {
@@ -1518,6 +1600,8 @@ class AppState extends ChangeNotifier {
         await _syncStudentReferral(me);
       }
     });
+
+    await runQueuedSections(); // own profile/timezone first
 
     await section('teachers', () async {
       final rows = _rows(
@@ -1706,6 +1790,8 @@ class AppState extends ChangeNotifier {
         sp.studyCategory = categories['${r['student_id']}'] ?? sp.studyCategory;
       }
     });
+
+    await runQueuedSections(); // teachers + assignments together
 
     await section('trials', () async {
       final rows = _rows(
@@ -2230,6 +2316,10 @@ class AppState extends ChangeNotifier {
       });
     }
 
+    // Everything else (trials, classes, notifications, chat,
+    // complaints, support, points/tickets, reviews, payments,
+    // cards, and the teacher-only sections) concurrently.
+    await runQueuedSections();
     syncingFromBackend = false;
     if (errors.isEmpty) {
       lastSyncError = null;
@@ -3625,15 +3715,17 @@ class AppState extends ChangeNotifier {
     required int durationSeconds,
     String recordingKind = 'legacy',
     int startedOffsetSeconds = 0,
+    int? startedOffsetMs,
   }) async {
     final uid = currentUser?.backendId;
     if (uid == null || uid.isEmpty) {
       throw StateError('Please log in again before saving the recording.');
     }
-    // One private-bucket object per synchronized part (local voice,
-    // remote voice, remote video, screen segments). Migration 0062
-    // must be deployed before this app build: it adds the part fields
-    // and removes the old first-phone-only rule.
+    // One private-bucket object for the mixed recording (both voices,
+    // mixed_video also carries the remote camera) or, when mixing was
+    // not possible, per synchronized part. Migration 006320 must be
+    // deployed before this app build: it adds the mixed kinds, the
+    // millisecond offset and one mixed file per call.
     final safeKind = recordingKind.replaceAll(RegExp(r'[^a-z_]'), '_');
     final path =
         '$uid/recording_${safeKind}_'
@@ -3646,6 +3738,7 @@ class AppState extends ChangeNotifier {
       'p_file_size_bytes': bytes.length,
       'p_recording_kind': recordingKind,
       'p_started_offset_seconds': startedOffsetSeconds,
+      'p_started_offset_ms': startedOffsetMs,
     });
     return Map<String, dynamic>.from(res as Map);
   }
@@ -6714,6 +6807,9 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         return GoogleAuthResult.needsProfileCompletion;
       }
+      // A display/public stub (no email) is not a cached account:
+      // this phone has none of the user's own data yet.
+      final waitForFirstPull = local == null || local.email.isEmpty;
       if (local == null) {
         local = userFromProfileRow(
           profile,
@@ -6735,13 +6831,14 @@ class AppState extends ChangeNotifier {
         if (mfaChallengeRequired(factors, aalFromJwt(supabase.userJwt))) {
           _pendingMfaUser = local;
           _pendingMfaFactorId = verifiedTotpFactor(factors)!.id;
+          _pendingMfaWaitForFirstPull = waitForFirstPull;
           notifyListeners();
           return GoogleAuthResult.mfaRequired;
         }
       } else {
         local.mfaEnrolled = false;
       }
-      await _finishLogin(local);
+      await _finishLogin(local, waitForFirstPull: waitForFirstPull);
       return GoogleAuthResult.success;
     } catch (_) {
       supabase.clearSession();
@@ -6820,7 +6917,8 @@ class AppState extends ChangeNotifier {
     }
     pendingGoogleProfile = null;
     googlePreferredRole = null;
-    await _finishLogin(local);
+    // Just-completed account: no reliable local cache, pull first.
+    await _finishLogin(local, waitForFirstPull: true);
     return GoogleAuthResult.success;
   }
 

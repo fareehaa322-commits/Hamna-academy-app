@@ -150,6 +150,50 @@ const _extraArabic = {
   'Report': 'إبلاغ',
   'You are sharing your screen': 'أنت تشارك شاشتك',
   'The other person is sharing their screen': 'الشخص الآخر يشارك شاشته',
+  'Start on Zoom': 'البدء على Zoom',
+  'Join on Zoom': 'الانضمام على Zoom',
+  'Zoom class (fallback)': 'حصة Zoom (بديل)',
+  'Zoom Setup Guide': 'دليل إعداد Zoom',
+  'Connect your own Zoom': 'صِل Zoom الخاص بك',
+  'Connect Zoom': 'توصيل Zoom',
+  'Update Zoom keys': 'تحديث مفاتيح Zoom',
+  'Disconnect my Zoom': 'فصل Zoom الخاص بي',
+  'Opening Zoom class…': 'جارٍ فتح حصة Zoom…',
+  'Live class': 'الحصة المباشرة',
+  'In-app call first — use Zoom if the in-app call does not work.':
+      'مكالمة التطبيق أولاً — استخدم Zoom إن لم تعمل.',
+  'In-app call first — Zoom fallback below.':
+      'مكالمة التطبيق أولاً — بديل Zoom بالأسفل.',
+  'If the in-app call does not work, take this same class on Zoom.':
+      'إن لم تعمل مكالمة التطبيق، خذ الحصة نفسها على Zoom.',
+  'Connect your own Zoom for class fallback.': 'صِل Zoom الخاص بك كبديل للحصة.',
+  'Zoom fallback if the in-app call does not work.':
+      'بديل Zoom إن لم تعمل مكالمة التطبيق.',
+  'Classes run on the in-app video call first. If the in-app call does not work, open the same class in My Classes and tap the Zoom button.':
+      'الحصة أولاً في مكالمة التطبيق. إن لم تعمل، افتح الحصة نفسها في My Classes واضغط زر Zoom.',
+  'Setup required: Zoom is not connected yet. Connect your own Zoom below, or wait for the academy Zoom account to be connected.':
+      'الإعداد مطلوب: Zoom غير متصل بعد. صِل Zoom الخاص بك بالأسفل أو انتظر توصيل حساب الأكاديمية.',
+  'Your own Zoom account is connected. Your classes will use it.':
+      'حساب Zoom الخاص بك متصل. ستستخدمه حصصك.',
+  'The academy Zoom account is connected.': 'حساب Zoom للأكاديمية متصل.',
+  'Zoom status could not be checked. Please check your internet and try again.':
+      'تعذر التحقق من حالة Zoom. تحقق من الإنترنت وحاول مجدداً.',
+  'Your Zoom account is connected.': 'تم توصيل حساب Zoom الخاص بك.',
+  'Your Zoom account is disconnected.': 'تم فصل حساب Zoom الخاص بك.',
+  'Zoom class could not be opened. Please try again.':
+      'تعذر فتح حصة Zoom. حاول مجدداً.',
+  'Zoom link is ready but could not be opened on this phone. Please install or update the Zoom app and try again.':
+      'رابط Zoom جاهز لكن تعذر فتحه على هذا الهاتف. ثبّت تطبيق Zoom أو حدّثه وحاول مجدداً.',
+  'Zoom for your class depends on your teacher or the academy account. Tap Join on Zoom in My Classes — if setup is still required, the app will tell you honestly.':
+      'يعتمد Zoom لحصتك على معلمك أو حساب الأكاديمية. اضغط Join on Zoom في My Classes — إن كان الإعداد مطلوباً سيخبرك التطبيق بصراحة.',
+  'Paste the three keys from your own Zoom Server-to-Server OAuth app. They are checked with Zoom, stored encrypted on the server and never shown back. Never send them in chat.':
+      'الصق المفاتيح الثلاثة من تطبيق Zoom Server-to-Server OAuth الخاص بك. يتم التحقق منها لدى Zoom وحفظها مشفرة على الخادم ولا تظهر مجدداً. لا ترسلها في الدردشة أبداً.',
+  'If the in-app call does not work, take this same class on Zoom. Zoom links are created securely by the academy server.':
+      'إن لم تعمل مكالمة التطبيق، خذ الحصة نفسها على Zoom. تُنشأ روابط Zoom بأمان بواسطة خادم الأكاديمية.',
+  'If the in-app call had a problem, take this class on Zoom.':
+      'إن حدثت مشكلة في مكالمة التطبيق، خذ هذه الحصة على Zoom.',
+  'Class is not synced yet. Please reopen the app and try again.':
+      'الحصة غير متزامنة بعد. أعد فتح التطبيق وحاول مجدداً.',
 };
 const _extraChinese = {
   'MY ACCOUNT': '我的账户',
@@ -258,6 +302,47 @@ const _extraChinese = {
   'Report': '举报',
   'You are sharing your screen': '您正在共享屏幕',
   'The other person is sharing their screen': '对方正在共享屏幕',
+  'Start on Zoom': '在 Zoom 开始',
+  'Join on Zoom': '在 Zoom 加入',
+  'Zoom class (fallback)': 'Zoom 课程（备用）',
+  'Zoom Setup Guide': 'Zoom 设置指南',
+  'Connect your own Zoom': '连接您自己的 Zoom',
+  'Connect Zoom': '连接 Zoom',
+  'Update Zoom keys': '更新 Zoom 密钥',
+  'Disconnect my Zoom': '断开我的 Zoom',
+  'Opening Zoom class…': '正在打开 Zoom 课程…',
+  'Live class': '直播课程',
+  'In-app call first — use Zoom if the in-app call does not work.':
+      '先用应用内通话 — 不行时用 Zoom。',
+  'In-app call first — Zoom fallback below.': '先用应用内通话 — 下方是 Zoom 备用。',
+  'If the in-app call does not work, take this same class on Zoom.':
+      '如果应用内通话不行，在 Zoom 上同一课程。',
+  'Connect your own Zoom for class fallback.': '连接您自己的 Zoom 作为课程备用。',
+  'Zoom fallback if the in-app call does not work.': '应用内通话不行时的 Zoom 备用。',
+  'Classes run on the in-app video call first. If the in-app call does not work, open the same class in My Classes and tap the Zoom button.':
+      '课程先在应用内视频通话进行。如果不行，在 My Classes 打开同一课程并点 Zoom 按钮。',
+  'Setup required: Zoom is not connected yet. Connect your own Zoom below, or wait for the academy Zoom account to be connected.':
+      '需要设置：Zoom 尚未连接。请在下方连接您自己的 Zoom，或等待学院账户连接。',
+  'Your own Zoom account is connected. Your classes will use it.':
+      '您自己的 Zoom 账户已连接，课程将使用它。',
+  'The academy Zoom account is connected.': '学院 Zoom 账户已连接。',
+  'Zoom status could not be checked. Please check your internet and try again.':
+      '无法检查 Zoom 状态。请检查网络后重试。',
+  'Your Zoom account is connected.': '您的 Zoom 账户已连接。',
+  'Your Zoom account is disconnected.': '您的 Zoom 账户已断开。',
+  'Zoom class could not be opened. Please try again.': '无法打开 Zoom 课程，请重试。',
+  'Zoom link is ready but could not be opened on this phone. Please install or update the Zoom app and try again.':
+      'Zoom 链接已准备好，但此手机无法打开。请安装或更新 Zoom 应用后重试。',
+  'Zoom for your class depends on your teacher or the academy account. Tap Join on Zoom in My Classes — if setup is still required, the app will tell you honestly.':
+      '您的课程 Zoom 取决于教师或学院账户。在 My Classes 点 Join on Zoom — 如果仍需设置，应用会如实提示。',
+  'Paste the three keys from your own Zoom Server-to-Server OAuth app. They are checked with Zoom, stored encrypted on the server and never shown back. Never send them in chat.':
+      '粘贴您自己 Zoom Server-to-Server OAuth 应用的三个密钥。它们会向 Zoom 验证，加密存储在服务器上且不会再显示。切勿在聊天中发送。',
+  'If the in-app call does not work, take this same class on Zoom. Zoom links are created securely by the academy server.':
+      '如果应用内通话不行，在 Zoom 上同一课程。Zoom 链接由学院服务器安全创建。',
+  'If the in-app call had a problem, take this class on Zoom.':
+      '如果应用内通话有问题，在 Zoom 上这节课。',
+  'Class is not synced yet. Please reopen the app and try again.':
+      '课程尚未同步。请重新打开应用后重试。',
 };
 const _extraMalay = {
   'MY ACCOUNT': 'AKAUN SAYA',
@@ -375,6 +460,51 @@ const _extraMalay = {
   'You are sharing your screen': 'Anda sedang berkongsi skrin',
   'The other person is sharing their screen':
       'Orang lain sedang berkongsi skrin',
+  'Start on Zoom': 'Mula di Zoom',
+  'Join on Zoom': 'Sertai di Zoom',
+  'Zoom class (fallback)': 'Kelas Zoom (sandaran)',
+  'Zoom Setup Guide': 'Panduan Persediaan Zoom',
+  'Connect your own Zoom': 'Sambungkan Zoom anda',
+  'Connect Zoom': 'Sambung Zoom',
+  'Update Zoom keys': 'Kemas kini kunci Zoom',
+  'Disconnect my Zoom': 'Putuskan Zoom saya',
+  'Opening Zoom class…': 'Membuka kelas Zoom…',
+  'Live class': 'Kelas langsung',
+  'In-app call first — use Zoom if the in-app call does not work.':
+      'Panggilan aplikasi dahulu — guna Zoom jika tidak boleh.',
+  'In-app call first — Zoom fallback below.':
+      'Panggilan aplikasi dahulu — sandaran Zoom di bawah.',
+  'If the in-app call does not work, take this same class on Zoom.':
+      'Jika panggilan aplikasi tidak boleh, ambil kelas yang sama di Zoom.',
+  'Connect your own Zoom for class fallback.':
+      'Sambungkan Zoom anda untuk sandaran kelas.',
+  'Zoom fallback if the in-app call does not work.':
+      'Sandaran Zoom jika panggilan aplikasi tidak boleh.',
+  'Classes run on the in-app video call first. If the in-app call does not work, open the same class in My Classes and tap the Zoom button.':
+      'Kelas dalam panggilan video aplikasi dahulu. Jika tidak boleh, buka kelas yang sama dalam My Classes dan ketik butang Zoom.',
+  'Setup required: Zoom is not connected yet. Connect your own Zoom below, or wait for the academy Zoom account to be connected.':
+      'Persediaan diperlukan: Zoom belum disambungkan. Sambungkan Zoom anda di bawah, atau tunggu akaun akademi.',
+  'Your own Zoom account is connected. Your classes will use it.':
+      'Akaun Zoom anda disambungkan. Kelas anda akan menggunakannya.',
+  'The academy Zoom account is connected.': 'Akaun Zoom akademi disambungkan.',
+  'Zoom status could not be checked. Please check your internet and try again.':
+      'Status Zoom tidak dapat disemak. Semak internet dan cuba lagi.',
+  'Your Zoom account is connected.': 'Akaun Zoom anda disambungkan.',
+  'Your Zoom account is disconnected.': 'Akaun Zoom anda diputuskan.',
+  'Zoom class could not be opened. Please try again.':
+      'Kelas Zoom tidak dapat dibuka. Cuba lagi.',
+  'Zoom link is ready but could not be opened on this phone. Please install or update the Zoom app and try again.':
+      'Pautan Zoom sudah sedia tetapi tidak dapat dibuka di telefon ini. Pasang atau kemas kini aplikasi Zoom dan cuba lagi.',
+  'Zoom for your class depends on your teacher or the academy account. Tap Join on Zoom in My Classes — if setup is still required, the app will tell you honestly.':
+      'Zoom kelas anda bergantung pada guru atau akaun akademi. Ketik Join on Zoom dalam My Classes — jika persediaan masih diperlukan, aplikasi akan memberitahu dengan jujur.',
+  'Paste the three keys from your own Zoom Server-to-Server OAuth app. They are checked with Zoom, stored encrypted on the server and never shown back. Never send them in chat.':
+      'Tampal tiga kunci daripada aplikasi Zoom Server-to-Server OAuth anda. Ia disemak dengan Zoom, disimpan disulitkan di pelayan dan tidak ditunjukkan semula. Jangan hantar dalam sembang.',
+  'If the in-app call does not work, take this same class on Zoom. Zoom links are created securely by the academy server.':
+      'Jika panggilan aplikasi tidak boleh, ambil kelas yang sama di Zoom. Pautan Zoom dicipta dengan selamat oleh pelayan akademi.',
+  'If the in-app call had a problem, take this class on Zoom.':
+      'Jika panggilan aplikasi ada masalah, ambil kelas ini di Zoom.',
+  'Class is not synced yet. Please reopen the app and try again.':
+      'Kelas belum disegerakkan. Buka semula aplikasi dan cuba lagi.',
 };
 
 /// Translate an English UI string into the selected language.

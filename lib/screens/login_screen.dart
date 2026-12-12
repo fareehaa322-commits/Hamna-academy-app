@@ -1,4 +1,5 @@
 // Login screen. FINAL spec: ONLY Teacher and Student sign in.
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../localization.dart';
 
@@ -30,6 +31,10 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    // Warm the course-id cache (and the keep-alive connection) while
+    // the email/password are being typed, so the post-login pull
+    // does not start with that GET.
+    unawaited(AppState.instance.prefetchCoursesForSignup());
     // Teacher Google sign-in may arrive here waiting on the
     // authenticator code.
     WidgetsBinding.instance.addPostFrameCallback((_) {

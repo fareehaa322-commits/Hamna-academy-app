@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamna_quran_academy/app_state.dart';
 import 'package:hamna_quran_academy/models.dart';
+import 'package:hamna_quran_academy/support_guide.dart';
 
 void main() {
   test('ZoomException carries honest setup message', () {
@@ -41,5 +42,18 @@ void main() {
 
   test('zoomStatus is null without backend session', () async {
     expect(await AppState.instance.zoomStatus(), isNull);
+  });
+
+  test('support guidance keeps Zoom fallback in every language', () {
+    for (final language in SupportLanguage.values) {
+      final call = supportGuideAnswer(SupportTopic.callProblem, language);
+      final classes = supportGuideAnswer(
+        SupportTopic.classesAttendance,
+        language,
+      );
+      expect(call, contains('Zoom'), reason: '$language call guidance');
+      expect(classes, contains('Zoom'), reason: '$language class guidance');
+      expect(call.toLowerCase(), isNot(contains('no zoom link is needed')));
+    }
   });
 }

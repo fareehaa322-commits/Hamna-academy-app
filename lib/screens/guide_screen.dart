@@ -44,25 +44,35 @@ class GuideScreen extends StatelessWidget {
                     CircleAvatar(
                       radius: 16,
                       backgroundColor: HamnaColors.green,
-                      child: Text(tr('${i + 1}'),
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800)),
+                      child: Text(
+                        tr('${i + 1}'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(steps[i].title,
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w800)),
+                          Text(
+                            steps[i].title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                           const SizedBox(height: 6),
                           Text(steps[i].body),
                           const SizedBox(height: 6),
-                          Text(steps[i].bodyUrdu,
-                              style: const TextStyle(
-                                  color: HamnaColors.textMuted)),
+                          Text(
+                            steps[i].bodyUrdu,
+                            style: const TextStyle(
+                              color: HamnaColors.textMuted,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -170,9 +180,11 @@ class ZoomGuideScreen extends StatelessWidget {
     return const GuideScreen(
       title: 'Zoom Setup Guide',
       intro:
-          'How the academy Zoom connection is set up, step by step. '
-          'This is done by the academy admin only — every teacher does '
-          'not do it separately. / یہ کام صرف اکیڈمی ایڈمن کرے گا۔',
+          'How Zoom is set up, step by step. The academy admin connects '
+          'the academy Zoom account; a teacher may also connect their '
+          'own Zoom in My Classes → Zoom Integration. Zoom is the '
+          'fallback if the in-app call does not work. / '
+          'Zoom ان ایپ کال نہ چلے تو متبادل ہے۔',
       steps: [
         GuideStep(
           'Open the Zoom website and Sign In',
@@ -243,7 +255,7 @@ class ZoomGuideScreen extends StatelessWidget {
         ),
         GuideStep(
           'Connected will show in the app',
-          'After setup is complete, opening Profile → Zoom Integration '
+          'After setup is complete, opening My Classes → Zoom Integration '
               'in the HAMNA app will show Connected. Before that, '
               '"Setup required: Zoom is not connected yet" is normal — '
               'do not worry.',

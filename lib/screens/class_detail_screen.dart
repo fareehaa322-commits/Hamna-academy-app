@@ -5,14 +5,15 @@ import '../models.dart';
 import '../app_state.dart';
 import '../widgets/common.dart';
 import 'classes_screen.dart' show startClassCall;
+import 'zoom_screen.dart';
 
 String _statusLabel(ClassStatus s) => switch (s) {
-      ClassStatus.scheduled => 'Scheduled',
-      ClassStatus.completed => 'Completed',
-      ClassStatus.cancelled => 'Cancelled',
-      ClassStatus.rescheduled => 'Rescheduled',
-      ClassStatus.notHeld => 'Not held',
-    };
+  ClassStatus.scheduled => 'Scheduled',
+  ClassStatus.completed => 'Completed',
+  ClassStatus.cancelled => 'Cancelled',
+  ClassStatus.rescheduled => 'Rescheduled',
+  ClassStatus.notHeld => 'Not held',
+};
 
 class ClassDetailScreen extends StatelessWidget {
   final String classId;
@@ -43,37 +44,40 @@ class ClassDetailScreen extends StatelessWidget {
                   ButtonSegment(value: false, label: Text(tr('Not held'))),
                 ],
                 selected: {attended},
-                onSelectionChanged: (s) =>
-                    setDlg(() => attended = s.first),
+                onSelectionChanged: (s) => setDlg(() => attended = s.first),
               ),
               TextField(
                 controller: notesCtrl,
-                decoration:
-                    InputDecoration(labelText: tr('Notes (optional)')),
+                decoration: InputDecoration(labelText: tr('Notes (optional)')),
                 maxLines: 3,
               ),
             ],
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(tr('Cancel'))),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel')),
+            ),
             ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(tr('Save'))),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Save')),
+            ),
           ],
         ),
       ),
     );
     if (result == true && context.mounted) {
       AppState.instance.recordAttendance(
-          classId,
-          attended
-              ? AttendanceStatus.attended
-              : AttendanceStatus.notHeld,
-          notes: notesCtrl.text.trim());
-      showSnack(context,
-          attended ? 'Attendance marked: attended.' : 'Attendance marked: not held.');
+        classId,
+        attended ? AttendanceStatus.attended : AttendanceStatus.notHeld,
+        notes: notesCtrl.text.trim(),
+      );
+      showSnack(
+        context,
+        attended
+            ? 'Attendance marked: attended.'
+            : 'Attendance marked: not held.',
+      );
     }
   }
 
@@ -90,16 +94,26 @@ class ClassDetailScreen extends StatelessWidget {
       initialTime: TimeOfDay.fromDateTime(c.dateTime),
     );
     if (time == null || !context.mounted) return;
-    final newTime =
-        DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final newTime = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
     AppState.instance.rescheduleClass(classId, newTime);
-    showSnack(context,
-        'Class rescheduled to ${fmtDate(newTime)} at ${fmtTime(newTime)}.');
+    showSnack(
+      context,
+      'Class rescheduled to ${fmtDate(newTime)} at ${fmtTime(newTime)}.',
+    );
   }
 
   Future<void> _cancel(BuildContext context, ClassSession c) async {
-    final ok = await showConfirm(context, 'Cancel class',
-        'Cancel the ${c.course} class on ${fmtDate(c.dateTime)} at ${fmtTime(c.dateTime)}?');
+    final ok = await showConfirm(
+      context,
+      'Cancel class',
+      'Cancel the ${c.course} class on ${fmtDate(c.dateTime)} at ${fmtTime(c.dateTime)}?',
+    );
     if (ok == true && context.mounted) {
       AppState.instance.cancelClass(classId);
       showSnack(context, 'Class cancelled.');
@@ -125,20 +139,23 @@ class ClassDetailScreen extends StatelessWidget {
         final teacher = AppState.instance.userById(c.teacherId);
 
         Widget row(String label, String value) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                      width: 110,
-                      child: Text(label,
-                          style: const TextStyle(color: Colors.grey))),
-                  Expanded(
-                      child: Text(value,
-                          style: const TextStyle(fontWeight: FontWeight.w600))),
-                ],
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 110,
+                child: Text(label, style: const TextStyle(color: Colors.grey)),
               ),
-            );
+              Expanded(
+                child: Text(
+                  value,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        );
 
         return Scaffold(
           appBar: AppBar(title: Text(c.course)),
@@ -156,10 +173,13 @@ class ClassDetailScreen extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(c.course,
-                                  style: const TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w800)),
+                              child: Text(
+                                c.course,
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                             chip(_statusLabel(c.status)),
                           ],
@@ -171,39 +191,70 @@ class ClassDetailScreen extends StatelessWidget {
                         row('Time', fmtTime(c.dateTime)),
                         row('Timezone', c.timezone),
                         row('Duration', '${c.durationMin} minutes'),
-                        row('Attendance',
-                            switch (c.attendance) {
-                              AttendanceStatus.attended => 'Attended',
-                              AttendanceStatus.notHeld => 'Not held',
-                              AttendanceStatus.pending => 'Not marked yet',
-                            }),
+                        row('Attendance', switch (c.attendance) {
+                          AttendanceStatus.attended => 'Attended',
+                          AttendanceStatus.notHeld => 'Not held',
+                          AttendanceStatus.pending => 'Not marked yet',
+                        }),
                         if (c.notes.isNotEmpty) row('Notes', c.notes),
                       ],
                     ),
                   ),
                 ),
-                const SectionTitle(title: 'Live class (in-app call)'),
+                const SectionTitle(title: 'Live class'),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(tr('Class call'),
-                            style: TextStyle(color: Colors.grey)),
-                        SelectableText(tr('Tap Start/Join to open the in-app video call.'),
-                            style: const TextStyle(fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 10),
-                        Text(tr('Meeting ID'),
-                            style: TextStyle(color: Colors.grey)),
-                        SelectableText(c.zoomMeetingId.isEmpty ? '—' : c.zoomMeetingId,
-                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(
+                          tr('Class call'),
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                        SelectableText(
+                          tr('Tap Start/Join to open the in-app video call.'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                         const SizedBox(height: 12),
                         GoldButton(
                           label: isTeacher ? 'Start Class' : 'Join Class',
                           icon: Icons.video_call,
                           onPressed: () => startClassCall(context, c),
                         ),
+                        if (c.status == ClassStatus.scheduled ||
+                            c.status == ClassStatus.rescheduled) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            tr('Zoom class (fallback)'),
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          Text(
+                            tr(
+                              'If the in-app call does not work, take '
+                              'this same class on Zoom.',
+                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr('Meeting ID'),
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          SelectableText(
+                            c.zoomMeetingId.isEmpty ? '—' : c.zoomMeetingId,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 12),
+                          ZoomClassButton(classSession: c),
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: () =>
+                                pushScreen(context, const ZoomScreen()),
+                            icon: const Icon(Icons.settings_outlined),
+                            label: Text(tr('Zoom Integration')),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -211,21 +262,35 @@ class ClassDetailScreen extends StatelessWidget {
                 if (AppState.instance.invitationsForClass(c.id).isNotEmpty) ...[
                   const SectionTitle(title: 'Invitation history'),
                   for (final inv in AppState.instance.invitationsForClass(c.id))
-                    Card(child: ListTile(
-                      leading: const Icon(Icons.outgoing_mail),
-                      title: Text(tr('Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)}')),
-                      subtitle: Text(tr('Outcome: ${inv.outcome} • Meeting ${inv.meetingId}')),
-                    )),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.outgoing_mail),
+                        title: Text(
+                          tr(
+                            'Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)}',
+                          ),
+                        ),
+                        subtitle: Text(
+                          tr(
+                            'Outcome: ${inv.outcome} • Meeting ${inv.meetingId}',
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
                 if (isTeacher) ...[
                   const SectionTitle(title: 'Teacher actions'),
                   GoldButton(
-                    label: tr('Student absent — Call Student (in-app invitation)'),
+                    label: tr(
+                      'Student absent — Call Student (in-app invitation)',
+                    ),
                     icon: Icons.person_search_outlined,
                     onPressed: () {
                       AppState.instance.inviteAbsentStudent(c.id);
-                      showSnack(context,
-                          'In-app class invitation sent to ${student.name} (not a phone call).');
+                      showSnack(
+                        context,
+                        'In-app class invitation sent to ${student.name} (not a phone call).',
+                      );
                     },
                   ),
                   const SizedBox(height: 10),
@@ -250,13 +315,17 @@ class ClassDetailScreen extends StatelessWidget {
                     icon: const Icon(Icons.cancel),
                     label: Text(tr('Cancel class')),
                     style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red)),
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                    ),
                   ),
                 ] else
                   Padding(
                     padding: EdgeInsets.only(top: 12),
-                    child: Text(tr('Read-only view. Your teacher manages attendance and scheduling.'),
+                    child: Text(
+                      tr(
+                        'Read-only view. Your teacher manages attendance and scheduling.',
+                      ),
                       style: TextStyle(color: Colors.grey),
                     ),
                   ),

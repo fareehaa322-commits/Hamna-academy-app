@@ -316,6 +316,71 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // One mixed call recording (CallRecordingMixer): both voices
+        // decoded, aligned by millisecond offset and mixed into one
+        // AAC file after the call, with the remote camera copied into
+        // the same MP4 when that validates. Runs on its own thread --
+        // a long class takes real codec time. Any failure is an error
+        // result and Dart uploads the original separate parts.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/recording_mix")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "mixCallRecording") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                @Suppress("UNCHECKED_CAST")
+                fun segments(key: String): List<CallRecordingMixer.Segment> =
+                    (call.argument<List<Map<String, Any?>>>(key) ?: emptyList())
+                        .map {
+                            CallRecordingMixer.Segment(
+                                it["path"] as? String ?: "",
+                                (it["offsetMs"] as? Number)?.toLong() ?: 0L
+                            )
+                        }
+                val local = segments("local")
+                val remote = segments("remote")
+                val audioOutput = call.argument<String>("audioOutputPath") ?: ""
+                val videoOutput = call.argument<String>("videoOutputPath") ?: ""
+                val remoteVideo = call.argument<String>("remoteVideoPath")
+                val remoteVideoOffsetMs =
+                    (call.argument<Number>("remoteVideoOffsetMs"))?.toLong() ?: 0L
+                Thread {
+                    try {
+                        val durationMs = CallRecordingMixer.mixAudio(
+                            local, remote, audioOutput
+                        )
+                        var path = audioOutput
+                        var kind = "mixed_audio"
+                        if (!remoteVideo.isNullOrEmpty() && videoOutput.isNotEmpty()) {
+                            try {
+                                CallRecordingMixer.muxMixedVideo(
+                                    audioOutput, remoteVideo,
+                                    remoteVideoOffsetMs, videoOutput
+                                )
+                                path = videoOutput
+                                kind = "mixed_video"
+                                java.io.File(audioOutput).delete()
+                            } catch (_: Exception) {
+                                // Keep the mixed audio; Dart also uploads
+                                // the raw remote video part.
+                            }
+                        }
+                        runOnUiThread {
+                            result.success(
+                                mapOf(
+                                    "path" to path,
+                                    "kind" to kind,
+                                    "durationMs" to durationMs
+                                )
+                            )
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            result.error("recording_mix", e.message, null)
+                        }
+                    }
+                }.start()
+            }
         // Device GPS + voice recording.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/device")
             .setMethodCallHandler { call, result ->

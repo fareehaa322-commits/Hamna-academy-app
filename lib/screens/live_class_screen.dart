@@ -1,9 +1,10 @@
-// In-app live class (FINAL spec Part 4).
-// Live class (embedded Zoom when connected; setup-required state
-// until Zoom/backend credentials are configured).
-// ever live in the app, and users are not redirected to the Zoom app.
+// Live class: in-app video call first, Zoom fallback in the same
+// place (restored 2026-12-12 — never remove Zoom). Zoom meetings are
+// created server-side; setup-required is shown honestly until the
+// teacher's own or the academy Zoom account is connected.
 import 'package:flutter/material.dart';
 import 'classes_screen.dart' show startClassCall;
+import 'zoom_screen.dart';
 import '../localization.dart';
 
 import '../app_state.dart';
@@ -76,33 +77,45 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       AvatarCircle(
-                          name: other.name,
-                          color: other.avatarColor,
-                          radius: 44),
+                        name: other.name,
+                        color: other.avatarColor,
+                        radius: 44,
+                      ),
                       const SizedBox(height: 14),
-                      Text(other.name,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800)),
-                      Text(tr(_camera
-                              ? 'Camera on'
-                              : 'Camera off'),
-                          style: const TextStyle(color: Colors.white70)),
+                      Text(
+                        other.name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        tr(_camera ? 'Camera on' : 'Camera off'),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
                       const SizedBox(height: 8),
-                      Text(tr('${c.course} • ${c.durationMin} min'),
-                          style: const TextStyle(color: HamnaColors.goldLight)),
-                      Text(tr('Class runs on the in-app video call.'),
-                          style: const TextStyle(color: Colors.white54)),
+                      Text(
+                        tr('${c.course} • ${c.durationMin} min'),
+                        style: const TextStyle(color: HamnaColors.goldLight),
+                      ),
+                      Text(
+                        tr('In-app call first — Zoom fallback below.'),
+                        style: const TextStyle(color: Colors.white54),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   icon: const Icon(Icons.video_call),
-                  label: Text(tr(isTeacher ? 'Start Class Call' : 'Join Class Call')),
+                  label: Text(
+                    tr(isTeacher ? 'Start Class Call' : 'Join Class Call'),
+                  ),
                   onPressed: () => startClassCall(context, c),
                 ),
+                const SizedBox(height: 10),
+                ZoomClassButton(classSession: c),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -123,8 +136,10 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                       danger: true,
                       onTap: () {
                         state.endClass(c.id);
-                        showSnack(context,
-                            'Class ended. Attendance can be marked in Classes.');
+                        showSnack(
+                          context,
+                          'Class ended. Attendance can be marked in Classes.',
+                        );
                         Navigator.of(context).pop();
                       },
                     ),
@@ -132,9 +147,13 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                 ),
                 if (isTeacher) ...[
                   const SizedBox(height: 18),
-                  Text(tr('Attendance'),
-                      style: TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w800)),
+                  Text(
+                    tr('Attendance'),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -144,7 +163,9 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                         label: Text(tr('Mark attended')),
                         onPressed: () {
                           state.recordAttendance(
-                              c.id, AttendanceStatus.attended);
+                            c.id,
+                            AttendanceStatus.attended,
+                          );
                           showSnack(context, 'Attendance marked: attended.');
                         },
                       ),
@@ -152,30 +173,44 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                         icon: const Icon(Icons.person_off_outlined),
                         label: Text(tr('Student absent — Call Student')),
                         style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white),
+                          foregroundColor: Colors.white,
+                        ),
                         onPressed: () {
                           state.inviteAbsentStudent(c.id);
-                          showSnack(context,
-                              'In-app class invitation sent to ${other.name} (not a phone call).');
+                          showSnack(
+                            context,
+                            'In-app class invitation sent to ${other.name} (not a phone call).',
+                          );
                         },
                       ),
                     ],
                   ),
                   if (invitations.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Text(tr('Invitation history'),
-                        style: TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w700)),
+                    Text(
+                      tr('Invitation history'),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     for (final inv in invitations)
-                      Text(tr('• Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} — ${inv.outcome}'),
+                      Text(
+                        tr(
+                          '• Invitation sent ${fmtDate(inv.sentAt)} ${fmtTime(inv.sentAt)} — ${inv.outcome}',
+                        ),
                         style: const TextStyle(color: Colors.white70),
                       ),
                   ],
                 ],
                 const SizedBox(height: 18),
-                Text(tr('In-class chat'),
-                    style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w800)),
+                Text(
+                  tr('In-class chat'),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -187,8 +222,10 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_chat.isEmpty)
-                        Text(tr('No messages yet.'),
-                            style: TextStyle(color: HamnaColors.textMuted)),
+                        Text(
+                          tr('No messages yet.'),
+                          style: TextStyle(color: HamnaColors.textMuted),
+                        ),
                       for (final m in _chat) Text(m),
                       const SizedBox(height: 10),
                       Row(
@@ -197,13 +234,16 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                             child: TextField(
                               controller: _chatCtrl,
                               decoration: InputDecoration(
-                                  hintText: tr('Message in class…')),
+                                hintText: tr('Message in class…'),
+                              ),
                               onSubmitted: (_) => _sendChat(),
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.send,
-                                color: HamnaColors.navy),
+                            icon: const Icon(
+                              Icons.send,
+                              color: HamnaColors.navy,
+                            ),
                             onPressed: _sendChat,
                           ),
                         ],
@@ -212,10 +252,13 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Live classes run on the in-app video call. '
-                  'securely by the academy server.',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                Text(
+                  tr(
+                    'If the in-app call does not work, take this same '
+                    'class on Zoom. Zoom links are created securely '
+                    'by the academy server.',
+                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],
             ),
@@ -237,8 +280,7 @@ class _LiveClassScreenState extends State<LiveClassScreen> {
           radius: 28,
           backgroundColor: danger ? HamnaColors.red : HamnaColors.gold,
           child: IconButton(
-            icon: Icon(icon,
-                color: danger ? Colors.white : HamnaColors.navy),
+            icon: Icon(icon, color: danger ? Colors.white : HamnaColors.navy),
             onPressed: onTap,
           ),
         ),
