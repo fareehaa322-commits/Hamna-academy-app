@@ -3,6 +3,7 @@
 // Stripe; they never pass through our code or database. A payment is
 // only reported as successful after PaymentSheet completes without
 // error; cancelling or a declined card throws [StripePaymentException].
+import 'package:flutter/foundation.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 
 import 'config.dart';
@@ -63,8 +64,12 @@ class StripeService {
         cancelled: cancelled,
       );
     } catch (e) {
-      throw StripePaymentException(
-        'Payment could not be completed. No money was taken. ($e)',
+      // Unknown sheet failure: never show the raw error, and do not
+      // promise either way about the bank.
+      debugPrint('Stripe sheet failed: $e');
+      throw const StripePaymentException(
+        'Payment could not be completed. If your bank shows a '
+        'charge, contact the academy before paying again.',
       );
     }
   }

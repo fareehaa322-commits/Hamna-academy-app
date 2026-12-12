@@ -1,52 +1,106 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hamna_quran_academy/models.dart';
 import 'package:hamna_quran_academy/teacher_documents.dart';
 
-void main() {
-  test('1st and 2nd submission of a document are free', () {
-    expect(
-      documentFeeRequired(priorSubmissions: 0, hasPaidCredit: false),
-      isFalse,
-    );
-    expect(
-      documentFeeRequired(priorSubmissions: 1, hasPaidCredit: false),
-      isFalse,
-    );
-  });
+TeacherDocumentRecord rec(
+  TeacherDocumentKind k,
+  VerificationStatus s, [
+  String? path,
+]) => TeacherDocumentRecord(kind: k, status: s, storagePath: path);
 
-  test('3rd and later need the \$5 fee unless a credit is paid', () {
+void main() {
+  test('rounds: first 2 complete submissions free, then one \$5 total', () {
     expect(kDocumentResubmissionFeeCents, 500);
     expect(
-      documentFeeRequired(priorSubmissions: 2, hasPaidCredit: false),
+      documentRoundFeeRequired(submittedRounds: 0, hasPaidCredit: false),
+      isFalse,
+    );
+    expect(
+      documentRoundFeeRequired(submittedRounds: 1, hasPaidCredit: false),
+      isFalse,
+    );
+    expect(
+      documentRoundFeeRequired(submittedRounds: 2, hasPaidCredit: false),
       isTrue,
     );
     expect(
-      documentFeeRequired(priorSubmissions: 5, hasPaidCredit: false),
+      documentRoundFeeRequired(submittedRounds: 5, hasPaidCredit: false),
       isTrue,
     );
+    // One credit covers the whole round; retry with the round open
+    // never asks again (server consumes the credit once at creation).
     expect(
-      documentFeeRequired(priorSubmissions: 2, hasPaidCredit: true),
+      documentRoundFeeRequired(submittedRounds: 2, hasPaidCredit: true),
+      isFalse,
+    );
+    expect(
+      documentRoundFeeRequired(
+        submittedRounds: 2,
+        hasPaidCredit: false,
+        openRound: true,
+      ),
       isFalse,
     );
   });
 
-  test('per-document independence: counts are per type, never pooled', () {
-    // CV submitted twice, intro video never: only CV is gated. The
-    // database counts rows per (teacher, document_type) the same way.
-    final counts = {
-      TeacherDocumentKind.cv: 2,
-      TeacherDocumentKind.introVideo: 0,
-      TeacherDocumentKind.idCardFront: 1,
+  test('profile photo first; legacy mp4 does not count; video optional', () {
+    final m = mandatoryDocumentKinds('id_card');
+    expect(m.first, TeacherDocumentKind.profilePicture);
+    expect(m, isNot(contains(TeacherDocumentKind.introVideo)));
+    expect(TeacherDocumentKind.introVideo.isOptional, isTrue);
+    final legacy = {
+      TeacherDocumentKind.profilePicture: rec(
+        TeacherDocumentKind.profilePicture,
+        VerificationStatus.pending,
+        'u/profile/VID-20261210-WA0272.mp4',
+      ),
     };
-    bool gated(TeacherDocumentKind k) => documentFeeRequired(
-      priorSubmissions: counts[k] ?? 0,
-      hasPaidCredit: false,
-    );
-    expect(gated(TeacherDocumentKind.cv), isTrue);
-    expect(gated(TeacherDocumentKind.introVideo), isFalse);
-    expect(gated(TeacherDocumentKind.idCardFront), isFalse);
+    expect(profilePhotoReady(legacy), isFalse);
     expect(
-      TeacherDocumentKind.values.map((k) => k.backendType).toSet(),
-      hasLength(TeacherDocumentKind.values.length),
+      missingDocumentKinds(m, legacy),
+      contains(TeacherDocumentKind.profilePicture),
+    );
+  });
+
+  test('final Submit only when complete; approved excluded; no video ok', () {
+    final m = mandatoryDocumentKinds('id_card');
+    final records = <TeacherDocumentKind, TeacherDocumentRecord>{
+      TeacherDocumentKind.profilePicture: rec(
+        TeacherDocumentKind.profilePicture,
+        VerificationStatus.queued,
+      ),
+      TeacherDocumentKind.faceVerification: rec(
+        TeacherDocumentKind.faceVerification,
+        VerificationStatus.verified,
+      ),
+    };
+    expect(
+      canFinalSubmitDocuments(mandatory: m, records: records, stagedCount: 1),
+      isFalse,
+    );
+    for (final k in m) {
+      records.putIfAbsent(k, () => rec(k, VerificationStatus.queued));
+    }
+    // No intro video at all: still submittable.
+    expect(
+      canFinalSubmitDocuments(mandatory: m, records: records, stagedCount: 4),
+      isTrue,
+    );
+    expect(documentApprovedLocked(VerificationStatus.verified), isTrue);
+    // Nothing staged and no open round: nothing to submit.
+    expect(
+      canFinalSubmitDocuments(mandatory: m, records: records, stagedCount: 0),
+      isFalse,
+    );
+    // Open round retry can finish.
+    expect(
+      canFinalSubmitDocuments(
+        mandatory: m,
+        records: records,
+        stagedCount: 0,
+        openRound: true,
+      ),
+      isTrue,
     );
   });
 }

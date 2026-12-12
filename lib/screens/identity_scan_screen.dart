@@ -10,7 +10,6 @@ import '../permissions_service.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/document_fee.dart';
 
 class IdentityScanScreen extends StatefulWidget {
   final TeacherDocumentKind kind;
@@ -82,8 +81,6 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
   Future<void> _scan() async {
     final controller = _camera;
     if (controller == null || _busy) return;
-    if (!await ensureDocumentFeePaid(context, widget.kind)) return;
-    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final shot = await controller.takePicture();
@@ -93,16 +90,13 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
         bytes,
       );
       if (!mounted) return;
-      if (isQueuedDocumentMessage(error)) {
+      if (isStagedDocumentMessage(error) || isQueuedDocumentMessage(error)) {
         showSnack(context, error!);
         Navigator.of(context).pop(true);
       } else if (error != null) {
         showSnack(context, error, error: true);
       } else {
-        showSnack(
-          context,
-          '${widget.kind.label} scanned and approved automatically.',
-        );
+        showSnack(context, '${widget.kind.label} added.');
         Navigator.of(context).pop(true);
       }
     } catch (_) {
@@ -127,7 +121,7 @@ class _IdentityScanScreenState extends State<IdentityScanScreen> {
             const Text(
               'Hold your document inside the frame in good light. '
               'The picture is collected from this camera scan and '
-              'approved automatically within seconds.',
+              'saved on this phone. It is checked when you press the final Submit button.',
               style: TextStyle(color: HamnaColors.textMuted),
             ),
             const SizedBox(height: 12),

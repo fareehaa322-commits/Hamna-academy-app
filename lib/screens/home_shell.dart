@@ -15,6 +15,7 @@ import 'attendance_screen.dart';
 import 'bank_account_screen.dart';
 import 'contact_us_screen.dart';
 import 'earnings_screen.dart';
+import 'face_verification_screen.dart';
 import 'login_screen.dart';
 import 'payments_screen.dart';
 import 'policies_screen.dart';
@@ -46,6 +47,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   String? _shownCallId;
   Timer? _alertDebounce;
   bool _exactAlarmWarned = false;
+  bool _dailyFacePrompted = false;
   int _pollCount = 0;
 
   /// Hand synced class/trial times to Android alarms: notification
@@ -127,6 +129,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (AppState.instance.hasBackendSession) {
         await AppState.instance.refreshFromBackend();
         await _syncClassAlerts();
+      }
+      // Daily teacher liveness check, once per local day after
+      // onboarding approval. Network error = grace (null), camera
+      // trouble has a Later button; never a permanent lockout.
+      if (!_dailyFacePrompted && mounted) {
+        _dailyFacePrompted = true;
+        final due = await AppState.instance.dailyFaceCheckDue();
+        if (due == true && mounted) {
+          pushScreen(context, const FaceVerificationScreen(daily: true));
+        }
       }
     });
     _checkMissedCalls();

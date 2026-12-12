@@ -121,6 +121,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
       return;
     }
+    final wrongType = documentFileTypeError(kind, picked.name, picked.mimeType);
+    if (wrongType != null) {
+      if (mounted) showSnack(context, wrongType, error: true);
+      return;
+    }
     setState(() {
       ctrl.text = picked.name;
       _pickedDocuments[kind] = picked;
@@ -447,7 +452,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } else {
       _showDone(
         'Application saved — documents not uploaded yet',
-        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; queued files are safely stored on this phone and are NOT under review yet. Confirm your email, then log in on this phone — they will upload automatically. If any document still shows Not submitted in My Documents / Verification, please submit it again there. Your referral code is $referral.',
+        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; added files are safely stored on this phone and are NOT under review yet. Confirm your email, log in, complete all documents in My Documents / Verification (profile photo first, intro video optional), then press the one final Submit button. Your referral code is $referral.',
       );
     }
   }

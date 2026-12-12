@@ -16,8 +16,8 @@ import 'data/repository.dart';
 import 'teacher_documents.dart';
 
 const String documentFeeRequiredMessage =
-    'First 2 submissions of this document are free. '
-    'This submission needs the \$5 fee first.';
+    'The first 2 complete document submissions are free. '
+    'This complete submission needs one \$5 payment for all documents.';
 
 /// Supabase free-tier storage rejects objects over 50 MB; stop a
 /// little earlier with a clear message instead of a long doomed
@@ -78,6 +78,13 @@ String documentUploadErrorMessage(Object e) {
   }
   if (text.contains('DOCUMENT_FEE_REQUIRED')) {
     return documentFeeRequiredMessage;
+  }
+  if (text.contains('PROFILE_PHOTO_REQUIRED')) {
+    return 'Add your own profile photo first, then submit all documents together.';
+  }
+  if (text.contains('DOCUMENT_ROUND_REQUIRED') ||
+      text.contains('ROUND_EMPTY')) {
+    return 'Documents are submitted together with the final Submit button. Please update the app and try again.';
   }
   if (e is TimeoutException) {
     return 'The connection was too slow and the upload timed out. '

@@ -13,6 +13,7 @@ import 'links_service.dart';
 import 'localization.dart';
 import 'mfa.dart';
 import 'models.dart';
+import 'payment_messages.dart';
 import 'play_billing_service.dart';
 import 'stripe_service.dart';
 import 'teacher_documents.dart';
@@ -2706,24 +2707,32 @@ class AppState extends ChangeNotifier {
 
   Future<Map<String, dynamic>> _callPaymentFunction(
     String name,
-    Map<String, Object?> body,
-  ) async {
+    Map<String, Object?> body, {
+    bool serverMayCharge = false,
+  }) async {
     _requireBackendSession();
     dynamic res;
     try {
       res = await supabase.callFunction(name, body);
     } catch (e) {
+      // One-off intents charge nothing until the sheet is shown, so a
+      // failure here took no money. A subscription upgrade can
+      // prorate/charge server-side, so a lost response there is
+      // "not confirmed", never a false "no money was taken".
       throw StripePaymentException(
-        'Payment could not be started. No money was taken. ($e)',
+        serverMayCharge
+            ? paymentConfirmationPendingMessage
+            : paymentNotStartedMessage(e),
       );
     }
     if (res is Map &&
         (res['client_secret'] is String || res['upgraded'] == true)) {
       return Map<String, dynamic>.from(res);
     }
-    final err = res is Map ? '${res['error'] ?? 'unknown'}' : 'unknown';
     throw StripePaymentException(
-      'Payment could not be started ($err). No money was taken.',
+      paymentNotStartedMessage(
+        res is Map ? '${res['error'] ?? 'unknown'}' : 'unknown',
+      ),
     );
   }
 
@@ -2953,9 +2962,7 @@ class AppState extends ChangeNotifier {
         ),
       );
     } catch (e) {
-      throw StripePaymentException(
-        'Subscription could not be started. No money was taken. ($e)',
-      );
+      throw StripePaymentException(paymentNotStartedMessage(e));
     }
     final match = plans
         .where(
@@ -2974,7 +2981,7 @@ class AppState extends ChangeNotifier {
       'subscription_plan_id': '${match['id']}',
       'description': '${plan.name} teacher subscription',
       'save_card': true,
-    });
+    }, serverMayCharge: true);
     final clientSecret = intent['client_secret'];
     if (clientSecret is String && clientSecret.isNotEmpty) {
       await StripeService.payWithClientSecret(clientSecret);
@@ -4923,12 +4930,17 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<String?> submitFaceVerificationPhoto(Uint8List jpegBytes) async {
+  Future<String?> submitFaceVerificationPhoto(
+    Uint8List jpegBytes, {
+    String? roundId,
+    String? queueId,
+  }) async {
     final me = currentUser;
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can do face verification.';
     }
-    if (!AppConfig.hasBackend || !supabase.hasSession) {
+    if (roundId == null) {
+      // Collection step only: staged on the phone until final Submit.
       final queued = await queueRegistrationTeacherDocuments(me, {
         TeacherDocumentKind.faceVerification: PickedFile(
           name: 'face-verification.jpg',
@@ -4936,15 +4948,19 @@ class AppState extends ChangeNotifier {
           bytes: jpegBytes,
         ),
       });
-      if (queued > 0) return queuedDocumentMessage;
-      return 'Log out and log in again, then redo face verification.';
+      return queued > 0
+          ? stagedDocumentMessage
+          : 'Could not save this photo on the phone. Please try again.';
+    }
+    if (!AppConfig.hasBackend || !supabase.hasSession) {
+      return 'Please log in again, then press final Submit.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
       return 'Backend session incomplete. Please log in again.';
     }
     final path =
-        '$authId/face-verification-${DateTime.now().millisecondsSinceEpoch}.jpg';
+        '$authId/face-verification-${queueId ?? DateTime.now().millisecondsSinceEpoch}.jpg';
     final photo = await compressPhotoForUpload(jpegBytes);
     try {
       // Same path on every attempt: upload upserts and the scan RPC
@@ -4959,29 +4975,30 @@ class AppState extends ChangeNotifier {
         await supabase.rpc('submit_face_verification_scan', {
           'p_storage_path': path,
           'p_scan_metadata': {'liveness_passed': true, 'source': 'camera'},
+          'p_round_id': roundId,
         });
       }, byteLength: photo.length);
     } catch (e) {
       return documentUploadErrorMessage(e);
     }
     final t = teacherByUserId(me.id);
-    t.faceVerificationStatus = VerificationStatus.verified;
+    t.faceVerificationStatus = VerificationStatus.pending;
     t.faceVerificationPhotoPath = path;
-    t.faceVerified = true; // live verification auto-approved
+    t.faceVerified = false; // management approves onboarding within 1 day
     await _clearQueuedDocument(me, TeacherDocumentKind.faceVerification);
     _upsertDocumentRecord(
       me.id,
       TeacherDocumentRecord(
         kind: TeacherDocumentKind.faceVerification,
-        status: VerificationStatus.verified,
+        status: VerificationStatus.pending,
         storagePath: path,
         submittedAt: DateTime.now(),
       ),
     );
     _notify(
       me.id,
-      'Face verification approved',
-      'Your live face verification was approved automatically.',
+      'Face verification under review',
+      'Submitted with your documents; approval within 1 day.',
     );
     _sendAppEmail(
       'teacher_documents_submitted',
@@ -5096,16 +5113,16 @@ class AppState extends ChangeNotifier {
   /// the backend auto-approves it (no gallery, no facial matching).
   Future<String?> submitIdentityDocumentScan(
     TeacherDocumentKind kind,
-    Uint8List jpegBytes,
-  ) async {
+    Uint8List jpegBytes, {
+    String? roundId,
+    String? queueId,
+  }) async {
     final me = currentUser;
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can submit documents.';
     }
     if (!kind.isIdentity) return 'Not an identity document.';
-    if (!AppConfig.hasBackend || !supabase.hasSession) {
-      // Preserve the scan instead of dead-ending: queue the bytes and
-      // upload automatically after logout/login creates a session.
+    if (roundId == null) {
       final queued = await queueRegistrationTeacherDocuments(me, {
         kind: PickedFile(
           name: '${kind.backendType}-scan.jpg',
@@ -5113,15 +5130,19 @@ class AppState extends ChangeNotifier {
           bytes: jpegBytes,
         ),
       });
-      if (queued > 0) return queuedDocumentMessage;
-      return 'Log out and log in again, then scan your document.';
+      return queued > 0
+          ? stagedDocumentMessage
+          : 'Could not save this scan on the phone. Please try again.';
+    }
+    if (!AppConfig.hasBackend || !supabase.hasSession) {
+      return 'Please log in again, then press final Submit.';
     }
     final authId = supabase.authUserId;
     if (authId == null) {
       return 'Backend session incomplete. Please log in again.';
     }
     final path =
-        '$authId/${kind.backendType}-scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
+        '$authId/${kind.backendType}-scan-${queueId ?? DateTime.now().millisecondsSinceEpoch}.jpg';
     // 1600px keeps ID-card text legible for review.
     final photo = await compressPhotoForUpload(
       jpegBytes,
@@ -5141,6 +5162,7 @@ class AppState extends ChangeNotifier {
           'p_document_type': kind.backendType,
           'p_storage_path': path,
           'p_scan_metadata': {'source': 'camera_scan'},
+          'p_round_id': roundId,
         });
       }, byteLength: photo.length);
     } catch (e) {
@@ -5190,6 +5212,14 @@ class AppState extends ChangeNotifier {
   ) async {
     var queued = 0;
     for (final entry in files.entries) {
+      if (documentFileTypeError(
+            entry.key,
+            entry.value.name,
+            entry.value.mimeType,
+          ) !=
+          null) {
+        continue; // wrong type (e.g. video as profile photo): never queue
+      }
       final id =
           '${DateTime.now().millisecondsSinceEpoch}-${entry.key.backendType}';
       final localPath = await _repository.savePendingDocument(
@@ -5245,7 +5275,14 @@ class AppState extends ChangeNotifier {
   /// Upload queued registration documents once this teacher has a
   /// confirmed backend session (registration with session, or first
   /// login after email confirmation). Returns uploaded count.
-  Future<int> flushPendingTeacherDocuments(AppUser user) async {
+  Future<int> flushPendingTeacherDocuments(
+    AppUser user, {
+    String? roundId,
+    List<String>? errors,
+  }) async {
+    // Staged documents never upload one by one in the background:
+    // only the final Submit, inside its server round, flushes them.
+    if (roundId == null) return 0;
     if (user.role != Role.teacher ||
         !AppConfig.hasBackend ||
         !supabase.hasSession ||
@@ -5281,9 +5318,18 @@ class AppState extends ChangeNotifier {
       // approval + status), not the generic pending-document upload.
       final String? error;
       if (item.kind.isIdentity) {
-        error = await submitIdentityDocumentScan(item.kind, bytes);
+        error = await submitIdentityDocumentScan(
+          item.kind,
+          bytes,
+          roundId: roundId,
+          queueId: item.id,
+        );
       } else if (item.kind == TeacherDocumentKind.faceVerification) {
-        error = await submitFaceVerificationPhoto(bytes);
+        error = await submitFaceVerificationPhoto(
+          bytes,
+          roundId: roundId,
+          queueId: item.id,
+        );
       } else {
         error = await _uploadTeacherDocumentFor(
           user,
@@ -5294,9 +5340,14 @@ class AppState extends ChangeNotifier {
             bytes: bytes,
           ),
           queueId: item.id,
+          roundId: roundId,
         );
       }
-      if (error == null) uploaded++;
+      if (error == null) {
+        uploaded++;
+      } else if (error != approvedDocumentLockedMessage) {
+        errors?.add(error);
+      }
       if (error == approvedDocumentLockedMessage) {
         // Approved since queueing: it must not reopen, so the queued
         // copy is dropped instead of retrying forever.
@@ -5324,12 +5375,112 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Pay the fixed $5 resubmission fee for one document type. The
+  String get _localDate {
+    final n = DateTime.now();
+    return '${n.year.toString().padLeft(4, '0')}-'
+        '${n.month.toString().padLeft(2, '0')}-'
+        '${n.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Daily liveness check due? Null on network/backend error: the
+  /// caller gives grace and never locks a teacher out for our server
+  /// or their connection. Only after onboarding face approval.
+  Future<bool?> dailyFaceCheckDue() async {
+    if (!hasBackendSession || currentUser?.role != Role.teacher) return false;
+    try {
+      final res = await supabase.rpc('my_daily_face_status', {
+        'p_local_date': _localDate,
+      });
+      if (res is! Map) return null;
+      return res['onboarding_approved'] == true && res['done_today'] != true;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Record today's liveness photo privately for management. This
+  /// proves a live face was presented; it is NOT biometric
+  /// same-person recognition. No fee, onboarding document untouched.
+  Future<String?> recordDailyFaceCheck(Uint8List jpegBytes) async {
+    final authId = supabase.authUserId;
+    if (!hasBackendSession || authId == null) {
+      return 'Please log in again and retry the daily face check.';
+    }
+    final path = '$authId/daily-face-$_localDate.jpg';
+    final photo = await compressPhotoForUpload(jpegBytes);
+    try {
+      await withUploadRetry(() async {
+        await supabase.uploadObject(
+          'identity-documents',
+          path,
+          photo,
+          'image/jpeg',
+        );
+        await supabase.rpc('record_daily_face_check', {
+          'p_storage_path': path,
+          'p_local_date': _localDate,
+        });
+      }, byteLength: photo.length);
+      return null;
+    } catch (e) {
+      return documentUploadErrorMessage(e);
+    }
+  }
+
+  Future<Map<String, dynamic>?> documentRoundStatus() async {
+    if (!AppConfig.hasBackend || !supabase.hasSession) return null;
+    try {
+      final res = await supabase.rpc('my_document_round_status', {});
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// ONE final Submit: begin/reuse the server round, upload every
+  /// staged document into it, then mark it submitted. A retry reuses
+  /// the same open round and deterministic storage paths, so it can
+  /// never duplicate rows or consume a second credit.
+  Future<String?> submitDocumentRound() async {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) {
+      return 'Only a signed-in teacher can submit documents.';
+    }
+    if (!hasBackendSession) {
+      return 'Please log in again, then press final Submit. '
+          'Your documents are saved on this phone.';
+    }
+    String roundId;
+    try {
+      final res = await supabase.rpc('begin_document_round', {});
+      roundId = res is Map ? '${res['round_id'] ?? ''}' : '';
+      if (roundId.isEmpty) return 'Submission could not be started.';
+    } catch (e) {
+      return documentUploadErrorMessage(e);
+    }
+    final errors = <String>[];
+    await flushPendingTeacherDocuments(me, roundId: roundId, errors: errors);
+    if (errors.isNotEmpty) {
+      // Round stays open; uploaded documents stay uploaded, the rest
+      // stay staged. Pressing Submit again finishes the same round.
+      return errors.first;
+    }
+    try {
+      await supabase.rpc('submit_document_round', {'p_round_id': roundId});
+    } catch (e) {
+      return documentUploadErrorMessage(e);
+    }
+    await refreshTeacherDocuments();
+    notifyListeners();
+    return null;
+  }
+
+  /// Pay the fixed $5 fee for one complete document round. The
   /// amount and the "is a fee even due" check are server-side; the
   /// unlock credit appears only after the server verifies the Stripe
   /// payment (webhook, or PaymentIntent reconciliation). Returns an
   /// error message, or null once the credit is really in the database.
-  Future<String?> payDocumentResubmissionFee(TeacherDocumentKind kind) async {
+  Future<String?> payDocumentRoundFee() async {
     if (kPlayStoreBuild) {
       return 'The \$5 document fee cannot be paid in the Play Store '
           'version yet. Please contact the academy.';
@@ -5340,37 +5491,54 @@ class AppState extends ChangeNotifier {
     Future<Map<String, dynamic>> call() async {
       final res = await supabase.callFunction('stripe-create-payment-intent', {
         'payment_type': 'teacher_document_fee',
-        'document_type': kind.backendType,
-        'description': 'Document resubmission fee — ${kind.label}',
+        'description': 'Document resubmission fee — all documents',
       });
       if (res is Map) return Map<String, dynamic>.from(res);
       throw const StripePaymentException('Payment could not be started.');
     }
 
+    // Phase 1: create/reconcile the intent. The sheet has not been
+    // shown, so a failure here took NO money (2026-12-12: this call
+    // threw on the phone over Latin-1 body encoding and was wrongly
+    // reported as an unconfirmed payment).
+    Map<String, dynamic> intent;
     try {
-      var intent = await call();
-      if (intent['already_paid'] != true) {
-        final secret = intent['client_secret'];
-        if (secret is! String || secret.isEmpty) {
-          return 'Payment could not be started. No money was taken.';
-        }
-        await StripeService.payWithClientSecret(secret);
-        // Server-side reconciliation: unlock only on verified payment.
-        intent = await call();
-      }
+      intent = await call();
     } on StripePaymentException catch (e) {
       return e.message;
     } catch (e) {
-      return 'Payment could not be confirmed ($e). '
-          'Do not pay again; contact the academy if money was taken.';
+      return paymentNotStartedMessage(e);
     }
-    final status = await documentSubmissionStatus(kind);
-    if (status?['has_credit'] == true) return null;
-    return 'Stripe finished, but the server has not confirmed the '
-        'payment yet, so nothing was uploaded. Do not pay again — '
-        'try submitting again later or contact the academy.';
+    if (intent['already_paid'] != true) {
+      final secret = intent['client_secret'];
+      if (secret is! String || secret.isEmpty) {
+        return 'Payment could not be started. No money was taken.';
+      }
+      // Phase 2: Stripe sheet. Cancel/decline messages come from
+      // StripeService and already say no money was taken.
+      try {
+        await StripeService.payWithClientSecret(secret);
+      } on StripePaymentException catch (e) {
+        return e.message;
+      }
+      // Phase 3: sheet succeeded, so money may really have been
+      // taken. Only now is "do not pay again" honest.
+      try {
+        intent = await call();
+      } catch (e) {
+        debugPrint('document fee reconciliation failed: $e');
+        return paymentConfirmationPendingMessage;
+      }
+    }
+    final status = await documentRoundStatus();
+    if (status?['has_credit'] == true || status?['open_round_id'] != null) {
+      return null;
+    }
+    return paymentConfirmationPendingMessage;
   }
 
+  /// Collection step: validate and stage on this phone. Nothing
+  /// uploads until the one final Submit (submitDocumentRound).
   Future<String?> submitTeacherDocument(
     TeacherDocumentKind kind,
     PickedFile file,
@@ -5379,16 +5547,14 @@ class AppState extends ChangeNotifier {
     if (me == null || me.role != Role.teacher) {
       return 'Only a signed-in teacher can submit documents.';
     }
-    if (!AppConfig.hasBackend || !supabase.hasSession) {
-      // Email not confirmed yet (local login only, no backend
-      // session): save the real bytes on this phone and upload
-      // automatically after email confirmation + login, instead of
-      // failing the submission.
-      final queued = await queueRegistrationTeacherDocuments(me, {kind: file});
-      if (queued > 0) return queuedDocumentMessage;
-      return 'Could not save this file on the phone. Please try again.';
-    }
-    return _uploadTeacherDocumentFor(me, kind, file);
+    final wrongType = documentFileTypeError(kind, file.name, file.mimeType);
+    if (wrongType != null) return wrongType;
+    final tooLarge = documentTooLargeMessage(file.bytes.length);
+    if (tooLarge != null) return tooLarge;
+    final queued = await queueRegistrationTeacherDocuments(me, {kind: file});
+    return queued > 0
+        ? stagedDocumentMessage
+        : 'Could not save this file on the phone. Please try again.';
   }
 
   Future<String?> _uploadTeacherDocumentFor(
@@ -5396,7 +5562,9 @@ class AppState extends ChangeNotifier {
     TeacherDocumentKind kind,
     PickedFile file, {
     String? queueId,
+    String? roundId,
   }) async {
+    if (roundId == null) return stagedDocumentMessage;
     if (!AppConfig.hasBackend || !supabase.hasSession) {
       return 'First confirm your email from the message we sent, '
           'then log in again and submit your documents.';
@@ -5438,6 +5606,7 @@ class AppState extends ChangeNotifier {
             'storage_bucket': kind.bucket,
             'storage_path': path,
             'verification_status': 'pending',
+            'round_id': roundId,
           });
         }
       }, byteLength: bytes.length);

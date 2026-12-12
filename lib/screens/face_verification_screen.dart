@@ -18,10 +18,10 @@ import '../permissions_service.dart';
 import '../teacher_documents.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/document_fee.dart';
 
 class FaceVerificationScreen extends StatefulWidget {
-  const FaceVerificationScreen({super.key});
+  final bool daily;
+  const FaceVerificationScreen({super.key, this.daily = false});
 
   @override
   State<FaceVerificationScreen> createState() => _FaceVerificationScreenState();
@@ -207,33 +207,12 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     if (photo == null) return;
     final state = AppState.instance;
     setState(() => _submitting = true);
-    // Backend session is required for the private upload.
-    if (!state.supabase.hasSession) {
-      final password = await _askPassword();
-      if (password == null || !await state.ensureBackendSession(password)) {
-        if (mounted) {
-          setState(() => _submitting = false);
-          showSnack(
-            context,
-            'Backend sign-in failed. Check your password and internet.',
-            error: true,
-          );
-        }
-        return;
-      }
-    }
-    if (!mounted ||
-        !await ensureDocumentFeePaid(
-          context,
-          TeacherDocumentKind.faceVerification,
-        )) {
-      if (mounted) setState(() => _submitting = false);
-      return;
-    }
-    final error = await state.submitFaceVerificationPhoto(photo);
+    final error = widget.daily
+        ? await state.recordDailyFaceCheck(photo)
+        : await state.submitFaceVerificationPhoto(photo);
     if (!mounted) return;
     setState(() => _submitting = false);
-    if (isQueuedDocumentMessage(error)) {
+    if (isStagedDocumentMessage(error) || isQueuedDocumentMessage(error)) {
       showSnack(context, error!);
       Navigator.of(context).pop();
     } else if (error != null) {
@@ -241,50 +220,22 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     } else {
       showSnack(
         context,
-        'Face verification approved automatically. / چہرے کی تصدیق خودکار طور پر منظور ہو گئی۔',
+        widget.daily
+            ? 'Daily face check done for today. / آج کی چہرے کی جانچ مکمل۔'
+            : 'Face verification added. Press final Submit after all documents. / چہرے کی تصدیق شامل ہو گئی۔',
       );
       Navigator.of(context).pop();
     }
   }
 
-  Future<String?> _askPassword() async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Confirm your password')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(tr('Needed once to upload your verification photo securely.')),
-            TextField(
-              controller: ctrl,
-              obscureText: true,
-              decoration: InputDecoration(labelText: tr('Password')),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Continue')),
-          ),
-        ],
-      ),
-    );
-    final value = ok == true ? ctrl.text : null;
-    ctrl.dispose();
-    return value;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Face Verification'))),
+      appBar: AppBar(
+        title: Text(
+          tr(widget.daily ? 'Daily Face Check' : 'Face Verification'),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -298,6 +249,11 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
             ),
             const SizedBox(height: 12),
             Expanded(child: _body()),
+            if (widget.daily)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(tr('Do it later today')),
+              ),
           ],
         ),
       ),
@@ -362,7 +318,11 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
             const SizedBox(height: 12),
           ],
           GoldButton(
-            label: _submitting ? 'Submitting…' : 'Submit for review',
+            label: _submitting
+                ? 'Submitting…'
+                : widget.daily
+                ? 'Finish daily check'
+                : 'Add to my documents',
             icon: Icons.verified_user_outlined,
             onPressed: _submitting ? null : _submit,
           ),

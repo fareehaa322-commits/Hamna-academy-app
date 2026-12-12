@@ -1,30 +1,17 @@
-// $5 document resubmission gate in the UI. The database trigger is
-// the real enforcement; this only explains and collects the fee
-// before an upload that the backend would otherwise reject.
+// One $5 fee for a complete document round (user 2026-12-12).
+// The database is the real enforcement; this only explains and
+// collects the fee before the final Submit when a fee is really due.
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../localization.dart';
-import '../teacher_documents.dart';
 import 'common.dart';
 
-/// True when the submission may go ahead (free, already paid, or the
-/// fee was just paid and server-verified). False = stop, nothing
-/// uploaded.
-Future<bool> ensureDocumentFeePaid(
-  BuildContext context,
-  TeacherDocumentKind kind,
-) async {
+/// True when the final Submit may go ahead (free round, open round,
+/// already paid, or fee just paid and server-verified).
+Future<bool> ensureDocumentRoundFeePaid(BuildContext context) async {
   final state = AppState.instance;
-  final status = await state.documentSubmissionStatus(kind);
-  // No backend session: the queued path uploads later and the
-  // database gate applies then. Status unknown must not invent a fee.
-  if (status?['locked'] == true || status?['approved'] == true) {
-    if (context.mounted) {
-      showSnack(context, approvedDocumentLockedMessage, error: true);
-    }
-    return false;
-  }
+  final status = await state.documentRoundStatus();
   if (status == null || status['requires_payment'] != true) return true;
   if (!context.mounted) return false;
   final pay = await showDialog<bool>(
@@ -33,9 +20,9 @@ Future<bool> ensureDocumentFeePaid(
       title: Text(tr('Document fee — \$5')),
       content: Text(
         tr(
-          'The first 2 submissions of each document are free. You have '
-          'already submitted ${kind.label} ${status['submissions']} '
-          'times, so this submission needs a \$5 payment.',
+          'The first 2 complete document submissions are free. '
+          'This complete submission needs one \$5 payment for '
+          'ALL documents together, not per document.',
         ),
       ),
       actions: [
@@ -51,7 +38,7 @@ Future<bool> ensureDocumentFeePaid(
     ),
   );
   if (pay != true) return false;
-  final error = await state.payDocumentResubmissionFee(kind);
+  final error = await state.payDocumentRoundFee();
   if (error != null) {
     if (context.mounted) showSnack(context, error, error: true);
     return false;

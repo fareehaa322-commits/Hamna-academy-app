@@ -13,21 +13,13 @@ void main() {
     )) {
       expect(documentApprovedLocked(s), isFalse, reason: '$s');
     }
-    // Approved never asks for the fee, even after many submissions.
+    // Rounds: 2 complete submissions free, then one fee total.
     expect(
-      documentFeeRequired(
-        priorSubmissions: 5,
-        hasPaidCredit: false,
-        approved: true,
-      ),
+      documentRoundFeeRequired(submittedRounds: 1, hasPaidCredit: false),
       isFalse,
     );
     expect(
-      documentFeeRequired(priorSubmissions: 1, hasPaidCredit: false),
-      isFalse,
-    );
-    expect(
-      documentFeeRequired(priorSubmissions: 2, hasPaidCredit: false),
+      documentRoundFeeRequired(submittedRounds: 2, hasPaidCredit: false),
       isTrue,
     );
   });

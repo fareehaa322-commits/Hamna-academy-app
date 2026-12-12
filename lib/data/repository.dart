@@ -120,6 +120,14 @@ class SupabaseHttpException extends HttpException {
   final int statusCode;
 }
 
+/// JSON request body as UTF-8 bytes. NEVER use HttpClientRequest
+/// .write(String) here: its default encoding is Latin-1, so any
+/// character outside Latin-1 (the em dash in "Document resubmission
+/// fee \u2014 Profile photo", Urdu/Arabic/Chinese names and chat text)
+/// throws "Contains invalid characters" on the phone before the
+/// request is even sent (2026-12-12 document-fee failure).
+Uint8List encodeJsonRequestBody(Object? body) => utf8.encode(jsonEncode(body));
+
 /// Upload timeout scaled to size: a 400 KB face photo on slow 4G
 /// gets a full minute, a large intro video proportionally more
 /// (about 25 KB/s worst case), capped at 15 minutes.
@@ -147,7 +155,7 @@ class SupabaseRepository {
   Map<String, String> get _headers => {
     'apikey': anonKey,
     'Authorization': 'Bearer ${userJwt ?? anonKey}',
-    'Content-Type': 'application/json',
+    'Content-Type': 'application/json; charset=utf-8',
   };
 
   /// One automatic session refresh on 401: access tokens expire
@@ -199,7 +207,11 @@ class SupabaseRepository {
           .timeout(const Duration(seconds: 20));
       _headers.forEach(req.headers.set);
       extraHeaders?.forEach(req.headers.set);
-      if (body != null) req.write(jsonEncode(body));
+      if (body != null) {
+        final bytes = encodeJsonRequestBody(body);
+        req.contentLength = bytes.length;
+        req.add(bytes);
+      }
       final res = await req.close().timeout(const Duration(seconds: 20));
       final text = await res.transform(utf8.decoder).join();
       if (res.statusCode >= 400) {

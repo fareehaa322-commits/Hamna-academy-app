@@ -67,7 +67,7 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
     TeacherDocumentKind.bForm => 'B-Form scan',
     TeacherDocumentKind.profilePicture => 'Profile photo',
     TeacherDocumentKind.cv => 'CV',
-    TeacherDocumentKind.introVideo => 'Intro video',
+    TeacherDocumentKind.introVideo => 'Intro video (optional)',
     TeacherDocumentKind.faceVerification => 'Face verification',
     TeacherDocumentKind.priorTeachingProof =>
       'Prior teaching proof / certificates',
@@ -93,6 +93,7 @@ extension TeacherDocumentKindInfo on TeacherDocumentKind {
   };
 
   bool get isOptional =>
+      this == TeacherDocumentKind.introVideo ||
       this == TeacherDocumentKind.priorTeachingProof ||
       this == TeacherDocumentKind.other;
 }
@@ -115,7 +116,7 @@ VerificationStatus verificationStatusFromBackend(String? s) => switch (s) {
 
 String documentStatusChipLabel(VerificationStatus s) => switch (s) {
   VerificationStatus.notSubmitted => 'Not submitted',
-  VerificationStatus.queued => 'Queued — not uploaded yet',
+  VerificationStatus.queued => 'Added — not submitted yet',
   VerificationStatus.pending => 'Under review',
   VerificationStatus.verified => 'Approved',
   VerificationStatus.rejected => 'Rejected',
@@ -182,6 +183,8 @@ List<TeacherDocumentKind> mandatoryDocumentKinds(
   String? identityType, {
   List<String> courses = const [],
 }) => [
+  // Own profile photo first, always.
+  TeacherDocumentKind.profilePicture,
   if (identityType == 'b_form')
     TeacherDocumentKind.bForm
   else if (identityType == 'passport')
@@ -192,9 +195,7 @@ List<TeacherDocumentKind> mandatoryDocumentKinds(
     TeacherDocumentKind.idCardFront,
     TeacherDocumentKind.idCardBack,
   ],
-  TeacherDocumentKind.profilePicture,
   TeacherDocumentKind.cv,
-  TeacherDocumentKind.introVideo,
   TeacherDocumentKind.faceVerification,
   if (courses.any(requiresAalimCertificate))
     TeacherDocumentKind.aalimCertificate,
@@ -316,19 +317,10 @@ class PendingTeacherDocumentUpload {
       );
 }
 
-/// User decision 2026-12-11: per document type, the first 2
-/// submissions are free; the 3rd and every later submission of that
-/// same document needs a verified $5 payment. The database trigger
-/// is the real gate; this mirrors it for display/tests only.
+/// User 2026-12-12 (supersedes per-document fees): first 2 complete
+/// submission rounds free, then ONE $5 total per round. Server gates.
 const int kFreeDocumentSubmissions = 2;
 const int kDocumentResubmissionFeeCents = 500;
-
-bool documentFeeRequired({
-  required int priorSubmissions,
-  required bool hasPaidCredit,
-  bool approved = false,
-}) =>
-    !approved && priorSubmissions >= kFreeDocumentSubmissions && !hasPaidCredit;
 
 /// User 2026-12-11 evening: an approved document must not reopen —
 /// no resubmit/replace/scan/redo and no $5 bypass. The database
@@ -339,3 +331,141 @@ bool documentApprovedLocked(VerificationStatus status) =>
 const String approvedDocumentLockedMessage =
     'Approved — locked. This document is approved and cannot be '
     'submitted again.';
+
+/// File-type validation (2026-12-12: a WhatsApp .mp4 video was
+/// accepted as a Profile photo, used up a free submission, and the
+/// next try then asked for the $5 fee). Checked when the file is
+/// picked, BEFORE any fee is collected or anything uploads. Existing
+/// submitted rows are untouched. Returns a simple message, or null
+/// when the file type fits the document.
+String? documentFileTypeError(
+  TeacherDocumentKind kind,
+  String fileName,
+  String mimeType,
+) {
+  const imageExts = {'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'};
+  const videoExts = {'mp4', 'mov', 'm4v', 'webm', 'mkv', '3gp'};
+  const docExts = {'pdf', 'doc', 'docx'};
+  final ext = fileName.contains('.')
+      ? fileName.split('.').last.toLowerCase().trim()
+      : '';
+  final mime = mimeType.toLowerCase().split(';').first.trim();
+  // Extension decides when it is a known one (picker MIME types are
+  // often application/octet-stream); otherwise fall back to MIME.
+  final String category;
+  if (imageExts.contains(ext)) {
+    category = 'image';
+  } else if (videoExts.contains(ext)) {
+    category = 'video';
+  } else if (docExts.contains(ext)) {
+    category = 'document';
+  } else if (mime.startsWith('image/')) {
+    category = 'image';
+  } else if (mime.startsWith('video/')) {
+    category = 'video';
+  } else if (mime == 'application/pdf' ||
+      mime == 'application/msword' ||
+      mime.contains('wordprocessingml')) {
+    category = 'document';
+  } else {
+    category = 'unknown';
+  }
+  final (Set<String> allowed, String wanted) = switch (kind) {
+    TeacherDocumentKind.profilePicture ||
+    TeacherDocumentKind.faceVerification ||
+    TeacherDocumentKind.idCardFront ||
+    TeacherDocumentKind.idCardBack ||
+    TeacherDocumentKind.passport ||
+    TeacherDocumentKind.drivingLicence ||
+    TeacherDocumentKind.bForm => ({'image'}, 'a photo (JPG or PNG)'),
+    TeacherDocumentKind.cv => ({'document'}, 'a PDF or Word document'),
+    TeacherDocumentKind.introVideo => ({'video'}, 'a video (MP4)'),
+    TeacherDocumentKind.priorTeachingProof ||
+    TeacherDocumentKind.aalimCertificate => (
+      {'image', 'document'},
+      'a photo or PDF',
+    ),
+    TeacherDocumentKind.other => (
+      {'image', 'document', 'video'},
+      'a photo, PDF or video',
+    ),
+  };
+  if (allowed.contains(category)) return null;
+  final got = switch (category) {
+    'video' => ', not a video',
+    'image' => ', not a photo',
+    'document' => ', not a document file',
+    _ => '',
+  };
+  return '${kind.label} must be $wanted$got. '
+      'Nothing was uploaded and no money was taken.';
+}
+
+/// Submit-together flow (user 2026-12-12): own profile photo FIRST,
+/// complete every required document + face verification on the phone,
+/// then ONE final Submit. First 2 submitted rounds free, then ONE $5
+/// total per round. Approved types stay locked/excluded.
+const String stagedDocumentMessage =
+    'Added on this phone. Complete all documents, then press the '
+    'final Submit button at the bottom.';
+
+bool isStagedDocumentMessage(String? m) => m == stagedDocumentMessage;
+
+/// A backend row that really counts as present. The legacy .mp4
+/// "profile photo" our app wrongly accepted does NOT count and must
+/// be replaced with a photo (legacy rows are zero rounds, so this
+/// replacement is never charged as a 3rd per-document try).
+bool documentRecordPresent(
+  TeacherDocumentKind kind,
+  TeacherDocumentRecord? record,
+) {
+  if (record == null) return false;
+  if (record.status == VerificationStatus.verified) return true;
+  if (record.status != VerificationStatus.pending) return false;
+  final name = record.storagePath ?? record.fileName ?? '';
+  if (name.isEmpty) return true;
+  return documentFileTypeError(kind, name, '') == null;
+}
+
+bool documentStaged(TeacherDocumentRecord? r) =>
+    r?.status == VerificationStatus.queued;
+
+/// Mandatory kinds still missing: not approved, not validly pending,
+/// and not staged on this phone.
+List<TeacherDocumentKind> missingDocumentKinds(
+  List<TeacherDocumentKind> mandatory,
+  Map<TeacherDocumentKind, TeacherDocumentRecord> records,
+) => mandatory
+    .where(
+      (k) =>
+          !documentRecordPresent(k, records[k]) && !documentStaged(records[k]),
+    )
+    .toList();
+
+/// Profile photo first: nothing else opens until the teacher's own
+/// photo (hijab or otherwise) is present or staged.
+bool profilePhotoReady(
+  Map<TeacherDocumentKind, TeacherDocumentRecord> records,
+) =>
+    documentRecordPresent(
+      TeacherDocumentKind.profilePicture,
+      records[TeacherDocumentKind.profilePicture],
+    ) ||
+    documentStaged(records[TeacherDocumentKind.profilePicture]);
+
+bool canFinalSubmitDocuments({
+  required List<TeacherDocumentKind> mandatory,
+  required Map<TeacherDocumentKind, TeacherDocumentRecord> records,
+  required int stagedCount,
+  bool openRound = false,
+}) =>
+    profilePhotoReady(records) &&
+    missingDocumentKinds(mandatory, records).isEmpty &&
+    (stagedCount > 0 || openRound);
+
+/// Rounds, not documents: 2 submitted rounds free, one $5 after.
+bool documentRoundFeeRequired({
+  required int submittedRounds,
+  required bool hasPaidCredit,
+  bool openRound = false,
+}) => !openRound && submittedRounds >= 2 && !hasPaidCredit;

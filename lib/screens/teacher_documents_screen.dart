@@ -28,22 +28,45 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
   TeacherDocumentKind? _busyKind;
   final _experienceCtrl = TextEditingController();
   bool _experienceLoaded = false;
+  bool _finalBusy = false;
+  Map<String, dynamic>? _roundStatus;
+
+  Future<void> _loadRound() async {
+    final r = await AppState.instance.documentRoundStatus();
+    if (mounted) setState(() => _roundStatus = r);
+  }
+
+  Future<void> _finalSubmit() async {
+    if (!await ensureDocumentRoundFeePaid(context)) return;
+    if (!mounted) return;
+    setState(() => _finalBusy = true);
+    final error = await AppState.instance.submitDocumentRound();
+    await _loadRound();
+    if (!mounted) return;
+    setState(() => _finalBusy = false);
+    showSnack(
+      context,
+      error ??
+          'All documents submitted together. Scans are checked '
+              'automatically; the rest are under review.',
+      error: error != null,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     // Pull latest admin/HR decisions from the backend.
     () async {
-      final me = AppState.instance.currentUser;
-      if (me != null) {
-        await AppState.instance.flushPendingTeacherDocuments(me);
-      }
       await AppState.instance.refreshTeacherDocuments();
+      await _loadRound();
     }();
   }
 
   Future<void> _submit(TeacherDocumentKind kind) async {
-    if (!await ensureDocumentFeePaid(context, kind)) return;
+    // Pick and validate FIRST: nobody pays the $5 fee and then
+    // finds the file was the wrong type (2026-12-12 .mp4 profile
+    // photo), and a wrong file never uses up a free submission.
     final picked = await FilePickerService.pickFileWithBytes();
     if (picked == null) {
       if (mounted) {
@@ -55,14 +78,23 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
       }
       return;
     }
+    final wrongType = documentFileTypeError(kind, picked.name, picked.mimeType);
+    if (wrongType != null) {
+      if (mounted) showSnack(context, wrongType, error: true);
+      return;
+    }
+    if (!mounted) return;
     setState(() => _busyKind = kind);
     final error = await AppState.instance.submitTeacherDocument(kind, picked);
     if (!mounted) return;
     setState(() => _busyKind = null);
     showSnack(
       context,
-      error ?? '${kind.label} submitted — under review.',
-      error: error != null && !isQueuedDocumentMessage(error),
+      error ?? stagedDocumentMessage,
+      error:
+          error != null &&
+          !isQueuedDocumentMessage(error) &&
+          !isStagedDocumentMessage(error),
     );
   }
 
@@ -96,6 +128,16 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
     final status = record?.status ?? VerificationStatus.notSubmitted;
     final isFace = kind == TeacherDocumentKind.faceVerification;
     final locked = documentApprovedLocked(status);
+    final meNow = AppState.instance.currentUser;
+    final allRecords = meNow == null
+        ? const <TeacherDocumentKind, TeacherDocumentRecord>{}
+        : AppState.instance.teacherDocumentsFor(meNow.id);
+    final blockedByPhoto =
+        kind != TeacherDocumentKind.profilePicture &&
+        !profilePhotoReady(allRecords);
+    final invalidPending =
+        status == VerificationStatus.pending &&
+        !documentRecordPresent(kind, record);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -163,10 +205,28 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   ),
                 ),
               ),
+            if (invalidPending)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'This file is the wrong type and does not count. '
+                  'Please add the correct file - you will not be '
+                  'charged for our earlier mistake.',
+                  style: TextStyle(color: HamnaColors.red, fontSize: 12),
+                ),
+              ),
+            if (blockedByPhoto)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'Add your own profile photo first.',
+                  style: TextStyle(color: HamnaColors.textMuted, fontSize: 12),
+                ),
+              ),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: locked || _busyKind != null
+                onPressed: locked || _busyKind != null || blockedByPhoto
                     ? null
                     : () {
                         if (isFace) {
@@ -204,8 +264,8 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                             ? 'Scan with camera'
                             : 'Scan again')
                       : (status == VerificationStatus.notSubmitted
-                            ? 'Submit'
-                            : 'Resubmit'),
+                            ? 'Add document'
+                            : 'Change document'),
                 ),
               ),
             ),
@@ -266,7 +326,21 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                     subtitle: Text(summary.bannerBody),
                   ),
                 ),
-                const SectionTitle(title: 'Identity document'),
+                const SectionTitle(title: '1. Your profile photo (first)'),
+                const Text(
+                  'Your own profile photo is mandatory and comes first '
+                  '- in hijab or otherwise. A photo only, not a video. '
+                  'Then complete all documents and face verification, '
+                  'and press the one final Submit button at the bottom.',
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
+                const SizedBox(height: 8),
+                _documentRow(
+                  TeacherDocumentKind.profilePicture,
+                  records[TeacherDocumentKind.profilePicture],
+                  mandatory: true,
+                ),
+                const SectionTitle(title: '2. Identity document'),
                 const Text(
                   'Choose one and scan it with your camera: national ID '
                   'card (front + back), passport, driving licence or '
@@ -322,8 +396,13 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                     mandatory: true,
                   ),
                 ],
-                const SectionTitle(title: 'Required documents'),
-                for (final kind in mandatory.where((k) => !k.isIdentity))
+                const SectionTitle(
+                  title: '3. Required documents and face verification',
+                ),
+                for (final kind in mandatory.where(
+                  (k) =>
+                      !k.isIdentity && k != TeacherDocumentKind.profilePicture,
+                ))
                   _documentRow(kind, records[kind], mandatory: true),
                 const SectionTitle(title: 'Previous experience'),
                 const Text(
@@ -382,6 +461,44 @@ class _TeacherDocumentsScreenState extends State<TeacherDocumentsScreen> {
                   (k) => k.isOptional,
                 ))
                   _documentRow(kind, records[kind], mandatory: false),
+                const SectionTitle(title: '4. Final Submit - all together'),
+                Builder(
+                  builder: (_) {
+                    final missing = missingDocumentKinds(mandatory, records);
+                    final staged = state.pendingTeacherDocumentCountFor(
+                      me.email,
+                    );
+                    final open = _roundStatus?['open_round_id'] != null;
+                    final can = canFinalSubmitDocuments(
+                      mandatory: mandatory,
+                      records: records,
+                      stagedCount: staged,
+                      openRound: open,
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          missing.isEmpty
+                              ? 'Checklist complete. Approved documents stay '
+                                    'locked and are not sent again. The first '
+                                    '2 complete submissions are free; after '
+                                    'that one \$5 payment covers all documents.'
+                              : 'Still missing: ${missing.map((k) => k.label).join(', ')}.',
+                          style: const TextStyle(color: HamnaColors.textMuted),
+                        ),
+                        const SizedBox(height: 10),
+                        GoldButton(
+                          label: _finalBusy
+                              ? 'Submitting all documents...'
+                              : 'Submit all documents',
+                          icon: Icons.send_outlined,
+                          onPressed: can && !_finalBusy ? _finalSubmit : null,
+                        ),
+                      ],
+                    );
+                  },
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Your documents are checked carefully — face photo, '

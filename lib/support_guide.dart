@@ -397,39 +397,44 @@ const Map<SupportTopic, Map<SupportLanguage, String>> _answers = {
         'status.\n2) Approved stays approved and is locked — it cannot '
         'be submitted again, and no payment opens it. That is correct, '
         'nothing is broken.\n3) Rejected: read the reason shown, fix that '
-        'one document and submit it again.\n4) Each document gets 2 free '
-        'submissions to get approved; the 3rd submission of the same '
-        'document needs a \$5 payment first.\n5) Under review: wait for '
+        'one document. Profile photo first, complete all documents '
+        '(intro video optional), then one final Submit together.\n'
+        '4) The first 2 complete submissions are free; after that one '
+        '\$5 payment covers ALL documents, not per document.\n5) Under review: wait for '
         'the decision, then pull down to refresh.',
     SupportLanguage.urdu:
         '1) My Documents / Verification کھولیں، ہر دستاویز کا الگ status '
         'ہے۔\n2) جو منظور ہو گئی وہ منظور رہے گی اور locked ہے — دوبارہ '
         'submit نہیں ہوگی اور payment سے بھی نہیں کھلے گی۔ یہ ٹھیک ہے، کوئی '
         'خرابی نہیں۔\n3) مسترد ہو تو وجہ پڑھیں، وہی دستاویز ٹھیک کر کے '
-        'دوبارہ بھیجیں۔\n4) ہر دستاویز کو منظور ہونے کے لیے 2 free مواقع '
-        'ہیں؛ اسی دستاویز کی تیسری دفعہ پر پہلے \$5 لگیں گے۔\n5) Under '
+        'دوبارہ شامل کریں۔ پروفائل تصویر پہلے، تمام دستاویزات مکمل کریں '
+        '(ویڈیو اختیاری ہے)، پھر ایک ساتھ final Submit کریں۔\n4) پہلی 2 '
+        'مکمل submissions free ہیں؛ اس کے بعد سارے documents کے لیے صرف '
+        'ایک دفعہ \$5۔\n5) Under '
         'review ہو تو فیصلے کا انتظار کریں اور نیچے کھینچ کر refresh کریں۔',
     SupportLanguage.arabic:
         '1) افتح My Documents / Verification، لكل مستند حالته.\n'
         '2) المقبول يبقى مقبولاً ومقفلاً — لا يُرسل مرة أخرى ولا يفتحه '
         'الدفع. هذا صحيح وليس عطلاً.\n3) المرفوض: اقرأ السبب وأصلح ذلك '
-        'المستند وأرسله مجدداً.\n4) لكل مستند محاولتان مجاناً للقبول؛ '
-        'المحاولة الثالثة لنفس المستند تحتاج دفع \$5 أولاً.\n5) قيد '
+        'المستند. صورة الملف أولاً، أكمل كل المستندات (الفيديو اختياري)، '
+        'ثم إرسال نهائي واحد.\n4) أول إرسالين كاملين مجاناً؛ بعد ذلك '
+        '\$5 واحدة لكل المستندات.\n5) قيد '
         'المراجعة: انتظر القرار ثم حدّث بالسحب للأسفل.',
     SupportLanguage.chinese:
         '1）打开 My Documents / Verification，每份文件有各自状态。\n'
         '2）已批准的文件保持批准并锁定，不能再次提交，付款也不能解锁。这不是故障。\n'
-        '3）被拒绝：查看原因，修正该文件后重新提交。\n'
-        '4）每份文件有2次免费提交机会；同一文件第3次提交需先支付\$5。\n'
+        '3）被拒绝：查看原因并修正。先添加头像，完成所有文件（视频可选），'
+        '然后一次最终提交。\n4）前2次完整提交免费；之后所有文件只付一次\$5。\n'
         '5）审核中：请等待结果，然后下拉刷新。',
     SupportLanguage.malay:
         '1) Buka My Documents / Verification. Setiap dokumen ada status '
         'sendiri.\n2) Yang diluluskan kekal lulus dan dikunci — tidak boleh '
         'dihantar semula dan bayaran tidak membukanya. Ini betul, bukan '
         'rosak.\n3) Ditolak: baca sebabnya, betulkan dokumen itu dan '
-        'hantar semula.\n4) Setiap dokumen ada 2 peluang percuma untuk '
-        'lulus; penghantaran ketiga dokumen yang sama perlu bayaran \$5 '
-        'dahulu.\n5) Dalam semakan: tunggu keputusan, kemudian tarik ke '
+        'masukkan semula. Foto profil dahulu, lengkapkan semua dokumen '
+        '(video pilihan), kemudian satu Submit akhir.\n4) 2 penghantaran '
+        'lengkap pertama percuma; selepas itu satu \$5 untuk semua dokumen.\n'
+        '5) Dalam semakan: tunggu keputusan, kemudian tarik ke '
         'bawah untuk muat semula.',
   },
   SupportTopic.idScanFace: {
