@@ -36,9 +36,8 @@ void main() {
       );
       final fees = chatbotAnswer('What are the fees?');
       expect(fees.topic, ChatbotTopic.fees);
-      expect(fees.text, contains('\$30'));
-      expect(fees.text, contains('\$40'));
-      expect(fees.text, contains('\$50'));
+      expect(fees.text, contains('agreed with your teacher'));
+      expect(fees.text, isNot(contains('\$')));
       expect(chatbotAnswer('free trial?').topic, ChatbotTopic.freeTrial);
       expect(chatbotAnswer('class timings?').topic, ChatbotTopic.timings);
       expect(chatbotAnswer('how do I pay by card?').topic,
@@ -50,7 +49,8 @@ void main() {
     test('Urdu answers', () {
       final fees = chatbotAnswer('فیس کتنی ہے؟');
       expect(fees.topic, ChatbotTopic.fees);
-      expect(fees.text, contains('Student fees'));
+      expect(fees.text, contains('فیس'));
+      expect(fees.text, isNot(contains('\$')));
       expect(chatbotAnswer('کورسز کون سے ہیں؟').topic, ChatbotTopic.courses);
     });
 
@@ -253,7 +253,9 @@ void main() {
       expect(all, contains('Montana, USA'));
       expect(all, contains('+44 7453 421819'));
       expect(all, contains('HamnaInternationalQuranAcademy@gmail.com'));
-      expect(all, contains('\$30'));
+      expect(all, contains('agreed with the teacher'));
+      expect(all, isNot(contains('\$30')));
+      expect(all, isNot(contains('\$50')));
       expect(all, contains('Stripe'));
       expect(all, contains('aged 4'));
       expect(all, contains('parent or guardian'));

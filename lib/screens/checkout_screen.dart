@@ -1,5 +1,5 @@
 // Numero-style checkout: one clean, minimal screen between choosing
-// a plan and paying — selected plan summary card at the top, order
+// an item and paying — summary card at the top, order
 // summary rows, a payment-method selection list, and one large Pay
 // button showing the total. Tapping Pay runs the existing real
 // Stripe PaymentSheet flow (via [onPay]); nothing is confirmed here
@@ -22,6 +22,13 @@ class CheckoutScreen<T> extends StatefulWidget {
   final String itemSubtitle; // e.g. '4 classes/week • Teacher: X'
   final String periodLabel; // e.g. 'per month'
   final double amount; // total that will be charged, USD
+
+  /// Student fee: no amount anywhere on this screen (the fee is
+  /// teacher-set and resolved server-side, so the app does not even
+  /// need to pass one). Stripe's own sheet shows the amount before
+  /// the student confirms. Teacher subscriptions/points keep the
+  /// full priced checkout.
+  final bool hideAmount;
   final List<SavedCard> savedCards; // real backend cards only
   final String? initialPaymentMethodId;
   final Future<T> Function(String? paymentMethodId) onPay;
@@ -32,7 +39,8 @@ class CheckoutScreen<T> extends StatefulWidget {
     required this.itemName,
     required this.itemSubtitle,
     this.periodLabel = 'per month',
-    required this.amount,
+    this.amount = 0,
+    this.hideAmount = false,
     this.savedCards = const [],
     this.initialPaymentMethodId,
     required this.onPay,
@@ -71,9 +79,11 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
       final result = await widget.onPay(pmId);
       if (!mounted) return;
       if (result == false) {
-        showSnack(context,
-            'Payment could not be completed. No money was taken.',
-            error: true);
+        showSnack(
+          context,
+          'Payment could not be completed. No money was taken.',
+          error: true,
+        );
         return;
       }
       Navigator.pop(context, result);
@@ -82,9 +92,11 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
       showSnack(context, e.message, error: true);
     } catch (e) {
       if (!mounted) return;
-      showSnack(context,
-          'Payment could not be completed. No money was taken.',
-          error: true);
+      showSnack(
+        context,
+        'Payment could not be completed. No money was taken.',
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -110,7 +122,8 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
                   value: 'saved:${card.stripePaymentMethodId}',
                   icon: Icons.credit_card,
                   title: '${card.brand} ${card.maskedNumber}',
-                  subtitle: 'Saved card • Expires ${card.expiryLabel}'
+                  subtitle:
+                      'Saved card • Expires ${card.expiryLabel}'
                       '${card.cardholderName.isEmpty ? '' : ' • ${card.cardholderName}'}',
                 ),
               _methodTile(
@@ -130,15 +143,20 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
               const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.lock_outline,
-                      size: 16, color: HamnaColors.textMuted),
+                  Icon(
+                    Icons.lock_outline,
+                    size: 16,
+                    color: HamnaColors.textMuted,
+                  ),
                   SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'Secure payment by Stripe. Card details never '
                       'touch our app or database.',
                       style: TextStyle(
-                          color: HamnaColors.textMuted, fontSize: 12),
+                        color: HamnaColors.textMuted,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
@@ -154,6 +172,8 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
               child: GoldButton(
                 label: _busy
                     ? 'Processing…'
+                    : widget.hideAmount
+                    ? 'Pay fee'
                     : 'Pay ${money(widget.amount)}',
                 icon: Icons.lock_outline,
                 onPressed: _busy ? null : _pay,
@@ -178,38 +198,55 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
                 color: HamnaColors.greenSoft,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.school_outlined,
-                  color: HamnaColors.navyMid, size: 24),
+              child: const Icon(
+                Icons.school_outlined,
+                color: HamnaColors.navyMid,
+                size: 24,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.itemName,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w800)),
+                  Text(
+                    widget.itemName,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(widget.itemSubtitle,
-                      style:
-                          const TextStyle(color: HamnaColors.textMuted)),
+                  Text(
+                    widget.itemSubtitle,
+                    style: const TextStyle(color: HamnaColors.textMuted),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(money(widget.amount),
+            if (!widget.hideAmount) ...[
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    money(widget.amount),
                     style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: HamnaColors.navy)),
-                Text(widget.periodLabel,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: HamnaColors.navy,
+                    ),
+                  ),
+                  Text(
+                    widget.periodLabel,
                     style: const TextStyle(
-                        color: HamnaColors.textMuted, fontSize: 12)),
-              ],
-            ),
+                      color: HamnaColors.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -227,7 +264,10 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [Text(label, style: style), Text(value, style: style)],
+          children: [
+            Text(label, style: style),
+            Text(value, style: style),
+          ],
         ),
       );
     }
@@ -235,14 +275,24 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Column(
-          children: [
-            row(widget.itemName, money(widget.amount)),
-            row('Subtotal', money(widget.amount)),
-            const Divider(height: 16),
-            row('Total', money(widget.amount), bold: true),
-          ],
-        ),
+        child: widget.hideAmount
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  'The fee your teacher set for you. Stripe shows the '
+                  'amount in its secure payment sheet before you '
+                  'confirm — you can cancel there and no money is taken.',
+                  style: TextStyle(color: HamnaColors.textMuted),
+                ),
+              )
+            : Column(
+                children: [
+                  row(widget.itemName, money(widget.amount)),
+                  row('Subtotal', money(widget.amount)),
+                  const Divider(height: 16),
+                  row('Total', money(widget.amount), bold: true),
+                ],
+              ),
       ),
     );
   }
@@ -263,15 +313,14 @@ class _CheckoutScreenState<T> extends State<CheckoutScreen<T>> {
         ),
       ),
       child: ListTile(
-        leading: Icon(icon,
-            color: selected ? HamnaColors.navyMid : HamnaColors.textMuted),
-        title: Text(title,
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+        leading: Icon(
+          icon,
+          color: selected ? HamnaColors.navyMid : HamnaColors.textMuted,
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle),
         trailing: Icon(
-          selected
-              ? Icons.radio_button_checked
-              : Icons.radio_button_unchecked,
+          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
           color: selected ? HamnaColors.navyMid : HamnaColors.textMuted,
         ),
         onTap: _busy ? null : () => setState(() => _method = value),

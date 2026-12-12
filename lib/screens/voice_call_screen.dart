@@ -15,6 +15,8 @@ import '../call_alerts_service.dart';
 import '../permissions_service.dart';
 import '../file_picker_service.dart';
 import '../share_service.dart';
+import '../screen_share_service.dart';
+import '../widgets/call_controls.dart';
 import '../localization.dart';
 import '../theme.dart';
 
@@ -26,6 +28,32 @@ class _Stroke {
   final double width;
   final bool highlight;
   const _Stroke(this.points, this.color, this.width, this.highlight);
+}
+
+/// One synchronized part of the management-only call recording.
+///
+/// flutter_webrtc's Android MediaRecorder accepts only ONE audio
+/// channel per file: INPUT is this phone's microphone and OUTPUT is
+/// the other person's playout. The old code recorded OUTPUT only and
+/// the backend kept only the first phone's file, so exactly one voice
+/// survived. Parts keep both voices (and video/screen) with an offset
+/// from call-recording start; they are not claimed to be one mixed
+/// file.
+class _RecordingPart {
+  final String kind;
+  final String path;
+  final MediaRecorder recorder;
+  final DateTime startedAt;
+  final int offsetSeconds;
+  int? durationSeconds;
+  bool stopped = false;
+  _RecordingPart({
+    required this.kind,
+    required this.path,
+    required this.recorder,
+    required this.startedAt,
+    required this.offsetSeconds,
+  });
 }
 
 class VoiceCallScreen extends StatefulWidget {
@@ -70,10 +98,16 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   final _remoteRenderer = RTCVideoRenderer();
   MediaStream? _remote;
   bool _cameraOn = true;
-  MediaRecorder? _recorder;
   bool _recording = false;
   DateTime? _recordStartedAt;
-  String? _recordPath;
+  String? _recordDir;
+  int _recordingSequence = 0;
+  final List<_RecordingPart> _recordingParts = [];
+  final List<String> _recordingFailures = [];
+  _RecordingPart? _localVoicePart;
+  _RecordingPart? _remoteVideoPart;
+  _RecordingPart? _localScreenPart;
+  _RecordingPart? _remoteScreenPart;
   // Whiteboard / annotation
   bool _boardOpen = false;
   _BoardTool _tool = _BoardTool.pencil;
@@ -86,7 +120,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   String? _sharedFileName;
   String? _sharedFilePath;
   bool _sharingScreen = false;
+  bool _screenShareBusy = false;
+  bool _remoteSharingScreen = false;
   MediaStream? _screenStream;
+  MediaStreamTrack? _remoteVideoTrack;
   RTCRtpSender? _videoSender;
 
   @override
@@ -151,26 +188,46 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
       _pc = await createPeerConnection({
         'iceServers': iceServers,
         'iceCandidatePoolSize': 4,
+        // Transceivers/replaceTrack screen sharing needs Unified Plan;
+        // do not rely on a native default.
+        'sdpSemantics': 'unified-plan',
       });
       for (final track in _local!.getTracks()) {
         final sender = await _pc!.addTrack(track, _local!);
         if (track.kind == 'video') _videoSender = sender;
       }
-      void showRemote(MediaStream stream) {
-        _remote = stream;
-        for (final track in stream.getTracks()) {
-          track.enabled = true;
-        }
-        _remoteRenderer.srcObject = stream;
-        if (mounted) setState(() {});
+      if (!widget.video && widget.isCaller) {
+        // A voice call used to have no video sender at all, so screen
+        // sharing could never work in one. Pre-negotiate an empty
+        // send/receive video transceiver in the first offer: no
+        // camera is opened, and either phone can later put its screen
+        // track on this sender without risky mid-call renegotiation.
+        // If this fails the voice call itself still proceeds and the
+        // Share Screen button reports the problem honestly.
+        try {
+          final transceiver = await _pc!.addTransceiver(
+            kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+            init: RTCRtpTransceiverInit(
+              direction: TransceiverDirection.SendRecv,
+              streams: [_local!],
+            ),
+          );
+          _videoSender = transceiver.sender;
+        } catch (_) {}
       }
-
       _pc!.onTrack = (event) {
-        if (event.streams.isNotEmpty) showRemote(event.streams.first);
+        _showRemoteTrack(
+          event.track,
+          event.streams.isEmpty ? null : event.streams.first,
+        );
       };
       // Older Android WebRTC paths deliver the remote stream here
       // instead of onTrack; without this the other camera is blank.
-      _pc!.onAddStream = showRemote;
+      _pc!.onAddStream = (stream) {
+        for (final track in stream.getTracks()) {
+          _showRemoteTrack(track, stream);
+        }
+      };
       _pc!.onIceCandidate = (c) {
         if (c.candidate == null || _callId == null) return;
         state
@@ -219,6 +276,66 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     } catch (e) {
       _setStatus('Call failed: $e');
     }
+  }
+
+  /// Attaches a remote track even when WebRTC delivers it with no
+  /// stream. That is exactly what can happen for the pre-negotiated
+  /// voice-call video line: ignoring stream-less tracks (the old
+  /// code) would leave a shared screen with nowhere to appear.
+  Future<void> _showRemoteTrack(
+    MediaStreamTrack track,
+    MediaStream? eventStream,
+  ) async {
+    try {
+      _remote ??= eventStream ?? await createLocalMediaStream('hamna-remote');
+      if (!_remote!.getTracks().any((t) => t.id == track.id)) {
+        try {
+          await _remote!.addTrack(track);
+        } catch (_) {
+          if (eventStream != null) _remote = eventStream;
+        }
+      }
+      track.enabled = true;
+      if (track.kind == 'video') _remoteVideoTrack = track;
+      _remoteRenderer.srcObject = _remote;
+      if (mounted) setState(() {});
+      if (_recording && track.kind == 'video') {
+        await _maybeStartRemoteVideoRecording();
+      }
+    } catch (_) {
+      // Audio can still be playing through WebRTC; a renderer attach
+      // failure must not tear the call down.
+    }
+  }
+
+  /// Finds the video sender on the answering phone. In a voice call
+  /// the caller offered an empty video line; before answering, keep
+  /// it send/receive so this phone can share its screen too.
+  Future<RTCRtpSender?> _prepareVideoSender({bool beforeAnswer = false}) async {
+    if (_videoSender != null && !beforeAnswer) return _videoSender;
+    final pc = _pc;
+    if (pc == null) return null;
+    try {
+      for (final transceiver in await pc.getTransceivers()) {
+        if (transceiver.receiver.track?.kind != 'video' &&
+            transceiver.sender.track?.kind != 'video') {
+          continue;
+        }
+        _videoSender = transceiver.sender;
+        if (beforeAnswer && !widget.video) {
+          try {
+            await transceiver.setDirection(TransceiverDirection.SendRecv);
+          } catch (_) {}
+          if (_local != null) {
+            try {
+              await transceiver.sender.setStreams([_local!]);
+            } catch (_) {}
+          }
+        }
+        break;
+      }
+    } catch (_) {}
+    return _videoSender;
   }
 
   Future<void> _restartIce() async {
@@ -277,7 +394,11 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
         final signalId = (s['id'] as num).toInt();
         if (signalId <= _lastSignal) continue;
         final payload = Map<String, dynamic>.from(s['payload'] as Map);
-        if (s['kind'] == 'offer' &&
+        if (s['recipient_id'] != null) {
+          // Directed multi-party signal (migration 0061 groundwork).
+          // This build has one peer connection, so applying another
+          // connection's SDP/ICE here would break the live call.
+        } else if (s['kind'] == 'offer' &&
             !widget.isCaller &&
             _pc!.signalingState !=
                 RTCSignalingState.RTCSignalingStateHaveRemoteOffer) {
@@ -285,6 +406,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             RTCSessionDescription(payload['sdp'], payload['type']),
           );
           _remoteSet = true;
+          await _prepareVideoSender(beforeAnswer: true);
           await _flushIce();
           final answer = await _pc!.createAnswer();
           await _pc!.setLocalDescription(answer);
@@ -300,6 +422,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             RTCSessionDescription(payload['sdp'], payload['type']),
           );
           _remoteSet = true;
+          await _prepareVideoSender();
           await _flushIce();
         } else if (s['kind'] == 'board') {
           _applyBoardSignal(payload);
@@ -345,6 +468,27 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   void _applyBoardSignal(Map<String, dynamic> payload) {
     final op = payload['op'];
     if (!mounted) return;
+    if (op == 'screen_share') {
+      setState(() {
+        _remoteSharingScreen = payload['sharing'] == true;
+        // The shared screen must not stay hidden behind the board.
+        if (_remoteSharingScreen) _boardOpen = false;
+      });
+      if (_recording && !widget.video) {
+        // Voice calls have no continuous remote-video file (there are
+        // no frames before sharing), so the shared screen is its own
+        // offset segment. In video calls the same remote track is
+        // already being recorded and switches camera -> screen.
+        if (_remoteSharingScreen) {
+          _maybeStartRemoteVideoRecording();
+        } else {
+          _stopRecordingPart(
+            _remoteScreenPart,
+          ).then((_) => _remoteScreenPart = null);
+        }
+      }
+      return;
+    }
     setState(() {
       _boardOpen = true;
       if (op == 'stroke') {
@@ -395,41 +539,276 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     if (sync) _sendBoard({'op': 'erase', 'x': c.dx, 'y': c.dy});
   }
 
+  void _callSnack(String message, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(message)),
+        backgroundColor: error ? Colors.red : null,
+      ),
+    );
+  }
+
   Future<void> _shareScreen() async {
-    try {
-      if (_sharingScreen) {
-        final cam = _local?.getVideoTracks().firstOrNull;
-        if (cam != null) await _videoSender?.replaceTrack(cam);
-        _screenStream?.getTracks().forEach((t) => t.stop());
-        _screenStream = null;
-        _sharingScreen = false;
-      } else {
-        _screenStream = await navigator.mediaDevices.getDisplayMedia({
-          'video': true,
-          'audio': false,
-        });
-        final track = _screenStream!.getVideoTracks().firstOrNull;
-        if (track == null || _videoSender == null) {
-          throw StateError('Screen share is not available on this device.');
-        }
-        await _videoSender!.replaceTrack(track);
-        _sharingScreen = true;
-        _boardOpen = false;
+    if (_screenShareBusy) return;
+    if (_sharingScreen) {
+      setState(() => _screenShareBusy = true);
+      try {
+        await _stopScreenShare();
+      } finally {
+        if (mounted) setState(() => _screenShareBusy = false);
       }
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('Screen share could not start: $e')),
-            backgroundColor: Colors.red,
-          ),
+      return;
+    }
+    if (_pc == null || _callId == null || _connectedAt == null) {
+      _callSnack(
+        'Please wait until the call is connected, then tap Share '
+        'Screen again.',
+        error: true,
+      );
+      return;
+    }
+    setState(() => _screenShareBusy = true);
+    var serviceStarted = false;
+    try {
+      final sender = await _prepareVideoSender();
+      if (sender == null) {
+        // Old app on the other phone (voice call with no video line),
+        // or WebRTC refused the transceiver. Say so before asking
+        // Android for a permission that could not be used.
+        _callSnack(
+          'Screen sharing is not available in this call. Both phones '
+          'need the latest app; please end the call and call again.',
+          error: true,
+        );
+        return;
+      }
+      if (Platform.isAndroid) {
+        // Notification denial does not block capture; it only hides
+        // the foreground-service notification from the drawer.
+        await PermissionsService.request(['notifications']);
+        // Fresh MediaProjection consent FIRST. flutter_webrtc caches
+        // this one-session consent for getDisplayMedia below.
+        final allowed = await Helper.requestCapturePermission();
+        if (!allowed) {
+          throw StateError(
+            "User didn't give permission to capture the screen.",
+          );
+        }
+        // Then the mediaProjection foreground service Android
+        // requires, confirmed running before the projection is made.
+        await ScreenShareService.start();
+        serviceStarted = true;
+      }
+      final stream = await navigator.mediaDevices.getDisplayMedia({
+        'video': true,
+        'audio': false,
+      });
+      final track = stream.getVideoTracks().firstOrNull;
+      if (track == null) {
+        for (final t in stream.getTracks()) {
+          await t.stop();
+        }
+        throw StateError('No screen track was returned.');
+      }
+      track.enabled = true;
+      await sender.replaceTrack(track);
+      _screenStream = stream;
+      _sharingScreen = true;
+      _boardOpen = false;
+      _localRenderer.srcObject = stream;
+      track.onEnded = () {
+        // Android's own Stop control / system revocation: restore
+        // the camera (video) or empty video line (voice) exactly as
+        // the in-app Stop Sharing button does.
+        if (_sharingScreen) _stopScreenShare();
+      };
+      if (_recording) {
+        _localScreenPart = await _startRecordingPart(
+          'local_screen',
+          videoTrack: track,
         );
       }
+      _sendBoard({'op': 'screen_share', 'sharing': true});
+      if (mounted) setState(() {});
+    } catch (e) {
+      _screenStream = null;
+      _sharingScreen = false;
+      _localRenderer.srcObject = _local;
+      if (serviceStarted) await ScreenShareService.stop();
+      _callSnack(screenShareErrorMessage(e), error: true);
+    } finally {
+      if (mounted) setState(() => _screenShareBusy = false);
     }
   }
 
+  Future<void> _stopScreenShare({bool notifyRemote = true}) async {
+    final stream = _screenStream;
+    if (!_sharingScreen && stream == null) {
+      await ScreenShareService.stop();
+      return;
+    }
+    // Clear state before stopping tracks so track.onEnded cannot
+    // re-enter this method.
+    _sharingScreen = false;
+    _screenStream = null;
+    await _stopRecordingPart(_localScreenPart);
+    _localScreenPart = null;
+    final camera = widget.video ? _local?.getVideoTracks().firstOrNull : null;
+    try {
+      await _videoSender?.replaceTrack(camera);
+    } catch (_) {}
+    if (stream != null) {
+      for (final track in stream.getTracks()) {
+        track.onEnded = null;
+        try {
+          await track.stop();
+        } catch (_) {}
+      }
+      try {
+        await stream.dispose();
+      } catch (_) {}
+    }
+    _localRenderer.srcObject = _local;
+    await ScreenShareService.stop();
+    if (notifyRemote) {
+      _sendBoard({'op': 'screen_share', 'sharing': false});
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Add Person groundwork, deliberately honest: migration 0061 has
+  /// participants, eligible contacts, invitations and directed
+  /// signaling, but this client still has ONE WebRTC peer connection.
+  /// Sending an invitation now would ring somebody who cannot join
+  /// the audio/video, so this sheet shows the real people and sends
+  /// nothing until the multi-peer client is built and phone-tested.
+  Future<void> _showAddPerson() async {
+    final callId = _callId;
+    if (callId == null) {
+      _callSnack('Please wait until the call is connected.', error: true);
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.82,
+          ),
+          child: FutureBuilder<List<List<Map<String, dynamic>>?>>(
+            future: Future.wait([
+              AppState.instance.callParticipants(callId),
+              AppState.instance.callInviteContacts(callId),
+            ]),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) {
+                return const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final participants = snapshot.data![0];
+              final contacts = snapshot.data![1];
+              String personLine(Map<String, dynamic> person) {
+                final role = '${person['role'] ?? ''}';
+                final status = '${person['status'] ?? ''}';
+                return [
+                  if (role.isNotEmpty)
+                    '${role[0].toUpperCase()}${role.substring(1)}',
+                  if (status.isNotEmpty) status,
+                ].join(' • ');
+              }
+
+              return ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                children: [
+                  Text(
+                    tr('Add Person'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    tr(
+                      'A third person cannot join the audio and video '
+                      'in this build yet, so no invitation will be sent '
+                      'from this screen. Group calling needs the '
+                      'multi-person call update and a real phone test.',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    tr('In this call'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (participants == null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.cloud_off_outlined),
+                      title: Text(
+                        tr('Group-call backend is not available yet.'),
+                      ),
+                    )
+                  else if (participants.isEmpty)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('No participant rows yet.')),
+                    )
+                  else
+                    for (final person in participants)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(child: Icon(Icons.person)),
+                        title: Text('${person['name'] ?? 'HAMNA user'}'),
+                        subtitle: Text(personLine(person)),
+                      ),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr('People you could add'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (contacts == null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        tr('Your call contacts could not be loaded yet.'),
+                      ),
+                    )
+                  else if (contacts.isEmpty)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        tr('No other teacher or student chat contacts yet.'),
+                      ),
+                    )
+                  else
+                    for (final person in contacts)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.person_outline),
+                        ),
+                        title: Text('${person['name'] ?? 'HAMNA user'}'),
+                        subtitle: Text(personLine(person)),
+                        trailing: Text(tr('Coming soon')),
+                      ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _shareFile() async {
+    if (_callId == null) {
+      _callSnack('Please wait until the call is connected.', error: true);
+      return;
+    }
     final picked = await FilePickerService.pickFileWithBytes();
     if (picked == null) return;
     try {
@@ -561,11 +940,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.screen_share),
-                tooltip: tr('Share screen'),
-                onPressed: _shareScreen,
-              ),
-              IconButton(
                 icon: const Icon(Icons.attach_file),
                 tooltip: tr('Share file'),
                 onPressed: _shareFile,
@@ -688,58 +1062,156 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     );
   }
 
+  Future<_RecordingPart?> _startRecordingPart(
+    String kind, {
+    MediaStreamTrack? videoTrack,
+    RecorderAudioChannel? audioChannel,
+  }) async {
+    final dir = _recordDir;
+    final callStart = _recordStartedAt;
+    if (!_recording || dir == null || callStart == null) return null;
+    final startedAt = DateTime.now();
+    final path =
+        '$dir/hamna_${kind}_${_recordingSequence++}_'
+        '${startedAt.microsecondsSinceEpoch}.mp4';
+    try {
+      final recorder = MediaRecorder();
+      await recorder.start(
+        path,
+        videoTrack: videoTrack,
+        audioChannel: audioChannel,
+      );
+      final part = _RecordingPart(
+        kind: kind,
+        path: path,
+        recorder: recorder,
+        startedAt: startedAt,
+        offsetSeconds: startedAt.difference(callStart).inSeconds,
+      );
+      _recordingParts.add(part);
+      return part;
+    } catch (_) {
+      // One encoder failing must not lose the other voice/video.
+      _recordingFailures.add(kind);
+      return null;
+    }
+  }
+
+  Future<void> _stopRecordingPart(_RecordingPart? part) async {
+    if (part == null || part.stopped) return;
+    part.stopped = true;
+    part.durationSeconds = DateTime.now().difference(part.startedAt).inSeconds;
+    try {
+      await part.recorder.stop();
+    } catch (_) {
+      _recordingFailures.add(part.kind);
+    }
+  }
+
+  Future<void> _maybeStartRemoteVideoRecording() async {
+    if (!_recording || _remoteVideoTrack == null) return;
+    if (widget.video) {
+      _remoteVideoPart ??= await _startRecordingPart(
+        'remote_video',
+        videoTrack: _remoteVideoTrack,
+      );
+    } else if (_remoteSharingScreen) {
+      _remoteScreenPart ??= await _startRecordingPart(
+        'remote_screen',
+        videoTrack: _remoteVideoTrack,
+      );
+    }
+  }
+
   Future<void> _startRecording() async {
     if (_recording) return;
     try {
-      final dir = await getTemporaryDirectory();
-      _recordPath =
-          '${dir.path}/hamna_class_${DateTime.now().millisecondsSinceEpoch}.mp4';
-      _recorder = MediaRecorder();
-      final videoTrack = widget.video
-          ? (_remote?.getVideoTracks().firstOrNull ??
-                _local?.getVideoTracks().firstOrNull)
-          : null;
-      await _recorder!.start(
-        _recordPath!,
-        videoTrack: videoTrack,
+      _recordDir = (await getTemporaryDirectory()).path;
+      _recordStartedAt = DateTime.now();
+      _recording = true;
+      // Both voices, always as separate synchronized parts because
+      // flutter_webrtc cannot mix INPUT + OUTPUT into one file:
+      // OUTPUT = other person, INPUT = this phone's microphone.
+      await _startRecordingPart(
+        'remote_voice',
         audioChannel: RecorderAudioChannel.OUTPUT,
       );
-      _recording = true;
-      _recordStartedAt = DateTime.now();
+      if (!_muted) {
+        _localVoicePart = await _startRecordingPart(
+          'local_voice',
+          audioChannel: RecorderAudioChannel.INPUT,
+        );
+      }
+      await _maybeStartRemoteVideoRecording();
+      if (_recordingParts.isEmpty) {
+        _recording = false;
+        _setStatus('Recording failed on this phone.');
+        return;
+      }
       if (mounted) setState(() {});
     } catch (e) {
+      _recording = false;
       _setStatus('Recording failed: $e');
     }
   }
 
   Future<void> _stopRecording({required bool save}) async {
-    if (!_recording) return;
+    if (!_recording && _recordingParts.isEmpty) return;
     _recording = false;
-    final seconds = _recordStartedAt == null
-        ? 0
-        : DateTime.now().difference(_recordStartedAt!).inSeconds;
-    try {
-      await _recorder?.stop();
-    } catch (_) {}
+    for (final part in [..._recordingParts]) {
+      await _stopRecordingPart(part);
+    }
+    _localVoicePart = null;
+    _remoteVideoPart = null;
+    _localScreenPart = null;
+    _remoteScreenPart = null;
     if (mounted) setState(() {});
-    if (!save || _recordPath == null) return;
-    try {
-      final bytes = await File(_recordPath!).readAsBytes();
-      if (bytes.isEmpty) throw StateError('Recording file is empty.');
-      await AppState.instance.saveClassRecording(
-        callId: _callId,
-        bytes: bytes,
-        durationSeconds: seconds,
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('Recording could not be saved: $e')),
-            backgroundColor: Colors.red,
-          ),
+    if (!save) return;
+
+    var saved = 0;
+    var failed = _recordingFailures.length;
+    for (final part in _recordingParts) {
+      try {
+        final file = File(part.path);
+        if (!await file.exists()) {
+          failed++;
+          continue;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) {
+          failed++;
+          continue;
+        }
+        await AppState.instance.saveClassRecording(
+          callId: _callId,
+          bytes: bytes,
+          durationSeconds:
+              part.durationSeconds ??
+              DateTime.now().difference(part.startedAt).inSeconds,
+          recordingKind: part.kind,
+          startedOffsetSeconds: part.offsetSeconds,
         );
+        saved++;
+        try {
+          await file.delete();
+        } catch (_) {}
+      } catch (_) {
+        failed++;
       }
+    }
+    if ((saved == 0 || failed > 0) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              saved == 0
+                  ? 'Recording could not be saved.'
+                  : 'Some recording parts could not be saved.',
+            ),
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -752,13 +1224,16 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
           SnackBar(content: Text(tr('Reported to the academy office.'))),
         );
       }
-    } catch (_) {}
+    } catch (_) {
+      _callSnack('Report could not be sent. Please try again.', error: true);
+    }
   }
 
   Future<void> _finish(String label) async {
     if (_ended) return;
     _ended = true;
-    if (_recording) await _stopRecording(save: true);
+    await _stopScreenShare(notifyRemote: false);
+    await _stopRecording(save: true);
     _poll?.cancel();
     _tick?.cancel();
     if (mounted) setState(() => _status = label);
@@ -767,6 +1242,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
   }
 
   Future<void> _hangUp() async {
+    await _stopScreenShare();
     if (_callId != null) await AppState.instance.endVoiceCall(_callId!);
     await _finish('Call ended');
   }
@@ -778,6 +1254,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     _localRenderer.dispose();
     _remoteRenderer.dispose();
     _screenStream?.getTracks().forEach((t) => t.stop());
+    ScreenShareService.stop();
     _local?.getTracks().forEach((t) => t.stop());
     _local?.dispose();
     _pc?.close();
@@ -795,185 +1272,260 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: HamnaColors.navy,
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (_boardOpen)
-              Expanded(child: _board())
-            else if (widget.video) ...[
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: _remote != null
-                          ? RTCVideoView(
-                              _remoteRenderer,
-                              objectFit: RTCVideoViewObjectFit
-                                  .RTCVideoViewObjectFitCover,
-                            )
-                          : Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.videocam,
-                                    color: Colors.white54,
-                                    size: 64,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    tr('Waiting for the other camera…'),
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                    ),
-                    Positioned(
-                      right: 12,
-                      top: 12,
-                      width: 110,
-                      height: 150,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: _cameraOn && _local != null
+    // A shared screen gets a real video area in voice calls too; the
+    // old build only ever rendered remote video for video calls.
+    final showVideoArea =
+        widget.video || _sharingScreen || _remoteSharingScreen;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_ended) _hangUp();
+      },
+      child: Scaffold(
+        backgroundColor: HamnaColors.navy,
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (_boardOpen)
+                Expanded(child: _board())
+              else if (showVideoArea)
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child:
+                            _remoteSharingScreen &&
+                                _remote != null &&
+                                _remoteVideoTrack != null
+                            ? RTCVideoView(
+                                _remoteRenderer,
+                                // Contain, never Cover: lesson text at the
+                                // edges of a shared screen must not crop.
+                                objectFit: RTCVideoViewObjectFit
+                                    .RTCVideoViewObjectFitContain,
+                              )
+                            : _sharingScreen && _screenStream != null
                             ? RTCVideoView(
                                 _localRenderer,
-                                mirror: true,
+                                mirror: false,
+                                objectFit: RTCVideoViewObjectFit
+                                    .RTCVideoViewObjectFitContain,
+                              )
+                            : widget.video &&
+                                  _remote != null &&
+                                  _remoteVideoTrack != null
+                            ? RTCVideoView(
+                                _remoteRenderer,
                                 objectFit: RTCVideoViewObjectFit
                                     .RTCVideoViewObjectFitCover,
                               )
-                            : Container(
-                                color: Colors.black,
-                                child: const Icon(
-                                  Icons.videocam_off,
-                                  color: Colors.white54,
+                            : Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _remoteSharingScreen
+                                          ? Icons.screen_share
+                                          : Icons.videocam,
+                                      color: Colors.white54,
+                                      size: 64,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      tr(
+                                        _remoteSharingScreen
+                                            ? 'Waiting for the shared screen…'
+                                            : 'Waiting for the other camera…',
+                                      ),
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                       ),
-                    ),
-                    if (_recording)
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: Chip(
-                          avatar: const Icon(
-                            Icons.fiber_manual_record,
-                            color: Colors.red,
-                            size: 16,
+                      if (widget.video && !_sharingScreen)
+                        Positioned(
+                          right: 12,
+                          top: 12,
+                          width: 110,
+                          height: 150,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: _cameraOn && _local != null
+                                ? RTCVideoView(
+                                    _localRenderer,
+                                    mirror: true,
+                                    objectFit: RTCVideoViewObjectFit
+                                        .RTCVideoViewObjectFitCover,
+                                  )
+                                : Container(
+                                    color: Colors.black,
+                                    child: const Icon(
+                                      Icons.videocam_off,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
                           ),
-                          label: Text(tr('Recording')),
                         ),
-                      ),
-                  ],
+                      if (_sharingScreen || _remoteSharingScreen)
+                        Positioned(
+                          left: 12,
+                          top: 12,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (_sharingScreen)
+                                Chip(
+                                  avatar: const Icon(
+                                    Icons.screen_share,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    tr('You are sharing your screen'),
+                                  ),
+                                ),
+                              if (_remoteSharingScreen)
+                                Chip(
+                                  avatar: const Icon(
+                                    Icons.screen_share,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    tr(
+                                      'The other person is sharing their screen',
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                const Spacer(),
+              if (!showVideoArea && !_boardOpen)
+                CircleAvatar(
+                  radius: 52,
+                  backgroundColor: HamnaColors.goldSoft,
+                  child: Text(
+                    widget.otherName.trim().isEmpty
+                        ? '?'
+                        : widget.otherName.trim()[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 42,
+                      fontWeight: FontWeight.w800,
+                      color: HamnaColors.navy,
+                    ),
+                  ),
                 ),
-              ),
-            ] else
-              const Spacer(),
-            if (!widget.video && !_boardOpen)
-              CircleAvatar(
-                radius: 52,
-                backgroundColor: HamnaColors.goldSoft,
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  widget.otherName.trim().isEmpty
-                      ? '?'
-                      : widget.otherName.trim()[0].toUpperCase(),
+                  widget.otherName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 42,
+                    color: Colors.white,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: HamnaColors.navy,
                   ),
                 ),
               ),
-            const SizedBox(height: 18),
-            Text(
-              widget.otherName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
+              const SizedBox(height: 4),
+              Text(
+                tr(_duration.isEmpty ? _status : _duration),
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr(_duration.isEmpty ? _status : _duration),
-              style: const TextStyle(color: Colors.white70, fontSize: 16),
-            ),
-            if (!widget.video && !_boardOpen) const Spacer(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton.filled(
-                  onPressed: () {
-                    _muted = !_muted;
-                    _local?.getAudioTracks().forEach(
-                      (t) => t.enabled = !_muted,
-                    );
-                    setState(() {});
-                  },
-                  icon: Icon(_muted ? Icons.mic_off : Icons.mic),
-                  tooltip: tr(_muted ? 'Unmute' : 'Mute'),
-                ),
-                const SizedBox(width: 16),
-                FloatingActionButton.large(
-                  backgroundColor: Colors.red,
-                  onPressed: _hangUp,
-                  tooltip: tr('End call'),
-                  child: const Icon(Icons.call_end, color: Colors.white),
-                ),
-                const SizedBox(width: 16),
-                IconButton.filled(
-                  onPressed: _reportActivity,
-                  icon: const Icon(Icons.flag_outlined),
-                  tooltip: tr('Report activity'),
-                ),
-                if (widget.video) ...[
-                  const SizedBox(width: 16),
-                  IconButton.filled(
-                    onPressed: () {
-                      _cameraOn = !_cameraOn;
-                      _local?.getVideoTracks().forEach(
-                        (t) => t.enabled = _cameraOn,
-                      );
-                      setState(() {});
-                    },
-                    icon: Icon(_cameraOn ? Icons.videocam : Icons.videocam_off),
-                    tooltip: tr(_cameraOn ? 'Camera off' : 'Camera on'),
+              if (_recording) ...[
+                const SizedBox(height: 6),
+                Chip(
+                  avatar: const Icon(
+                    Icons.fiber_manual_record,
+                    color: Colors.red,
+                    size: 16,
                   ),
-                  const SizedBox(width: 16),
-                  IconButton.filled(
-                    onPressed: () async {
-                      final track = _local?.getVideoTracks().firstOrNull;
-                      if (track != null) await Helper.switchCamera(track);
-                    },
-                    icon: const Icon(Icons.cameraswitch),
-                    tooltip: tr('Switch camera'),
-                  ),
-                ],
-                const SizedBox(width: 16),
-                IconButton.filled(
-                  onPressed: () => setState(() => _boardOpen = !_boardOpen),
-                  icon: const Icon(Icons.draw),
-                  tooltip: tr('Whiteboard'),
-                ),
-                const SizedBox(width: 16),
-                IconButton.filled(
-                  onPressed: () async {
-                    _speaker = !_speaker;
-                    await Helper.setSpeakerphoneOn(_speaker);
-                    setState(() {});
-                  },
-                  icon: Icon(_speaker ? Icons.volume_up : Icons.volume_down),
-                  tooltip: tr('Speaker'),
+                  label: Text(tr('Recording')),
                 ),
               ],
-            ),
-            const SizedBox(height: 48),
-          ],
+              if (!showVideoArea && !_boardOpen) const Spacer(),
+              const SizedBox(height: 12),
+              // Same clearly labelled controls for teacher and student,
+              // voice and video, board open or closed. Share Screen is
+              // first, then Mute; the wrap cannot clip on a narrow phone.
+              CallControls(
+                video: widget.video,
+                muted: _muted,
+                cameraOn: _cameraOn,
+                sharingScreen: _sharingScreen,
+                screenShareBusy: _screenShareBusy,
+                boardOpen: _boardOpen,
+                speakerOn: _speaker,
+                onShareScreen: _shareScreen,
+                onToggleMute: () async {
+                  _muted = !_muted;
+                  _local?.getAudioTracks().forEach((t) => t.enabled = !_muted);
+                  if (mounted) setState(() {});
+                  // flutter_webrtc INPUT samples are the raw microphone,
+                  // before track mute. Stop/start the local-voice part
+                  // so muted speech is not recorded.
+                  if (_recording && _muted) {
+                    await _stopRecordingPart(_localVoicePart);
+                    _localVoicePart = null;
+                  } else if (_recording && !_muted) {
+                    _localVoicePart ??= await _startRecordingPart(
+                      'local_voice',
+                      audioChannel: RecorderAudioChannel.INPUT,
+                    );
+                  }
+                },
+                onToggleCamera: () {
+                  _cameraOn = !_cameraOn;
+                  _local?.getVideoTracks().forEach(
+                    (t) => t.enabled = _cameraOn,
+                  );
+                  setState(() {});
+                },
+                onSwitchCamera: () async {
+                  final track = _local?.getVideoTracks().firstOrNull;
+                  if (track == null || _sharingScreen) {
+                    _callSnack(
+                      _sharingScreen
+                          ? 'Stop sharing your screen before switching camera.'
+                          : 'Camera is not available in this call.',
+                      error: true,
+                    );
+                    return;
+                  }
+                  try {
+                    await Helper.switchCamera(track);
+                  } catch (_) {
+                    _callSnack('Camera could not be switched.', error: true);
+                  }
+                },
+                onToggleWhiteboard: () =>
+                    setState(() => _boardOpen = !_boardOpen),
+                onShareFile: _shareFile,
+                onAddPerson: _showAddPerson,
+                onToggleSpeaker: () async {
+                  final wanted = !_speaker;
+                  try {
+                    await Helper.setSpeakerphoneOn(wanted);
+                    _speaker = wanted;
+                  } catch (_) {
+                    _callSnack('Speaker could not be changed.', error: true);
+                  }
+                  if (mounted) setState(() {});
+                },
+                onReport: _reportActivity,
+                onEndCall: _hangUp,
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
       ),
     );

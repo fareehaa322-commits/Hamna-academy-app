@@ -7,6 +7,7 @@ import '../daily_rotation.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/teacher_fee_dialog.dart';
 import 'booking_screen.dart';
 import 'chat_detail_screen.dart';
 import 'new_student_detail_screen.dart';
@@ -328,15 +329,6 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                         ],
                                       ),
                                     ),
-                                    Text(
-                                      tr(
-                                        '\$${t.monthlyFee.toStringAsFixed(0)}/mo',
-                                      ),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: HamnaColors.navy,
-                                      ),
-                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 10),
@@ -512,7 +504,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
             .toList();
         final trials = state.trialsForTeacher(me.id);
         final filtered = state.newStudents.where((ns) {
-          if (_course != 'All' && ns.courseName != _course) return false;
+          if (_course != 'All' && !ns.displayCourses.contains(_course)) {
+            return false;
+          }
           if (_language != 'All' && ns.preferredLanguage != _language) {
             return false;
           }
@@ -574,7 +568,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   _filter(
                     'Course',
                     _course,
-                    _options(state.newStudents.map((e) => e.courseName)),
+                    _options(state.newStudents.expand((e) => e.displayCourses)),
                     (v) => setState(() => _course = v),
                   ),
                   const SizedBox(width: 8),
@@ -676,7 +670,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
                             [
                               if (ns.ageYears != null)
                                 '${tr('Age')}: ${ns.ageYears}',
-                              if (ns.courseName.isNotEmpty) ns.courseName,
+                              if (ns.studyCategory != null)
+                                tr(studyCategoryLabel(ns.studyCategory)),
+                              if (ns.coursesLabel.isNotEmpty) ns.coursesLabel,
                               if (ns.preferredLanguage.isNotEmpty)
                                 ns.preferredLanguage,
                               if (ns.country.isNotEmpty) ns.country,
@@ -883,9 +879,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
           ListTile(
             title: Text(
               'Course: ${st.course} (${courseCategoryLabel(st.course)})\n'
+              '${st.studyCategory == null ? '' : '${tr('Study category')}: ${tr(studyCategoryLabel(st.studyCategory))}\n'}'
+              '${tr('Courses / subjects wanted')}: ${st.displayWantedCourses.join(', ')}\n'
               'Level: ${st.level} • Age: ${st.age}\n'
               'Current surah: ${st.currentSurah} • Lessons: ${st.lessonsCompleted}\n'
-              'Attendance: $attended attended of ${classes.length} classes',
+              'Attendance: $attended attended of ${classes.length} classes'
+              '${st.teacherSetFee == null ? '' : '\n${tr('Fee you set')}: \$${st.teacherSetFee!.toStringAsFixed(2)}/month${st.feeClassesPerWeek == null ? '' : ' • ${st.feeClassesPerWeek} classes/week'}'}',
             ),
             subtitle: Text(
               classes.isEmpty
@@ -948,6 +947,18 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.attach_money),
+              label: Text(tr('Set student fee')),
+              onPressed: () => showTeacherFeeDialog(
+                context,
+                teacher: me,
+                student: user,
+              ),
             ),
           ),
         ],

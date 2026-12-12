@@ -28,6 +28,13 @@ String paymentNotStartedMessage(Object e) {
       text.contains('DOCUMENT_APPROVED_LOCKED')) {
     return approvedDocumentLockedMessage;
   }
+  if (text.contains('fee_not_set_by_teacher') ||
+      text.contains('assignment_id_required') ||
+      text.contains('assignment_not_found')) {
+    return 'Your teacher has not set a current fee for you yet. The '
+        'fee is agreed with your teacher after the free trial. '
+        'No money was taken.';
+  }
   if (text.contains('document_fee_not_required')) {
     return 'No fee is due for this document. No money was taken.';
   }

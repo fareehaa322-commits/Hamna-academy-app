@@ -132,7 +132,7 @@ class _BookingScreenState extends State<BookingScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            Text(tr('Attend the trial inside the app from Live Classes. After the trial, choose a plan and pay the fee.')),
+            Text(tr('Attend the trial inside the app from Live Classes. After the trial, your teacher sets your fee and you pay it in the app.')),
           ],
         ),
         actions: [
@@ -151,7 +151,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 FeePaymentScreen(teacherId: widget.teacherUserId),
               );
             },
-            child: Text(tr('Choose plan & pay fee')),
+            child: Text(tr('Pay fee')),
           ),
         ],
       ),

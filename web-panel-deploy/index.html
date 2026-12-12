@@ -618,8 +618,9 @@ async function load(){
  else if(page==='recordings'){
   el.innerHTML=`<div class="panel"><h3>Class Recordings (${D.recordings.length})</h3>
   <p class="muted">Management only (HR / Admin / CEO / Super Admin). Teacher and student cannot view recordings.</p>
-  ${listOr(D.recordings.map(x=>rowH(esc((x.teacher_name||'Teacher')+' ↔ '+(x.student_name||'Student')),
-   esc([fmtDay(x.created_at),x.duration_seconds?Math.round(x.duration_seconds/60)+' min':''].filter(Boolean).join(' • ')),
+  <p class="muted">Each call can have synchronized parts from both phones: local voice, remote voice, remote video and screen segments. They are separate files, not one mixed video.</p>
+  ${listOr(D.recordings.map(x=>rowH(esc((x.teacher_name||'Teacher')+' ↔ '+(x.student_name||'Student')+' — '+String(x.recording_kind||'legacy').replaceAll('_',' ')),
+   esc([fmtDay(x.created_at),x.recorder_name?('recorded by '+x.recorder_name+(x.recorder_role?' ('+x.recorder_role+')':'')):'',x.started_offset_seconds?('starts +'+x.started_offset_seconds+'s'):'',x.duration_seconds?Math.round(x.duration_seconds/60)+' min':''].filter(Boolean).join(' • ')),
    '')+`<div style="margin:-6px 0 10px"><button class="btn small" onclick="downloadRecording('${esc(x.storage_path)}')">Download</button></div>`).join(''),'No recordings yet.')}</div>`;
  }
  else if(page==='flags'){
@@ -860,6 +861,7 @@ async function load(){
   ${d.teacher_profile?sec('Teacher Profile',kv(d.teacher_profile)):''}
   ${d.student_profile?sec('Student Profile',kv(d.student_profile)):''}
   ${sec('Courses',arr(d.courses,c=>row(c.name,'','')))}
+  ${pr.role==='student'?sec('Study Category & Courses / Subjects Wanted',kv({study_category:({islamic:'Quran & Islamic Education',school:'School Education',both:'Both'})[d.student_profile?.study_category]||d.student_profile?.study_category||''})+arr(d.student_courses,c=>row(c.name,c.category==='general'?'School subject':'Quran & Islamic Education',''))):''}
   ${sec('Assignments / Enrollments',arr(d.assignments,a=>row(a.course_name||'Class',[a.teacher_name,a.student_name,a.fee_amount_cents?'Fee $'+(a.fee_amount_cents/100).toFixed(2):'',fmtDay(a.started_at||a.created_at)].filter(Boolean).join(' • '),a.status)))}
   ${sec('Classes',arr(d.classes,c=>row(c.course_name||'Class',[fmtD(c.scheduled_start),c.teacher_name,c.student_name].filter(Boolean).join(' • '),c.status)))}
   ${sec('Trials',arr(d.trials,t=>row(t.course_name||'Trial',[fmtD(t.scheduled_at),t.timezone,t.teacher_name,t.student_name].filter(Boolean).join(' • '),t.status)))}

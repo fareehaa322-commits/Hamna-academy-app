@@ -6,6 +6,7 @@ import '../localization.dart';
 
 import '../app_state.dart';
 import '../links_service.dart';
+import '../models.dart';
 import '../support_chatbot.dart';
 import '../support_guide.dart';
 import '../theme.dart';
@@ -172,12 +173,18 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                           _lines.add(_ChatLine(true, supportGuideIntro(l)));
                         }),
                       ),
-                    for (final topic in SupportTopic.values)
+                    for (final topic in supportTopicsFor(
+                      teacher: AppState.instance.currentUser == null
+                          ? null
+                          : AppState.instance.currentUser!.role ==
+                                Role.teacher,
+                    ))
                       ActionChip(
                         label: Text(supportTopicTitle(topic, _language)),
                         onPressed: () => _openTopic(topic),
                       ),
-                    for (final q in kChatbotQuickQuestions)
+                    for (final q in chatbotQuickQuestionsFor(
+                        AppState.instance.currentUser?.role))
                       ActionChip(label: Text(q), onPressed: () => _ask(q)),
                   ],
                 ),

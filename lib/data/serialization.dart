@@ -162,6 +162,8 @@ Map<String, Object?> studentToJson(StudentProfile s) => {
   'lessonsCompleted': s.lessonsCompleted,
   'teacherGenderPreference': s.teacherGenderPreference,
   'teacherSetFee': s.teacherSetFee,
+  'assignmentBackendId': s.assignmentBackendId,
+  'feeClassesPerWeek': s.feeClassesPerWeek,
   'preferredLanguage': s.preferredLanguage,
   'preferredTiming': s.preferredTiming,
   'monthlyBudget': s.monthlyBudget,
@@ -169,6 +171,8 @@ Map<String, Object?> studentToJson(StudentProfile s) => {
   'referralCode': s.referralCode,
   'referredByStudentId': s.referredByStudentId,
   'pendingReferralCode': s.pendingReferralCode,
+  'wantedCourses': s.wantedCourses,
+  'studyCategory': s.studyCategory,
 };
 StudentProfile studentFromJson(Map<String, dynamic> j) => StudentProfile(
   userId: _s(j['userId']),
@@ -185,6 +189,10 @@ StudentProfile studentFromJson(Map<String, dynamic> j) => StudentProfile(
   teacherSetFee: j['teacherSetFee'] is num
       ? (j['teacherSetFee'] as num).toDouble()
       : null,
+  assignmentBackendId: _sn(j['assignmentBackendId']),
+  feeClassesPerWeek: j['feeClassesPerWeek'] is num
+      ? (j['feeClassesPerWeek'] as num).toInt()
+      : null,
   preferredLanguage: _s(j['preferredLanguage']),
   preferredTiming: _s(j['preferredTiming']),
   monthlyBudget: _db(j['monthlyBudget']),
@@ -192,6 +200,11 @@ StudentProfile studentFromJson(Map<String, dynamic> j) => StudentProfile(
   referralCode: _s(j['referralCode']),
   referredByStudentId: _sn(j['referredByStudentId']),
   pendingReferralCode: _sn(j['pendingReferralCode']),
+  // Legacy snapshots have no list: fall back to the single course.
+  wantedCourses: _ls(j['wantedCourses']).isNotEmpty
+      ? orderedWantedCourses(_ls(j['wantedCourses']))
+      : (_s(j['course']).isEmpty ? [] : [_s(j['course'])]),
+  studyCategory: studyCategoryOrNull(j['studyCategory']),
 );
 
 Map<String, Object?> classToJson(ClassSession c) => {

@@ -16,6 +16,17 @@ void main() {
   late AppState state;
   setUp(() => state = buildFixture());
 
+  // A fee the backend accepted (assignment id included); tests never
+  // invent a plan price, because the app has none.
+  void teacherSetFee([double fee = 35]) => state.recordTeacherSetFee(
+        teacherId: 't1',
+        studentId: 's1',
+        course: 'Quran with Tajweed',
+        feeUsd: fee,
+        classesPerWeek: 4,
+        assignmentBackendId: '11111111-1111-1111-1111-111111111111',
+      );
+
   group('Teacher subscription plans', () {
     test('Starter \$4.99 / Pro \$9.99 / Premium \$19.99', () {
       expect(kAppPlans.map((p) => p.name), ['Starter', 'Pro', 'Premium']);
@@ -55,9 +66,12 @@ void main() {
       expect(state.teacherAppSubscription('t1')!.planName, 'Premium');
       expect(state.teacherSubscriptionPayments('t1'), isNotEmpty);
     });
-    test('student fee plans are payment amounts, not subscription', () {
-      expect(kStudentPlans.map((p) => p.monthlyFee), [30, 40, 50]);
-      expect(kStudentPlans.map((p) => p.classesPerWeek), [2, 4, 5]);
+    test('students have no fee plans: teacher-set bounds only', () {
+      expect(kClassesPerWeekOptions, [1, 2, 3, 4, 5, 6, 7]);
+      expect(isValidTeacherSetFee(35), isTrue);
+      expect(isValidTeacherSetFee(0), isFalse);
+      expect(isValidTeacherSetFee(null), isFalse);
+      expect(isValidTeacherSetFee(10001), isFalse);
     });
   });
 
@@ -168,21 +182,26 @@ void main() {
   });
 
   group('Student fee payment (no subscription)', () {
-    test('pay plan with saved card creates receipt/history/enrollment', () {
-      final record = state.payStudentPlan(
-        studentId: 's1', teacherId: 't1', planName: 'Standard',
+    test('teacher-set fee payment creates receipt/history/enrollment', () {
+      teacherSetFee(37);
+      final record = state.recordStudentFeePayment(
+        studentId: 's1', teacherId: 't1',
         paymentMethodId: 'pm_test_1',
       );
-      expect(record.amount, 40);
+      expect(record.amount, 37);
       expect(record.receiptNumber, isNotEmpty);
       expect(state.paymentsForStudent('s1'), contains(record));
       expect(state.enrollments.any((e) => e.studentId == 's1'), isTrue);
       expect(state.hasMessagingAccess('s1'), isTrue);
     });
-    test('teacher-set fee respected', () {
-      state.setStudentFee('t1', 's1', 35);
-      final record = state.payStudentPlan(
-          studentId: 's1', teacherId: 't1', planName: 'Premium');
+    test('no teacher-set fee means no fallback price', () {
+      expect(
+          () => state.recordStudentFeePayment(
+              studentId: 's1', teacherId: 't1'),
+          throwsStateError);
+      teacherSetFee(35);
+      final record = state.recordStudentFeePayment(
+          studentId: 's1', teacherId: 't1');
       expect(record.amount, 35);
     });
   });
@@ -204,8 +223,8 @@ void main() {
       expect(state.requestWithdrawal('t1', 10), isFalse);
     });
     test('withdrawal requires verified bank and balance', () {
-      state.payStudentPlan(
-          studentId: 's1', teacherId: 't1', planName: 'Standard');
+      teacherSetFee();
+      state.recordStudentFeePayment(studentId: 's1', teacherId: 't1');
       expect(state.teacherWithdrawableBalance('t1'), greaterThan(0));
       expect(state.requestWithdrawal('t1', 10), isTrue);
       final w = state.withdrawalsFor('t1').first;
@@ -294,8 +313,8 @@ void main() {
           isTrue);
     });
     test('attachments and live location with real coordinates', () {
-      state.payStudentPlan(
-          studentId: 's1', teacherId: 't1', planName: 'Basic');
+      teacherSetFee();
+      state.recordStudentFeePayment(studentId: 's1', teacherId: 't1');
       expect(
           state
               .sendAttachment('cv1', 's1', ChatMessageKind.image, 'photo.jpg')

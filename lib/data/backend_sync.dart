@@ -89,7 +89,6 @@ double dollarsFromCents(Object? cents) => _i(cents) / 100;
 const Map<String, String> _backendCourseNameToApp = {
   'Nazra Quran': 'Quran Reading',
   'Tajweed': 'Quran with Tajweed',
-  'Quran Memorization': 'Hifz-ul-Quran',
 };
 const Map<String, String> _appCourseToBackendName = {
   'Quran Reading': 'Nazra Quran',
@@ -303,6 +302,8 @@ Map<String, Object?> studentProfileDetailsRow(
   'preferred_timing': s.preferredTiming,
   'monthly_budget_cents': centsFromDollars(s.monthlyBudget),
   if (courseId != null) 'preferred_course_id': courseId,
+  if (studyCategoryOrNull(s.studyCategory) != null)
+    'study_category': s.studyCategory,
 };
 
 Map<String, Object?> trialRow({
@@ -510,8 +511,9 @@ TeacherProfile teacherProfileFromOwnRow(
 StudentProfile studentProfileFromOwnRow(
   BackendRow r,
   String localUserId,
-  String courseName,
-) => StudentProfile(
+  String courseName, {
+  List<String> wantedCourses = const [],
+}) => StudentProfile(
   userId: localUserId,
   age: _i(r['age_years']),
   level: 'Beginner',
@@ -524,6 +526,10 @@ StudentProfile studentProfileFromOwnRow(
       ? 'Evening'
       : _s(r['preferred_timing']),
   monthlyBudget: dollarsFromCents(r['monthly_budget_cents']),
+  wantedCourses: wantedCourses.isNotEmpty
+      ? orderedWantedCourses(wantedCourses)
+      : (courseName.isEmpty ? [] : [courseName]),
+  studyCategory: studyCategoryOrNull(r['study_category']),
 );
 
 TrialBooking trialFromRow(
@@ -601,29 +607,42 @@ Conversation conversationFromRow(
 );
 
 PointsPackage pointsPackageFromRow(BackendRow r) => PointsPackage(
-  id: _s(r['id']), slug: _s(r['slug']), name: _s(r['name']),
-  amountCents: _i(r['amount_cents']), currency: _s(r['currency']).isEmpty ? 'USD' : _s(r['currency']),
-  points: _i(r['points']), isActive: r['is_active'] != false,
+  id: _s(r['id']),
+  slug: _s(r['slug']),
+  name: _s(r['name']),
+  amountCents: _i(r['amount_cents']),
+  currency: _s(r['currency']).isEmpty ? 'USD' : _s(r['currency']),
+  points: _i(r['points']),
+  isActive: r['is_active'] != false,
 );
 
 PointsTransaction pointsTransactionFromRow(BackendRow r) => PointsTransaction(
-  id: _s(r['id']), type: _s(r['transaction_type']),
-  pointsDelta: _i(r['points_delta']), balanceAfter: _i(r['balance_after']),
-  reason: _sn(r['reason']), paymentId: _sn(r['payment_id']),
+  id: _s(r['id']),
+  type: _s(r['transaction_type']),
+  pointsDelta: _i(r['points_delta']),
+  balanceAfter: _i(r['balance_after']),
+  reason: _sn(r['reason']),
+  paymentId: _sn(r['payment_id']),
   date: _dt(r['created_at']),
 );
 
-SupportTicket supportTicketFromRow(BackendRow r, {List<String> history = const []}) =>
-  SupportTicket(
-    id: _s(r['id']), ticketNumber: _s(r['ticket_number']),
-    department: _s(r['department']), category: _s(r['category']),
-    subject: _s(r['subject']), description: _s(r['description']),
-    priority: _s(r['priority']).isEmpty ? 'normal' : _s(r['priority']),
-    status: _s(r['status']).isEmpty ? 'open' : _s(r['status']),
-    assignedTo: _sn(r['assigned_to']),
-    resolutionNotes: _sn(r['resolution_notes']),
-    date: _dt(r['created_at']), history: history,
-  );
+SupportTicket supportTicketFromRow(
+  BackendRow r, {
+  List<String> history = const [],
+}) => SupportTicket(
+  id: _s(r['id']),
+  ticketNumber: _s(r['ticket_number']),
+  department: _s(r['department']),
+  category: _s(r['category']),
+  subject: _s(r['subject']),
+  description: _s(r['description']),
+  priority: _s(r['priority']).isEmpty ? 'normal' : _s(r['priority']),
+  status: _s(r['status']).isEmpty ? 'open' : _s(r['status']),
+  assignedTo: _sn(r['assigned_to']),
+  resolutionNotes: _sn(r['resolution_notes']),
+  date: _dt(r['created_at']),
+  history: history,
+);
 
 ChatMessage messageFromRow(
   BackendRow r,
@@ -638,7 +657,9 @@ ChatMessage messageFromRow(
   kind: messageKindFromBackend(r['message_type']),
   attachmentName: _sn(r['attachment_path'])?.split('/').last,
   attachmentPath: _sn(r['attachment_path']),
-  durationSeconds: r['duration_seconds'] is num ? _i(r['duration_seconds']) : null,
+  durationSeconds: r['duration_seconds'] is num
+      ? _i(r['duration_seconds'])
+      : null,
   latitude: r['location_lat'] is num ? _db(r['location_lat']) : null,
   longitude: r['location_lng'] is num ? _db(r['location_lng']) : null,
   liveUntil: _dtn(r['location_expires_at']),
@@ -745,18 +766,21 @@ TeacherSubscription subscriptionFromRow(
   BackendRow r,
   BackendRow? plan,
   String localTeacherId,
-) => TeacherSubscription(
-  teacherId: localTeacherId,
-  planName: _s(plan?['name']),
-  monthlyFee: dollarsFromCents(plan?['amount_cents']),
-  startDate: _dt(r['starts_at']),
-  nextBillingDate: _dt(r['expires_at']),
-  active:
-      r['status'] == 'active' && _dt(r['expires_at']).isAfter(DateTime.now()) &&
-      r['suspended_at'] == null,
-  backendId: _s(r['id']),
-)..cancelAtPeriodEnd = r['cancel_at_period_end'] == true
-  ..autoRenew = r['auto_renew'] != false;
+) =>
+    TeacherSubscription(
+        teacherId: localTeacherId,
+        planName: _s(plan?['name']),
+        monthlyFee: dollarsFromCents(plan?['amount_cents']),
+        startDate: _dt(r['starts_at']),
+        nextBillingDate: _dt(r['expires_at']),
+        active:
+            r['status'] == 'active' &&
+            _dt(r['expires_at']).isAfter(DateTime.now()) &&
+            r['suspended_at'] == null,
+        backendId: _s(r['id']),
+      )
+      ..cancelAtPeriodEnd = r['cancel_at_period_end'] == true
+      ..autoRenew = r['auto_renew'] != false;
 
 WithdrawalRequest withdrawalFromRow(
   BackendRow r,

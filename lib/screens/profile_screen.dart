@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/student_course_picker.dart';
 import 'attendance_screen.dart';
 import 'bank_account_screen.dart';
 import 'complaints_screen.dart';
@@ -58,20 +59,25 @@ class ProfileScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         AvatarCircle(
-                            name: me.name,
-                            color: me.avatarColor,
-                            radius: 40,
-                            photoPath: me.profilePhoto ??
-                                (isTeacher ? teacher?.profilePhoto : null)),
+                          name: me.name,
+                          color: me.avatarColor,
+                          radius: 40,
+                          photoPath:
+                              me.profilePhoto ??
+                              (isTeacher ? teacher?.profilePhoto : null),
+                        ),
                         const SizedBox(height: 10),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(me.name,
-                                style: const TextStyle(
-                                    fontSize: 20, fontWeight: FontWeight.w800)),
-                            if (!isTeacher ||
-                                state.isBlueTickTeacher(me.id))
+                            Text(
+                              me.name,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            if (!isTeacher || state.isBlueTickTeacher(me.id))
                               const Padding(
                                 padding: EdgeInsets.only(left: 6),
                                 child: BlueTick(size: 22),
@@ -80,20 +86,29 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         if ((me.publicId ?? '').isNotEmpty)
                           Text(
-                              '${tr(isTeacher ? 'Teacher ID' : 'Student ID')}: ${me.publicId}',
-                              style: const TextStyle(
-                                  color: HamnaColors.textMuted)),
-                        Text(tr('${roleLabel(me.role)} • ${me.country}'),
-                            style:
-                                const TextStyle(color: HamnaColors.textMuted)),
+                            '${tr(isTeacher ? 'Teacher ID' : 'Student ID')}: ${me.publicId}',
+                            style: const TextStyle(
+                              color: HamnaColors.textMuted,
+                            ),
+                          ),
+                        Text(
+                          tr('${roleLabel(me.role)} • ${me.country}'),
+                          style: const TextStyle(color: HamnaColors.textMuted),
+                        ),
                         const SizedBox(height: 6),
-                        chip(me.emailVerified
-                            ? 'Email verified'
-                            : 'Email not verified'),
+                        chip(
+                          me.emailVerified
+                              ? 'Email verified'
+                              : 'Email not verified',
+                        ),
                         if (me.profilePhoto != null)
-                          Text(tr('Profile picture: ${me.profilePhoto}'),
-                              style: const TextStyle(
-                                  color: HamnaColors.textMuted, fontSize: 12)),
+                          Text(
+                            tr('Profile picture: ${me.profilePhoto}'),
+                            style: const TextStyle(
+                              color: HamnaColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -104,7 +119,11 @@ class ProfileScreen extends StatelessWidget {
                     child: ListTile(
                       leading: const Icon(Icons.phone_outlined),
                       title: Text(tr('Contact number required')),
-                      subtitle: Text(tr('Add your country code + number to complete your profile. It is never shown to the other party.')),
+                      subtitle: Text(
+                        tr(
+                          'Add your country code + number to complete your profile. It is never shown to the other party.',
+                        ),
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _editProfile(context, me),
                     ),
@@ -115,8 +134,7 @@ class ProfileScreen extends StatelessWidget {
                     child: ListTile(
                       leading: const Icon(Icons.cake_outlined),
                       title: Text(tr('Student age (required)')),
-                      subtitle:
-                          Text(tr('Please enter a valid age (4–100).')),
+                      subtitle: Text(tr('Please enter a valid age (4–100).')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _editProfile(context, me),
                     ),
@@ -131,20 +149,21 @@ class ProfileScreen extends StatelessWidget {
                   MenuTile(
                     icon: Icons.mark_email_read_outlined,
                     title: 'Verify my email (OTP)',
-                    onTap: () => pushScreen(
-                        context, const EmailVerificationScreen()),
+                    onTap: () =>
+                        pushScreen(context, const EmailVerificationScreen()),
                   ),
                 if (isTeacher && teacher != null) ...[
                   const SectionTitle(title: 'Teacher profile'),
-                  _info('Teaching experience',
-                      '${teacher.experienceYears} years'),
+                  _info(
+                    'Teaching experience',
+                    '${teacher.experienceYears} years',
+                  ),
                   _info('Qualifications', teacher.qualifications.join(', ')),
                   _info('Skills', teacher.skills.join(', ')),
                   _info('Courses', teacher.courses.join(', ')),
                   _info('Teaching languages', teacher.languages.join(', ')),
                   _info('Available timings', teacher.timings.join(' • ')),
-                  _info('Verification status',
-                      teacher.verificationStatusLabel),
+                  _info('Verification status', teacher.verificationStatusLabel),
                   _info('Referral code', teacher.referralCode),
                   MenuTile(
                     icon: Icons.folder_open_outlined,
@@ -176,14 +195,13 @@ class ProfileScreen extends StatelessWidget {
                     subtitle: teacher.timings.isEmpty
                         ? 'Set your duty hours per day'
                         : teacher.timings.join(' • '),
-                    onTap: () =>
-                        pushScreen(context, const TeacherDutyScreen()),
+                    onTap: () => pushScreen(context, const TeacherDutyScreen()),
                   ),
                   MenuTile(
                     icon: Icons.workspace_premium_outlined,
                     title: 'Subscription Plans / My Plan',
-                    onTap: () => pushScreen(
-                        context, const TeacherSubscriptionScreen()),
+                    onTap: () =>
+                        pushScreen(context, const TeacherSubscriptionScreen()),
                   ),
                   MenuTile(
                     icon: Icons.attach_money,
@@ -193,8 +211,7 @@ class ProfileScreen extends StatelessWidget {
                   MenuTile(
                     icon: Icons.account_balance_outlined,
                     title: 'Bank Account Details',
-                    onTap: () =>
-                        pushScreen(context, const BankAccountScreen()),
+                    onTap: () => pushScreen(context, const BankAccountScreen()),
                   ),
                 ],
                 if (!isTeacher && student != null) ...[
@@ -202,21 +219,34 @@ class ProfileScreen extends StatelessWidget {
                   _info('Age', student.age > 0 ? '${student.age}' : ''),
                   _info('Country', me.country),
                   _info('Preferred language', student.preferredLanguage),
-                  _info('Preferred teacher gender',
-                      student.teacherGenderPreference),
+                  _info(
+                    'Preferred teacher gender',
+                    student.teacherGenderPreference,
+                  ),
+                  if (student.studyCategory != null)
+                    _info(
+                      tr('Study category'),
+                      tr(studyCategoryLabel(student.studyCategory)),
+                    ),
+                  _info(
+                    tr('Courses / subjects wanted'),
+                    student.displayWantedCourses.join(', '),
+                  ),
                   _info('Course', student.course),
                   _info('Preferred class timing', student.preferredTiming),
-                  _info('Progress',
-                      '${student.progressPercent.toStringAsFixed(0)}% • ${student.lessonsCompleted} lessons'),
+                  _info(
+                    'Progress',
+                    '${student.progressPercent.toStringAsFixed(0)}% • ${student.lessonsCompleted} lessons',
+                  ),
                   MenuTile(
                     icon: Icons.credit_card,
                     title: 'My Cards / Save Card',
                     subtitle: state.cardsForStudent(me.id).isEmpty
                         ? 'Add your card to pay your fee'
                         : state
-                            .cardsForStudent(me.id)
-                            .map((c) => '${c.brand} ${c.maskedNumber}')
-                            .join(' • '),
+                              .cardsForStudent(me.id)
+                              .map((c) => '${c.brand} ${c.maskedNumber}')
+                              .join(' • '),
                     onTap: () =>
                         pushScreen(context, const StudentCardsScreen()),
                   ),
@@ -233,7 +263,10 @@ class ProfileScreen extends StatelessWidget {
                   for (final f in state.feedbackForStudent(me.id))
                     Card(
                       child: ListTile(
-                        leading: const Icon(Icons.star, color: HamnaColors.gold),
+                        leading: const Icon(
+                          Icons.star,
+                          color: HamnaColors.gold,
+                        ),
                         title: Text(tr('${f.stars.toStringAsFixed(0)} / 5')),
                         subtitle: Text(f.text),
                       ),
@@ -254,8 +287,7 @@ class ProfileScreen extends StatelessWidget {
                 MenuTile(
                   icon: Icons.notifications_outlined,
                   title: 'Notifications',
-                  onTap: () =>
-                      pushScreen(context, const NotificationsScreen()),
+                  onTap: () => pushScreen(context, const NotificationsScreen()),
                 ),
                 if (isTeacher)
                   MenuTile(
@@ -305,11 +337,16 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.logout, color: HamnaColors.red),
-                  label: Text(tr('Logout'),
-                      style: TextStyle(color: HamnaColors.red)),
+                  label: Text(
+                    tr('Logout'),
+                    style: TextStyle(color: HamnaColors.red),
+                  ),
                   onPressed: () async {
                     final ok = await showConfirm(
-                        context, 'Logout', 'Are you sure you want to logout?');
+                      context,
+                      'Logout',
+                      'Are you sure you want to logout?',
+                    );
                     if (ok == true && context.mounted) {
                       AppState.instance.logout();
                       Navigator.of(context).pushAndRemoveUntil(
@@ -330,12 +367,20 @@ class ProfileScreen extends StatelessWidget {
   Widget _info(String label, String value) {
     return Card(
       child: ListTile(
-        title: Text(label,
-            style: const TextStyle(
-                color: HamnaColors.textMuted, fontWeight: FontWeight.w700)),
-        subtitle: Text(value.isEmpty ? '—' : value,
-            style: TextStyle(
-                color: hamnaBodyTextColor(), fontWeight: FontWeight.w600)),
+        title: Text(
+          label,
+          style: const TextStyle(
+            color: HamnaColors.textMuted,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          value.isEmpty ? '—' : value,
+          style: TextStyle(
+            color: hamnaBodyTextColor(),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
@@ -345,19 +390,40 @@ class ProfileScreen extends StatelessWidget {
     final nameCtrl = TextEditingController(text: me.name);
     final countryCtrl = TextEditingController(text: me.country);
     final extraCtrl = TextEditingController(
-        text: me.role == Role.teacher
-            ? state.teacherByUserId(me.id).bio
-            : state.studentByUserId(me.id).preferredTiming);
+      text: me.role == Role.teacher
+          ? state.teacherByUserId(me.id).bio
+          : state.studentByUserId(me.id).preferredTiming,
+    );
     final ageCtrl = TextEditingController(
-        text: me.role == Role.student && state.studentByUserId(me.id).age > 0
-            ? '${state.studentByUserId(me.id).age}'
-            : '');
+      text: me.role == Role.student && state.studentByUserId(me.id).age > 0
+          ? '${state.studentByUserId(me.id).age}'
+          : '',
+    );
     final selectedCourses = me.role == Role.teacher
         ? state.teacherByUserId(me.id).courses.toSet()
         : <String>{};
     final selectedLanguages = me.role == Role.teacher
         ? state.teacherByUserId(me.id).languages.toSet()
         : <String>{};
+    // Student choices: legacy profiles (no category yet) start from
+    // the group their single course belongs to.
+    final ownStudent = me.role == Role.student
+        ? state.studentByUserId(me.id)
+        : null;
+    var wantedCourses = <String>{
+      ...?ownStudent?.displayWantedCourses.where(kAllCourses.contains),
+    };
+    String? studyCategory =
+        ownStudent?.studyCategory ??
+        (wantedCourses.isEmpty
+            ? null
+            : wantedCourses.any(kGeneralSubjects.contains) &&
+                  wantedCourses.any(kCourses.contains)
+            ? kStudyBoth
+            : wantedCourses.any(kGeneralSubjects.contains)
+            ? kStudySchool
+            : kStudyIslamic);
+    var coursesTouched = false;
     var countryCode = '+92';
     final numberCtrl = TextEditingController();
     final existing = me.phoneNumber ?? '';
@@ -371,19 +437,21 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-        title: Text(tr('Edit profile')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(labelText: tr('Name'))),
-              TextField(
-                  controller: countryCtrl,
-                  decoration: InputDecoration(labelText: tr('Country'))),
-              if (me.role == Role.student)
+          title: Text(tr('Edit profile')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(labelText: tr('Name')),
+                ),
+                TextField(
+                  controller: countryCtrl,
+                  decoration: InputDecoration(labelText: tr('Country')),
+                ),
+                if (me.role == Role.student)
+                  TextField(
                     controller: ageCtrl,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
@@ -391,113 +459,141 @@ class ProfileScreen extends StatelessWidget {
                       LengthLimitingTextInputFormatter(3),
                     ],
                     decoration: InputDecoration(
-                        labelText: tr('Student age (required)'))),
-              TextField(
-                  controller: extraCtrl,
-                  decoration: InputDecoration(
-                      labelText: me.role == Role.teacher
-                          ? 'Bio / teaching experience'
-                          : 'Preferred class timing')),
-              if (me.role == Role.teacher) ...[
-                const SizedBox(height: 14),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(tr('Courses I can teach'),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    tr('Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.'),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: kAllCourses.map((c) {
-                    return FilterChip(
-                      label: Text(tr(c)),
-                      selected: selectedCourses.contains(c),
-                      onSelected: (v) => setDialogState(() {
-                        if (v) {
-                          selectedCourses.add(c);
-                        } else {
-                          selectedCourses.remove(c);
-                        }
-                      }),
-                    );
-                  }).toList(),
-                ),
-                if (selectedCourses.any(requiresAalimCertificate)) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('Tarjuma, Tafseer and other Islamic sciences can only be taught by an Aalim. Please upload your Aalim certificate in My Documents / Verification after registration.'),
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(tr('Teaching languages'),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: kTeachingLanguages.map((l) {
-                    return FilterChip(
-                      label: Text(tr(l)),
-                      selected: selectedLanguages.contains(l),
-                      onSelected: (v) => setDialogState(() {
-                        if (v) {
-                          selectedLanguages.add(l);
-                        } else {
-                          selectedLanguages.remove(l);
-                        }
-                      }),
-                    );
-                  }).toList(),
-                ),
-              ],
-              Row(
-                children: [
-                  SizedBox(
-                    width: 100,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: countryCode,
-                      decoration:
-                          InputDecoration(labelText: tr('Code')),
-                      items: kCountryCodes
-                          .map((c) =>
-                              DropdownMenuItem(value: c, child: Text(c)))
-                          .toList(),
-                      onChanged: (v) => countryCode = v ?? '+92',
+                      labelText: tr('Student age (required)'),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
+                TextField(
+                  controller: extraCtrl,
+                  decoration: InputDecoration(
+                    labelText: me.role == Role.teacher
+                        ? 'Bio / teaching experience'
+                        : 'Preferred class timing',
+                  ),
+                ),
+                if (me.role == Role.student) ...[
+                  const SizedBox(height: 14),
+                  StudentCoursePicker(
+                    category: studyCategory,
+                    selected: wantedCourses,
+                    onChanged: (category, selected) => setDialogState(() {
+                      studyCategory = category;
+                      wantedCourses = selected;
+                      coursesTouched = true;
+                    }),
+                  ),
+                ],
+                if (me.role == Role.teacher) ...[
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('Courses I can teach'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr(
+                        'Select all that apply — Tarjuma/Tafseer teachers can also select Quran and Arabic Language.',
+                      ),
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: kAllCourses.map((c) {
+                      return FilterChip(
+                        label: Text(tr(c)),
+                        selected: selectedCourses.contains(c),
+                        onSelected: (v) => setDialogState(() {
+                          if (v) {
+                            selectedCourses.add(c);
+                          } else {
+                            selectedCourses.remove(c);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                  if (selectedCourses.any(requiresAalimCertificate)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      tr(
+                        'Tarjuma, Tafseer and other Islamic sciences can only be taught by an Aalim. Please upload your Aalim certificate in My Documents / Verification after registration.',
+                      ),
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('Teaching languages'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: kTeachingLanguages.map((l) {
+                      return FilterChip(
+                        label: Text(tr(l)),
+                        selected: selectedLanguages.contains(l),
+                        onSelected: (v) => setDialogState(() {
+                          if (v) {
+                            selectedLanguages.add(l);
+                          } else {
+                            selectedLanguages.remove(l);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                ],
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: countryCode,
+                        decoration: InputDecoration(labelText: tr('Code')),
+                        items: kCountryCodes
+                            .map(
+                              (c) => DropdownMenuItem(value: c, child: Text(c)),
+                            )
+                            .toList(),
+                        onChanged: (v) => countryCode = v ?? '+92',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
                         controller: numberCtrl,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
-                            labelText: tr('Contact number (required)'))),
-                  ),
-                ],
-              ),
-            ],
+                          labelText: tr('Contact number (required)'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
+          actions: [
+            TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel'))),
-          ElevatedButton(
+              child: Text(tr('Cancel')),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('Save'))),
-        ],
+              child: Text(tr('Save')),
+            ),
+          ],
         ),
       ),
     );
@@ -506,38 +602,55 @@ class ProfileScreen extends StatelessWidget {
       final studentAge = int.tryParse(ageCtrl.text.trim());
       if (me.role == Role.teacher && selectedCourses.isEmpty) {
         if (context.mounted) {
-          showSnack(context, 'Please select at least one course.',
-              error: true);
+          showSnack(context, 'Please select at least one course.', error: true);
         }
       } else if (me.role == Role.student &&
           (studentAge == null || studentAge < 4 || studentAge > 100)) {
         if (context.mounted) {
-          showSnack(context, 'Please enter a valid age (4–100).',
-              error: true);
+          showSnack(context, 'Please enter a valid age (4–100).', error: true);
         }
-      } else if (!state.setContactNumber(
-          me.id, countryCode, numberCtrl.text)) {
+      } else if (me.role == Role.student &&
+          coursesTouched &&
+          studentCourseSelectionError(studyCategory, wantedCourses) != null) {
         if (context.mounted) {
-          showSnack(context,
-              'Contact number is required: country code + valid number.',
-              error: true);
+          showSnack(
+            context,
+            studentCourseSelectionError(studyCategory, wantedCourses)!,
+            error: true,
+          );
+        }
+      } else if (!state.setContactNumber(me.id, countryCode, numberCtrl.text)) {
+        if (context.mounted) {
+          showSnack(
+            context,
+            'Contact number is required: country code + valid number.',
+            error: true,
+          );
         }
       } else if (me.role == Role.teacher) {
-        state.updateTeacherProfile(me.id,
-            name: nameCtrl.text,
-            country: countryCtrl.text,
-            bio: extraCtrl.text,
-            courses:
-                kAllCourses.where(selectedCourses.contains).toList(),
-            languages:
-                kTeachingLanguages.where(selectedLanguages.contains).toList());
+        state.updateTeacherProfile(
+          me.id,
+          name: nameCtrl.text,
+          country: countryCtrl.text,
+          bio: extraCtrl.text,
+          courses: kAllCourses.where(selectedCourses.contains).toList(),
+          languages: kTeachingLanguages
+              .where(selectedLanguages.contains)
+              .toList(),
+        );
         saved = true;
       } else {
-        state.updateStudentProfile(me.id,
-            name: nameCtrl.text,
-            country: countryCtrl.text,
-            preferredTiming: extraCtrl.text,
-            age: studentAge);
+        state.updateStudentProfile(
+          me.id,
+          name: nameCtrl.text,
+          country: countryCtrl.text,
+          preferredTiming: extraCtrl.text,
+          age: studentAge,
+          wantedCourses: coursesTouched
+              ? orderedWantedCourses(wantedCourses)
+              : null,
+          studyCategory: coursesTouched ? studyCategory : null,
+        );
         saved = true;
       }
       if (saved && context.mounted) {
@@ -550,5 +663,4 @@ class ProfileScreen extends StatelessWidget {
     numberCtrl.dispose();
     ageCtrl.dispose();
   }
-
 }

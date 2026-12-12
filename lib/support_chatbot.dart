@@ -49,6 +49,13 @@ bool _has(String text, List<String> needles) {
 }
 
 /// Quick-question chips shown under the chatbot greeting.
+/// Quick questions for a role: students are not offered the teacher
+/// documents chip.
+List<String> chatbotQuickQuestionsFor(Role? role) => [
+  for (final q in kChatbotQuickQuestions)
+    if (role != Role.student || !q.startsWith('Teacher documents')) q,
+];
+
 const List<String> kChatbotQuickQuestions = [
   'Which courses do you offer?',
   'What are the fees?',
@@ -81,7 +88,10 @@ ChatbotReply chatbotAnswer(
   final t = text.toLowerCase();
   // Problem-solving knowledge base first, in the user's language, so
   // "call not connecting" gets the fix here instead of a phone number.
-  final guideTopic = matchSupportTopic(text);
+  final guideTopic = matchSupportTopic(
+    text,
+    teacher: role == null ? null : role == Role.teacher,
+  );
   if (guideTopic != null) {
     return ChatbotReply(
       ChatbotTopic.supportGuide,
@@ -142,18 +152,16 @@ ChatbotReply chatbotAnswer(
     );
   }
   if (_has(t, ['fee', 'price', 'cost', 'charge', 'فیس', 'قیمت', 'کتنے'])) {
-    final plans = kStudentPlans
-        .map(
-          (p) =>
-              '${p.name} \$${p.monthlyFee.toStringAsFixed(0)}/month '
-              '(${p.classesPerWeek} classes/week)',
-        )
-        .join(', ');
+    // No price list: the fee is teacher-set per student.
     return ChatbotReply(
       ChatbotTopic.fees,
       urdu
-          ? 'Student fees: $plans۔ پہلی trial class بالکل free ہے۔'
-          : 'Student fees: $plans. The first trial class is free.',
+          ? 'فیس مفت trial class کے بعد آپ کے teacher کے ساتھ طے ہوتی ہے؛ '
+                'teacher آپ کی فیس، کورس اور ہفتے کی کلاسز app میں set '
+                'کرتے ہیں۔ پہلی trial class بالکل free ہے۔'
+          : '$kFeeAgreedWithTeacher Your teacher sets your fee, course '
+                'and classes per week in the app. The first trial class '
+                'is free.',
     );
   }
   if (_has(t, ['trial', 'free class', 'demo', 'ٹرائل', 'مفت'])) {
@@ -220,12 +228,12 @@ ChatbotReply chatbotAnswer(
     return ChatbotReply(
       ChatbotTopic.payment,
       urdu
-          ? 'Trial کے بعد app میں plan منتخب کر کے card سے fee ادا کریں '
-                '(My Cards میں card save بھی کر سکتے ہیں)۔ Payment کے بعد '
-                'receipt اور history app میں نظر آئے گی۔'
-          : 'After the trial, choose a plan in the app and pay the fee by '
-                'card (you can save a card under My Cards). Your receipt '
-                'and payment history appear in the app.',
+          ? 'Trial کے بعد teacher آپ کی فیس app میں set کرتے ہیں، پھر آپ '
+                'card سے fee ادا کریں (My Cards میں card save بھی کر سکتے '
+                'ہیں)۔ Stripe تصدیق سے پہلے رقم دکھاتا ہے۔'
+          : 'After the trial your teacher sets your fee in the app, then '
+                'you pay it by card (you can save a card under My Cards). '
+                'Stripe shows the amount before you confirm.',
     );
   }
   if (_has(t, ['duty', 'availability', 'available hours', 'ڈیوٹی'])) {

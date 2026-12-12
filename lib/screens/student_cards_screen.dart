@@ -34,7 +34,7 @@ class StudentCardsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Your saved cards are used to pay your decided fee. '
+                  'Your saved cards are used to pay the fee your teacher set. '
                   'Only the brand, last 4 digits, expiry and cardholder name '
                   'are stored — the full card number is never kept.',
                   style: TextStyle(color: HamnaColors.textMuted),

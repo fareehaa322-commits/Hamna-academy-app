@@ -340,8 +340,13 @@ class StudentProfile {
   String currentSurah;
   int lessonsCompleted;
   String teacherGenderPreference; // 'Any' / 'Male' / 'Female'
-  double? teacherSetFee; // USD/month, set by the teacher in their portal;
-  // null = teacher's standard monthly fee applies.
+  double? teacherSetFee; // USD/month confirmed by the teacher for
+  // THIS student (backend assignment); null = no fee set yet. There
+  // is no standard/plan fallback, and no student page ever shows it
+  // -- only the teacher sees the amount they set.
+  String? assignmentBackendId; // teacher_student_assignments row id;
+  // the ONLY thing the student app sends to Stripe (server amount)
+  int? feeClassesPerWeek; // classes/week the teacher recorded
   String preferredLanguage;
   String preferredTiming;
   double monthlyBudget; // USD
@@ -351,6 +356,12 @@ class StudentProfile {
   String? pendingReferralCode; // student code entered at signup, until
   // the backend has recorded the attribution (no bonus is credited
   // locally; any bonus is an unset backend setting).
+  // What the student asked to study at signup (one or many). Kept
+  // separate from [course]: that single value is the assigned/fee
+  // course and assignment sync overwrites it, so it must never be
+  // the only record of the student's choices.
+  List<String> wantedCourses;
+  String? studyCategory; // 'islamic' / 'school' / 'both'; null = legacy
   StudentProfile({
     required this.userId,
     required this.age,
@@ -364,6 +375,8 @@ class StudentProfile {
     this.lessonsCompleted = 0,
     this.teacherGenderPreference = 'Any',
     this.teacherSetFee,
+    this.assignmentBackendId,
+    this.feeClassesPerWeek,
     this.preferredLanguage = 'English',
     this.preferredTiming = 'Evening',
     this.monthlyBudget = 40,
@@ -371,7 +384,21 @@ class StudentProfile {
     this.referralCode = '',
     this.referredByStudentId,
     this.pendingReferralCode,
-  });
+    List<String>? wantedCourses,
+    this.studyCategory,
+  }) : wantedCourses = wantedCourses ?? [];
+
+  /// A real backend assignment with a teacher-set fee exists, so
+  /// the student may pay. A local-only number is never enough.
+  bool get hasTeacherSetFee =>
+      assignmentBackendId != null &&
+      assignmentBackendId!.isNotEmpty &&
+      (teacherSetFee ?? 0) > 0;
+
+  /// Chosen courses/subjects, falling back to the legacy single course.
+  List<String> get displayWantedCourses => wantedCourses.isNotEmpty
+      ? wantedCourses
+      : (course.trim().isEmpty ? const [] : [course]);
 }
 
 class ClassSession {
@@ -718,7 +745,7 @@ class StudentEnrollment {
   final double feeAmount; // USD/month actually paid/decided
   final DateTime startDate;
   bool active;
-  final String planName; // Basic / Standard / Premium fee plan
+  final String planName; // legacy only; fees are teacher-set now
   StudentEnrollment({
     required this.id,
     required this.studentId,
@@ -727,7 +754,7 @@ class StudentEnrollment {
     required this.feeAmount,
     required this.startDate,
     this.active = true,
-    this.planName = 'Standard',
+    this.planName = '',
   });
 }
 
@@ -936,8 +963,7 @@ class CommissionSettings {
     this.bankFeePct = 9,
     this.academyFeePct = 6,
   });
-  double academyPctFor(StudentSource s) =>
-      s == StudentSource.teacherReferral
+  double academyPctFor(StudentSource s) => s == StudentSource.teacherReferral
       ? teacherProvidedAcademyPct
       : academyProvidedAcademyPct;
 
@@ -1147,6 +1173,8 @@ class NewStudentListing {
   final String localTime;
   final bool isVerified; // every student shows the blue tick
   final String pakistanTime;
+  final List<String> courseNames; // every course/subject they asked for
+  final String? studyCategory; // 'islamic' / 'school' / 'both'
   bool alreadyRequested;
   NewStudentListing({
     required this.studentBackendId,
@@ -1164,8 +1192,15 @@ class NewStudentListing {
     this.localTime = '',
     this.isVerified = true,
     this.pakistanTime = '',
+    this.courseNames = const [],
+    this.studyCategory,
     this.alreadyRequested = false,
   });
+
+  List<String> get displayCourses => courseNames.isNotEmpty
+      ? courseNames
+      : (courseName.trim().isEmpty ? const [] : [courseName]);
+  String get coursesLabel => displayCourses.join(', ');
 
   /// Never blank: students whose profile name is missing show their ID.
   String get displayName => name.trim().isNotEmpty
@@ -1346,19 +1381,78 @@ CourseCategory courseCategory(String course) =>
 String courseCategoryLabel(String course) =>
     courseCategory(course) == CourseCategory.quran ? 'Quran' : 'General';
 
-/// Student fee plans: the student pays the decided amount (no subscription).
-class StudentPlan {
-  final String name;
-  final double monthlyFee;
-  final int classesPerWeek;
-  const StudentPlan(this.name, this.monthlyFee, this.classesPerWeek);
+// --- student study category (asked first at student signup) -------------
+const String kStudyIslamic = 'islamic';
+const String kStudySchool = 'school';
+const String kStudyBoth = 'both';
+const List<String> kStudyCategories = [kStudyIslamic, kStudySchool, kStudyBoth];
+
+String? studyCategoryOrNull(Object? v) =>
+    kStudyCategories.contains(v) ? v as String : null;
+
+/// English label (pass through tr() for the app's 4 languages).
+String studyCategoryLabel(String? category) => switch (category) {
+  kStudyIslamic => 'Quran & Islamic Education',
+  kStudySchool => 'School Education',
+  kStudyBoth => 'Both',
+  _ => '',
+};
+
+List<String> coursesForStudyCategory(String? category) => switch (category) {
+  kStudyIslamic => kCourses,
+  kStudySchool => kGeneralSubjects,
+  kStudyBoth => kAllCourses,
+  _ => const [],
+};
+
+/// De-duplicated choices in catalogue order (admin-added names the app
+/// does not know yet are kept, after the known ones).
+List<String> orderedWantedCourses(Iterable<String> courses) {
+  final wanted = courses
+      .map((c) => c.trim())
+      .where((c) => c.isNotEmpty)
+      .toSet();
+  return [
+    ...kAllCourses.where(wanted.contains),
+    ...wanted.where((c) => !kAllCourses.contains(c)),
+  ];
 }
 
-const List<StudentPlan> kStudentPlans = [
-  StudentPlan('Basic', 30, 2),
-  StudentPlan('Standard', 40, 4),
-  StudentPlan('Premium', 50, 5),
-];
+/// A valid signup choice: a category, at least one course/subject, and
+/// nothing outside that category ('both' needs one in total, from
+/// either group or both groups).
+bool isValidStudentCourseSelection(String? category, Iterable<String> courses) {
+  final allowed = coursesForStudyCategory(category);
+  final chosen = courses.toSet();
+  return allowed.isNotEmpty &&
+      chosen.isNotEmpty &&
+      chosen.every(allowed.contains);
+}
+
+// --- teacher-set student fee (2026-12-12) ------------------------------
+// There are NO student fee plans or fixed student prices in the app:
+// after the free trial the teacher records how many dollars were
+// confirmed, what the student wants to study and the classes per
+// week (backend RPC set_teacher_student_fee), and the student pays
+// that server-side amount. No student page offers a fee option or
+// shows a fee; Stripe's own sheet shows the amount before confirming.
+
+/// Bounds the backend RPC enforces too (Stripe USD minimum; the old
+/// app ceiling). Kept in one place so the dialog cannot drift.
+const double kMinTeacherSetFeeUsd = 0.50;
+const double kMaxTeacherSetFeeUsd = 10000;
+const List<int> kClassesPerWeekOptions = [1, 2, 3, 4, 5, 6, 7];
+
+bool isValidTeacherSetFee(double? fee) =>
+    fee != null &&
+    fee.isFinite &&
+    fee >= kMinTeacherSetFeeUsd &&
+    fee <= kMaxTeacherSetFeeUsd;
+
+/// The one student-facing fee sentence, reused so no screen invents
+/// a price or a plan.
+const String kFeeAgreedWithTeacher =
+    'The fee is agreed with your teacher after the free trial.';
 
 const List<String> kComplaintCategories = [
   'Class timing',

@@ -81,11 +81,18 @@ class NewStudentDetailScreen extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: Icon(icon, color: HamnaColors.navy),
-        title: Text(tr(label),
-            style: const TextStyle(color: HamnaColors.textMuted, fontSize: 13)),
-        subtitle: Text(tr(value),
-            style: const TextStyle(
-                fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black87)),
+        title: Text(
+          tr(label),
+          style: const TextStyle(color: HamnaColors.textMuted, fontSize: 13),
+        ),
+        subtitle: Text(
+          tr(value),
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            color: Colors.black87,
+          ),
+        ),
       ),
     );
   }
@@ -116,7 +123,9 @@ class NewStudentDetailScreen extends StatelessWidget {
                           ns.displayName,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.w800),
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -129,8 +138,7 @@ class NewStudentDetailScreen extends StatelessWidget {
                       children: [
                         Text(
                           '${tr('Student ID')}: ${ns.publicId}',
-                          style:
-                              const TextStyle(color: HamnaColors.textMuted),
+                          style: const TextStyle(color: HamnaColors.textMuted),
                         ),
                         const SizedBox(width: 4),
                         const BlueTick(size: 15),
@@ -138,50 +146,74 @@ class NewStudentDetailScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 16),
                   _row(Icons.badge_outlined, 'Student ID', ns.publicId),
-                  _row(Icons.school_outlined, 'What they want to study',
-                      ns.courseName),
-                  _row(Icons.menu_book_outlined, 'Education / course',
-                      ns.courseName),
-                  _row(Icons.cake_outlined, 'Age',
-                      ns.ageYears == null ? '' : '${ns.ageYears}'),
+                  _row(
+                    Icons.category_outlined,
+                    'Study category',
+                    tr(studyCategoryLabel(ns.studyCategory)),
+                  ),
+                  _row(
+                    Icons.school_outlined,
+                    'What they want to study',
+                    ns.coursesLabel,
+                  ),
+                  _row(
+                    Icons.menu_book_outlined,
+                    'Courses / subjects wanted',
+                    ns.coursesLabel,
+                  ),
+                  _row(
+                    Icons.cake_outlined,
+                    'Age',
+                    ns.ageYears == null ? '' : '${ns.ageYears}',
+                  ),
                   _row(Icons.public, 'Country', ns.country),
                   _row(Icons.language, 'Language', ns.preferredLanguage),
                   _row(Icons.schedule, 'Preferred timing', ns.preferredTiming),
                   _row(Icons.access_time, 'Timezone', ns.timezone),
                   _row(
-                      Icons.schedule,
-                      'Student local time',
-                      ns.localTime.isEmpty
-                          ? ''
-                          : '${ns.localTime}${ns.timezone.isEmpty ? '' : ' (${ns.timezone})'}'),
-                  _row(Icons.access_time_filled, 'Pakistan time',
-                      ns.pakistanTime),
+                    Icons.schedule,
+                    'Student local time',
+                    ns.localTime.isEmpty
+                        ? ''
+                        : '${ns.localTime}${ns.timezone.isEmpty ? '' : ' (${ns.timezone})'}',
+                  ),
                   _row(
-                      Icons.person_outline,
-                      'Preferred teacher type',
-                      gender == 'male'
-                          ? 'Male'
-                          : gender == 'female'
-                              ? 'Female'
-                              : ''),
-                  _row(Icons.calendar_today_outlined, 'Joined',
-                      ns.createdAt == null ? '' : fmtDate(ns.createdAt!)),
+                    Icons.access_time_filled,
+                    'Pakistan time',
+                    ns.pakistanTime,
+                  ),
+                  _row(
+                    Icons.person_outline,
+                    'Preferred teacher type',
+                    gender == 'male'
+                        ? 'Male'
+                        : gender == 'female'
+                        ? 'Female'
+                        : '',
+                  ),
+                  _row(
+                    Icons.calendar_today_outlined,
+                    'Joined',
+                    ns.createdAt == null ? '' : fmtDate(ns.createdAt!),
+                  ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: ns.alreadyRequested ||
+                    onPressed:
+                        ns.alreadyRequested ||
                             state.studentRequestsRemainingToday <= 0
                         ? null
                         : () async {
                             final err = await state.sendStudentRequest(ns);
                             if (!context.mounted) return;
                             showSnack(
-                                context,
-                                err ?? 'Request sent to ${ns.displayName}.',
-                                error: err != null);
+                              context,
+                              err ?? 'Request sent to ${ns.displayName}.',
+                              error: err != null,
+                            );
                           },
-                    child: Text(tr(ns.alreadyRequested
-                        ? 'Requested'
-                        : 'Send request')),
+                    child: Text(
+                      tr(ns.alreadyRequested ? 'Requested' : 'Send request'),
+                    ),
                   ),
                 ],
               ),

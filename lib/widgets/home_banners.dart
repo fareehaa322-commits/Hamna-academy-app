@@ -66,7 +66,7 @@ const _teacherText = <String, List<(String, String)>>{
     ),
     (
       'New students every day',
-      'Student profiles rotate daily. Check New Students and send requests within your plan.',
+      'Profiles rotate daily. Students may choose Quran & Islamic Education, school subjects, or both — check New Students.',
     ),
   ],
   'Arabic': [
@@ -88,7 +88,7 @@ const _teacherText = <String, List<(String, String)>>{
     ),
     (
       'طلاب جدد كل يوم',
-      'تتناوب ملفات الطلاب يومياً. تحقق من الطلاب الجدد وأرسل الطلبات ضمن خطتك.',
+      'تتناوب الملفات يومياً. قد يختار الطلاب القرآن والتعليم الإسلامي أو المواد المدرسية أو كليهما — تحقق من الطلاب الجدد.',
     ),
   ],
   'Chinese': [
@@ -96,7 +96,7 @@ const _teacherText = <String, List<(String, String)>>{
     ('收入如何运作', '学生在应用内支付学费。您的份额由学院设定，并在付款前显示在“收入”中。'),
     ('文件与蓝标', '完成您的文件和人脸验证。蓝标只会在学院批准后显示。'),
     ('积分与聊天', '使用聊天积分在应用内联系学生，并及时回复以保持对话开启。'),
-    ('每天都有新学生', '学生资料每天轮换。查看“新学生”，在您的套餐范围内发送请求。'),
+    ('每天都有新学生', '资料每天轮换。学生可选择古兰经与伊斯兰教育、学校科目，或两者都学——请查看“新学生”。'),
   ],
   'Malay': [
     (
@@ -117,7 +117,7 @@ const _teacherText = <String, List<(String, String)>>{
     ),
     (
       'Pelajar baharu setiap hari',
-      'Profil pelajar bergilir setiap hari. Semak Pelajar Baharu dan hantar permintaan dalam pelan anda.',
+      'Profil bergilir setiap hari. Pelajar boleh memilih Pendidikan Al-Quran & Islam, subjek sekolah, atau kedua-duanya — semak Pelajar Baharu.',
     ),
   ],
 };
@@ -126,19 +126,19 @@ const _studentText = <String, List<(String, String)>>{
   'English': [
     (
       'First class free',
-      'Book a free trial class, meet your teacher, and only then choose a plan.',
+      'Book a free trial class and meet your teacher. The fee is agreed with your teacher after the free trial.',
     ),
     (
       'Live 1-on-1 classes',
       'Personal live classes in the app, with attendance and progress you can see.',
     ),
     (
-      'Courses for every level',
-      'Noorani Qaida, Nazra, Tajweed, Hifz, Islamic Studies and Arabic Language.',
+      'Quran & school education',
+      'Quran and Islamic Studies, plus school subjects — Mathematics, English, Science, Urdu and Computer Basics. Choose one, or both.',
     ),
     (
       'Your referral code',
-      'Share your code with family and friends. Their joining is recorded; any bonus is set by the academy and shown in the app if enabled.',
+      'Share your code with family and friends. If the academy enables referral points, points go to your balance; any bonus on them is academy-set.',
     ),
     (
       'Learn in your own time',
@@ -148,19 +148,19 @@ const _studentText = <String, List<(String, String)>>{
   'Arabic': [
     (
       'الحصة الأولى مجاناً',
-      'احجز حصة تجريبية مجانية، وتعرّف على معلمك، ثم اختر الخطة.',
+      'احجز حصة تجريبية مجانية وتعرّف على معلمك. تُتفق الرسوم مع معلمك بعد الحصة التجريبية المجانية.',
     ),
     (
       'حصص مباشرة فردية',
       'حصص مباشرة شخصية في التطبيق، مع حضور وتقدّم يمكنك رؤيتهما.',
     ),
     (
-      'دورات لكل المستويات',
-      'القاعدة النورانية، الناظرة، التجويد، الحفظ، الدراسات الإسلامية واللغة العربية.',
+      'القرآن والتعليم المدرسي',
+      'القرآن والدراسات الإسلامية، إضافة إلى المواد المدرسية — الرياضيات والإنجليزية والعلوم والأردية وأساسيات الحاسوب. اختر واحداً أو كليهما.',
     ),
     (
       'رمز الإحالة الخاص بك',
-      'شارك رمزك مع العائلة والأصدقاء. يُسجَّل انضمامهم؛ وأي مكافأة تُحدِّدها الأكاديمية وتظهر في التطبيق إذا فُعِّلت.',
+      'شارك رمزك مع العائلة والأصدقاء. إذا فعّلت الأكاديمية نقاط الإحالة، تُضاف النقاط إلى رصيدك؛ وأي مكافأة عليها تُحدِّدها الأكاديمية.',
     ),
     (
       'تعلّم في وقتك',
@@ -168,28 +168,28 @@ const _studentText = <String, List<(String, String)>>{
     ),
   ],
   'Chinese': [
-    ('第一节课免费', '预约免费试听课，先认识您的老师，然后再选择套餐。'),
+    ('第一节课免费', '预约免费试听课，先认识您的老师。费用在免费试听后与老师商定。'),
     ('一对一直播课程', '应用内的个人直播课程，出勤和进度一目了然。'),
-    ('适合每个水平的课程', 'Noorani Qaida、Nazra、Tajweed、Hifz、伊斯兰研究和阿拉伯语。'),
-    ('您的推荐码', '把您的推荐码分享给家人和朋友。他们的加入会被记录；任何奖励由学院设定，启用后会显示在应用中。'),
+    ('古兰经与学校教育', '古兰经和伊斯兰研究，加上学校科目——数学、英语、科学、乌尔都语和计算机基础。可选其一，或两者都学。'),
+    ('您的推荐码', '把您的推荐码分享给家人和朋友。如果学院启用推荐积分，积分会加入您的余额；积分的任何奖励由学院设定。'),
     ('按您的时间学习', '经过验证的老师、按您当地时间显示的课程时间，以及课前提醒。'),
   ],
   'Malay': [
     (
       'Kelas pertama percuma',
-      'Tempah kelas percubaan percuma, kenali guru anda, kemudian pilih pelan.',
+      'Tempah kelas percubaan percuma dan kenali guru anda. Yuran dipersetujui dengan guru anda selepas percubaan percuma.',
     ),
     (
       'Kelas langsung 1-ke-1',
       'Kelas langsung peribadi dalam aplikasi, dengan kehadiran dan kemajuan yang boleh anda lihat.',
     ),
     (
-      'Kursus untuk setiap tahap',
-      'Noorani Qaida, Nazra, Tajweed, Hifz, Pengajian Islam dan Bahasa Arab.',
+      'Al-Quran & pendidikan sekolah',
+      'Al-Quran dan Pengajian Islam, serta subjek sekolah — Matematik, Bahasa Inggeris, Sains, Urdu dan Asas Komputer. Pilih satu, atau kedua-duanya.',
     ),
     (
       'Kod rujukan anda',
-      'Kongsikan kod anda dengan keluarga dan rakan. Penyertaan mereka direkodkan; sebarang bonus ditetapkan oleh akademi dan ditunjukkan dalam aplikasi jika diaktifkan.',
+      'Kongsikan kod anda dengan keluarga dan rakan. Jika akademi mengaktifkan mata rujukan, mata masuk ke baki anda; sebarang bonus ditetapkan oleh akademi.',
     ),
     (
       'Belajar mengikut masa anda',

@@ -272,6 +272,50 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // MediaProjection foreground service for in-call screen sharing.
+        // Dart asks Android for fresh capture consent first; this start
+        // call does not return until the service has actually called
+        // startForeground, so getDisplayMedia cannot race it.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/screen_share")
+            .setMethodCallHandler { call, result ->
+                val service = Intent(this, ScreenShareService::class.java)
+                when (call.method) {
+                    "start" -> {
+                        if (ScreenShareService.isForeground) {
+                            result.success(true)
+                        } else {
+                            try {
+                                ContextCompat.startForegroundService(this, service)
+                                Thread {
+                                    val deadline = System.currentTimeMillis() + 3000
+                                    while (!ScreenShareService.isForeground &&
+                                        System.currentTimeMillis() < deadline
+                                    ) {
+                                        try { Thread.sleep(25) } catch (_: InterruptedException) {}
+                                    }
+                                    val ready = ScreenShareService.isForeground
+                                    if (!ready) stopService(service)
+                                    runOnUiThread {
+                                        if (ready) result.success(true)
+                                        else result.error(
+                                            "screen_share_service",
+                                            "MediaProjection foreground service did not start",
+                                            null
+                                        )
+                                    }
+                                }.start()
+                            } catch (e: Exception) {
+                                result.error("screen_share_service", e.message, null)
+                            }
+                        }
+                    }
+                    "stop" -> {
+                        stopService(service)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         // Device GPS + voice recording.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hamna/device")
             .setMethodCallHandler { call, result ->

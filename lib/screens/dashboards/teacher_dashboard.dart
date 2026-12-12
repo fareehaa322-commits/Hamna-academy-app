@@ -322,7 +322,9 @@ class TeacherDashboard extends StatelessWidget {
                         [
                           if (ns.publicId.isNotEmpty)
                             '${tr('Student ID')}: ${ns.publicId}',
-                          if (ns.courseName.isNotEmpty) ns.courseName,
+                          if (ns.studyCategory != null)
+                            tr(studyCategoryLabel(ns.studyCategory)),
+                          if (ns.coursesLabel.isNotEmpty) ns.coursesLabel,
                           if (ns.country.isNotEmpty) ns.country,
                           if (ns.preferredLanguage.isNotEmpty)
                             ns.preferredLanguage,

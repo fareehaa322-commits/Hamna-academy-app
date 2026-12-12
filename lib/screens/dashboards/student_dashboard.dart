@@ -17,8 +17,6 @@ import '../live_class_screen.dart';
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({super.key});
 
-  String _money(double v) => '\$${v.toStringAsFixed(2)}';
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -116,7 +114,7 @@ class StudentDashboard extends StatelessWidget {
                               tr(
                                 activeEnrollment.isEmpty
                                     ? 'Free Trial Student'
-                                    : '${activeEnrollment.first.planName} Student',
+                                    : 'Enrolled Student',
                               ),
                               style: const TextStyle(
                                 color: HamnaColors.greenDeep,
@@ -301,14 +299,8 @@ class StudentDashboard extends StatelessWidget {
                     ),
                     subtitle: Text(
                       tr(
-                        '${teacherProfile.courses.join(', ')} • ${teacherProfile.rating.toStringAsFixed(1)}★ • Monthly fee set by your teacher${profile.teacherSetFee != null ? ' — agreed in chat, live now' : ''}',
+                        '${teacherProfile.courses.join(', ')} • ${teacherProfile.rating.toStringAsFixed(1)}★',
                       ),
-                    ),
-                    trailing: Text(
-                      tr(
-                        '\$${state.effectiveFeeFor(me.id, profile.teacherId!).toStringAsFixed(0)}/mo',
-                      ),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -375,18 +367,18 @@ class StudentDashboard extends StatelessWidget {
                 ),
               if (myTrials.isNotEmpty)
                 GoldButton(
-                  label: tr('After trial: choose plan & pay fee'),
+                  label: tr('After trial: pay fee'),
                   icon: Icons.payments_outlined,
                   onPressed: () => pushScreen(
                     context,
                     FeePaymentScreen(teacherId: myTrials.first.teacherId),
                   ),
                 ),
-              const SectionTitle(title: 'My fee plan'),
+              const SectionTitle(title: 'My classes'),
               if (activeEnrollment.isEmpty)
                 Text(
                   tr(
-                    'No fee plan paid yet. Book a free trial, then choose a plan and pay the fee.',
+                    'No fee paid yet. Book a free trial; after the trial your teacher sets your fee.',
                   ),
                   style: TextStyle(color: HamnaColors.textMuted),
                 )
@@ -399,17 +391,13 @@ class StudentDashboard extends StatelessWidget {
                         color: HamnaColors.green,
                       ),
                       title: Text(
-                        tr('${s.planName} fee plan — ${s.course}'),
+                        tr(s.course),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
                         tr(
                           'Since ${fmtDate(s.startDate)} • ${state.userById(s.teacherId).name}',
                         ),
-                      ),
-                      trailing: Text(
-                        _money(s.feeAmount),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -439,7 +427,24 @@ class StudentDashboard extends StatelessWidget {
                               letterSpacing: 1.2,
                             ),
                           ),
-                          subtitle: Text(copy.body),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(copy.body),
+                              const SizedBox(height: 6),
+                              // Backend-confirmed only: '—' while unknown,
+                              // no rate or bonus amount anywhere.
+                              Text(
+                                tr(
+                                  'Points balance: ${state.studentPointsBalance ?? '—'}',
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: HamnaColors.navy,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -464,17 +469,7 @@ class StudentDashboard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(tr('${fmtDate(p.date)} • ${p.method}')),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          _money(p.amount),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        chip(p.status.name),
-                      ],
-                    ),
+                    trailing: chip(p.status.name),
                   ),
                 ),
 

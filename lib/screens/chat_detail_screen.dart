@@ -12,7 +12,9 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../data/backend_sync.dart' show appCourseName;
 import '../widgets/common.dart';
+import '../widgets/teacher_fee_dialog.dart';
 import '../file_picker_service.dart';
 import '../permissions_service.dart';
 import 'points_wallet_screen.dart';
@@ -89,7 +91,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       lastSeenAt: other.lastSeenAt,
       isOnline: other.lastSeenAt != null &&
           DateTime.now().difference(other.lastSeenAt!).inSeconds < 90,
-      course: student?.course ?? teacher?.courses.join(', ') ?? '',
+      course: student?.displayWantedCourses.join(', ') ??
+          teacher?.courses.join(', ') ??
+          '',
       age: student?.age,
       preferredTiming: student?.preferredTiming ?? '',
       bio: teacher?.bio ?? '',
@@ -419,59 +423,27 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
-  Future<void> _agreeFeeInChat(AppUser teacher, AppUser student) async {
-    final feeCtrl = TextEditingController(
-        text: AppState.instance
-            .effectiveFeeFor(student.id, teacher.id)
-            .toStringAsFixed(0));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Set fee agreed in chat')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(tr('Agree a monthly fee with ${student.name} here. It goes live immediately and you can change it any time from your portal.')),
-            const SizedBox(height: 12),
-            TextField(
-              controller: feeCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: tr('Monthly fee (USD \$)'),
-                prefixText: tr('\$ '),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel'))),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('Set fee — live now'))),
-        ],
-      ),
+  /// Fee discussed in this chat: the teacher records the confirmed
+  /// dollars, what the student wants to study and the classes/week.
+  /// The counterpart RPC carries the student's full wanted list as
+  /// comma-joined backend course names, so a chat-only student (no
+  /// local profile yet) still shows what they asked for.
+  Future<void> _agreeFeeInChat(
+    AppUser teacher,
+    AppUser student,
+    ChatCounterpartProfile? counterpart,
+  ) async {
+    final wanted = (counterpart?.course ?? '')
+        .split(',')
+        .map((c) => appCourseName(c.trim()))
+        .where((c) => c.isNotEmpty)
+        .toList();
+    await showTeacherFeeDialog(
+      context,
+      teacher: teacher,
+      student: student,
+      wantedCourses: wanted,
     );
-    if (ok != true) return;
-    final fee = double.tryParse(feeCtrl.text.trim());
-    if (fee == null) {
-      if (mounted) {
-        showSnack(context, 'Enter a valid fee amount.', error: true);
-      }
-      return;
-    }
-    final saved =
-        AppState.instance.setStudentFee(teacher.id, student.id, fee);
-    if (mounted) {
-      showSnack(
-          context,
-          saved
-              ? 'Fee set: \$${fee.toStringAsFixed(2)}/month for ${student.name} — live now.'
-              : 'Could not set the fee. Check the amount (0–10000).',
-          error: !saved);
-    }
   }
 
   void _onLongPress(BuildContext context, String messageId) {
@@ -769,7 +741,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 IconButton(
                   tooltip: tr('Set fee agreed in chat'),
                   icon: const Icon(Icons.attach_money),
-                  onPressed: () => _agreeFeeInChat(user, other),
+                  onPressed: () => _agreeFeeInChat(user, other, profile),
                 ),
             ],
           ),

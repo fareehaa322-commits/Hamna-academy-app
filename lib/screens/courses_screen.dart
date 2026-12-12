@@ -89,7 +89,7 @@ class CoursesScreen extends StatelessWidget {
                           AppState.instance.userById(t.userId).name,
                           style: const TextStyle(
                               fontWeight: FontWeight.w700)),
-                      subtitle: Text(tr('${t.experienceYears} yrs experience • \$${t.monthlyFee.toStringAsFixed(0)}/month • ${t.rating} ★')),
+                      subtitle: Text(tr('${t.experienceYears} yrs experience • ${t.rating} ★')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
                         Navigator.pop(ctx);

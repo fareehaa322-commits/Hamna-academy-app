@@ -104,6 +104,52 @@ const _extraArabic = {
   'For teachers': 'للمعلمين',
   'For students': 'للطلاب',
   'For everyone': 'للجميع',
+  'What would you like to study?': 'ماذا تريد أن تدرس؟',
+  'Choose one option, then select one or more courses or subjects.':
+      'اختر خياراً واحداً، ثم حدّد دورة أو مادة واحدة أو أكثر.',
+  'Quran & Islamic Education': 'القرآن والتعليم الإسلامي',
+  'Quran, Tajweed, Hifz and Islamic studies':
+      'القرآن والتجويد والحفظ والدراسات الإسلامية',
+  'School Education': 'التعليم المدرسي',
+  'School subjects such as Mathematics, English and Science':
+      'مواد مدرسية مثل الرياضيات والإنجليزية والعلوم',
+  'Both': 'كلاهما',
+  'Quran & Islamic Education and school subjects together':
+      'القرآن والتعليم الإسلامي والمواد المدرسية معاً',
+  'Please choose what you would like to study first.':
+      'يرجى أولاً اختيار ما تريد دراسته.',
+  'Select one or more — you can choose 2, 3 or more.':
+      'حدّد واحداً أو أكثر — يمكنك اختيار 2 أو 3 أو أكثر.',
+  'School subjects': 'المواد المدرسية',
+  'Your selected courses / subjects': 'الدورات / المواد التي اخترتها',
+  'No course or subject selected yet.': 'لم يتم اختيار دورة أو مادة بعد.',
+  'Please choose Quran & Islamic Education, School Education or Both.':
+      'يرجى اختيار القرآن والتعليم الإسلامي أو التعليم المدرسي أو كليهما.',
+  'Please select at least one course or subject.':
+      'يرجى اختيار دورة أو مادة واحدة على الأقل.',
+  'Confirm your selection': 'تأكيد اختيارك',
+  'Change selection': 'تغيير الاختيار',
+  'Study category': 'نوع الدراسة',
+  'Courses / subjects wanted': 'الدورات / المواد المطلوبة',
+  'The fee is agreed with your teacher after the free trial.':
+      'تُتفق الرسوم مع معلمك بعد الحصة التجريبية المجانية.',
+  'Set student fee': 'تعيين رسوم الطالب',
+  'What the student wants to study': 'ما يريد الطالب دراسته',
+  'Confirmed monthly fee (USD \$)': 'الرسوم الشهرية المؤكدة (دولار)',
+  'Classes per week': 'الحصص في الأسبوع',
+  'Pay fee': 'دفع الرسوم',
+  'My fee': 'رسومي',
+  'Fee': 'الرسوم',
+  'Share Screen': 'مشاركة الشاشة',
+  'Stop Sharing': 'إيقاف المشاركة',
+  'Camera Off': 'إيقاف الكاميرا',
+  'Camera On': 'تشغيل الكاميرا',
+  'Add Person': 'إضافة شخص',
+  'Share File': 'مشاركة ملف',
+  'Switch Camera': 'تبديل الكاميرا',
+  'Report': 'إبلاغ',
+  'You are sharing your screen': 'أنت تشارك شاشتك',
+  'The other person is sharing their screen': 'الشخص الآخر يشارك شاشته',
 };
 const _extraChinese = {
   'MY ACCOUNT': '我的账户',
@@ -172,6 +218,46 @@ const _extraChinese = {
   'For teachers': '面向教师',
   'For students': '面向学生',
   'For everyone': '面向所有人',
+  'What would you like to study?': '您想学习什么？',
+  'Choose one option, then select one or more courses or subjects.':
+      '请先选择一项，然后选择一门或多门课程或科目。',
+  'Quran & Islamic Education': '古兰经与伊斯兰教育',
+  'Quran, Tajweed, Hifz and Islamic studies': '古兰经、诵读规则、背诵和伊斯兰研究',
+  'School Education': '学校教育',
+  'School subjects such as Mathematics, English and Science': '数学、英语和科学等学校科目',
+  'Both': '两者都学',
+  'Quran & Islamic Education and school subjects together': '古兰经与伊斯兰教育和学校科目一起学',
+  'Please choose what you would like to study first.': '请先选择您想学习的内容。',
+  'Select one or more — you can choose 2, 3 or more.':
+      '可选择一门或多门——可以选择2门、3门或更多。',
+  'School subjects': '学校科目',
+  'Your selected courses / subjects': '您选择的课程/科目',
+  'No course or subject selected yet.': '尚未选择课程或科目。',
+  'Please choose Quran & Islamic Education, School Education or Both.':
+      '请选择古兰经与伊斯兰教育、学校教育或两者都学。',
+  'Please select at least one course or subject.': '请至少选择一门课程或科目。',
+  'Confirm your selection': '确认您的选择',
+  'Change selection': '更改选择',
+  'Study category': '学习类别',
+  'Courses / subjects wanted': '想学的课程/科目',
+  'The fee is agreed with your teacher after the free trial.': '费用在免费试听后与老师商定。',
+  'Set student fee': '设置学生费用',
+  'What the student wants to study': '学生想学的内容',
+  'Confirmed monthly fee (USD \$)': '确认的月费（美元）',
+  'Classes per week': '每周课数',
+  'Pay fee': '支付费用',
+  'My fee': '我的费用',
+  'Fee': '费用',
+  'Share Screen': '共享屏幕',
+  'Stop Sharing': '停止共享',
+  'Camera Off': '关闭摄像头',
+  'Camera On': '打开摄像头',
+  'Add Person': '添加人员',
+  'Share File': '共享文件',
+  'Switch Camera': '切换摄像头',
+  'Report': '举报',
+  'You are sharing your screen': '您正在共享屏幕',
+  'The other person is sharing their screen': '对方正在共享屏幕',
 };
 const _extraMalay = {
   'MY ACCOUNT': 'AKAUN SAYA',
@@ -242,6 +328,53 @@ const _extraMalay = {
   'For teachers': 'Untuk guru',
   'For students': 'Untuk pelajar',
   'For everyone': 'Untuk semua',
+  'What would you like to study?': 'Apakah yang anda ingin pelajari?',
+  'Choose one option, then select one or more courses or subjects.':
+      'Pilih satu pilihan, kemudian pilih satu atau lebih kursus atau subjek.',
+  'Quran & Islamic Education': 'Pendidikan Al-Quran & Islam',
+  'Quran, Tajweed, Hifz and Islamic studies':
+      'Al-Quran, Tajwid, Hafazan dan Pengajian Islam',
+  'School Education': 'Pendidikan Sekolah',
+  'School subjects such as Mathematics, English and Science':
+      'Subjek sekolah seperti Matematik, Bahasa Inggeris dan Sains',
+  'Both': 'Kedua-duanya',
+  'Quran & Islamic Education and school subjects together':
+      'Pendidikan Al-Quran & Islam dan subjek sekolah bersama',
+  'Please choose what you would like to study first.':
+      'Sila pilih dahulu apa yang anda ingin pelajari.',
+  'Select one or more — you can choose 2, 3 or more.':
+      'Pilih satu atau lebih — anda boleh memilih 2, 3 atau lebih.',
+  'School subjects': 'Subjek sekolah',
+  'Your selected courses / subjects': 'Kursus / subjek pilihan anda',
+  'No course or subject selected yet.': 'Belum ada kursus atau subjek dipilih.',
+  'Please choose Quran & Islamic Education, School Education or Both.':
+      'Sila pilih Pendidikan Al-Quran & Islam, Pendidikan Sekolah atau Kedua-duanya.',
+  'Please select at least one course or subject.':
+      'Sila pilih sekurang-kurangnya satu kursus atau subjek.',
+  'Confirm your selection': 'Sahkan pilihan anda',
+  'Change selection': 'Tukar pilihan',
+  'Study category': 'Kategori pengajian',
+  'Courses / subjects wanted': 'Kursus / subjek yang dikehendaki',
+  'The fee is agreed with your teacher after the free trial.':
+      'Yuran dipersetujui dengan guru anda selepas percubaan percuma.',
+  'Set student fee': 'Tetapkan yuran pelajar',
+  'What the student wants to study': 'Apa yang pelajar ingin pelajari',
+  'Confirmed monthly fee (USD \$)': 'Yuran bulanan yang disahkan (USD)',
+  'Classes per week': 'Kelas seminggu',
+  'Pay fee': 'Bayar yuran',
+  'My fee': 'Yuran saya',
+  'Fee': 'Yuran',
+  'Share Screen': 'Kongsi Skrin',
+  'Stop Sharing': 'Henti Kongsi',
+  'Camera Off': 'Kamera Mati',
+  'Camera On': 'Kamera Hidup',
+  'Add Person': 'Tambah Orang',
+  'Share File': 'Kongsi Fail',
+  'Switch Camera': 'Tukar Kamera',
+  'Report': 'Lapor',
+  'You are sharing your screen': 'Anda sedang berkongsi skrin',
+  'The other person is sharing their screen':
+      'Orang lain sedang berkongsi skrin',
 };
 
 /// Translate an English UI string into the selected language.

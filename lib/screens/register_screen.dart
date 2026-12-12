@@ -16,6 +16,7 @@ import '../teacher_documents.dart';
 import '../file_picker_service.dart';
 import '../widgets/common.dart';
 import '../widgets/google_sign_in_button.dart';
+import '../widgets/student_course_picker.dart';
 import 'email_verification_screen.dart';
 import 'login_screen.dart';
 import 'policies_screen.dart';
@@ -55,7 +56,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   // Student-only fields.
   final _ageCtrl = TextEditingController();
-  String _wantedCourse = kAllCourses.first;
+  String? _studyCategory;
+  Set<String> _wantedCourses = {};
+  bool _coursesConfirmed = false;
   String _genderPreference = _genderPreferences.first;
 
   // Teacher-only fields.
@@ -247,6 +250,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
         showSnack(context, 'Please enter a valid age (4–100).', error: true);
         return;
       }
+      final courseError = studentCourseSelectionError(
+        _studyCategory,
+        _wantedCourses,
+      );
+      if (courseError != null) {
+        showSnack(context, courseError, error: true);
+        return;
+      }
+      if (!_coursesConfirmed) {
+        final ok = await confirmStudentCourseSelection(
+          context,
+          _studyCategory,
+          _wantedCourses,
+        );
+        if (!mounted || !ok) return;
+        _coursesConfirmed = true;
+      }
+      final wanted = orderedWantedCourses(_wantedCourses);
       final refCode = _referralCtrl.text.trim();
       // A code may belong to a teacher OR to another student.
       final ref = refCode.isEmpty
@@ -289,7 +310,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ? StudentSource.academy
             : StudentSource.teacherReferral,
         referredByTeacherId: refTeacher?.userId,
-        course: _wantedCourse,
+        course: wanted.first,
+        wantedCourses: wanted,
+        studyCategory: _studyCategory,
         teacherGenderPreference: _genderPreference,
         preferredLanguage: _preferredLanguage,
         preferredTiming: _preferredTiming,
@@ -307,7 +330,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() => _busy = false);
       _showDone(
         'Welcome, $name!',
-        'Your student account is created. ${_backendNote(backend)} You asked for $_wantedCourse with a $_genderPreference teacher. Next, verify your Gmail with a 6-digit OTP code.',
+        'Your student account is created. ${_backendNote(backend)} You asked for ${wanted.join(', ')} with a $_genderPreference teacher. Next, verify your Gmail with a 6-digit OTP code.',
         verifyEmail: email,
       );
       return;
@@ -521,6 +544,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            if (isStudent) ...[
+              StudentCoursePicker(
+                category: _studyCategory,
+                selected: _wantedCourses,
+                onChanged: (category, selected) => setState(() {
+                  _studyCategory = category;
+                  _wantedCourses = selected;
+                  _coursesConfirmed = false;
+                }),
+              ),
+              const SizedBox(height: 16),
+            ],
             TextField(
               controller: _nameCtrl,
               decoration: InputDecoration(
@@ -625,25 +660,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   helperText: tr('Please enter a valid age (4–100).'),
                   prefixIcon: Icon(Icons.cake_outlined),
                 ),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: _wantedCourse,
-                decoration: InputDecoration(
-                  labelText: tr('Course / subject wanted'),
-                  prefixIcon: Icon(Icons.book_outlined),
-                ),
-                items: kAllCourses
-                    .map(
-                      (c) => DropdownMenuItem(
-                        value: c,
-                        child: Text(tr('$c (${courseCategoryLabel(c)})')),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() => _wantedCourse = v);
-                },
               ),
               const SizedBox(height: 14),
               Text(

@@ -251,15 +251,8 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                 Wrap(spacing: 6, runSpacing: 4, children: teacher.languages.map((c) => chip(c)).toList()),
                 const SectionTitle(title: 'Available timings'),
                 ...teacher.timings.map((t) => _bullet(t)),
-                const SectionTitle(title: 'Monthly fee'),
-                Text(tr('\$${teacher.monthlyFee.toStringAsFixed(2)} / month'),
-                  style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: HamnaColors.navy),
-                ),
-                const SizedBox(height: 4),
-                Text(tr('The fee is set by the teacher — it can be agreed in chat and goes live immediately.'),
+                const SectionTitle(title: 'Fee'),
+                Text(tr(kFeeAgreedWithTeacher),
                   style: TextStyle(
                       fontSize: 12, color: HamnaColors.textMuted),
                 ),
@@ -269,7 +262,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                         .where((p) =>
                             p.userId == me.id &&
                             p.teacherId == widget.teacherUserId &&
-                            p.teacherSetFee != null)
+                            p.hasTeacherSetFee)
                         .firstOrNull;
                     if (agreed == null) return const SizedBox.shrink();
                     return Padding(
@@ -281,7 +274,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                           color: HamnaColors.goldSoft,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(tr('Your agreed fee: \$${agreed.teacherSetFee!.toStringAsFixed(2)}/month — set in chat, live now.'),
+                        child: Text(tr('Your teacher has set your fee for ${agreed.course}${agreed.feeClassesPerWeek == null ? '' : ' • ${agreed.feeClassesPerWeek} classes/week'}.'),
                           style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: HamnaColors.navy),
@@ -387,7 +380,7 @@ class _TeacherDetailScreenState extends State<TeacherDetailScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => _payFee(context),
                     icon: const Icon(Icons.payments_outlined),
-                    label: Text(tr('Choose plan & pay fee')),
+                    label: Text(tr('Pay fee')),
                   ),
                 ),
                 if (!isStudent)

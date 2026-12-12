@@ -382,6 +382,7 @@ class AppState extends ChangeNotifier {
     messagingSubscribers.clear();
     _otpEntries.clear();
     _verifiedEmails.clear();
+    studentPointsBalance = null;
     _loaded = true;
   }
 
@@ -402,6 +403,12 @@ class AppState extends ChangeNotifier {
   late List<PointsTransaction> pointsTransactions;
   late List<SupportTicket> supportTickets;
   int? pointsBalance;
+
+  /// Signed-in student's referral-points balance, backend-confirmed only
+  /// (my_student_points_wallet). Null = not known yet, shown as '—', never
+  /// guessed as 0. Separate from the teacher chat [pointsBalance]; no
+  /// points-per-referral or conversion rate exists in the app.
+  int? studentPointsBalance;
   int chatOpeningCost = 10;
   int chatMessageLimit = 6;
   int chatAutoCloseHours = 24;
@@ -855,6 +862,7 @@ class AppState extends ChangeNotifier {
   void logout() {
     _presenceTimer?.cancel();
     chatCounterparts.clear();
+    studentPointsBalance = null;
     currentUser = null;
     _pendingMfaUser = null;
     _pendingMfaFactorId = null;
@@ -1104,7 +1112,11 @@ class AppState extends ChangeNotifier {
     // calls, same checks, same errors — only the waiting changes.
     final contact = contactRow(bid, user.phoneNumber);
     final results = await Future.wait<dynamic>([
-      supabase.updateReturning('profiles', 'id=eq.$bid', profileDetailsRow(user)),
+      supabase.updateReturning(
+        'profiles',
+        'id=eq.$bid',
+        profileDetailsRow(user),
+      ),
       if (contact != null)
         supabase.upsert('profile_contacts', contact, onConflict: 'user_id'),
       if (_courseIdByBackendName.isEmpty)
@@ -1176,18 +1188,107 @@ class AppState extends ChangeNotifier {
     } else {
       final s = students.where((x) => x.userId == user.id).firstOrNull;
       if (s != null) {
-        final sp = _rows(
-          await supabase.updateReturning(
-            'student_profiles',
-            'user_id=eq.$bid',
-            studentProfileDetailsRow(s, user, _courseIdFor(s.course)),
-          ),
+        // preferred_course_id stays dual-written (first chosen course)
+        // for older screens/RPCs; student_courses holds the full list.
+        final wanted = orderedWantedCourses(s.displayWantedCourses);
+        final row = studentProfileDetailsRow(
+          s,
+          user,
+          _courseIdFor(wanted.firstOrNull ?? s.course),
         );
+        List<Map<String, dynamic>> sp;
+        try {
+          sp = _rows(
+            await supabase.updateReturning(
+              'student_profiles',
+              'user_id=eq.$bid',
+              row,
+            ),
+          );
+        } catch (_) {
+          // Backend not migrated yet (no study_category): signup must
+          // still work; the category re-syncs on a later profile push.
+          row.remove('study_category');
+          sp = _rows(
+            await supabase.updateReturning(
+              'student_profiles',
+              'user_id=eq.$bid',
+              row,
+            ),
+          );
+        }
         if (sp.isEmpty) {
           throw StateError('Backend student profile row missing.');
         }
+        await _pushStudentCourses(bid, wanted);
         await _syncStudentReferral(user);
       }
+    }
+  }
+
+  /// Full wanted-course list -> student_courses. Best-effort (a
+  /// not-yet-migrated backend must not break signup) and never wipes:
+  /// an empty or partly-unresolved local list deletes nothing.
+  Future<void> _pushStudentCourses(String bid, List<String> wanted) async {
+    if (wanted.isEmpty) return;
+    final ids = <String>{};
+    var allResolved = true;
+    for (final course in wanted) {
+      final cid = _courseIdFor(course);
+      if (cid == null) {
+        allResolved = false;
+      } else {
+        ids.add(cid);
+      }
+    }
+    if (ids.isEmpty) return;
+    try {
+      await Future.wait([
+        for (final cid in ids)
+          supabase.upsert('student_courses', {
+            'student_id': bid,
+            'course_id': cid,
+          }, onConflict: 'student_id,course_id'),
+      ]);
+      if (allResolved) {
+        await supabase.delete(
+          'student_courses',
+          'student_id=eq.$bid&course_id=not.in.(${ids.join(',')})',
+        );
+      }
+    } catch (_) {
+      // Re-syncs on the next profile push once the backend is ready.
+    }
+  }
+
+  /// student_courses rows the signed-in user may read (RLS: own, or
+  /// a teacher's assigned/trial students), as app names by student.
+  Future<Map<String, List<String>>> _pullStudentCourses(
+    Iterable<String> studentBackendIds,
+  ) async {
+    final ids = studentBackendIds.where((e) => e.isNotEmpty).toSet();
+    if (ids.isEmpty) return {};
+    try {
+      final rows = _rows(
+        await supabase.select(
+          'student_courses',
+          query:
+              'select=student_id,course_id'
+              '&student_id=in.(${ids.join(',')})',
+        ),
+      );
+      final byStudent = <String, List<String>>{};
+      for (final r in rows) {
+        final name = _courseNameById['${r['course_id']}'];
+        if (name != null) {
+          byStudent.putIfAbsent('${r['student_id']}', () => []).add(name);
+        }
+      }
+      return {
+        for (final e in byStudent.entries) e.key: orderedWantedCourses(e.value),
+      };
+    } catch (_) {
+      return {}; // not migrated yet / offline: keep local choices
     }
   }
 
@@ -1386,7 +1487,14 @@ class AppState extends ChangeNotifier {
         if (rows2.isNotEmpty) {
           final course =
               _courseNameById['${rows2.first['preferred_course_id']}'] ?? '';
-          final synced = studentProfileFromOwnRow(rows2.first, me.id, course);
+          final ownWanted =
+              (await _pullStudentCourses([myBid]))[myBid] ?? const <String>[];
+          final synced = studentProfileFromOwnRow(
+            rows2.first,
+            me.id,
+            course,
+            wantedCourses: ownWanted,
+          );
           final existing = students.where((s) => s.userId == me.id).firstOrNull;
           if (existing == null) {
             students.add(synced);
@@ -1399,7 +1507,12 @@ class AppState extends ChangeNotifier {
               ..preferredTiming = synced.preferredTiming
               ..monthlyBudget = synced.monthlyBudget > 0
                   ? synced.monthlyBudget
-                  : existing.monthlyBudget;
+                  : existing.monthlyBudget
+              // An empty backend list never wipes local choices.
+              ..wantedCourses = ownWanted.isNotEmpty
+                  ? ownWanted
+                  : existing.wantedCourses
+              ..studyCategory = synced.studyCategory ?? existing.studyCategory;
           }
         }
         await _syncStudentReferral(me);
@@ -1532,11 +1645,65 @@ class AppState extends ChangeNotifier {
           students.add(sp);
         }
         sp.teacherId = teacherLocal;
+        // The backend row is the fee: its id is what the student app
+        // sends to Stripe (amount resolved server-side), and a null
+        // backend fee/classes clears any stale local copy.
+        sp.assignmentBackendId = '${r['id']}';
         final course = _courseNameById['${r['course_id']}'];
         if (course != null) sp.course = course;
-        if (r['fee_amount_cents'] is num) {
-          sp.teacherSetFee = dollarsFromCents(r['fee_amount_cents']);
+        sp.teacherSetFee = r['fee_amount_cents'] is num
+            ? dollarsFromCents(r['fee_amount_cents'])
+            : null;
+        sp.feeClassesPerWeek = r['classes_per_week'] is num
+            ? (r['classes_per_week'] as num).toInt()
+            : null;
+      }
+      // Signed-in student with no active assignment row: a cancelled
+      // or removed fee must not stay payable from the local cache.
+      // (Only after the select above succeeded; offline keeps cache.)
+      if (me.role == Role.student &&
+          !rows.any((r) => '${r['student_id']}' == myBid)) {
+        final mine = students.where((x) => x.userId == me.id).firstOrNull;
+        if (mine != null) {
+          mine
+            ..assignmentBackendId = null
+            ..teacherSetFee = null
+            ..feeClassesPerWeek = null;
         }
+      }
+      // What each assigned student asked to study (RLS allows the
+      // assigned teacher; empty results keep whatever is local).
+      final wantedByStudent = await _pullStudentCourses(
+        rows.map((r) => '${r['student_id']}'),
+      );
+      var categories = <String, String?>{};
+      try {
+        final ids = rows.map((r) => '${r['student_id']}').toSet();
+        if (ids.isNotEmpty) {
+          final profiles = _rows(
+            await supabase.select(
+              'student_profiles',
+              query:
+                  'select=user_id,study_category'
+                  '&user_id=in.(${ids.join(',')})',
+            ),
+          );
+          categories = {
+            for (final r in profiles)
+              '${r['user_id']}': studyCategoryOrNull(r['study_category']),
+          };
+        }
+      } catch (_) {
+        categories = {};
+      }
+      for (final r in rows) {
+        final sp = students
+            .where((x) => x.userId == localIdForBackend('${r['student_id']}'))
+            .firstOrNull;
+        if (sp == null) continue;
+        final wanted = wantedByStudent['${r['student_id']}'];
+        if (wanted != null && wanted.isNotEmpty) sp.wantedCourses = wanted;
+        sp.studyCategory = categories['${r['student_id']}'] ?? sp.studyCategory;
       }
     });
 
@@ -1992,7 +2159,15 @@ class AppState extends ChangeNotifier {
                 country: '${r['country'] ?? ''}',
                 timezone: '${r['timezone'] ?? ''}',
                 preferredLanguage: '${r['preferred_language'] ?? ''}',
-                courseName: '${r['course_name'] ?? ''}',
+                courseName: appCourseName('${r['course_name'] ?? ''}'),
+                courseNames: r['course_names'] is List
+                    ? orderedWantedCourses(
+                        (r['course_names'] as List).map(
+                          (e) => appCourseName('$e'),
+                        ),
+                      )
+                    : const [],
+                studyCategory: studyCategoryOrNull(r['study_category']),
                 ageYears: (r['age_years'] as num?)?.toInt(),
                 preferredTiming: '${r['preferred_timing'] ?? ''}',
                 preferredTeacherGender:
@@ -2790,18 +2965,24 @@ class AppState extends ChangeNotifier {
   }
 
   /// Student fee payment through real Stripe PaymentSheet.
-  Future<PaymentRecord> payStudentPlanWithStripe({
+  ///
+  /// The student chooses nothing and this sends no amount, plan or
+  /// teacher: only the backend assignment id. The Edge Function
+  /// re-checks that the assignment is this student's, active and
+  /// fee-set, and charges the teacher-set amount it reads itself.
+  /// Stripe's sheet shows that amount before the student confirms.
+  Future<PaymentRecord> payStudentFeeWithStripe({
     required String studentId,
-    required String teacherId,
-    required String planName,
     String paymentMethodId = '',
   }) async {
-    final plan = kStudentPlans.firstWhere(
-      (x) => x.name == planName,
-      orElse: () => kStudentPlans[1],
-    );
     final student = studentByUserId(studentId);
-    final fee = student.teacherSetFee ?? plan.monthlyFee;
+    final teacherId = student.teacherId;
+    if (!student.hasTeacherSetFee || teacherId == null) {
+      throw const StripePaymentException(
+        'Your teacher has not set your fee yet. The fee is agreed '
+        'with your teacher after the free trial — no money was taken.',
+      );
+    }
     // Only pass a saved card that really exists in the backend; a stale
     // local-only card must never be charged.
     var savedPm = '';
@@ -2817,10 +2998,8 @@ class AppState extends ChangeNotifier {
     }
     final intent = await _callPaymentFunction('stripe-create-payment-intent', {
       'payment_type': 'student_fee',
-      'amount_cents': (fee * 100).round(),
-      if (backendIdFor(teacherId) != null)
-        'teacher_id': backendIdFor(teacherId),
-      'description': '$planName plan fee',
+      'assignment_id': student.assignmentBackendId,
+      'description': 'Student fee - ${student.course}',
       'save_card': true,
       if (savedPm.isNotEmpty) 'saved_card_payment_method_id': savedPm,
     });
@@ -2828,26 +3007,34 @@ class AppState extends ChangeNotifier {
     final paymentId = intent['payment_id'] as String?;
     final amountCents = intent['amount_cents'];
     final receipt = await _backendReceipt(paymentId);
-    final record = payStudentPlan(
+    final record = recordStudentFeePayment(
       studentId: studentId,
       teacherId: teacherId,
-      planName: planName,
       paymentMethodId: savedPm,
       backendPaymentId: paymentId,
       receiptNumber: receipt,
-      paidAmount: amountCents is num ? amountCents / 100 : fee,
+      // What the server actually charged; the synced teacher-set fee
+      // only if an older function build did not echo it back.
+      paidAmount: amountCents is num
+          ? amountCents / 100
+          : student.teacherSetFee,
     );
     unawaited(refreshSavedCards());
     _sendAppEmail(
       'payment_receipt',
       name: userById(studentId).name,
       amount: '\$${record.amount.toStringAsFixed(2)}',
-      detail: 'Plan: $planName. Receipt: ${record.receiptNumber}.',
+      detail: '${student.course}. Receipt: ${record.receiptNumber}.',
     );
     return record;
   }
 
   /// Pay a pending fee payment through real Stripe PaymentSheet.
+  ///
+  /// A pending row's stored amount is NEVER sent or trusted: the
+  /// payment is re-resolved to the student's current teacher-set
+  /// assignment, and blocked honestly when that assignment is gone
+  /// or belongs to another teacher.
   Future<PaymentRecord> payPendingPaymentWithStripe(
     String paymentId, {
     String paymentMethodId = '',
@@ -2857,22 +3044,34 @@ class AppState extends ChangeNotifier {
       throw const StripePaymentException('This payment is not pending.');
     }
     final old = matches.first;
+    final student = students
+        .where((x) => x.userId == old.studentId)
+        .firstOrNull;
+    if (student == null ||
+        !student.hasTeacherSetFee ||
+        student.teacherId != old.teacherId) {
+      throw const StripePaymentException(
+        'This pending payment cannot be paid from here: your teacher '
+        'has not set a current fee for it. Please message your '
+        'teacher or the academy — no money was taken.',
+      );
+    }
     final intent = await _callPaymentFunction('stripe-create-payment-intent', {
       'payment_type': 'student_fee',
-      'amount_cents': (old.amount * 100).round(),
-      if (backendIdFor(old.teacherId) != null)
-        'teacher_id': backendIdFor(old.teacherId),
+      'assignment_id': student.assignmentBackendId,
       'description': old.course,
       'save_card': true,
     });
     await StripeService.payWithClientSecret('${intent['client_secret']}');
     final backendId = intent['payment_id'] as String?;
+    final amountCents = intent['amount_cents'];
     final receipt = await _backendReceipt(backendId);
     final record = payPendingPayment(
       paymentId,
       paymentMethodId: paymentMethodId,
       backendPaymentId: backendId,
       receiptNumber: receipt,
+      paidAmount: amountCents is num ? amountCents / 100 : null,
     );
     if (record == null) {
       throw const StripePaymentException(
@@ -3424,18 +3623,29 @@ class AppState extends ChangeNotifier {
     required String? callId,
     required Uint8List bytes,
     required int durationSeconds,
+    String recordingKind = 'legacy',
+    int startedOffsetSeconds = 0,
   }) async {
     final uid = currentUser?.backendId;
     if (uid == null || uid.isEmpty) {
       throw StateError('Please log in again before saving the recording.');
     }
-    final path = '$uid/recording_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    // One private-bucket object per synchronized part (local voice,
+    // remote voice, remote video, screen segments). Migration 0062
+    // must be deployed before this app build: it adds the part fields
+    // and removes the old first-phone-only rule.
+    final safeKind = recordingKind.replaceAll(RegExp(r'[^a-z_]'), '_');
+    final path =
+        '$uid/recording_${safeKind}_'
+        '${DateTime.now().microsecondsSinceEpoch}.mp4';
     await supabase.uploadObject('class-recordings', path, bytes, 'video/mp4');
     final res = await supabase.rpc('save_class_recording', {
       'p_call_id': callId,
       'p_storage_path': path,
       'p_duration_seconds': durationSeconds,
       'p_file_size_bytes': bytes.length,
+      'p_recording_kind': recordingKind,
+      'p_started_offset_seconds': startedOffsetSeconds,
     });
     return Map<String, dynamic>.from(res as Map);
   }
@@ -3514,6 +3724,40 @@ class AppState extends ChangeNotifier {
     });
     if (res is! List) return [];
     return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// Real participant/contact rows for the Add Person sheet
+  /// (migration 0061). Null means that backend groundwork is not
+  /// deployed/reachable yet; an empty list is a real empty answer.
+  /// No invitation is sent from the current one-peer call client.
+  Future<List<Map<String, dynamic>>?> callParticipants(String callId) async {
+    try {
+      final res = await supabase.rpc('get_call_participants', {
+        'p_call_id': callId,
+      });
+      if (res is! List) return null;
+      return res
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>?> callInviteContacts(String callId) async {
+    try {
+      final res = await supabase.rpc('get_call_invite_contacts', {
+        'p_call_id': callId,
+      });
+      if (res is! List) return null;
+      return res
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// ICE servers (STUN + TURN relay) for a call, from the backend.
@@ -3628,61 +3872,6 @@ class AppState extends ChangeNotifier {
     payments.add(record);
     notifyListeners();
     return record;
-  }
-
-  /// Enrols a student with a teacher after fee payment (no student
-  /// subscription — the student simply pays the decided fee).
-  void enrollStudentAfterPayment(
-    String studentId,
-    String teacherId,
-    String course,
-    double fee,
-    String planName,
-  ) {
-    final student = studentByUserId(studentId);
-    final teacher = teacherCut(fee, student.source);
-    enrollments.add(
-      StudentEnrollment(
-        id: 'enr_${DateTime.now().millisecondsSinceEpoch}',
-        studentId: studentId,
-        teacherId: teacherId,
-        course: course,
-        feeAmount: fee,
-        startDate: DateTime.now(),
-        planName: planName,
-      ),
-    );
-    recordPayment(
-      studentId: studentId,
-      teacherId: teacherId,
-      amount: fee,
-      course: course,
-    );
-    student.teacherId = teacherId;
-    student.course = course;
-    final now = DateTime.now();
-    for (var i = 0; i < 4; i++) {
-      final dt = now.add(Duration(days: 7 * i + 2));
-      final enrolledClass = ClassSession(
-        id: 'cls_${DateTime.now().millisecondsSinceEpoch}_$i',
-        teacherId: teacherId,
-        studentId: studentId,
-        course: course,
-        dateTime: DateTime(dt.year, dt.month, dt.day, 16, 0),
-        timezone: userById(studentId).timezone,
-        durationMin: 30,
-        zoomLink: '',
-        zoomMeetingId: '',
-      );
-      classes.add(enrolledClass);
-      _fireWrite('class:${enrolledClass.id}', () => _pushClass(enrolledClass));
-    }
-    _notify(
-      teacherId,
-      'New student enrolled',
-      '${userById(studentId).name} paid the fee for $course. Your share: \$${teacher.toStringAsFixed(2)}.',
-    );
-    notifyListeners();
   }
 
   void markAttendance(String classId, bool attended, String notes) {
@@ -3810,7 +3999,9 @@ class AppState extends ChangeNotifier {
       final res = await supabase.rpc('resolve_referral_code', {'p_code': c});
       if (res is Map && res['found'] == true) {
         return ReferralResolution(
-            res['role'] == 'teacher' ? Role.teacher : Role.student, c);
+          res['role'] == 'teacher' ? Role.teacher : Role.student,
+          c,
+        );
       }
     } catch (_) {
       // Backend unreachable / migration not applied: not found, never guessed.
@@ -3828,10 +4019,12 @@ class AppState extends ChangeNotifier {
     profile.pendingReferralCode = ref.code;
   }
 
-  /// Backend: confirm/assign this student's own unique code and record a
-  /// pending signup attribution. Best-effort — a failure leaves the local
-  /// code and pending attribution in place for the next sync, and never
-  /// credits anything.
+  /// Backend: confirm/assign this student's own unique code, record a
+  /// pending signup attribution, and read this student's own referral-
+  /// points balance. Best-effort — a failure leaves the local code and
+  /// pending attribution in place for the next sync. The app never credits
+  /// points itself: only the backend does, and only if the academy has
+  /// enabled a points rate.
   Future<void> _syncStudentReferral(AppUser user) async {
     final s = students.where((x) => x.userId == user.id).firstOrNull;
     if (s == null) return;
@@ -3840,19 +4033,32 @@ class AppState extends ChangeNotifier {
     }
     if (!hasBackendSession) return;
     try {
-      final code = await supabase.rpc('ensure_my_student_referral_code',
-          {'p_preferred': s.referralCode});
-      if (code is String && code.trim().isNotEmpty) s.referralCode = code.trim();
+      final code = await supabase.rpc('ensure_my_student_referral_code', {
+        'p_preferred': s.referralCode,
+      });
+      if (code is String && code.trim().isNotEmpty) {
+        s.referralCode = code.trim();
+      }
       final pending = s.pendingReferralCode;
       if (pending != null && pending.isNotEmpty) {
-        final res = await supabase
-            .rpc('record_my_student_referral', {'p_code': pending});
+        final res = await supabase.rpc('record_my_student_referral', {
+          'p_code': pending,
+        });
         if (res is Map && (res['recorded'] == true || res['already'] == true)) {
           s.pendingReferralCode = null;
         }
       }
     } catch (_) {
       // Retried on the next profile sync; local code still shown.
+    }
+    try {
+      final w = await supabase.rpc('my_student_points_wallet', {});
+      if (w is Map && w['balance'] is num) {
+        studentPointsBalance = (w['balance'] as num).toInt();
+      }
+    } catch (_) {
+      // Backend not migrated / unreachable: balance stays unknown ('—'),
+      // never invented.
     }
   }
 
@@ -3922,30 +4128,123 @@ class AppState extends ChangeNotifier {
         .fold(0.0, (s, p) => s + p.teacherShare);
   }
 
-  // ---------- teacher-set student fees (SPEC v2, USD) ----------
-  /// The teacher sets (or changes) a student's monthly fee from their
-  /// portal; it goes live immediately. Only the student's own teacher can
-  /// set it. Returns false when the fee is invalid or the teacher is not
-  /// the student's teacher.
-  bool setStudentFee(String teacherId, String studentId, double fee) {
-    if (fee <= 0 || fee > 10000) return false;
-    final s = studentByUserId(studentId);
-    if (s.teacherId != teacherId) return false;
-    s.teacherSetFee = fee;
-    _notify(
-      studentId,
-      'Your monthly fee was updated',
-      '${userById(teacherId).name} set your fee to \$${fee.toStringAsFixed(2)}/month. It is live now.',
-    );
+  // ---------- teacher-set student fees (2026-12-12) ----------
+  /// Applies a teacher-set fee that the BACKEND has already accepted
+  /// to the local cache. Never call this to invent a fee: without a
+  /// real assignment id the student still cannot pay
+  /// ([StudentProfile.hasTeacherSetFee]).
+  StudentProfile recordTeacherSetFee({
+    required String teacherId,
+    required String studentId,
+    required String course,
+    required double feeUsd,
+    required int classesPerWeek,
+    required String assignmentBackendId,
+  }) {
+    var student = students.where((x) => x.userId == studentId).firstOrNull;
+    if (student == null) {
+      student = StudentProfile(
+        userId: studentId,
+        age: 0,
+        level: 'Beginner',
+        course: course,
+      );
+      students.add(student);
+    }
+    student
+      ..teacherId = teacherId
+      ..course = course
+      ..teacherSetFee = feeUsd
+      ..feeClassesPerWeek = classesPerWeek
+      ..assignmentBackendId = assignmentBackendId;
     notifyListeners();
-    return true;
+    return student;
   }
 
-  /// The live fee for a student: the teacher-set fee when one exists,
-  /// otherwise the teacher's standard monthly fee.
-  double effectiveFeeFor(String studentId, String teacherId) {
-    final s = studentByUserId(studentId);
-    return s.teacherSetFee ?? teacherByUserId(teacherId).monthlyFee;
+  /// The teacher records the fee discussed/confirmed with a student:
+  /// how many dollars, what the student wants to study and the
+  /// classes per week. Backend RPC only -- the local cache changes
+  /// ONLY after the server accepts it, so "live now" is never claimed
+  /// for a fee the student could not really pay. The RPC checks the
+  /// teacher is approved/active, a real trial/chat/accepted-request/
+  /// assignment relationship exists, the student has no other active
+  /// teacher, the course and bounds, and notifies the student without
+  /// any amount. Throws [StateError] with the server's honest reason.
+  Future<StudentProfile> setStudentFeeBackend({
+    required String teacherId,
+    required String studentId,
+    required String course,
+    required double feeUsd,
+    required int classesPerWeek,
+  }) async {
+    if (!isValidTeacherSetFee(feeUsd)) {
+      throw StateError(
+        'Enter the confirmed monthly fee in dollars (at least '
+        '\$${kMinTeacherSetFeeUsd.toStringAsFixed(2)}).',
+      );
+    }
+    if (!kClassesPerWeekOptions.contains(classesPerWeek)) {
+      throw StateError('Choose the classes per week (1 to 7).');
+    }
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher || me.id != teacherId) {
+      throw StateError('Only the teacher can set a student fee.');
+    }
+    if (!hasBackendSession) {
+      throw StateError(
+        'Please log in again to set a fee, so it is saved for the '
+        'student. Nothing was changed.',
+      );
+    }
+    final studentBid = backendIdFor(studentId);
+    if (studentBid == null) {
+      throw StateError('This student is not synced to the backend yet.');
+    }
+    var courseId = _courseIdFor(course);
+    if (courseId == null) {
+      try {
+        await _loadCourses();
+      } catch (e) {
+        throw StateError(_backendError(e));
+      }
+      courseId = _courseIdFor(course);
+    }
+    if (courseId == null) {
+      throw StateError(
+        'That course is not available on the server yet. Please '
+        'contact the academy. Nothing was changed.',
+      );
+    }
+    dynamic res;
+    try {
+      res = await supabase.rpc('set_teacher_student_fee', {
+        'p_student_id': studentBid,
+        'p_course_id': courseId,
+        'p_fee_cents': (feeUsd * 100).round(),
+        'p_classes_per_week': classesPerWeek,
+      });
+    } catch (e) {
+      throw StateError(_backendError(e));
+    }
+    final assignmentId = res is String
+        ? res
+        : res is Map
+        ? '${res['assignment_id'] ?? res['id'] ?? ''}'
+        : '';
+    if (!isBackendUuid(assignmentId)) {
+      throw StateError(
+        'The server did not confirm the fee. Please refresh and '
+        'check before trying again.',
+      );
+    }
+    return recordTeacherSetFee(
+      teacherId: teacherId,
+      studentId: studentId,
+      course: course,
+      feeUsd: feeUsd,
+      classesPerWeek: classesPerWeek,
+      assignmentBackendId: assignmentId,
+    );
   }
 
   // ---------- free messaging quota (SPEC v2) ----------
@@ -4028,7 +4327,7 @@ class AppState extends ChangeNotifier {
 
   /// Teacher subscription purchase (Starter $10 / Standard $20 / Unlimited
   /// $30) — teachers only. Students never buy a subscription; they pay
-  /// the decided fee (see payStudentPlan). The payment is recorded in OUR database
+  /// the teacher-set fee. The payment is recorded in OUR database
   /// first (see recordPayment). The provider used
   /// is [activePaymentProvider]: Google Play Billing on Play builds,
   /// Stripe on web / direct-APK builds.
@@ -4817,7 +5116,7 @@ class AppState extends ChangeNotifier {
     _notify(
       p.studentId,
       'Payment refunded',
-      'Your payment of \$${p.amount.toStringAsFixed(2)} for ${p.course} was refunded.',
+      'Your payment for ${p.course} was refunded to your original payment method.',
     );
     notifyListeners();
   }
@@ -5851,6 +6150,8 @@ class AppState extends ChangeNotifier {
     String? preferredTiming,
     double? monthlyBudget,
     int? age,
+    List<String>? wantedCourses,
+    String? studyCategory,
   }) {
     final u = userById(studentId);
     if (name != null && name.trim().isNotEmpty) u.name = name.trim();
@@ -5867,6 +6168,13 @@ class AppState extends ChangeNotifier {
     if (preferredTiming != null) st.preferredTiming = preferredTiming;
     if (monthlyBudget != null) st.monthlyBudget = monthlyBudget;
     if (age != null && age >= 4 && age <= 100) st.age = age;
+    if (wantedCourses != null && wantedCourses.isNotEmpty) {
+      st.wantedCourses = orderedWantedCourses(wantedCourses);
+      if (st.course.trim().isEmpty) st.course = st.wantedCourses.first;
+    }
+    if (studyCategoryOrNull(studyCategory) != null) {
+      st.studyCategory = studyCategory;
+    }
     if (studentId == currentUser?.id) {
       _fireWrite('profile:$studentId', () => _pushProfileDetails(u));
     }
@@ -6105,28 +6413,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------- student payments: plans, post-trial pay, receipts ----------
-  /// Post-trial / fee payment: student chooses a plan and pays with a
-  /// saved card (or provider checkout). Records the
-  /// payment in our database first, creates the fee enrollment,
-  /// and returns the payment record (receipt) for confirmation.
-  /// Students have no subscription — fee payment only.
-  PaymentRecord payStudentPlan({
+  // ---------- student payments: teacher-set fee, receipts ----------
+  /// Local bookkeeping AFTER Stripe has really taken the teacher-set
+  /// fee: payment record, fee enrollment, receipt. There is no plan
+  /// and no fallback price -- [paidAmount] is what the server
+  /// charged (or the synced teacher-set fee), and without one this
+  /// refuses instead of inventing an amount. Students have no
+  /// subscription. The student's notification carries no amount.
+  PaymentRecord recordStudentFeePayment({
     required String studentId,
     required String teacherId,
-    required String planName,
     String paymentMethodId = '',
     String? backendPaymentId,
     String? receiptNumber,
     double? paidAmount,
   }) {
-    final plan = kStudentPlans.firstWhere(
-      (x) => x.name == planName,
-      orElse: () => kStudentPlans[1],
-    );
     final student = studentByUserId(studentId);
-    // Respect a teacher-set fee where one exists.
-    final fee = paidAmount ?? student.teacherSetFee ?? plan.monthlyFee;
+    final fee = paidAmount ?? student.teacherSetFee;
+    if (fee == null || fee <= 0) {
+      throw StateError('No teacher-set fee exists for this student.');
+    }
     final record = recordPayment(
       studentId: studentId,
       teacherId: teacherId,
@@ -6144,7 +6450,6 @@ class AppState extends ChangeNotifier {
         course: student.course,
         feeAmount: fee,
         startDate: DateTime.now(),
-        planName: planName,
       ),
     );
     student.teacherId = teacherId;
@@ -6152,23 +6457,28 @@ class AppState extends ChangeNotifier {
     _notify(
       studentId,
       'Payment confirmed',
-      'Your $planName plan payment of \$${fee.toStringAsFixed(2)} is confirmed. Receipt ${record.receiptNumber}.',
+      'Your fee payment for ${student.course} is confirmed. '
+          'Receipt ${record.receiptNumber}.',
     );
     _notify(
       teacherId,
       'Student paid',
-      '${userById(studentId).name} paid for the $planName plan.',
+      '${userById(studentId).name} paid the fee for ${student.course}.',
     );
     notifyListeners();
     return record;
   }
 
-  /// Pay a pending payment (e.g. from a reminder) with a saved card.
+  /// Local bookkeeping for a pending payment Stripe has now taken.
+  /// [paidAmount] is the server-charged teacher-set amount; the old
+  /// pending row's amount is only a last resort for the local record
+  /// and is never sent to the server.
   PaymentRecord? payPendingPayment(
     String paymentId, {
     String paymentMethodId = '',
     String? backendPaymentId,
     String? receiptNumber,
+    double? paidAmount,
   }) {
     final matches = payments.where((x) => x.id == paymentId);
     if (matches.isEmpty) return null;
@@ -6177,7 +6487,7 @@ class AppState extends ChangeNotifier {
     final record = recordPayment(
       studentId: old.studentId,
       teacherId: old.teacherId,
-      amount: old.amount,
+      amount: paidAmount ?? old.amount,
       course: old.course,
       paymentMethodId: paymentMethodId,
       backendPaymentId: backendPaymentId,
@@ -6448,6 +6758,8 @@ class AppState extends ChangeNotifier {
     required String number,
     String country = '',
     int? studentAge,
+    String? studyCategory,
+    List<String> wantedCourses = const [],
   }) async {
     final pending = pendingGoogleProfile;
     if (pending == null || !supabase.hasSession) {
@@ -6497,6 +6809,14 @@ class AppState extends ChangeNotifier {
     _ensureLocalRoleProfile(local);
     if (role == Role.student && studentAge != null) {
       studentByUserId(local.id).age = studentAge;
+    }
+    if (role == Role.student && wantedCourses.isNotEmpty) {
+      final st = studentByUserId(local.id);
+      st.wantedCourses = orderedWantedCourses(wantedCourses);
+      st.studyCategory = studyCategoryOrNull(studyCategory);
+      if (st.course.trim().isEmpty) st.course = st.wantedCourses.first;
+      // Push category + courses before the login pull.
+      local.backendSyncPending = true;
     }
     pendingGoogleProfile = null;
     googlePreferredRole = null;

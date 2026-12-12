@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/student_course_picker.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 
@@ -27,6 +28,9 @@ class _GoogleCompleteProfileScreenState
   final _countryCtrl = TextEditingController();
   final _ageCtrl = TextEditingController();
   bool _busy = false;
+  String? _studyCategory;
+  Set<String> _wantedCourses = {};
+  bool _coursesConfirmed = false;
 
   @override
   void initState() {
@@ -61,6 +65,25 @@ class _GoogleCompleteProfileScreenState
       showSnack(context, 'Please enter a valid age (4–100).', error: true);
       return;
     }
+    if (_role == Role.student) {
+      final courseError = studentCourseSelectionError(
+        _studyCategory,
+        _wantedCourses,
+      );
+      if (courseError != null) {
+        showSnack(context, courseError, error: true);
+        return;
+      }
+      if (!_coursesConfirmed) {
+        final ok = await confirmStudentCourseSelection(
+          context,
+          _studyCategory,
+          _wantedCourses,
+        );
+        if (!mounted || !ok) return;
+        _coursesConfirmed = true;
+      }
+    }
     setState(() => _busy = true);
     final result = await AppState.instance.completeGoogleProfile(
       role: _role,
@@ -68,6 +91,10 @@ class _GoogleCompleteProfileScreenState
       number: _numberCtrl.text.trim(),
       country: _countryCtrl.text.trim(),
       studentAge: _role == Role.student ? studentAge : null,
+      studyCategory: _role == Role.student ? _studyCategory : null,
+      wantedCourses: _role == Role.student
+          ? orderedWantedCourses(_wantedCourses)
+          : const [],
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -124,6 +151,16 @@ class _GoogleCompleteProfileScreenState
             ),
             const SizedBox(height: 16),
             if (_role == Role.student) ...[
+              StudentCoursePicker(
+                category: _studyCategory,
+                selected: _wantedCourses,
+                onChanged: (category, selected) => setState(() {
+                  _studyCategory = category;
+                  _wantedCourses = selected;
+                  _coursesConfirmed = false;
+                }),
+              ),
+              const SizedBox(height: 16),
               TextField(
                 controller: _ageCtrl,
                 keyboardType: TextInputType.number,
@@ -153,14 +190,11 @@ class _GoogleCompleteProfileScreenState
                   width: 110,
                   child: DropdownButtonFormField<String>(
                     initialValue: _countryCode,
-                    decoration: InputDecoration(
-                      labelText: tr('Country code'),
-                    ),
+                    decoration: InputDecoration(labelText: tr('Country code')),
                     items: kCountryCodes
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
-                    onChanged: (v) =>
-                        setState(() => _countryCode = v ?? '+92'),
+                    onChanged: (v) => setState(() => _countryCode = v ?? '+92'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -176,7 +210,10 @@ class _GoogleCompleteProfileScreenState
                 ),
               ],
             ),
-            Text(tr('Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.'),
+            Text(
+              tr(
+                'Required for every teacher and student. Kept for admin/verification records only — never shown between teacher and student.',
+              ),
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 20),

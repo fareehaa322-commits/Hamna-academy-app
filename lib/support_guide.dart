@@ -261,13 +261,32 @@ const Map<SupportTopic, List<String>> _keywords = {
   ],
 };
 
+/// Teacher-only problems (documents, ID scan, teacher subscription/
+/// points, blue tick): a student is never offered these chips or
+/// answers, so teacher prices and document fees stay off student
+/// pages. [teacher] null = signed out / unknown, keep everything.
+const Set<SupportTopic> kTeacherOnlySupportTopics = {
+  SupportTopic.documents,
+  SupportTopic.idScanFace,
+  SupportTopic.subscriptionPoints,
+  SupportTopic.blueTick,
+};
+
+List<SupportTopic> supportTopicsFor({bool? teacher}) => [
+  for (final t in SupportTopic.values)
+    if (teacher != false || !kTeacherOnlySupportTopics.contains(t)) t,
+];
+
 /// Intent match; more specific (longer) keyword hits win, so
 /// "call not connecting" beats a generic "class".
-SupportTopic? matchSupportTopic(String message) {
+SupportTopic? matchSupportTopic(String message, {bool? teacher}) {
   final t = message.toLowerCase();
   SupportTopic? best;
   var bestScore = 0;
   for (final entry in _keywords.entries) {
+    if (teacher == false && kTeacherOnlySupportTopics.contains(entry.key)) {
+      continue;
+    }
     var score = 0;
     for (final k in entry.value) {
       if (t.contains(k)) score += k.length;

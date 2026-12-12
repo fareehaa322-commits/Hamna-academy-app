@@ -1,6 +1,7 @@
 // Payments.
-// Student: fee payment only (NO student subscription) — plans, My Cards,
-// pending payments, receipts, payment history.
+// Student: teacher-set fee payment only (NO student subscription, no
+// plans and no amount on this page) — My Cards, pending payments,
+// receipts, payment history. Stripe's sheet shows the amount.
 // Teacher: payment history / earnings summary.
 import 'package:flutter/material.dart';
 import '../localization.dart';
@@ -46,9 +47,12 @@ class PaymentsScreen extends StatelessWidget {
                   ),
                   const SectionTitle(title: 'Payment history'),
                   if (payments.isEmpty)
-                    Text(tr('No payments yet.'),
-                        style: TextStyle(color: HamnaColors.textMuted)),
-                  for (final p in payments) _paymentTile(state, p, teacher: true),
+                    Text(
+                      tr('No payments yet.'),
+                      style: TextStyle(color: HamnaColors.textMuted),
+                    ),
+                  for (final p in payments)
+                    _paymentTile(state, p, teacher: true),
                 ],
               ),
             ),
@@ -59,8 +63,9 @@ class PaymentsScreen extends StatelessWidget {
         final cards = state.cardsForStudent(me.id);
         final pending = state.pendingPaymentsForStudent(me.id);
         final history = state.paymentsForStudent(me.id);
-        final enrollments =
-            state.enrollments.where((e) => e.studentId == me.id).toList();
+        final enrollments = state.enrollments
+            .where((e) => e.studentId == me.id)
+            .toList();
         return Scaffold(
           appBar: AppBar(title: Text(tr('Pay Fee / My Payments'))),
           body: SingleChildScrollView(
@@ -74,67 +79,80 @@ class PaymentsScreen extends StatelessWidget {
                   subtitle: cards.isEmpty
                       ? 'Add your card to pay your fee'
                       : cards
-                          .map((c) => '${c.brand} ${c.maskedNumber}')
-                          .join(' • '),
-                  onTap: () =>
-                      pushScreen(context, const StudentCardsScreen()),
+                            .map((c) => '${c.brand} ${c.maskedNumber}')
+                            .join(' • '),
+                  onTap: () => pushScreen(context, const StudentCardsScreen()),
                 ),
-                const SectionTitle(title: 'Fee plans'),
-                Text(tr('You simply pay the decided fee — there is no student subscription.'),
+                const SectionTitle(title: 'My fee'),
+                Text(
+                  tr(kFeeAgreedWithTeacher),
                   style: TextStyle(color: HamnaColors.textMuted),
                 ),
                 const SizedBox(height: 8),
-                for (final plan in kStudentPlans)
+                if (profile.hasTeacherSetFee && profile.teacherId != null)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.payments_outlined,
-                          color: HamnaColors.navy),
-                      title: Text(tr('${plan.name} — ${money(profile.teacherSetFee ?? plan.monthlyFee)}/month'),
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      leading: const Icon(
+                        Icons.payments_outlined,
+                        color: HamnaColors.navy,
+                      ),
+                      title: Text(
+                        tr(profile.course),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
                       subtitle: Text(
-                          '${plan.classesPerWeek} classes/week'
-                          '${profile.teacherSetFee != null ? ' • Fee decided by your teacher' : ''}'),
+                        tr(
+                          '${state.userById(profile.teacherId!).name}'
+                          '${profile.feeClassesPerWeek == null ? '' : ' • ${profile.feeClassesPerWeek} classes/week'}',
+                        ),
+                      ),
                       trailing: ElevatedButton(
-                        onPressed: profile.teacherId == null
-                            ? null
-                            : () => pushScreen(
-                                context,
-                                FeePaymentScreen(
-                                    teacherId: profile.teacherId!)),
+                        onPressed: () => pushScreen(
+                          context,
+                          FeePaymentScreen(teacherId: profile.teacherId!),
+                        ),
                         child: Text(tr('Pay fee')),
                       ),
                     ),
-                  ),
-                if (profile.teacherId == null)
-                  Text(tr('Browse teachers and book a free trial first; after the trial you choose a plan and pay here.'),
+                  )
+                else
+                  Text(
+                    tr(
+                      'Your teacher has not set your fee yet. Book a free trial or message your teacher; after the trial you pay here.',
+                    ),
                     style: TextStyle(color: HamnaColors.textMuted),
                   ),
                 const SectionTitle(title: 'Pending payments'),
                 if (pending.isEmpty)
-                  Text(tr('No pending payments.'),
-                      style: TextStyle(color: HamnaColors.textMuted)),
+                  Text(
+                    tr('No pending payments.'),
+                    style: TextStyle(color: HamnaColors.textMuted),
+                  ),
                 for (final p in pending)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.hourglass_bottom,
-                          color: HamnaColors.amber),
-                      title: Text(tr('${p.course} — ${money(p.amount)}'),
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      leading: const Icon(
+                        Icons.hourglass_bottom,
+                        color: HamnaColors.amber,
+                      ),
+                      title: Text(
+                        tr(p.course),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                       subtitle: Text(
-                          'Pending${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'} • Reminder: please pay your fee.'),
+                        'Pending${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'} • Reminder: please pay your fee.',
+                      ),
                       trailing: ElevatedButton(
                         onPressed: () async {
-                          final record =
-                              await Navigator.push<PaymentRecord>(
+                          final record = await Navigator.push<PaymentRecord>(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  CheckoutScreen<PaymentRecord>(
+                              builder: (_) => CheckoutScreen<PaymentRecord>(
                                 itemName: p.course,
                                 itemSubtitle:
                                     'Pending fee${p.dueDate == null ? '' : ' • Due ${fmtDate(p.dueDate!)}'}',
                                 periodLabel: 'one-time',
-                                amount: p.amount,
+                                hideAmount: true,
                                 savedCards: cards,
                                 onPay: (_) =>
                                     state.payPendingPaymentWithStripe(p.id),
@@ -142,40 +160,51 @@ class PaymentsScreen extends StatelessWidget {
                             ),
                           );
                           if (!context.mounted || record == null) return;
-                          showSnack(context,
-                              'Payment confirmed. Receipt ${record.receiptNumber}.');
+                          showSnack(
+                            context,
+                            'Payment confirmed. Receipt ${record.receiptNumber}.',
+                          );
                         },
                         child: Text(tr('Pay now')),
                       ),
                     ),
                   ),
-                const SectionTitle(title: 'My fee plan'),
+                const SectionTitle(title: 'My classes'),
                 if (enrollments.isEmpty)
-                  Text(tr('No fee plan paid yet.'),
-                      style: TextStyle(color: HamnaColors.textMuted)),
+                  Text(
+                    tr('No fee paid yet.'),
+                    style: TextStyle(color: HamnaColors.textMuted),
+                  ),
                 for (final e in enrollments)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.school_outlined,
-                          color: HamnaColors.green),
-                      title: Text(tr('${e.planName} fee plan — ${e.course}'),
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(tr('Since ${fmtDate(e.startDate)} • ${state.userById(e.teacherId).name}')),
-                      trailing: Text(money(e.feeAmount),
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      leading: const Icon(
+                        Icons.school_outlined,
+                        color: HamnaColors.green,
+                      ),
+                      title: Text(
+                        tr(e.course),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        tr(
+                          'Since ${fmtDate(e.startDate)} • ${state.userById(e.teacherId).name}',
+                        ),
+                      ),
                     ),
                   ),
                 const SectionTitle(title: 'Payment history & receipts'),
                 if (history.isEmpty)
-                  Text(tr('No payments yet.'),
-                      style: TextStyle(color: HamnaColors.textMuted)),
+                  Text(
+                    tr('No payments yet.'),
+                    style: TextStyle(color: HamnaColors.textMuted),
+                  ),
                 for (final p in history) _paymentTile(state, p),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.add_card),
                   label: Text(tr('Add Card / Save Card')),
-                  onPressed: () =>
-                      pushScreen(context, const SaveCardScreen()),
+                  onPressed: () => pushScreen(context, const SaveCardScreen()),
                 ),
               ],
             ),
@@ -185,19 +214,25 @@ class PaymentsScreen extends StatelessWidget {
     );
   }
 
-  Widget _paymentTile(AppState state, PaymentRecord p,
-      {bool teacher = false}) {
+  Widget _paymentTile(AppState state, PaymentRecord p, {bool teacher = false}) {
     return Card(
       child: ListTile(
-        leading:
-            const Icon(Icons.receipt_long_outlined, color: HamnaColors.navy),
-        title: Text(tr(teacher
+        leading: const Icon(
+          Icons.receipt_long_outlined,
+          color: HamnaColors.navy,
+        ),
+        title: Text(
+          tr(
+            teacher
                 ? '${money(p.teacherShare)} (your share of ${money(p.amount)})'
-                : '${p.course} — ${money(p.amount)}'),
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+                : p.course,
+          ),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         subtitle: Text(
-            '${fmtDate(p.date)} • ${p.method} • ${p.status.name}'
-            '${p.receiptNumber.isEmpty ? '' : '\nReceipt: ${p.receiptNumber}'}'),
+          '${fmtDate(p.date)} • ${p.method} • ${p.status.name}'
+          '${p.receiptNumber.isEmpty ? '' : '\nReceipt: ${p.receiptNumber}'}',
+        ),
         trailing: chip(p.status.name),
       ),
     );

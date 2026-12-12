@@ -3,6 +3,12 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- In-call screen sharing: Android requires a mediaProjection
+         foreground service, and Android 14+ also requires this
+         type-specific permission. Consent is still asked by Android
+         for every sharing session. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Class reminder at the real class time; user-grantable on
          Android 12+, inexact fallback when not granted. -->
@@ -48,6 +54,10 @@
                       android:host="login-callback"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".ScreenShareService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"/>
         <receiver
             android:name=".ClassAlertReceiver"
             android:exported="false"/>

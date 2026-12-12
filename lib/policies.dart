@@ -10,7 +10,7 @@ const String kPolicyContactPhone = '+44 7453 421819';
 const String kPrivacyPolicyText = '''
 HAMNA International Quran Academy — Privacy Policy
 
-Last updated: 8 December 2026
+Last updated: 12 December 2026
 
 1. Who we are
 HAMNA International Quran Academy is operated by Hamna International Quran Academy LLC (Montana, USA). We provide live 1-on-1 online Quran classes (Noorani Qaida, Nazra, Tajweed, Hifz and Islamic Studies) for kids and adults. Contact: HamnaInternationalQuranAcademy@gmail.com, UK +44 7453 421819.
@@ -29,7 +29,7 @@ A teacher cannot see a student's number and a student cannot see a teacher's num
 Classes are for learners aged 4 and above. Accounts for children are created and managed by a parent or guardian. We do not use children's data for advertising, and there is no advertising in the app.
 
 5. Payments and cards
-Student fees are Basic \$30/month (2 classes/week), Standard \$40/month (4/week) and Premium \$50/month (5/week); students have no subscription. Teacher subscriptions are Starter \$4.99, Pro \$9.99 and Premium \$19.99 per month. Each subscription belongs to one teacher account only and cannot be shared or transferred. Payments are processed by Stripe. Card details are entered in Stripe's secure field and go straight to Stripe; we store only the card record Stripe returns (brand, last 4 digits, expiry, cardholder name and similar safe metadata). The full card number is never stored or displayed anywhere, and your CVC is never stored.
+The student fee is agreed with the teacher after the free trial: the teacher sets the confirmed monthly fee, the course and the classes per week in the app, and the student pays that amount. Students have no subscription and there are no student fee plans. Stripe shows the amount in its secure payment sheet before the student confirms, and the amount also appears on the bank/email receipt. Teacher subscriptions are Starter \$4.99, Pro \$9.99 and Premium \$19.99 per month. Each subscription belongs to one teacher account only and cannot be shared or transferred. Payments are processed by Stripe. Card details are entered in Stripe's secure field and go straight to Stripe; we store only the card record Stripe returns (brand, last 4 digits, expiry, cardholder name and similar safe metadata). The full card number is never stored or displayed anywhere, and your CVC is never stored.
 
 6. How we use and share data
 We use your data to provide classes, verify teachers, process payments, provide support and keep the service safe. We share data only with service providers needed to run the academy (for example our database/hosting provider and Stripe for payments). We never sell your data.
@@ -47,13 +47,13 @@ If this policy changes, we will show the new version in the app before it takes 
 const String kRefundPolicyText = '''
 HAMNA International Quran Academy — Refund / Return Policy
 
-Last updated: 8 December 2026
+Last updated: 12 December 2026
 
 1. Free trial
 The first trial class is free. No payment is taken for the trial, so no refund applies to it.
 
 2. Student fees
-Student plans are Basic \$30/month, Standard \$40/month and Premium \$50/month. Fees for classes that have already taken place are not refundable. If you cancel before your paid classes begin, or if the academy cancels a class and cannot offer a make-up class, the unused amount will be credited or refunded. If a student misses a class without notice, that class is counted as taken.
+The student fee is the amount agreed with the teacher after the free trial and set by the teacher in the app. Fees for classes that have already taken place are not refundable. If you cancel before your paid classes begin, or if the academy cancels a class and cannot offer a make-up class, the unused amount will be credited or refunded. If a student misses a class without notice, that class is counted as taken.
 
 3. Teacher subscriptions
 Teacher subscriptions are Starter \$4.99/month, Pro \$9.99/month and Premium \$19.99/month, renewing automatically until cancelled. You may cancel renewal at any time; cancellation stops the next renewal. The current paid month is not refundable except for duplicate or erroneous charges.
@@ -71,7 +71,7 @@ Email HamnaInternationalQuranAcademy@gmail.com or call UK +44 7453 421819 with y
 const String kTermsConditionsText = '''
 HAMNA International Quran Academy — Terms & Conditions
 
-Last updated: 8 December 2026
+Last updated: 12 December 2026
 
 1. The service
 Hamna International Quran Academy LLC (Montana, USA) provides live 1-on-1 online Quran classes — Noorani Qaida, Nazra, Tajweed, Hifz and Islamic Studies — through this app and our teachers. Classes are normally 30 minutes (Hifz intensive 45 minutes) and are scheduled in the student's time zone.
@@ -80,7 +80,7 @@ Hamna International Quran Academy LLC (Montana, USA) provides live 1-on-1 online
 Only Teacher and Student accounts sign in to the mobile app. Students must be aged 4 or above; accounts for children are created and managed by a parent or guardian, who is responsible for the account. You must give accurate details, including a required contact number with country code, and keep your login details safe. Students log in with email and password; teachers may also be required to use an authenticator app.
 
 3. Fees and subscriptions
-Student fees: Basic \$30/month (2 classes/week), Standard \$40/month (4/week), Premium \$50/month (5/week). Students have no subscription; they pay the decided fee. Teacher subscriptions: Starter \$4.99/month, Pro \$9.99/month, Premium \$19.99/month. Payments are processed by Stripe. Refunds follow our Refund / Return Policy.
+Student fees: the fee is agreed with the teacher after the free trial; the teacher sets the confirmed monthly fee, course and classes per week in the app. Students have no subscription and no fee plan; they pay the teacher-set amount, which Stripe shows in its secure payment sheet before confirmation. Teacher subscriptions: Starter \$4.99/month, Pro \$9.99/month, Premium \$19.99/month. Payments are processed by Stripe. Refunds follow our Refund / Return Policy.
 
 4. Teachers
 Teachers must submit identity documents (ID card front and back or B-Form), profile photo, CV, intro video and face verification, and are approved by the academy before teaching. Teachers set their duty hours/availability in the app and must attend classes they accept.
