@@ -7,12 +7,18 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../file_picker_service.dart';
 import '../models.dart';
+import '../teacher_activation.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'support_chatbot_screen.dart';
+import 'support_tickets_screen.dart';
 
 class LiveSupportScreen extends StatefulWidget {
   final String? initialSessionId;
-  const LiveSupportScreen({super.key, this.initialSessionId});
+
+  /// Injectable only so the Pakistan-weekend rule can be tested.
+  final DateTime? now;
+  const LiveSupportScreen({super.key, this.initialSessionId, this.now});
   @override
   State<LiveSupportScreen> createState() => _LiveSupportScreenState();
 }
@@ -20,6 +26,8 @@ class LiveSupportScreen extends StatefulWidget {
 class _LiveSupportScreenState extends State<LiveSupportScreen> {
   final _ctrl = TextEditingController();
   String? _activeId;
+
+  bool get _weekend => isAcademyWeekend(widget.now);
 
   @override
   void initState() {
@@ -57,12 +65,53 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(tr('Chat with a support agent. This is separate from Complaints.'),
-                        style: TextStyle(color: HamnaColors.textMuted),
-                      ),
+                      if (_weekend) ...[
+                        Card(
+                          key: const Key('live-support-weekend-closed'),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  tr(kHumanLiveChatWeekendClosed),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(tr(kWeekendLiveSupportBody)),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.menu_book_outlined),
+                                  label: Text(tr(kBuiltInSupportGuidance)),
+                                  onPressed: () => pushScreen(
+                                    context,
+                                    SupportChatbotScreen(now: widget.now),
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  icon: const Icon(
+                                    Icons.confirmation_number_outlined,
+                                  ),
+                                  label: Text(tr('Support Tickets')),
+                                  onPressed: () => pushScreen(
+                                    context,
+                                    const SupportTicketsScreen(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ] else
+                        Text(tr('Chat with a support agent. This is separate from Complaints.'),
+                          style: TextStyle(color: HamnaColors.textMuted),
+                        ),
                       const SizedBox(height: 12),
-                      if (active == null ||
-                          active.status == SupportSessionStatus.ended)
+                      if (!_weekend &&
+                          (active == null ||
+                              active.status == SupportSessionStatus.ended))
                         GoldButton(
                           label: tr('Request live support agent'),
                           icon: Icons.support_agent,
@@ -114,7 +163,8 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                               ),
                             ),
                           ),
-                        if (active.status != SupportSessionStatus.ended)
+                        if (!_weekend &&
+                            active.status != SupportSessionStatus.ended)
                           OutlinedButton.icon(
                             icon: const Icon(Icons.call_end_outlined),
                             label: Text(tr('End support session')),
@@ -155,7 +205,7 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                         IconButton(
                           icon: const Icon(Icons.image_outlined),
                           tooltip: tr('Send screenshot'),
-                          onPressed: () async {
+                          onPressed: _weekend ? null : () async {
                             final picked =
                                 await FilePickerService.pickFile();
                             if (picked == null) return;
@@ -166,15 +216,20 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
                         ),
                         Expanded(
                           child: TextField(
+                            key: const Key('live-support-composer'),
                             controller: _ctrl,
+                            enabled: !_weekend,
                             decoration: InputDecoration(
-                                hintText: tr('Message support…')),
+                                hintText: tr(_weekend
+                                    ? kLiveChatClosedWeekend
+                                    : 'Message support…')),
                             onSubmitted: (_) => _send(active.id),
                           ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.send, color: HamnaColors.navy),
-                          onPressed: () => _send(active.id),
+                          onPressed:
+                              _weekend ? null : () => _send(active.id),
                         ),
                       ],
                     ),
@@ -188,6 +243,7 @@ class _LiveSupportScreenState extends State<LiveSupportScreen> {
   }
 
   void _send(String sessionId) {
+    if (_weekend) return;
     final text = _ctrl.text.trim();
     if (text.isEmpty) return;
     AppState.instance.sendSupportMessage(sessionId, text);

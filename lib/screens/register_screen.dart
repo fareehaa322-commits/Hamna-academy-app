@@ -13,6 +13,7 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../document_upload.dart';
+import '../teacher_activation.dart';
 import '../teacher_documents.dart';
 import '../file_picker_service.dart';
 import '../widgets/common.dart';
@@ -144,6 +145,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     String body, {
     String? verifyEmail,
   }) async {
+    var choseVerification = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -153,6 +155,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           if (verifyEmail != null)
             ElevatedButton(
               onPressed: () {
+                choseVerification = true;
                 Navigator.pop(ctx);
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
@@ -171,7 +174,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
     if (!mounted) return;
-    if (verifyEmail == null) {
+    if (!choseVerification) {
       Navigator.of(
         context,
       ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
@@ -408,7 +411,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       reviewsCount: 0,
       referralCode: referral,
       faceVerified: false,
-      languages: _selectedLanguages.toList(),
+      languages: kTeachingLanguages.where(_selectedLanguages.contains).toList(),
       skills: _skillsCtrl.text
           .split(',')
           .map((e) => e.trim())
@@ -480,15 +483,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final stillQueued = AppState.instance.pendingTeacherDocumentCountFor(email);
     final uploaded = queued - stillQueued;
     final notUploaded = _pickedDocuments.length - uploaded;
+    // Same email-code offer as a student, but only when a backend
+    // account really exists. An already-registered email goes to
+    // login; an offline/pending signup has no code to verify yet.
+    final verifyEmail =
+        backend == RegistrationBackendResult.synced ||
+            backend == RegistrationBackendResult.emailConfirmationPending
+        ? email
+        : null;
+    final verifyNote = verifyEmail == null ? '' : ' ${tr(kVerifyEmailNext)}';
     if (notUploaded == 0 && uploaded > 0) {
       _showDone(
         'Application submitted — documents under review',
-        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is ${profile.referralCode}.',
+        'Thank you, $name! ${_backendNote(backend)} Your documents were uploaded and are now UNDER REVIEW. After login, open My Documents / Verification to see each document status and complete face verification. Your referral code is ${profile.referralCode}.$verifyNote',
+        verifyEmail: verifyEmail,
       );
     } else {
       _showDone(
         'Application saved — documents not uploaded yet',
-        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; added files are safely stored on this phone and are NOT under review yet. Confirm your email, log in, complete all documents in My Documents / Verification (profile photo first, intro video optional), then press the one final Submit button. Your referral code is ${profile.referralCode}.',
+        'Thank you, $name! ${_backendNote(backend)} $notUploaded document(s) are not uploaded yet; added files are safely stored on this phone and are NOT under review yet. Confirm your email, log in, complete all documents in My Documents / Verification (profile photo first, intro video optional), then press the one final Submit button. Your referral code is ${profile.referralCode}.$verifyNote',
+        verifyEmail: verifyEmail,
       );
     }
   }
@@ -686,7 +700,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   labelText: tr('Preferred language'),
                 ),
                 items: kTeachingLanguages
-                    .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                    .map((l) => DropdownMenuItem(value: l, child: Text(tr(l))))
                     .toList(),
                 onChanged: (v) =>
                     setState(() => _preferredLanguage = v ?? 'English'),
@@ -825,7 +839,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 children: kTeachingLanguages.map((l) {
                   final selected = _selectedLanguages.contains(l);
                   return FilterChip(
-                    label: Text(l),
+                    label: Text(tr(l)),
                     selected: selected,
                     onSelected: (v) => setState(() {
                       if (v) {

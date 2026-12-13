@@ -351,7 +351,9 @@ class TeacherDashboard extends StatelessWidget {
                     trailing: ElevatedButton(
                       onPressed:
                           ns.alreadyRequested ||
-                              state.studentRequestsRemainingToday <= 0
+                                    (state.currentTeacherRequestBlockMessage ==
+                                            null &&
+                                        state.studentRequestsRemainingToday <= 0)
                           ? null
                           : () async {
                               final err = await state.sendStudentRequest(ns);

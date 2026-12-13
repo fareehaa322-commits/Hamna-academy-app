@@ -137,6 +137,11 @@ class AppUser {
   String timezone;
   final int avatarColor; // ARGB
   bool suspended;
+  // Backend profiles.account_status, retained exactly when known
+  // (for example 'active' or 'pending_verification'). Empty means the
+  // backend value has not been loaded on this phone yet; teacher
+  // activation never guesses that an unknown value is active.
+  String accountStatus;
   bool emailVerified; // set true after the email-OTP flow
   bool mfaEnrolled; // authenticator (TOTP) enabled on Supabase Auth;
   // when true, login must complete the authenticator step — it is
@@ -164,6 +169,7 @@ class AppUser {
     required this.timezone,
     required this.avatarColor,
     this.suspended = false,
+    this.accountStatus = '',
     this.emailVerified = false,
     this.mfaEnrolled = false,
     this.phoneNumber,
@@ -245,6 +251,9 @@ List<String> dutyTimingLabels(List<TeacherDutySlot> slots) {
 
 class TeacherProfile {
   final String userId;
+  // Backend teacher_profiles.headline (public view carries it); empty
+  // when the teacher never set one. Searchable, never invented.
+  String headline;
   String bio;
   List<String> qualifications;
   List<String> certificates; // e.g. "Hifz Certificate — Al-Azhar"
@@ -257,6 +266,10 @@ class TeacherProfile {
   bool zoomConnected;
   String? zoomAccountEmail;
   TeacherStatus status;
+  // Backend teacher_profiles.is_live. This is public-profile
+  // visibility only: it is NOT part of teacher account activation and
+  // never blocks an approved, active teacher's requests or chat.
+  bool isLive;
   double rating;
   int reviewsCount;
   String referralCode;
@@ -283,6 +296,7 @@ class TeacherProfile {
   List<TeacherDutySlot> dutySlots;
   TeacherProfile({
     required this.userId,
+    this.headline = '',
     required this.bio,
     required this.qualifications,
     required this.certificates,
@@ -295,6 +309,7 @@ class TeacherProfile {
     this.zoomConnected = false,
     this.zoomAccountEmail,
     this.status = TeacherStatus.pending,
+    this.isLive = false,
     this.rating = 4.8,
     this.reviewsCount = 0,
     required this.referralCode,
@@ -1466,14 +1481,71 @@ const List<String> kComplaintCategories = [
   'Other',
 ];
 
+/// Spoken / teaching languages a teacher can select and a student can
+/// filter by (2026-12-13): exactly these five. Urdu is a spoken and
+/// search language ONLY — the app interface stays English, Arabic,
+/// Chinese and Malay (kAppLanguages in localization.dart).
 const List<String> kTeachingLanguages = [
   'English',
-  'Urdu',
   'Arabic',
-  'Hindi',
-  'Bengali',
-  'Turkish',
+  'Chinese',
+  'Malay',
+  'Urdu',
 ];
+
+/// Spellings already stored in the backend or typed in search, mapped
+/// to the canonical name above. This only recognises what a teacher
+/// really stored; it never adds a language nobody selected.
+const Map<String, String> _spokenLanguageAliases = {
+  'english': 'English',
+  'en': 'English',
+  'arabic': 'Arabic',
+  'ar': 'Arabic',
+  'العربية': 'Arabic',
+  'عربي': 'Arabic',
+  'chinese': 'Chinese',
+  'mandarin': 'Chinese',
+  'zh': 'Chinese',
+  '中文': 'Chinese',
+  '汉语': 'Chinese',
+  '普通话': 'Chinese',
+  'malay': 'Malay',
+  'bahasa melayu': 'Malay',
+  'bahasa': 'Malay',
+  'ms': 'Malay',
+  'urdu': 'Urdu',
+  'ur': 'Urdu',
+  'اردو': 'Urdu',
+};
+
+/// Canonical spoken-language name, or null when it is not one of the
+/// five selectable languages.
+String? canonicalSpokenLanguage(String value) =>
+    _spokenLanguageAliases[value.trim().toLowerCase()];
+
+/// Stored teaching languages cleaned up for display and search: known
+/// spellings become the canonical name, duplicates go, and a language
+/// outside the five that a teacher really stored earlier is kept as
+/// stored (it is just not selectable or filterable any more).
+List<String> canonicalSpokenLanguages(Iterable<String> values) {
+  final out = <String>[];
+  for (final v in values) {
+    final name = canonicalSpokenLanguage(v) ?? v.trim();
+    if (name.isNotEmpty && !out.contains(name)) out.add(name);
+  }
+  return out;
+}
+
+/// Every spelling search should recognise for one stored language.
+List<String> spokenLanguageSearchTerms(String value) {
+  final canonical = canonicalSpokenLanguage(value);
+  if (canonical == null) return [value];
+  return [
+    canonical,
+    for (final e in _spokenLanguageAliases.entries)
+      if (e.value == canonical) e.key,
+  ];
+}
 
 /// Teacher feedback on a student (stars + written feedback).
 /// Privacy-aware: no contact details are allowed in the text.

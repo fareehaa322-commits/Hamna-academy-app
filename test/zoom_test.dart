@@ -92,7 +92,7 @@ void main() {
       matching: find.text('Zoom Integration'),
     );
     expect(drawerZoom, findsOneWidget);
-    expect(find.text('HAMNA 1.0.1 (2)'), findsOneWidget);
+    expect(find.text('HAMNA 1.0.2 (3)'), findsOneWidget);
     await tester.tap(drawerZoom);
     await tester.pumpAndSettle();
 

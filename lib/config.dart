@@ -11,7 +11,7 @@ class AppConfig {
   /// installed (2026-12-13: every build was 1.0.0+1 and test
   /// signing changes each run, so an old app could stay installed
   /// with no way to tell). Keep in sync with pubspec version.
-  static const String appVersionLabel = '1.0.1 (2)';
+  static const String appVersionLabel = '1.0.2 (3)';
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL',
       defaultValue: 'https://ibwmivrnruzjcarxyhop.supabase.co');
   static const String supabaseAnonKey = String.fromEnvironment(

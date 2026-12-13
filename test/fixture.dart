@@ -14,6 +14,7 @@ AppState buildFixture() {
       id: 't1', name: 'Teacher One', email: 'teacher1@test.dev',
       password: 'teacher123', role: Role.teacher, country: 'Pakistan',
       timezone: 'Asia/Karachi', avatarColor: 0xFF0B1F3A,
+      accountStatus: 'active',
       emailVerified: true, phoneNumber: '+92 3001234567', gender: 'Male',
     ),
     TeacherProfile(
@@ -21,6 +22,7 @@ AppState buildFixture() {
       certificates: [], experienceYears: 8,
       courses: ['Quran with Tajweed', 'Mathematics'], monthlyFee: 40,
       timings: ['Mon-Fri 4-6 PM'], status: TeacherStatus.approved,
+      isLive: true,
       rating: 0, reviewsCount: 0, referralCode: 'HAMNA-T1',
       languages: ['English', 'Urdu'], skills: ['Tajweed'],
       identityVerificationStatus: VerificationStatus.verified,

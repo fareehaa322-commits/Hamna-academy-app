@@ -12,6 +12,7 @@ import '../logo_asset.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/teacher_activation_banner.dart';
 import 'announcements_screen.dart';
 import 'attendance_screen.dart';
 import 'bank_account_screen.dart';
@@ -335,6 +336,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
+              // Teacher only; returns no space for a student.
+              const TeacherActivationBanner(),
               Expanded(child: tabs[_index]),
             ],
           ),

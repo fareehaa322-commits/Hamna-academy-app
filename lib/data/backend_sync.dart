@@ -177,7 +177,11 @@ VerificationStatus verificationFromBackend(Object? v) => switch (v) {
   _ => VerificationStatus.notSubmitted,
 };
 
-/// Teacher approval is authoritative on the backend: approved + live.
+/// Teacher application status is authoritative on the backend.
+/// [isLive] is accepted for callers that read the whole row, but it is
+/// deliberately not used here: is_live is public visibility only.
+/// Account activation is profiles.account_status = 'active' plus an
+/// approved application (see teacher_activation.dart).
 TeacherStatus teacherStatusFromBackend(
   Object? applicationStatus, {
   bool isLive = false,
@@ -410,6 +414,7 @@ AppUser userFromProfileRow(BackendRow r, {String passwordHash = ''}) {
     timezone: _s(r['timezone']).isEmpty ? 'UTC' : _s(r['timezone']),
     avatarColor: 0xFF0B1F3A,
     suspended: accountStatusBlocksLogin(r['account_status']),
+    accountStatus: _s(r['account_status']),
     emailVerified: r['email_verified_at'] != null,
     gender: genderFromBackend(r['gender']),
     profilePhoto: _sn(r['profile_picture_path']),
@@ -444,6 +449,11 @@ AppUser userFromTeacherPublicRow(BackendRow r) => AppUser(
   country: _s(r['country']),
   timezone: _s(r['timezone']).isEmpty ? 'UTC' : _s(r['timezone']),
   avatarColor: 0xFF0B1F3A,
+  // The public view only returns approved, live teachers. Keep an
+  // explicit backend value if the view ever carries one.
+  accountStatus: _s(r['account_status']).isEmpty
+      ? 'active'
+      : _s(r['account_status']),
   gender: genderFromBackend(r['gender']),
   profilePhoto: _sn(r['profile_picture_path']),
   backendId: _s(r['user_id']),
@@ -455,6 +465,7 @@ TeacherProfile teacherProfileFromPublicRow(
   List<String> courses,
 ) => TeacherProfile(
   userId: _s(r['user_id']),
+  headline: _s(r['headline']),
   bio: _s(r['bio']),
   qualifications: _s(
     r['qualifications'],
@@ -465,10 +476,11 @@ TeacherProfile teacherProfileFromPublicRow(
   monthlyFee: dollarsFromCents(r['display_fee_cents']),
   timings: const [],
   status: TeacherStatus.approved, // view only returns approved+live
+  isLive: r['is_live'] is bool ? r['is_live'] as bool : true,
   rating: _db(r['avg_rating']),
   reviewsCount: _i(r['review_count']),
   referralCode: '',
-  languages: _ls(r['teaching_languages']),
+  languages: canonicalSpokenLanguages(_ls(r['teaching_languages'])),
   skills: _ls(r['skills']),
   profilePhoto: _sn(r['profile_picture_path']),
   hasBlueTick: r['has_blue_tick'] == true,
@@ -480,6 +492,7 @@ TeacherProfile teacherProfileFromOwnRow(
   List<String> courses,
 ) => TeacherProfile(
   userId: localUserId,
+  headline: _s(r['headline']),
   bio: _s(r['bio']),
   qualifications: _s(
     r['qualifications'],
@@ -493,11 +506,13 @@ TeacherProfile teacherProfileFromOwnRow(
     r['application_status'],
     isLive: r['is_live'] == true,
   ),
+  isLive: r['is_live'] == true,
   rating: 0,
   reviewsCount: 0,
   referralCode: '',
-  languages: _ls(r['teaching_languages']),
+  languages: canonicalSpokenLanguages(_ls(r['teaching_languages'])),
   skills: _ls(r['skills']),
+  hasBlueTick: r['has_blue_tick'] == true,
   identityVerificationStatus: verificationFromBackend(r['identity_status']),
   faceVerificationStatus: verificationFromBackend(
     r['face_verification_status'],

@@ -5,6 +5,7 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../daily_rotation.dart';
 import '../models.dart';
+import '../teacher_search.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/teacher_fee_dialog.dart';
@@ -32,6 +33,37 @@ class _TeachersScreenState extends State<TeachersScreen> {
   String _languageFilter = 'All';
   String _genderFilter = 'All';
   bool _kidsOnly = false;
+  double? _minRating;
+  int? _minExperience;
+  bool _timingsOnly = false;
+  bool _blueTickOnly = false;
+
+  TeacherSearchFilters get _filters => TeacherSearchFilters(
+    query: _query,
+    country: _countryFilter,
+    language: _languageFilter,
+    gender: _genderFilter,
+    course: _courseFilter,
+    kidsOnly: _kidsOnly,
+    minRating: _minRating,
+    minExperienceYears: _minExperience,
+    hasAvailableTimings: _timingsOnly,
+    blueTickOnly: _blueTickOnly,
+  );
+
+  void _clearFilters() => setState(() {
+    _searchCtrl.clear();
+    _query = '';
+    _courseFilter = 'All';
+    _countryFilter = 'All';
+    _languageFilter = 'All';
+    _genderFilter = 'All';
+    _kidsOnly = false;
+    _minRating = null;
+    _minExperience = null;
+    _timingsOnly = false;
+    _blueTickOnly = false;
+  });
 
   @override
   void dispose() {
@@ -40,35 +72,25 @@ class _TeachersScreenState extends State<TeachersScreen> {
   }
 
   List<TeacherProfile> _filtered(AppState state) {
-    var list = state.filterTeachers(
-      query: _query,
-      country: _countryFilter,
-      language: _languageFilter,
-      gender: _genderFilter,
-      course: _courseFilter,
+    // One filter pass over the real backend public rows (approved +
+    // live + active): the search bar, spoken language, gender,
+    // course/subject, country, rating, experience, timings and blue
+    // tick all apply together. The old code re-filtered the search
+    // text by name/course after a name-only pass, so searching a
+    // subject or a language could never find anybody.
+    final f = _filters;
+    final list = state.filterTeachers(
+      query: f.query,
+      country: f.country,
+      language: f.language,
+      gender: f.gender,
+      course: f.course,
+      kidsOnly: f.kidsOnly,
+      minRating: f.minRating,
+      minExperienceYears: f.minExperienceYears,
+      hasAvailableTimings: f.hasAvailableTimings,
+      blueTickOnly: f.blueTickOnly,
     );
-    if (_kidsOnly) {
-      list = list
-          .where(
-            (t) => t.courses.any(
-              (c) =>
-                  c.toLowerCase().contains('kids') ||
-                  c.toLowerCase().contains('qaida') ||
-                  c.toLowerCase().contains('children'),
-            ),
-          )
-          .toList();
-    }
-    if (_query.trim().isNotEmpty) {
-      final q = _query.trim().toLowerCase();
-      list = list
-          .where(
-            (t) =>
-                state.userById(t.userId).name.toLowerCase().contains(q) ||
-                t.courses.any((c) => c.toLowerCase().contains(q)),
-          )
-          .toList();
-    }
     // Rank by plan: Premium/Pro (priority visibility) first. Inside the
     // same plan tier the real profiles rotate by day, so the same teacher
     // is not shown first every day.
@@ -88,13 +110,26 @@ class _TeachersScreenState extends State<TeachersScreen> {
     List<String> options,
     ValueChanged<String> onChanged,
   ) {
+    final shown = options.contains(value) ? value : 'All';
     return Expanded(
       child: DropdownButtonFormField<String>(
-        initialValue: value,
+        // Keyed by value: initialValue alone would keep showing the
+        // old choice after Clear filters.
+        key: ValueKey('$label-$shown'),
+        initialValue: shown,
         isExpanded: true,
-        decoration: InputDecoration(labelText: label, isDense: true),
+        decoration: InputDecoration(labelText: tr(label), isDense: true),
         items: options
-            .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+            .map(
+              (o) => DropdownMenuItem(
+                value: o,
+                child: Text(
+                  tr(o),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            )
             .toList(),
         onChanged: (v) => onChanged(v ?? 'All'),
       ),
@@ -130,7 +165,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
               child: TextField(
                 controller: _searchCtrl,
                 decoration: InputDecoration(
-                  hintText: tr('Search by name or subject...'),
+                  hintText: tr('Search name, course, subject or language...'),
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (v) => setState(() => _query = v),
@@ -144,32 +179,23 @@ class _TeachersScreenState extends State<TeachersScreen> {
                 children: [
                   ChoiceChip(
                     label: Text(tr('All')),
-                    selected: _genderFilter == 'All' && !_kidsOnly,
-                    onSelected: (_) => setState(() {
-                      _genderFilter = 'All';
-                      _kidsOnly = false;
-                    }),
+                    selected: _genderFilter == 'All',
+                    onSelected: (_) => setState(() => _genderFilter = 'All'),
                   ),
                   ChoiceChip(
                     label: Text(tr('Male')),
-                    selected: _genderFilter == 'Male' && !_kidsOnly,
-                    onSelected: (_) => setState(() {
-                      _genderFilter = 'Male';
-                      _kidsOnly = false;
-                    }),
+                    selected: _genderFilter == 'Male',
+                    onSelected: (_) => setState(() => _genderFilter = 'Male'),
                   ),
                   ChoiceChip(
                     label: Text(tr('Female')),
-                    selected: _genderFilter == 'Female' && !_kidsOnly,
-                    onSelected: (_) => setState(() {
-                      _genderFilter = 'Female';
-                      _kidsOnly = false;
-                    }),
+                    selected: _genderFilter == 'Female',
+                    onSelected: (_) => setState(() => _genderFilter = 'Female'),
                   ),
                   ChoiceChip(
                     label: Text(tr('Kids')),
                     selected: _kidsOnly,
-                    onSelected: (_) => setState(() => _kidsOnly = true),
+                    onSelected: (v) => setState(() => _kidsOnly = v),
                   ),
                 ],
               ),
@@ -185,7 +211,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: ChoiceChip(
-                        label: Text(c),
+                        label: Text(c == 'All' ? tr('All') : c),
                         selected: _courseFilter == c,
                         onSelected: (_) => setState(() => _courseFilter = c),
                       ),
@@ -194,34 +220,127 @@ class _TeachersScreenState extends State<TeachersScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Column(
                 children: [
-                  _filterDropdown(
-                    'Country',
-                    _countryFilter,
-                    [
-                      'All',
-                      ...{
-                        for (final t in state.teachers)
-                          state.userById(t.userId).country,
-                      },
+                  Row(
+                    children: [
+                      // Spoken / teaching language: exactly English,
+                      // Arabic, Chinese, Malay and Urdu. Urdu is a
+                      // search language only, never an app language.
+                      _filterDropdown(
+                        'Spoken language',
+                        _languageFilter,
+                        ['All', ...kTeachingLanguages],
+                        (v) => setState(() => _languageFilter = v),
+                      ),
+                      const SizedBox(width: 8),
+                      _filterDropdown(
+                        'Course / subject',
+                        _courseFilter,
+                        ['All', ...kAllCourses],
+                        (v) => setState(() => _courseFilter = v),
+                      ),
                     ],
-                    (v) => setState(() => _countryFilter = v),
                   ),
-                  const SizedBox(width: 8),
-                  _filterDropdown(
-                    'Language',
-                    _languageFilter,
-                    ['All', ...kTeachingLanguages],
-                    (v) => setState(() => _languageFilter = v),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _filterDropdown(
+                        'Country',
+                        _countryFilter,
+                        [
+                          'All',
+                          ...{
+                            for (final t in state.teachers)
+                              if (isBrowsableTeacher(
+                                    t,
+                                    state.userById(t.userId),
+                                  ) &&
+                                  state
+                                      .userById(t.userId)
+                                      .country
+                                      .trim()
+                                      .isNotEmpty)
+                                state.userById(t.userId).country.trim(),
+                          },
+                        ],
+                        (v) => setState(() => _countryFilter = v),
+                      ),
+                      const SizedBox(width: 8),
+                      _filterDropdown(
+                        'Gender',
+                        _genderFilter,
+                        ['All', 'Male', 'Female'],
+                        (v) => setState(() => _genderFilter = v),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _filterDropdown('Gender', _genderFilter, [
-                    'All',
-                    'Male',
-                    'Female',
-                  ], (v) => setState(() => _genderFilter = v)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      // Real published reviews / stored experience
+                      // only. No price filter: the public view has no
+                      // teacher fee to filter by.
+                      _filterDropdown(
+                        'Minimum rating',
+                        _minRating == null
+                            ? 'All'
+                            : '${_minRating!.toStringAsFixed(1)}+',
+                        [
+                          'All',
+                          for (final r in kTeacherRatingFilters)
+                            '${r.toStringAsFixed(1)}+',
+                        ],
+                        (v) => setState(
+                          () => _minRating = v == 'All'
+                              ? null
+                              : double.parse(v.replaceAll('+', '')),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _filterDropdown(
+                        'Experience (years)',
+                        _minExperience == null ? 'All' : '$_minExperience+',
+                        [
+                          'All',
+                          for (final y in kTeacherExperienceFilters) '$y+',
+                        ],
+                        (v) => setState(
+                          () => _minExperience = v == 'All'
+                              ? null
+                              : int.parse(v.replaceAll('+', '')),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilterChip(
+                          label: Text(tr('Has available timings')),
+                          selected: _timingsOnly,
+                          onSelected: (v) => setState(() => _timingsOnly = v),
+                        ),
+                        FilterChip(
+                          label: Text(tr('Blue tick only')),
+                          selected: _blueTickOnly,
+                          onSelected: (v) => setState(() => _blueTickOnly = v),
+                        ),
+                        if (!_filters.isEmpty)
+                          TextButton.icon(
+                            onPressed: _clearFilters,
+                            icon: const Icon(Icons.clear_all, size: 18),
+                            label: Text(tr('Clear filters')),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -700,7 +819,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                           ElevatedButton(
                             onPressed:
                                 ns.alreadyRequested ||
-                                    state.studentRequestsRemainingToday <= 0
+                                    (state.currentTeacherRequestBlockMessage ==
+                                            null &&
+                                        state.studentRequestsRemainingToday <=
+                                            0)
                                 ? null
                                 : () async {
                                     final err = await state.sendStudentRequest(
@@ -910,6 +1032,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     icon: const Icon(Icons.chat_bubble_outline),
                     label: Text(tr('Message')),
                     onPressed: () async {
+                      final activationBlock = state.teacherChatBlockMessage(
+                        me.id,
+                      );
+                      if (activationBlock != null) {
+                        showSnack(context, activationBlock, error: true);
+                        return;
+                      }
                       final ok = await showConfirm(
                         context,
                         'Start chat',
@@ -954,11 +1083,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
             child: OutlinedButton.icon(
               icon: const Icon(Icons.attach_money),
               label: Text(tr('Set student fee')),
-              onPressed: () => showTeacherFeeDialog(
-                context,
-                teacher: me,
-                student: user,
-              ),
+              onPressed: () =>
+                  showTeacherFeeDialog(context, teacher: me, student: user),
             ),
           ),
         ],

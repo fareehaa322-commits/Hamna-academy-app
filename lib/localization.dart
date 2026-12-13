@@ -37,6 +37,24 @@ Map<String, String> _dictionaryFor(String language) => switch (language) {
 
 // Drawer / account labels not present in the main string list.
 const _extraArabic = {
+  // Teacher search filters; Urdu is a spoken/search language only.
+  'English': 'الإنجليزية',
+  'Arabic': 'العربية',
+  'Chinese': 'الصينية',
+  'Malay': 'الملايوية',
+  'Urdu': 'الأردية',
+  'Spoken language': 'لغة التحدث',
+  'Course / subject': 'الدورة / المادة',
+  'Minimum rating': 'الحد الأدنى للتقييم',
+  'Experience (years)': 'الخبرة (بالسنوات)',
+  'Has available timings': 'لديه أوقات متاحة',
+  'Blue tick only': 'العلامة الزرقاء فقط',
+  'Clear filters': 'مسح عوامل التصفية',
+  'Search name, course, subject or language...':
+      'ابحث بالاسم أو الدورة أو المادة أو اللغة...',
+  'Your teacher account is not approved and active yet. Student requests and teacher chat are unavailable until approval.':
+      'لم تتم الموافقة على حساب المعلم وتفعيله بعد. طلبات الطلاب ودردشة المعلم غير متاحة حتى الموافقة.',
+  'Reason': 'السبب',
   'MY ACCOUNT': 'حسابي',
   'PAYMENTS': 'المدفوعات',
   'CLASSES': 'الحصص',
@@ -206,8 +224,86 @@ const _extraArabic = {
       'يُنشأ اجتماع Zoom لكل حصة تلقائياً بتاريخ الحصة ووقتها ومدتها.',
   'Zoom could not be reached. Please try again in a few minutes.':
       'تعذر الوصول إلى Zoom. حاول مجدداً بعد بضع دقائق.',
+  'Account Approved': 'تمت الموافقة على الحساب',
+  'Account Not Approved': 'لم تتم الموافقة على الحساب',
+  'Your account is active. Student requests and teacher chat are enabled.':
+      'حسابك نشط. طلبات الطلاب ودردشة المعلم مفعّلة.',
+  'Public profile visibility is currently off. This does not block student requests or teacher chat.':
+      'ظهور الملف العام متوقف حالياً. هذا لا يمنع طلبات الطلاب أو دردشة المعلم.',
+  'Documents incomplete': 'المستندات غير مكتملة',
+  'Complete and submit your required documents. Student requests and teacher chat will open after approval.':
+      'أكمل مستنداتك المطلوبة وأرسلها. ستفتح طلبات الطلاب ودردشة المعلم بعد الموافقة.',
+  '24 hours waiting / Account not active': 'الانتظار 24 ساعة / الحساب غير نشط',
+  'Approval normally takes up to 24 hours on working days. Document approval and human live chat are closed on Saturday and Sunday. Student requests and teacher chat will open after approval.':
+      'تستغرق الموافقة عادة حتى 24 ساعة في أيام العمل. الموافقة على المستندات والدردشة المباشرة مع شخص مغلقتان يومي السبت والأحد. ستفتح طلبات الطلاب ودردشة المعلم بعد الموافقة.',
+  'Correction needed': 'يلزم التصحيح',
+  'Please correct this document and submit it again.':
+      'يرجى تصحيح هذا المستند وإرساله مرة أخرى.',
+  'Please check your documents, correct what is needed, and submit again.':
+      'يرجى مراجعة مستنداتك وتصحيح ما يلزم ثم الإرسال مرة أخرى.',
+  'Student requests and teacher chat will open after approval.':
+      'ستفتح طلبات الطلاب ودردشة المعلم بعد الموافقة.',
+  'Account not active': 'الحساب غير نشط',
+  'Your account is not active. Student requests and teacher chat are unavailable. Please use Support Tickets if you need help.':
+      'حسابك غير نشط. طلبات الطلاب ودردشة المعلم غير متاحة. يرجى استخدام تذاكر الدعم إذا احتجت إلى مساعدة.',
+  'Your teacher account is not approved and active yet. Student requests are unavailable until approval.':
+      'لم تتم الموافقة على حساب المعلم وتفعيله بعد. طلبات الطلاب غير متاحة حتى الموافقة.',
+  'Your teacher account is not approved and active yet. Teacher chat is unavailable until approval.':
+      'لم تتم الموافقة على حساب المعلم وتفعيله بعد. دردشة المعلم غير متاحة حتى الموافقة.',
+  'Granted': 'ممنوحة',
+  'Pending': 'قيد الانتظار',
+  'Not granted': 'غير ممنوحة',
+  'Removed': 'مُزالة',
+  'Blue Tick opens only after your account is approved and active.':
+      'تفتح العلامة الزرقاء فقط بعد الموافقة على حسابك وتفعيله.',
+  'Blue Tick application needs an active Pro or Premium plan, unless a tick is already granted on your account.':
+      'يحتاج طلب العلامة الزرقاء إلى خطة Pro أو Premium نشطة، ما لم تكن العلامة ممنوحة بالفعل لحسابك.',
+  'Blue Tick application sent.': 'تم إرسال طلب العلامة الزرقاء.',
+  'Only an approved and active teacher with an active Pro or Premium plan can apply for a Blue Tick.':
+      'يمكن فقط لمعلم تمت الموافقة عليه وحسابه نشط ولديه خطة Pro أو Premium نشطة أن يتقدم للعلامة الزرقاء.',
+  'Blue Tick is already granted.': 'العلامة الزرقاء ممنوحة بالفعل.',
+  'Blue Tick application is already pending.':
+      'طلب العلامة الزرقاء قيد الانتظار بالفعل.',
+  'Human live chat is closed on Saturday and Sunday (Pakistan time).':
+      'الدردشة المباشرة مع شخص مغلقة يومي السبت والأحد (بتوقيت باكستان).',
+  'Built-in support guidance is available here. It is not live AI. Support Tickets remain open, and document approval is also closed on Saturday and Sunday.':
+      'إرشادات الدعم المدمجة متاحة هنا. ليست ذكاءً اصطناعياً مباشراً. تبقى تذاكر الدعم مفتوحة، والموافقة على المستندات مغلقة أيضاً يومي السبت والأحد.',
+  'Use the built-in support guidance or Support Tickets. The guidance is not live AI. Document approval is also closed on Saturday and Sunday.':
+      'استخدم إرشادات الدعم المدمجة أو تذاكر الدعم. الإرشادات ليست ذكاءً اصطناعياً مباشراً. الموافقة على المستندات مغلقة أيضاً يومي السبت والأحد.',
+  'Built-in support guidance': 'إرشادات الدعم المدمجة',
+  'Live chat closed this weekend.':
+      'الدردشة المباشرة مغلقة في نهاية هذا الأسبوع.',
+  'Next, verify your email with the 6-digit code.':
+      'بعد ذلك، تحقق من بريدك الإلكتروني باستخدام الرمز المكوّن من 6 أرقام.',
+  'Complete your documents. Student requests and teacher chat will open after approval.':
+      'أكمل مستنداتك. ستفتح طلبات الطلاب ودردشة المعلم بعد الموافقة.',
+  'My Documents': 'مستنداتي',
+  'National ID card — front scan': 'بطاقة الهوية الوطنية — مسح الوجه الأمامي',
+  'National ID card — back scan': 'بطاقة الهوية الوطنية — مسح الوجه الخلفي',
+  'Passport scan': 'مسح جواز السفر',
+  'Driving licence scan': 'مسح رخصة القيادة',
+  'B-Form scan': 'مسح نموذج B',
+  'Aalim certificate (required for Tarjuma, Tafseer and other Islamic sciences)':
+      'شهادة عالم (مطلوبة للترجمة والتفسير والعلوم الإسلامية الأخرى)',
 };
 const _extraChinese = {
+  // Teacher search filters; Urdu is a spoken/search language only.
+  'English': '英语',
+  'Arabic': '阿拉伯语',
+  'Chinese': '中文',
+  'Malay': '马来语',
+  'Urdu': '乌尔都语',
+  'Spoken language': '授课语言',
+  'Course / subject': '课程 / 科目',
+  'Minimum rating': '最低评分',
+  'Experience (years)': '经验（年）',
+  'Has available timings': '有可用时段',
+  'Blue tick only': '仅蓝色对勾',
+  'Clear filters': '清除筛选',
+  'Search name, course, subject or language...': '搜索姓名、课程、科目或语言...',
+  'Your teacher account is not approved and active yet. Student requests and teacher chat are unavailable until approval.':
+      '您的教师账户尚未获批并激活。批准前学生请求和教师聊天不可用。',
+  'Reason': '原因',
   'MY ACCOUNT': '我的账户',
   'PAYMENTS': '付款',
   'CLASSES': '课程',
@@ -367,8 +463,83 @@ const _extraChinese = {
       '每节课的 Zoom 会议都会按该课程的日期、时间和时长自动创建。',
   'Zoom could not be reached. Please try again in a few minutes.':
       '无法连接 Zoom。请过几分钟再试。',
+  'Account Approved': '账户已批准',
+  'Account Not Approved': '账户未批准',
+  'Your account is active. Student requests and teacher chat are enabled.':
+      '您的账户已激活。学生请求和教师聊天已启用。',
+  'Public profile visibility is currently off. This does not block student requests or teacher chat.':
+      '公开资料目前未显示。这不会阻止学生请求或教师聊天。',
+  'Documents incomplete': '文件不完整',
+  'Complete and submit your required documents. Student requests and teacher chat will open after approval.':
+      '请完成并提交所需文件。批准后将开放学生请求和教师聊天。',
+  '24 hours waiting / Account not active': '等待 24 小时 / 账户未激活',
+  'Approval normally takes up to 24 hours on working days. Document approval and human live chat are closed on Saturday and Sunday. Student requests and teacher chat will open after approval.':
+      '工作日批准通常需要最多 24 小时。周六和周日不处理文件批准和真人在线聊天。批准后将开放学生请求和教师聊天。',
+  'Correction needed': '需要更正',
+  'Please correct this document and submit it again.': '请更正此文件并重新提交。',
+  'Please check your documents, correct what is needed, and submit again.':
+      '请检查您的文件，更正需要更正的内容，然后重新提交。',
+  'Student requests and teacher chat will open after approval.':
+      '批准后将开放学生请求和教师聊天。',
+  'Account not active': '账户未激活',
+  'Your account is not active. Student requests and teacher chat are unavailable. Please use Support Tickets if you need help.':
+      '您的账户未激活。学生请求和教师聊天不可用。如需帮助，请使用客服工单。',
+  'Your teacher account is not approved and active yet. Student requests are unavailable until approval.':
+      '您的教师账户尚未获批并激活。批准前学生请求不可用。',
+  'Your teacher account is not approved and active yet. Teacher chat is unavailable until approval.':
+      '您的教师账户尚未获批并激活。批准前教师聊天不可用。',
+  'Granted': '已授予',
+  'Pending': '待处理',
+  'Not granted': '未授予',
+  'Removed': '已移除',
+  'Blue Tick opens only after your account is approved and active.':
+      '只有在您的账户获批并激活后，蓝标才会开放。',
+  'Blue Tick application needs an active Pro or Premium plan, unless a tick is already granted on your account.':
+      '申请蓝标需要有效的 Pro 或 Premium 计划，除非您的账户已经获得蓝标。',
+  'Blue Tick application sent.': '蓝标申请已发送。',
+  'Only an approved and active teacher with an active Pro or Premium plan can apply for a Blue Tick.':
+      '只有账户已获批并激活、且拥有有效 Pro 或 Premium 计划的教师才能申请蓝标。',
+  'Blue Tick is already granted.': '蓝标已经授予。',
+  'Blue Tick application is already pending.': '蓝标申请已在待处理中。',
+  'Human live chat is closed on Saturday and Sunday (Pakistan time).':
+      '周六和周日（巴基斯坦时间）真人在线聊天关闭。',
+  'Built-in support guidance is available here. It is not live AI. Support Tickets remain open, and document approval is also closed on Saturday and Sunday.':
+      '这里提供内置支持指南。它不是实时 AI。客服工单仍然开放，周六和周日也不处理文件批准。',
+  'Use the built-in support guidance or Support Tickets. The guidance is not live AI. Document approval is also closed on Saturday and Sunday.':
+      '请使用内置支持指南或客服工单。该指南不是实时 AI。周六和周日也不处理文件批准。',
+  'Built-in support guidance': '内置支持指南',
+  'Live chat closed this weekend.': '本周末在线聊天关闭。',
+  'Next, verify your email with the 6-digit code.': '接下来，请使用 6 位数代码验证您的电子邮件。',
+  'Complete your documents. Student requests and teacher chat will open after approval.':
+      '请完成您的文件。批准后将开放学生请求和教师聊天。',
+  'My Documents': '我的文件',
+  'National ID card — front scan': '国民身份证 — 正面扫描',
+  'National ID card — back scan': '国民身份证 — 背面扫描',
+  'Passport scan': '护照扫描',
+  'Driving licence scan': '驾驶执照扫描',
+  'B-Form scan': 'B 表扫描',
+  'Aalim certificate (required for Tarjuma, Tafseer and other Islamic sciences)':
+      '阿利姆证书（翻译、经注和其他伊斯兰科学课程需要）',
 };
 const _extraMalay = {
+  // Teacher search filters; Urdu is a spoken/search language only.
+  'English': 'Bahasa Inggeris',
+  'Arabic': 'Bahasa Arab',
+  'Chinese': 'Bahasa Cina',
+  'Malay': 'Bahasa Melayu',
+  'Urdu': 'Bahasa Urdu',
+  'Spoken language': 'Bahasa pertuturan',
+  'Course / subject': 'Kursus / subjek',
+  'Minimum rating': 'Penilaian minimum',
+  'Experience (years)': 'Pengalaman (tahun)',
+  'Has available timings': 'Ada masa tersedia',
+  'Blue tick only': 'Tanda biru sahaja',
+  'Clear filters': 'Kosongkan penapis',
+  'Search name, course, subject or language...':
+      'Cari nama, kursus, subjek atau bahasa...',
+  'Your teacher account is not approved and active yet. Student requests and teacher chat are unavailable until approval.':
+      'Akaun guru anda belum diluluskan dan diaktifkan. Permintaan pelajar dan sembang guru tidak tersedia sehingga kelulusan.',
+  'Reason': 'Sebab',
   'MY ACCOUNT': 'AKAUN SAYA',
   'PAYMENTS': 'PEMBAYARAN',
   'CLASSES': 'KELAS',
@@ -541,6 +712,70 @@ const _extraMalay = {
       'Mesyuarat Zoom setiap kelas dicipta secara automatik dengan tarikh, masa dan tempoh kelas itu.',
   'Zoom could not be reached. Please try again in a few minutes.':
       'Zoom tidak dapat dicapai. Cuba lagi dalam beberapa minit.',
+  'Account Approved': 'Akaun Diluluskan',
+  'Account Not Approved': 'Akaun Tidak Diluluskan',
+  'Your account is active. Student requests and teacher chat are enabled.':
+      'Akaun anda aktif. Permintaan pelajar dan sembang guru didayakan.',
+  'Public profile visibility is currently off. This does not block student requests or teacher chat.':
+      'Keterlihatan profil awam kini dimatikan. Ini tidak menyekat permintaan pelajar atau sembang guru.',
+  'Documents incomplete': 'Dokumen tidak lengkap',
+  'Complete and submit your required documents. Student requests and teacher chat will open after approval.':
+      'Lengkapkan dan hantar dokumen yang diperlukan. Permintaan pelajar dan sembang guru akan dibuka selepas kelulusan.',
+  '24 hours waiting / Account not active':
+      'Menunggu 24 jam / Akaun tidak aktif',
+  'Approval normally takes up to 24 hours on working days. Document approval and human live chat are closed on Saturday and Sunday. Student requests and teacher chat will open after approval.':
+      'Kelulusan biasanya mengambil masa sehingga 24 jam pada hari bekerja. Kelulusan dokumen dan sembang langsung dengan manusia ditutup pada Sabtu dan Ahad. Permintaan pelajar dan sembang guru akan dibuka selepas kelulusan.',
+  'Correction needed': 'Pembetulan diperlukan',
+  'Please correct this document and submit it again.':
+      'Sila betulkan dokumen ini dan hantar semula.',
+  'Please check your documents, correct what is needed, and submit again.':
+      'Sila semak dokumen anda, betulkan yang perlu, dan hantar semula.',
+  'Student requests and teacher chat will open after approval.':
+      'Permintaan pelajar dan sembang guru akan dibuka selepas kelulusan.',
+  'Account not active': 'Akaun tidak aktif',
+  'Your account is not active. Student requests and teacher chat are unavailable. Please use Support Tickets if you need help.':
+      'Akaun anda tidak aktif. Permintaan pelajar dan sembang guru tidak tersedia. Sila gunakan Tiket Sokongan jika anda memerlukan bantuan.',
+  'Your teacher account is not approved and active yet. Student requests are unavailable until approval.':
+      'Akaun guru anda belum diluluskan dan diaktifkan. Permintaan pelajar tidak tersedia sehingga kelulusan.',
+  'Your teacher account is not approved and active yet. Teacher chat is unavailable until approval.':
+      'Akaun guru anda belum diluluskan dan diaktifkan. Sembang guru tidak tersedia sehingga kelulusan.',
+  'Granted': 'Diberikan',
+  'Pending': 'Menunggu',
+  'Not granted': 'Tidak diberikan',
+  'Removed': 'Dialih keluar',
+  'Blue Tick opens only after your account is approved and active.':
+      'Tanda Biru hanya dibuka selepas akaun anda diluluskan dan aktif.',
+  'Blue Tick application needs an active Pro or Premium plan, unless a tick is already granted on your account.':
+      'Permohonan Tanda Biru memerlukan pelan Pro atau Premium yang aktif, kecuali tanda sudah diberikan pada akaun anda.',
+  'Blue Tick application sent.': 'Permohonan Tanda Biru telah dihantar.',
+  'Only an approved and active teacher with an active Pro or Premium plan can apply for a Blue Tick.':
+      'Hanya guru yang diluluskan dan aktif dengan pelan Pro atau Premium yang aktif boleh memohon Tanda Biru.',
+  'Blue Tick is already granted.': 'Tanda Biru sudah diberikan.',
+  'Blue Tick application is already pending.':
+      'Permohonan Tanda Biru sudah menunggu.',
+  'Human live chat is closed on Saturday and Sunday (Pakistan time).':
+      'Sembang langsung dengan manusia ditutup pada Sabtu dan Ahad (waktu Pakistan).',
+  'Built-in support guidance is available here. It is not live AI. Support Tickets remain open, and document approval is also closed on Saturday and Sunday.':
+      'Panduan sokongan terbina dalam tersedia di sini. Ia bukan AI langsung. Tiket Sokongan kekal dibuka, dan kelulusan dokumen juga ditutup pada Sabtu dan Ahad.',
+  'Use the built-in support guidance or Support Tickets. The guidance is not live AI. Document approval is also closed on Saturday and Sunday.':
+      'Gunakan panduan sokongan terbina dalam atau Tiket Sokongan. Panduan itu bukan AI langsung. Kelulusan dokumen juga ditutup pada Sabtu dan Ahad.',
+  'Built-in support guidance': 'Panduan sokongan terbina dalam',
+  'Live chat closed this weekend.':
+      'Sembang langsung ditutup hujung minggu ini.',
+  'Next, verify your email with the 6-digit code.':
+      'Seterusnya, sahkan e-mel anda dengan kod 6 digit.',
+  'Complete your documents. Student requests and teacher chat will open after approval.':
+      'Lengkapkan dokumen anda. Permintaan pelajar dan sembang guru akan dibuka selepas kelulusan.',
+  'My Documents': 'Dokumen Saya',
+  'National ID card — front scan':
+      'Kad pengenalan kebangsaan — imbasan hadapan',
+  'National ID card — back scan':
+      'Kad pengenalan kebangsaan — imbasan belakang',
+  'Passport scan': 'Imbasan pasport',
+  'Driving licence scan': 'Imbasan lesen memandu',
+  'B-Form scan': 'Imbasan B-Form',
+  'Aalim certificate (required for Tarjuma, Tafseer and other Islamic sciences)':
+      'Sijil Aalim (diperlukan untuk Tarjuma, Tafseer dan sains Islam lain)',
 };
 
 /// Translate an English UI string into the selected language.

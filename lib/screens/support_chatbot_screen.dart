@@ -9,10 +9,12 @@ import '../links_service.dart';
 import '../models.dart';
 import '../support_chatbot.dart';
 import '../support_guide.dart';
+import '../teacher_activation.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'contact_us_screen.dart';
 import 'live_support_screen.dart';
+import 'support_tickets_screen.dart';
 
 class _ChatLine {
   final bool fromBot;
@@ -21,7 +23,9 @@ class _ChatLine {
 }
 
 class SupportChatbotScreen extends StatefulWidget {
-  const SupportChatbotScreen({super.key});
+  /// Injectable only so the Pakistan-weekend rule can be tested.
+  final DateTime? now;
+  const SupportChatbotScreen({super.key, this.now});
 
   @override
   State<SupportChatbotScreen> createState() => _SupportChatbotScreenState();
@@ -32,6 +36,8 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
   final _scroll = ScrollController();
   final List<_ChatLine> _lines = [];
   SupportLanguage _language = supportLanguageForApp(appLanguage.value);
+
+  bool get _weekend => isAcademyWeekend(widget.now);
 
   @override
   void initState() {
@@ -86,6 +92,29 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
   }
 
   void _talkToLiveAgent() {
+    if (_weekend) {
+      // Stay in the built-in guidance: no live session is created on
+      // Saturday/Sunday Pakistan time, and this is not live AI.
+      setState(() {
+        _lines.add(
+          _ChatLine(
+            true,
+            '${tr(kHumanLiveChatWeekendClosed)} '
+            '${tr(kWeekendBuiltInSupportBody)}',
+          ),
+        );
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+      return;
+    }
     final me = AppState.instance.currentUser;
     if (me == null) return;
     final lastQuestion = _lines
@@ -199,6 +228,14 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_weekend) ...[
+                    Text(
+                      tr(kHumanLiveChatWeekendClosed),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(tr(kWeekendBuiltInSupportBody)),
+                    const SizedBox(height: 8),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -223,6 +260,13 @@ class _SupportChatbotScreenState extends State<SupportChatbotScreen> {
                     onPressed: _talkToLiveAgent,
                   ),
                   const SizedBox(height: 8),
+                  if (_weekend)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.confirmation_number_outlined),
+                      label: Text(tr('Support Tickets')),
+                      onPressed: () =>
+                          pushScreen(context, const SupportTicketsScreen()),
+                    ),
                   TextButton(
                     onPressed: () =>
                         pushScreen(context, const ContactUsScreen()),

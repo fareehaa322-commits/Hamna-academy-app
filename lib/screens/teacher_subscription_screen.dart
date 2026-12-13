@@ -6,6 +6,7 @@ import '../localization.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
+import '../teacher_activation.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'checkout_screen.dart';
@@ -35,6 +36,8 @@ class _TeacherSubscriptionScreenState
         }
         final sub = state.teacherAppSubscription(me.id);
         final active = state.hasActiveAppSubscription(me.id);
+        final accountActive = state.isTeacherAccountActive(me.id);
+        final tick = state.blueTickDisplayFor(me.id);
         final history = state.teacherSubscriptionPayments(me.id);
         return Scaffold(
           appBar: AppBar(title: Text(tr('Subscription Plans'))),
@@ -70,7 +73,19 @@ class _TeacherSubscriptionScreenState
                         Text(tr('Monthly Chat Points: ${sub?.plan?.monthlyChatPoints ?? 0}')),
                         Text(tr('Student requests remaining this month: ${state.studentRequestsRemainingThisMonth}/${state.studentRequestMonthlyLimit}')),
                         Text(tr('Request Wallet balance: ${state.requestWalletBalance} points')),
-                        Text(tr('Blue Tick status: ${state.blueTickStatus}')),
+                        Text(
+                          '${tr('Blue Tick status')}: ${tr(tick.label)}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        if ((tick == BlueTickDisplay.removed ||
+                                tick == BlueTickDisplay.notGranted) &&
+                            (state.blueTickReason ?? '').isNotEmpty)
+                          Text('${tr(kReason)}: ${state.blueTickReason}'),
+                        if (!accountActive)
+                          Text(tr(kBlueTickNeedsActiveAccount))
+                        else if (tick != BlueTickDisplay.granted &&
+                            !state.hasEligibleBlueTickPlan(me.id))
+                          Text(tr(kBlueTickNeedsEligiblePlan)),
                         if (sub != null && sub.cancelAtPeriodEnd)
                           Text(tr('Renewal cancelled — plan ends ${fmtDate(sub.expiryDate)}')),
                         const SizedBox(height: 8),
@@ -80,14 +95,13 @@ class _TeacherSubscriptionScreenState
                                 MaterialPageRoute(builder: (_) => const PointsWalletScreen())),
                             child: Text(tr('Buy additional points')),
                           ),
-                          if ((sub?.plan?.blueTickEligible ?? false) &&
-                              state.blueTickStatus == 'none')
+                          if (state.canCurrentTeacherApplyBlueTick)
                             OutlinedButton(
                               onPressed: () async {
                                 final err = await state.applyBlueTick();
                                 if (!context.mounted) return;
                                 showSnack(context,
-                                    err ?? 'Blue Tick application sent for Admin approval.',
+                                    err ?? kBlueTickApplicationSent,
                                     error: err != null);
                               },
                               child: Text(tr('Apply for Blue Tick')),

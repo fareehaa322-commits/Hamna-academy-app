@@ -89,7 +89,11 @@ void main() {
         (tester) async {
       state.login('student1@test.dev', 'student123');
       await tester.pumpWidget(
-        const MaterialApp(home: SupportChatbotScreen()),
+        // Monday in Pakistan: human live chat is closed Sat/Sun, so
+        // this escalation test must not depend on the run date.
+        MaterialApp(
+          home: SupportChatbotScreen(now: DateTime.utc(2026, 12, 14, 10)),
+        ),
       );
       expect(find.textContaining('support chatbot'), findsWidgets);
       expect(find.text('Talk to live agent'), findsOneWidget);

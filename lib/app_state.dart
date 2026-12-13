@@ -16,8 +16,10 @@ import 'models.dart';
 import 'payment_messages.dart';
 import 'play_billing_service.dart';
 import 'stripe_service.dart';
+import 'teacher_activation.dart';
 import 'teacher_documents.dart';
 import 'teacher_referral_code.dart' as teacher_code;
+import 'teacher_search.dart';
 import 'theme.dart';
 import 'data/backend_sync.dart';
 import 'data/password_hasher.dart';
@@ -391,6 +393,10 @@ class AppState extends ChangeNotifier {
     _otpEntries.clear();
     _verifiedEmails.clear();
     studentPointsBalance = null;
+    blueTickStatus = 'none';
+    blueTickReason = null;
+    teacherDashboard = null;
+    newStudents = [];
     _loaded = true;
   }
 
@@ -434,6 +440,11 @@ class AppState extends ChangeNotifier {
   int requestPointCost = 10;
   List<PointsPackage> requestPointsPackages = [];
   String blueTickStatus = 'none';
+
+  /// Backend-required not-granted/removal reason, when the dashboard
+  /// provides one. The app only applies for a tick; it never grants,
+  /// refuses or removes one, and never invents a reason.
+  String? blueTickReason;
   Map<String, dynamic>? teacherDashboard;
   int get studentRequestsRemainingThisMonth =>
       (studentRequestMonthlyLimit - studentRequestsUsedThisMonth).clamp(
@@ -639,7 +650,10 @@ class AppState extends ChangeNotifier {
     if (profile != null) {
       final role = roleFromBackend(profile['role']);
       if (role == null || accountStatusBlocksLogin(profile['account_status'])) {
-        if (local != null) local.suspended = true;
+        if (local != null) {
+          local.suspended = true;
+          local.accountStatus = '${profile['account_status'] ?? ''}';
+        }
         supabase.clearSession();
         notifyListeners();
         return LoginResult.accountBlocked;
@@ -652,6 +666,7 @@ class AppState extends ChangeNotifier {
         user.role = role;
         user.backendId = authId;
         user.suspended = false;
+        user.accountStatus = '${profile['account_status'] ?? ''}';
         if (profile['email_verified_at'] != null) {
           user.emailVerified = true;
           user.emailConfirmationPending = false;
@@ -1131,9 +1146,14 @@ class AppState extends ChangeNotifier {
       _notify(
         user.id,
         'Welcome to HAMNA International Quran Academy',
-        'Your account is ready. Book a free trial class to get started.',
+        user.role == Role.teacher
+            ? tr(kTeacherWelcomeNotificationBody)
+            : 'Your account is ready. Book a free trial class to get started.',
       );
-      _sendAppEmail('welcome', name: user.name);
+      // No client welcome email: the Supabase Auth confirmation email
+      // carries the welcome and verification code. Other app-event
+      // email belongs to the backend outbox, so this must not create a
+      // second, duplicate welcome message or claim one was sent.
       notifyListeners();
       return RegistrationBackendResult.synced;
     } catch (e) {
@@ -1494,6 +1514,10 @@ class AppState extends ChangeNotifier {
         }
         me.lastSeenAt = DateTime.tryParse('${r['last_seen_at'] ?? ''}');
         me.suspended = accountStatusBlocksLogin(r['account_status']);
+        if (r['account_status'] is String &&
+            (r['account_status'] as String).isNotEmpty) {
+          me.accountStatus = r['account_status'] as String;
+        }
         if (r['email_verified_at'] != null) me.emailVerified = true;
       }
       final contacts = _rows(
@@ -1532,6 +1556,7 @@ class AppState extends ChangeNotifier {
             teachers.add(synced);
           } else {
             existing
+              ..headline = synced.headline
               ..bio = synced.bio.isNotEmpty ? synced.bio : existing.bio
               ..qualifications = synced.qualifications.isNotEmpty
                   ? synced.qualifications
@@ -1546,6 +1571,12 @@ class AppState extends ChangeNotifier {
                   : existing.monthlyFee
               ..courses = courses.isNotEmpty ? courses : existing.courses
               ..status = synced.status
+              ..isLive = synced.isLive
+              // teacher_profiles may not carry the computed tick; an
+              // absent column must not wipe a dashboard-confirmed one.
+              ..hasBlueTick = rows2.first['has_blue_tick'] is bool
+                  ? rows2.first['has_blue_tick'] as bool
+                  : existing.hasBlueTick
               ..identityVerificationStatus = synced.identityVerificationStatus
               ..faceVerificationStatus = synced.faceVerificationStatus
               ..faceVerified = synced.faceVerified
@@ -1633,6 +1664,9 @@ class AppState extends ChangeNotifier {
         } else {
           existingUser
             ..backendId = bid
+            ..accountStatus = '${r['account_status'] ?? ''}'.isEmpty
+                ? 'active'
+                : '${r['account_status']}'
             ..name = '${r['full_name']}'
             ..country = '${r['country'] ?? existingUser.country}'
             ..gender = genderFromBackend(r['gender'])
@@ -1653,6 +1687,7 @@ class AppState extends ChangeNotifier {
               : teachers.add(
                   TeacherProfile(
                     userId: localId,
+                    headline: synced.headline,
                     bio: synced.bio,
                     qualifications: synced.qualifications,
                     certificates: const [],
@@ -1661,6 +1696,7 @@ class AppState extends ChangeNotifier {
                     monthlyFee: synced.monthlyFee,
                     timings: const [],
                     status: TeacherStatus.approved,
+                    isLive: synced.isLive,
                     rating: synced.rating,
                     reviewsCount: synced.reviewsCount,
                     referralCode: '',
@@ -1672,6 +1708,7 @@ class AppState extends ChangeNotifier {
                 );
         } else {
           existing
+            ..headline = synced.headline
             ..bio = synced.bio
             ..qualifications = synced.qualifications
             ..skills = synced.skills
@@ -1680,6 +1717,7 @@ class AppState extends ChangeNotifier {
             ..monthlyFee = synced.monthlyFee
             ..courses = courses.isNotEmpty ? courses : existing.courses
             ..status = TeacherStatus.approved
+            ..isLive = synced.isLive
             ..rating = synced.rating
             ..reviewsCount = synced.reviewsCount
             ..profilePhoto = synced.profilePhoto ?? existing.profilePhoto
@@ -1696,6 +1734,7 @@ class AppState extends ChangeNotifier {
             !liveIds.contains(bid) &&
             t.status == TeacherStatus.approved) {
           t.status = TeacherStatus.pending;
+          t.isLive = false;
         }
       }
     });
@@ -2190,6 +2229,9 @@ class AppState extends ChangeNotifier {
     await section('cards', refreshSavedCards);
 
     if (me.role == Role.teacher) {
+      // The global activation banner must not wait for My Documents
+      // to be opened before it learns a submission or correction.
+      await section('teacherDocuments', refreshTeacherDocuments);
       await section('subscription', () async {
         final plans = _rows(
           await supabase.select(
@@ -2220,6 +2262,35 @@ class AppState extends ChangeNotifier {
         if (dash is Map) {
           teacherDashboard = Map<String, dynamic>.from(dash);
           blueTickStatus = '${dash['blue_tick_status'] ?? 'none'}';
+          final tickReason =
+              [
+                    dash['blue_tick_reason'],
+                    dash['blue_tick_removal_reason'],
+                    dash['blue_tick_not_granted_reason'],
+                  ]
+                  .whereType<String>()
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .firstOrNull;
+          // Only replace when the dashboard carries a reason field at
+          // all, so an older dashboard shape cannot wipe a known one.
+          if (dash.containsKey('blue_tick_reason') ||
+              dash.containsKey('blue_tick_removal_reason') ||
+              dash.containsKey('blue_tick_not_granted_reason')) {
+            blueTickReason = tickReason;
+          }
+          // Own teacher_profiles row does not necessarily carry the
+          // computed tick. Use the dashboard value when the backend
+          // provides it, under either name; never guess it locally.
+          final dashboardTick = dash['has_tick'] is bool
+              ? dash['has_tick'] as bool
+              : dash['has_blue_tick'] is bool
+              ? dash['has_blue_tick'] as bool
+              : null;
+          if (dashboardTick != null) {
+            final own = teachers.where((t) => t.userId == me.id).firstOrNull;
+            if (own != null) own.hasBlueTick = dashboardTick;
+          }
           requestWalletBalance =
               (dash['request_wallet_balance'] as num?)?.toInt() ??
               requestWalletBalance;
@@ -2492,6 +2563,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _pushChatMessage(Conversation conv, ChatMessage m) async {
+    // Also closes the pending-write retry path: a queued teacher
+    // message cannot bypass activation after a later sync. It stays
+    // queued and the sync error explains why; student messages and
+    // support messages do not pass through this gate.
+    final activationBlock = teacherChatBlockMessage(m.senderId);
+    if (activationBlock != null) {
+      throw TeacherActivationException(activationBlock);
+    }
     await _ensureBackendConversation(conv);
     if (conv.backendId == null) {
       throw StateError('Conversation not synced yet.');
@@ -2743,11 +2822,6 @@ class AppState extends ChangeNotifier {
           ? 'Your teacher profile is now public. Students can find and book you.'
           : 'Your profile was not approved. Please contact admin support.',
     );
-    _sendAppEmail(
-      approve ? 'teacher_approved' : 'teacher_rejected',
-      to: userById(teacherUserId).email,
-      name: userById(teacherUserId).name,
-    );
     notifyListeners();
   }
 
@@ -2810,11 +2884,6 @@ class AppState extends ChangeNotifier {
       approve
           ? 'Your teacher profile is now public. Students can find and book you.'
           : 'Your profile was not approved. Please contact admin support.',
-    );
-    _sendAppEmail(
-      approve ? 'teacher_approved' : 'teacher_rejected',
-      to: userById(teacherUserId).email,
-      name: userById(teacherUserId).name,
     );
     notifyListeners();
   }
@@ -3123,12 +3192,6 @@ class AppState extends ChangeNotifier {
           : student.teacherSetFee,
     );
     unawaited(refreshSavedCards());
-    _sendAppEmail(
-      'payment_receipt',
-      name: userById(studentId).name,
-      amount: '\$${record.amount.toStringAsFixed(2)}',
-      detail: '${student.course}. Receipt: ${record.receiptNumber}.',
-    );
     return record;
   }
 
@@ -3182,12 +3245,6 @@ class AppState extends ChangeNotifier {
         'Please contact the academy with your payment reference.',
       );
     }
-    _sendAppEmail(
-      'payment_receipt',
-      name: userById(old.studentId).name,
-      amount: '\$${record.amount.toStringAsFixed(2)}',
-      detail: '${old.course}. Receipt: ${record.receiptNumber}.',
-    );
     return record;
   }
 
@@ -3329,16 +3386,6 @@ class AppState extends ChangeNotifier {
       await refreshFromBackend();
       final sub = teacherAppSubscription(teacherId);
       if (sub != null && sub.active && sub.planName == plan.name) {
-        final paidCents = intent['amount_cents'];
-        _sendAppEmail(
-          'subscription_receipt',
-          name: userById(teacherId).name,
-          // What the invoice actually charged (prorated on a plan
-          // change), not always the full monthly price.
-          amount:
-              '\$${(paidCents is num ? paidCents / 100 : plan.monthlyFee).toStringAsFixed(2)}',
-          detail: 'Plan: ${plan.name}.',
-        );
         return true;
       }
       await Future<void>.delayed(const Duration(seconds: 1));
@@ -3370,12 +3417,26 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Apply for the verified Blue Tick (Pro/Premium, Admin approval).
+  /// Apply for the verified Blue Tick. Client gate first (the backend
+  /// remains authoritative): approved + active account and an active
+  /// eligible Pro/Premium plan.
   Future<String?> applyBlueTick() async {
+    final me = currentUser;
+    if (me == null) return 'Please log in again.';
+    if (me.role != Role.teacher) return kBlueTickApplyBlockedMessage;
+    final display = blueTickDisplayFor(me.id);
+    if (display == BlueTickDisplay.granted) return kBlueTickAlreadyGranted;
+    if (display == BlueTickDisplay.pending) return kBlueTickAlreadyPending;
+    if (!canCurrentTeacherApplyBlueTick) {
+      return kBlueTickApplyBlockedMessage;
+    }
     if (!hasBackendSession) return 'Please log in again.';
     try {
       final res = await supabase.rpc('apply_blue_tick', {});
-      if (res is Map) blueTickStatus = '${res['status'] ?? 'pending'}';
+      if (res is Map) {
+        blueTickStatus = '${res['status'] ?? 'pending'}';
+        if (blueTickStatus == 'pending') blueTickReason = null;
+      }
       notifyListeners();
       return null;
     } catch (e) {
@@ -3691,12 +3752,6 @@ class AppState extends ChangeNotifier {
       b.studentId,
       'Trial booking received',
       'Your free trial with ${userById(b.teacherId).name} is ${b.status.name}. Confirmation: ${b.confirmationCode}',
-    );
-    _sendAppEmail(
-      'trial_booked',
-      name: userById(b.studentId).name,
-      detail:
-          'Course: ${b.course}. Teacher: ${userById(b.teacherId).name}. Confirmation: ${b.confirmationCode}',
     );
     _fireWrite('trial:${b.id}', () => _pushTrial(b));
     notifyListeners();
@@ -4277,22 +4332,93 @@ class AppState extends ChangeNotifier {
         t.faceVerificationStatus == VerificationStatus.verified;
   }
 
-  /// Blue Tick: Pro/Premium only, and only after Admin verification and
-  /// approval (backend blue_tick_applications). Starter has no tick.
-  bool isBlueTickTeacher(String teacherId) {
-    // Only admin-approved blue tick (backend teacher_has_blue_tick,
-    // which also requires an eligible active plan). Never all teachers.
-    final t = teachers.where((x) => x.userId == teacherId).firstOrNull;
-    if (t?.hasBlueTick == true) return true;
-    if (currentUser?.id == teacherId) {
-      final sub = teacherAppSubscription(teacherId);
-      return blueTickStatus == 'approved' &&
-          sub != null &&
-          sub.active &&
-          (sub.plan?.blueTickEligible ?? false);
-    }
-    return false;
+  // ---------- teacher activation + Blue Tick ----------
+  /// Canonical activation only: backend account_status 'active' plus
+  /// an approved teacher application. is_live is visibility only and
+  /// is deliberately not read here.
+  bool isTeacherAccountActive(String teacherId) {
+    final user = users.where((x) => x.id == teacherId).firstOrNull;
+    final profile = teachers.where((x) => x.userId == teacherId).firstOrNull;
+    return user != null &&
+        user.role == Role.teacher &&
+        profile != null &&
+        teacherAccountIsActive(
+          accountStatus: user.accountStatus,
+          applicationStatus: profile.status,
+        );
   }
+
+  TeacherActivationState? teacherActivationStateFor(String teacherId) {
+    final user = users.where((x) => x.id == teacherId).firstOrNull;
+    final profile = teachers.where((x) => x.userId == teacherId).firstOrNull;
+    if (user == null || user.role != Role.teacher || profile == null) {
+      return null;
+    }
+    return teacherActivationState(
+      accountStatus: user.accountStatus,
+      applicationStatus: profile.status,
+      documentsOverall: documentsSummaryFor(teacherId).overall,
+      suspended: user.suspended,
+    );
+  }
+
+  /// Explanation for a blocked student request, or null when the
+  /// signed-in teacher is active. Students are never locked by this.
+  String? get currentTeacherRequestBlockMessage {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) return null;
+    return isTeacherAccountActive(me.id) ? null : kTeacherRequestBlockedMessage;
+  }
+
+  /// Explanation for blocked teacher-student chat. Only a teacher
+  /// sender is gated; students, support chat, tickets and complaints
+  /// are unaffected.
+  String? teacherChatBlockMessage(String senderId) {
+    final sender = users.where((x) => x.id == senderId).firstOrNull;
+    if (sender == null || sender.role != Role.teacher) return null;
+    return isTeacherAccountActive(senderId) ? null : kTeacherChatBlockedMessage;
+  }
+
+  bool hasEligibleBlueTickPlan(String teacherId) {
+    final sub = teacherAppSubscription(teacherId);
+    return sub != null &&
+        hasActiveAppSubscription(teacherId) &&
+        (sub.plan?.blueTickEligible ?? false);
+  }
+
+  /// Separate tick status for the banner/profile/subscription UI.
+  /// The signed-in teacher's application status and plan are known;
+  /// for another teacher only the backend public tick is used.
+  BlueTickDisplay blueTickDisplayFor(String teacherId) {
+    final profile = teachers.where((x) => x.userId == teacherId).firstOrNull;
+    if (profile == null) return BlueTickDisplay.notGranted;
+    final isCurrent = currentUser?.id == teacherId;
+    return blueTickDisplay(
+      accountActive: isTeacherAccountActive(teacherId),
+      backendHasBlueTick: profile.hasBlueTick,
+      applicationStatus: isCurrent ? blueTickStatus : 'none',
+      eligibleActivePlan: isCurrent && hasEligibleBlueTickPlan(teacherId),
+    );
+  }
+
+  bool get canCurrentTeacherApplyBlueTick {
+    final me = currentUser;
+    if (me == null || me.role != Role.teacher) return false;
+    final profile = teachers.where((x) => x.userId == me.id).firstOrNull;
+    if (profile == null) return false;
+    return canApplyForBlueTick(
+      accountActive: isTeacherAccountActive(me.id),
+      backendHasBlueTick: profile.hasBlueTick,
+      applicationStatus: blueTickStatus,
+      eligibleActivePlan: hasEligibleBlueTickPlan(me.id),
+    );
+  }
+
+  /// Blue Tick icon: only a granted tick on an approved, active
+  /// account. An existing backend/free tick stays ineffective while
+  /// the teacher is pending, and Starter/no plan creates no tick.
+  bool isBlueTickTeacher(String teacherId) =>
+      blueTickDisplayFor(teacherId) == BlueTickDisplay.granted;
 
   /// Makes a referral code unique, appending -2, -3… on collision.
   String uniqueReferralCode(String base) {
@@ -4510,6 +4636,8 @@ class AppState extends ChangeNotifier {
   PrivacyCheck? _chatBlock(String convId, String senderId) {
     final conv = conversations.where((c) => c.id == convId).firstOrNull;
     if (conv == null) return const PrivacyCheck(true, 'Chat not found.');
+    final activationBlock = teacherChatBlockMessage(senderId);
+    if (activationBlock != null) return PrivacyCheck(true, activationBlock);
     if (conv.status != 'open') {
       return PrivacyCheck(
         true,
@@ -4734,6 +4862,8 @@ class AppState extends ChangeNotifier {
 
   String _backendError(Object e) {
     final text = '$e';
+    final gate = teacherActivationMessageForBackendError(text);
+    if (gate != null) return gate;
     final m = RegExp(r'"message"\s*:\s*"([^"]+)"').firstMatch(text);
     return m?.group(1) ?? text;
   }
@@ -4747,6 +4877,12 @@ class AppState extends ChangeNotifier {
     String title,
   ) async {
     final me = currentUser;
+    if (me != null && me.role == Role.teacher) {
+      final activationBlock = teacherChatBlockMessage(me.id);
+      if (activationBlock != null) {
+        throw TeacherActivationException(activationBlock);
+      }
+    }
     if (me == null || !hasBackendSession) {
       throw StateError('Please log in again to open chat.');
     }
@@ -4760,7 +4896,11 @@ class AppState extends ChangeNotifier {
           ? await supabase.rpc('open_teacher_chat', {'p_student_id': otherBid})
           : await supabase.rpc('open_student_chat', {'p_teacher_id': otherBid});
     } catch (e) {
-      throw StateError(_backendError(e));
+      final message = _backendError(e);
+      if (message == kTeacherNotApprovedMessage) {
+        throw TeacherActivationException(message);
+      }
+      throw StateError(message);
     }
     if (res is! Map || res['conversation'] is! Map) {
       throw StateError('Chat could not be opened.');
@@ -5082,6 +5222,8 @@ class AppState extends ChangeNotifier {
     if (currentUser?.role != Role.teacher) {
       return 'Only teachers can send student requests.';
     }
+    final activationBlock = currentTeacherRequestBlockMessage;
+    if (activationBlock != null) return activationBlock;
     if (!hasBackendSession) {
       return 'Please log in again so the request can be sent.';
     }
@@ -5292,13 +5434,6 @@ class AppState extends ChangeNotifier {
       'Withdrawal requested',
       'Your withdrawal of \$${amount.toStringAsFixed(2)} to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref',
     );
-    _sendAppEmail(
-      'payout_status',
-      name: userById(teacherId).name,
-      amount: '\$${amount.toStringAsFixed(2)}',
-      detail:
-          'Your withdrawal to ${bank.bankName} ${bank.maskedAccountNumber} is processing. Ref: $ref',
-    );
     notifyListeners();
     return true;
   }
@@ -5310,14 +5445,6 @@ class AppState extends ChangeNotifier {
       w.teacherId,
       approve ? 'Payout completed' : 'Payout declined',
       'Your payout request of \$${w.amount.toStringAsFixed(2)} was ${approve ? 'completed to your bank account' : 'declined'}.',
-    );
-    _sendAppEmail(
-      'payout_status',
-      to: userById(w.teacherId).email,
-      name: userById(w.teacherId).name,
-      amount: '\$${w.amount.toStringAsFixed(2)}',
-      detail:
-          'Your payout request was ${approve ? 'completed to your bank account' : 'declined'}.',
     );
     notifyListeners();
   }
@@ -5624,11 +5751,6 @@ class AppState extends ChangeNotifier {
       'Face verification under review',
       'Submitted with your documents; approval within 1 day.',
     );
-    _sendAppEmail(
-      'teacher_documents_submitted',
-      name: me.name,
-      detail: 'Face verification',
-    );
     notifyListeners();
     return null;
   }
@@ -5833,11 +5955,6 @@ class AppState extends ChangeNotifier {
       me.id,
       '${kind.label} approved',
       'Your scanned identity document was approved automatically.',
-    );
-    _sendAppEmail(
-      'teacher_documents_submitted',
-      name: me.name,
-      detail: kind.label,
     );
     notifyListeners();
     return null;
@@ -6314,13 +6431,8 @@ class AppState extends ChangeNotifier {
       '${kind.label} submitted',
       'Your ${kind.label.toLowerCase()} is under review.',
     );
-    // Email confirmation to the teacher + notification to
-    // management (server dedupes repeats within 10 minutes).
-    _sendAppEmail(
-      'teacher_documents_submitted',
-      name: me.name,
-      detail: kind.label,
-    );
+    // Email is backend-outbox only (migration 20261213006700); the
+    // client must not also send it once a provider is configured.
     notifyListeners();
     return null;
   }
@@ -6478,37 +6590,39 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- browse teachers (FINAL spec section 13) ----------
+  /// Browse search + filters over the real backend public rows.
+  /// All the rules live in teacher_search.dart: approved + live +
+  /// active only, the search bar looks through name, headline, bio,
+  /// courses/subjects and spoken languages, and rating/timings
+  /// filters only pass teachers with real reviews / duty hours.
   List<TeacherProfile> filterTeachers({
     String query = '',
     String? country,
     String? language,
     String? gender,
     String? course,
-  }) {
-    return teachers.where((t) {
-      if (t.status != TeacherStatus.approved) return false;
-      final u = userById(t.userId);
-      if (query.isNotEmpty &&
-          !u.name.toLowerCase().contains(query.toLowerCase())) {
-        return false;
-      }
-      if (country != null && country != 'All' && u.country != country) {
-        return false;
-      }
-      if (language != null &&
-          language != 'All' &&
-          !t.languages.contains(language)) {
-        return false;
-      }
-      if (gender != null && gender != 'All' && u.gender != gender) {
-        return false;
-      }
-      if (course != null && course != 'All' && !t.courses.contains(course)) {
-        return false;
-      }
-      return true;
-    }).toList();
-  }
+    bool kidsOnly = false,
+    double? minRating,
+    int? minExperienceYears,
+    bool hasAvailableTimings = false,
+    bool blueTickOnly = false,
+  }) => filterTeacherProfiles(
+    teachers,
+    userById,
+    TeacherSearchFilters(
+      query: query,
+      country: country,
+      language: language,
+      gender: gender,
+      course: course,
+      kidsOnly: kidsOnly,
+      minRating: minRating,
+      minExperienceYears: minExperienceYears,
+      hasAvailableTimings: hasAvailableTimings,
+      blueTickOnly: blueTickOnly,
+    ),
+    hasBlueTick: (t) => isBlueTickTeacher(t.userId),
+  );
 
   // ---------- live class + absent invitation (FINAL spec Part 4) ----------
   void startClass(String classId) {
@@ -6971,6 +7085,7 @@ class AppState extends ChangeNotifier {
       local
         ..backendId = authId
         ..emailVerified = true
+        ..accountStatus = '${profile['account_status'] ?? ''}'
         ..suspended = false;
       if (googleName.isNotEmpty && local.name.isEmpty) {
         local.name = googleName;
@@ -7135,27 +7250,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Best-effort app-event email via the send-app-email Edge Function
-  /// (welcome / receipts / trial / decisions / payout). The function
-  /// fails closed until RESEND_API_KEY + EMAIL_FROM secrets are set,
-  /// so a failure here never blocks the flow and never fakes a send;
-  /// the in-app notification is created separately by _notify.
-  void _sendAppEmail(
-    String type, {
-    String? to,
-    String name = '',
-    String amount = '',
-    String detail = '',
-  }) {
-    if (!hasBackendSession) return;
-    supabase
-        .callFunction('send-app-email', {
-          'type': type,
-          if (to != null && to.isNotEmpty) 'to': to,
-          'data': {'name': name, 'amount': amount, 'detail': detail},
-        })
-        .then((_) {}, onError: (_) {});
-  }
+  // App-event email is backend-outbox only (migration
+  // 20261213006700): welcome, documents submitted, payment and
+  // subscription receipts, trial booked, teacher approved/rejected
+  // and payout status are all covered there. The client deliberately
+  // has no send-app-email call, so configuring a provider cannot
+  // double-send. Local in-app notifications below stay immediate UI
+  // feedback only.
 
   void _notify(String userId, String title, String body) {
     notifications.add(

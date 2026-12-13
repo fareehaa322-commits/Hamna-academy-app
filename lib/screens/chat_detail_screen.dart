@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../localization.dart';
 import '../app_state.dart';
 import '../models.dart';
+import '../teacher_activation.dart';
 import '../theme.dart';
 import '../data/backend_sync.dart' show appCourseName;
 import '../widgets/common.dart';
@@ -211,6 +212,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Future<void> _showBlocked(String reason) async {
     final quota = reason.contains('Insufficient points');
     final limit = reason.contains('Message limit');
+    final activation =
+        reason == kTeacherChatBlockedMessage ||
+        reason == kTeacherNotApprovedMessage;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -218,10 +222,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             Icon(Icons.warning_amber, color: HamnaColors.amber),
             const SizedBox(width: 8),
-            Text(tr(quota || limit ? 'Messaging locked' : 'Message blocked')),
+            Text(tr(quota || limit || activation ? 'Messaging locked' : 'Message blocked')),
           ],
         ),
-        content: Text(tr(quota
+        content: Text(tr(activation
+              ? reason
+              : quota
               ? '$reason\n\nTeachers can buy points from the Points Wallet. A new chat costs the configured points.'
               : limit
                   ? '$reason\n\nStudents can send unlimited messages. A student reply unlocks more teacher messages.'
@@ -239,7 +245,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(tr(quota || limit ? 'Later' : 'Edit message')),
+            child: Text(tr(quota || limit || activation ? 'Later' : 'Edit message')),
           ),
         ],
       ),
