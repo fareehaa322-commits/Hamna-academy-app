@@ -87,8 +87,13 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
 
-    expect(find.text('Zoom Integration'), findsOneWidget);
-    await tester.tap(find.text('Zoom Integration'));
+    final drawerZoom = find.descendant(
+      of: find.byType(Drawer),
+      matching: find.text('Zoom Integration'),
+    );
+    expect(drawerZoom, findsOneWidget);
+    expect(find.text('HAMNA 1.0.1 (2)'), findsOneWidget);
+    await tester.tap(drawerZoom);
     await tester.pumpAndSettle();
 
     expect(find.byType(ZoomScreen), findsOneWidget);
@@ -283,5 +288,21 @@ void main() {
       }
     }
     appLanguage.value = 'English';
+  });
+
+  testWidgets('teacher Home itself shows Zoom, no menu needed', (
+    tester,
+  ) async {
+    _tall(tester);
+    final state = buildFixture();
+    state.classes.clear();
+    state.login('teacher1@test.dev', 'teacher123');
+    await tester.pumpWidget(const MaterialApp(home: HomeShell()));
+    await tester.pump();
+    expect(find.byKey(const Key('zoom-home-button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('zoom-home-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ZoomScreen), findsOneWidget);
+    expect(find.byKey(const Key('zoom-account-id')), findsOneWidget);
   });
 }

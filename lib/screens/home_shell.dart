@@ -6,6 +6,7 @@ import '../localization.dart';
 
 import '../app_state.dart';
 import '../call_alerts_service.dart';
+import '../config.dart';
 import '../permissions_service.dart';
 import '../logo_asset.dart';
 import '../models.dart';
@@ -568,7 +569,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 }
               },
             ),
-            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Text(
+                'HAMNA ${AppConfig.appVersionLabel}',
+                key: const Key('app-version-label'),
+                style: const TextStyle(
+                  color: HamnaColors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ],
         ),
       ),

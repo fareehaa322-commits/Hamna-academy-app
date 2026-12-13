@@ -14,6 +14,7 @@ import '../../widgets/teacher_referral_card.dart';
 import '../announcements_screen.dart';
 import '../new_student_detail_screen.dart';
 import '../teacher_documents_screen.dart';
+import '../zoom_screen.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
@@ -173,6 +174,15 @@ class TeacherDashboard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 12),
+              // Teacher-only Zoom, visible on Home itself -- not
+              // only in the drawer (which scrolls) or My Classes.
+              GoldButton(
+                key: const Key('zoom-home-button'),
+                label: 'Zoom Integration',
+                icon: Icons.videocam_outlined,
+                onPressed: () => pushScreen(context, const ZoomScreen()),
               ),
               const SizedBox(height: 12),
               const DocumentsBanner(),
