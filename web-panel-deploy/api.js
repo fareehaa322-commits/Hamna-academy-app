@@ -1,0 +1,396 @@
+"use strict";
+/* Leresta data layer: real Supabase Auth / PostgREST / RPC calls only.
+ *
+ * Contract (exact names, built by the schema work):
+ *   tuvio_profiles, tuvio_subjects, tuvio_languages, tuvio_tutor_profiles,
+ *   tuvio_tutor_subjects, tuvio_tutor_languages, tuvio_availability,
+ *   tuvio_institutes, tuvio_requirements, tuvio_offers, tuvio_bookings,
+ *   tuvio_conversations, tuvio_messages, tuvio_reviews, tuvio_referrals,
+ *   tuvio_support_tickets; view tuvio_public_tutors (approved only);
+ *   tuvio_payments is server-only and is never touched from the browser.
+ *   RPCs: tuvio_ensure_profile, tuvio_admin_review_tutor, tuvio_accept_offer,
+ *   tuvio_transition_booking, tuvio_submit_review.
+ *
+ * There is no sample, seeded or simulated data anywhere in this file. When the
+ * Leresta Supabase project is not configured every call fails closed with
+ * code "not_configured" instead of pretending to work. Payments are not
+ * implemented here at all (setup_required in the UI; no card fields exist). */
+(function () {
+  const ROLES = ["learner", "guardian", "tutor"];
+  const OPEN_REQUIREMENT = ["open", "published", "active"];
+  const CHECK_DONE = ["checked", "completed", "complete", "approved", "passed", "pass", "verified"];
+  const LANGUAGE_ALIASES = { en: "english", ur: "urdu", ar: "arabic", hi: "hindi", ms: "malay", zh: "chinese", fr: "french", es: "spanish" };
+
+  class TuvioError extends Error {
+    constructor(message, code) { super(message); this.name = "TuvioError"; this.code = code || "error"; }
+  }
+  const notConfigured = () => new TuvioError("Leresta service is not configured yet.", "not_configured");
+  const unwrap = (res) => {
+    if (!res) throw new TuvioError("No response from the service.");
+    if (res.error) {
+      const m = res.error.message || "The service rejected the request.";
+      throw new TuvioError(/no_overlap|exclusion/i.test(m)
+        ? "That time is no longer available — the tutor already has a lesson then." : m, res.error.code);
+    }
+    return res.data;
+  };
+  const asArray = (v) => {
+    if (Array.isArray(v)) return v;
+    if (v == null || v === "") return [];
+    if (typeof v === "string") { try { const p = JSON.parse(v); if (Array.isArray(p)) return p; } catch { /* plain text */ } return v.split(",").map((s) => s.trim()).filter(Boolean); }
+    return [v];
+  };
+  const lower = (v) => String(v ?? "").trim().toLowerCase();
+  const checkDone = (v) => v === true || CHECK_DONE.includes(lower(v));
+
+  /* The public view is approved-only in the database. Its exact extra columns
+     (subjects / languages / availability / rating) are read tolerantly so a
+     jsonb array, a text array or nested rows all render the same way. */
+  function normalizeTutor(row) {
+    const r = row || {};
+    const subjectRows = asArray((asArray(r.subjects_detail).length ? r.subjects_detail : null) ?? r.subjects ?? r.subject_names ?? r.tuvio_tutor_subjects ?? r.tutor_subjects);
+    const subjects = subjectRows.map((s) => typeof s === "string" ? { name: s, level: "" } : {
+      name: s.name || s.subject_name || s.tuvio_subjects?.name || s.slug || "",
+      level: s.level || ""
+    }).filter((s) => s.name);
+    const languageRows = Array.isArray(r.languages) && Array.isArray(r.language_codes)
+      ? r.languages.map((name, i) => ({ name, code: r.language_codes[i] || "" }))
+      : asArray(r.languages ?? r.language_codes ?? r.tuvio_tutor_languages ?? r.tutor_languages);
+    const languages = languageRows.map((l) => typeof l === "string" ? { code: l, name: l } : {
+      code: l.code || l.language_code || "", name: l.name || l.tuvio_languages?.name || l.code || l.language_code || ""
+    }).filter((l) => l.code || l.name);
+    return {
+      id: r.user_id || r.tutor_id || r.id,
+      slug: r.slug || "",
+      displayName: r.display_name || r.name || "",
+      country: r.country || "",
+      headline: r.headline || "",
+      bio: r.bio || "",
+      hourlyRate: r.hourly_rate == null ? null : Number(r.hourly_rate),
+      currency: r.currency || "",
+      lessonMinutes: r.lesson_minutes == null ? 60 : Number(r.lesson_minutes),
+      timezone: r.timezone || "",
+      identityCheck: r.identity_check,
+      qualificationCheck: r.qualification_check,
+      photoPath: r.photo_path || "",
+      introVideoPath: r.intro_video_path || "",
+      subjects, languages,
+      levels: [...new Set([...asArray(r.levels).map(String), ...subjects.map((s) => s.level).filter(Boolean)])],
+      availability: asArray(r.availability ?? r.tuvio_availability),
+      averageRating: r.average_rating ?? r.rating_avg ?? r.rating ?? null,
+      reviewCount: r.review_count ?? r.reviews_count ?? null,
+      raw: r
+    };
+  }
+  function languageMatches(languages, wanted) {
+    const w = lower(wanted); if (!w) return true;
+    return languages.some((l) => {
+      const code = lower(l.code), name = lower(l.name);
+      return code === w || name === w || LANGUAGE_ALIASES[code] === w || LANGUAGE_ALIASES[w] === name;
+    });
+  }
+  function availabilityMatches(slots, wanted) {
+    if (!wanted || wanted === "flexible") return !wanted || slots.length > 0;
+    return slots.some((s) => {
+      if (typeof s === "string") return lower(s).includes(lower(wanted).split("-")[0]);
+      const day = Number(s.weekday);              /* 0 = Sunday … 6 = Saturday */
+      const hour = Number(String(s.start_time || "").slice(0, 2));
+      const weekday = day >= 1 && day <= 5;
+      if (wanted === "weekend") return day === 0 || day === 6;
+      if (wanted === "weekday-morning") return weekday && hour < 12;
+      if (wanted === "weekday-evening") return weekday && hour >= 16;
+      return true;
+    });
+  }
+  function filterTutors(tutors, f) {
+    const q = f || {};
+    return (tutors || []).filter((tu) => {
+      if (q.subject) {
+        const w = lower(q.subject);
+        const hay = [...tu.subjects.map((s) => s.name), tu.headline].map(lower);
+        if (!hay.some((h) => h.includes(w) || w.includes(h) && h)) return false;
+      }
+      if (q.level && !tu.levels.map(lower).includes(lower(q.level))) return false;
+      if (q.language && !languageMatches(tu.languages, q.language)) return false;
+      if (q.budget !== "" && q.budget != null) {
+        /* No currency conversion is invented: a budget only compares rates
+           already priced in the same currency. */
+        if (tu.hourlyRate == null || (q.currency && tu.currency !== q.currency) || tu.hourlyRate > Number(q.budget)) return false;
+      }
+      if (q.availability && !availabilityMatches(tu.availability, q.availability)) return false;
+      const checks = q.checks || [];
+      if (checks.includes("identity") && !checkDone(tu.identityCheck)) return false;
+      if (checks.includes("qualification") && !checkDone(tu.qualificationCheck)) return false;
+      if (checks.includes("video") && !tu.introVideoPath) return false;
+      return true;
+    });
+  }
+  function filterInstitutes(rows, f) {
+    const q = f || {};
+    return (rows || []).filter((i) => {
+      if (q.q && !lower(i.name + " " + (i.description || "")).includes(lower(q.q))) return false;
+      if (q.country && !lower(i.country).includes(lower(q.country))) return false;
+      return true;
+    });
+  }
+  const bookingEnd = (startsAtIso, minutes) =>
+    new Date(new Date(startsAtIso).getTime() + Number(minutes || 60) * 60000).toISOString();
+  /* Buttons offered in the UI. tuvio_transition_booking in the database is the
+     authority on who may actually make each move. */
+  function bookingTransitions(status, isTutor) {
+    const s = lower(status);
+    if (s === "requested") return isTutor ? ["accepted", "cancelled"] : ["cancelled"];
+    if (s === "accepted") return isTutor ? ["scheduled", "cancelled"] : ["cancelled"];
+    if (s === "scheduled") return isTutor ? ["completed", "cancelled", "disputed"] : ["cancelled", "disputed"];
+    if (s === "completed") return ["disputed"];
+    return [];
+  }
+  const slugify = (name, id) => (lower(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tutor") +
+    "-" + String(id || "").replace(/-/g, "").slice(0, 8);
+
+  function createApi(client) {
+    const db = () => { if (!client) throw notConfigured(); return client; };
+    const api = {
+      isConfigured: () => Boolean(client),
+
+      /* ---- auth & profile ---- */
+      async currentUser() { const d = unwrap(await db().auth.getSession()); return d?.session?.user || null; },
+      onAuthStateChange(cb) { return client ? client.auth.onAuthStateChange(cb) : null; },
+      async myProfile(userId) {
+        return unwrap(await db().from("tuvio_profiles").select("*").eq("id", userId).maybeSingle());
+      },
+      async ensureProfile(p) {
+        if (!ROLES.includes(p.role)) throw new TuvioError("Choose learner, guardian or tutor.");
+        return unwrap(await db().rpc("tuvio_ensure_profile", {
+          p_role: p.role, p_display_name: p.displayName, p_country: p.country || null,
+          p_timezone: p.timezone || null, p_referral_code: p.referralCode || null
+        }));
+      },
+      async ensureProfileFor(user) {
+        if (!user) return null;
+        const existing = await api.myProfile(user.id);
+        if (existing) return existing;
+        const m = user.user_metadata || {};
+        if (!ROLES.includes(m.tuvio_role)) return null;   /* UI asks for the missing details */
+        await api.ensureProfile({ role: m.tuvio_role, displayName: m.tuvio_display_name || "",
+          country: m.tuvio_country, timezone: m.tuvio_timezone, referralCode: m.tuvio_referral_code });
+        return api.myProfile(user.id);
+      },
+      async register({ email, password, role, displayName, country, timezone, referralCode }) {
+        if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian or tutor.");
+        const d = unwrap(await db().auth.signUp({ email, password, options: { data: {
+          tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
+          tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "" } } }));
+        if (!d?.session) return { needsEmailConfirmation: true, user: d?.user || null, profile: null };
+        const profile = await api.ensureProfileFor(d.user);
+        return { needsEmailConfirmation: false, user: d.user, profile };
+      },
+      async login(email, password) {
+        let d;
+        try {
+          d = unwrap(await db().auth.signInWithPassword({ email, password }));
+        } catch (e) {
+          /* Do not reveal whether an account exists or is unconfirmed. */
+          if (/invalid.*(login|credential)|email not confirmed|invalid_credentials|email_not_confirmed/i.test(`${e?.code || ""} ${e?.message || ""}`))
+            throw new TuvioError("Sign-in failed. Check your email and password, and confirm your email if asked.", "sign_in_failed");
+          throw e;
+        }
+        return { user: d.user, profile: await api.ensureProfileFor(d.user) };
+      },
+      async logout() { unwrap(await db().auth.signOut()); },
+
+      /* ---- public ---- */
+      async subjects() { return unwrap(await db().from("tuvio_subjects").select("*").eq("active", true).order("name")) || []; },
+      async languages() { return unwrap(await db().from("tuvio_languages").select("*").order("name")) || []; },
+      async publicTutors() {
+        /* The view has no availability column; approved tutors' slots are
+           public-readable in tuvio_availability, so they are merged here.
+           If that read fails the directory still lists tutors, with no
+           availability claimed. */
+        const [rows, slots] = await Promise.all([
+          db().from("tuvio_public_tutors").select("*").then(unwrap),
+          db().from("tuvio_availability").select("*").then(unwrap).catch(() => [])]);
+        return (rows || []).map(normalizeTutor).filter((tu) => tu.id).map((tu) => ({
+          ...tu, availability: tu.availability.length ? tu.availability
+            : (slots || []).filter((x) => String(x.tutor_id) === String(tu.id)) }));
+      },
+      async publicTutor(key) {
+        const all = await api.publicTutors();
+        return all.find((tu) => String(tu.id) === String(key) || (tu.slug && tu.slug === key)) || null;
+      },
+      async tutorReviews(tutorId) {
+        return unwrap(await db().from("tuvio_reviews").select("*").eq("tutor_id", tutorId)) || [];
+      },
+      async institutes() {
+        return unwrap(await db().from("tuvio_institutes").select("*").eq("approval_status", "approved").order("name")) || [];
+      },
+
+      /* ---- requirements & offers ---- */
+      async createRequirement(ownerId, v) {
+        return unwrap(await db().from("tuvio_requirements").insert({
+          owner_id: ownerId, subject_id: v.subjectId || null, subject_text: v.subjectText,
+          level: v.level || null, goals: v.goals || null, language_code: v.languageCode || null,
+          budget_min: v.budgetMin === "" || v.budgetMin == null ? null : Number(v.budgetMin),
+          budget_max: v.budgetMax === "" || v.budgetMax == null ? null : Number(v.budgetMax),
+          currency: v.currency || "USD", timezone: v.timezone || null,
+          preferred_times: v.preferredTimes || null, start_date: v.startDate || null,
+          status: "open"   /* table default is draft; posting means open to approved tutors */
+        }).select().single());
+      },
+      async myRequirements(ownerId) {
+        return unwrap(await db().from("tuvio_requirements").select("*").eq("owner_id", ownerId)) || [];
+      },
+      async openRequirements() {
+        const rows = unwrap(await db().from("tuvio_requirements").select("*")) || [];
+        return rows.filter((r) => OPEN_REQUIREMENT.includes(lower(r.status)));
+      },
+      async requirement(id) {
+        return unwrap(await db().from("tuvio_requirements").select("*").eq("id", id).maybeSingle());
+      },
+      async createOffer(tutorId, requirementId, v) {
+        return unwrap(await db().from("tuvio_offers").insert({
+          requirement_id: requirementId, tutor_id: tutorId, message: v.message,
+          rate: Number(v.rate), currency: v.currency, lesson_minutes: Number(v.lessonMinutes || 60),
+          proposed_start: v.proposedStart || null
+        }).select().single());
+      },
+      async myOffersAsTutor(tutorId) {
+        return unwrap(await db().from("tuvio_offers").select("*").eq("tutor_id", tutorId)) || [];
+      },
+      async offersForMyRequirements(ownerId) {
+        const reqs = await api.myRequirements(ownerId);
+        if (!reqs.length) return { requirements: [], offers: [] };
+        const offers = unwrap(await db().from("tuvio_offers").select("*")
+          .in("requirement_id", reqs.map((r) => r.id))) || [];
+        return { requirements: reqs, offers };
+      },
+      async acceptOffer(offerId, startsAtIso, lessonMinutes) {
+        return unwrap(await db().rpc("tuvio_accept_offer", {
+          p_offer_id: offerId, p_starts_at: startsAtIso, p_lesson_minutes: Number(lessonMinutes || 60) }));
+      },
+
+      /* ---- tutor profile ---- */
+      async myTutorProfile(userId) {
+        const [profile, subjects, languages, availability] = await Promise.all([
+          db().from("tuvio_tutor_profiles").select("*").eq("user_id", userId).maybeSingle().then(unwrap),
+          db().from("tuvio_tutor_subjects").select("*").eq("tutor_id", userId).then(unwrap),
+          db().from("tuvio_tutor_languages").select("*").eq("tutor_id", userId).then(unwrap),
+          db().from("tuvio_availability").select("*").eq("tutor_id", userId).then(unwrap)
+        ]);
+        return { profile, subjects: subjects || [], languages: languages || [], availability: availability || [] };
+      },
+      async saveTutorProfile(userId, displayName, v, submit) {
+        const row = {
+          user_id: userId, slug: v.slug || slugify(displayName, userId), headline: v.headline,
+          bio: v.bio, hourly_rate: v.hourlyRate === "" ? null : Number(v.hourlyRate),
+          currency: v.currency, lesson_minutes: Number(v.lessonMinutes || 60), timezone: v.timezone,
+          approval_status: v.currentStatus === "approved" ? "approved" : submit ? "submitted" : "draft"
+        };
+        const saved = unwrap(await db().from("tuvio_tutor_profiles")
+          .upsert(row, { onConflict: "user_id" }).select().single());
+        /* Subjects / languages are replaced as a set. This is sequential, not
+           one database transaction: if a step fails the error is shown and
+           the tutor can save again. */
+        unwrap(await db().from("tuvio_tutor_subjects").delete().eq("tutor_id", userId));
+        if (v.subjectIds?.length) unwrap(await db().from("tuvio_tutor_subjects").insert(
+          v.subjectIds.map((id) => ({ tutor_id: userId, subject_id: id, level: v.level || null }))));
+        unwrap(await db().from("tuvio_tutor_languages").delete().eq("tutor_id", userId));
+        if (v.languageCodes?.length) unwrap(await db().from("tuvio_tutor_languages").insert(
+          v.languageCodes.map((code) => ({ tutor_id: userId, language_code: code }))));
+        return saved;
+      },
+      async addAvailability(tutorId, v) {
+        return unwrap(await db().from("tuvio_availability").insert({
+          tutor_id: tutorId, weekday: Number(v.weekday), start_time: v.startTime,
+          end_time: v.endTime, timezone: v.timezone }).select().single());
+      },
+      async deleteAvailability(id) { unwrap(await db().from("tuvio_availability").delete().eq("id", id)); },
+
+      /* ---- bookings, messages, reviews, support ---- */
+      async directBooking(learnerId, tutor, v) {
+        const minutes = Number(v.lessonMinutes || tutor.lessonMinutes || 60);
+        return unwrap(await db().from("tuvio_bookings").insert({
+          learner_id: learnerId, tutor_id: tutor.id, requirement_id: null, offer_id: null,
+          subject_text: v.subjectText, kind: "lesson", starts_at: v.startsAt,
+          ends_at: bookingEnd(v.startsAt, minutes), timezone: v.timezone,
+          rate: tutor.hourlyRate, currency: tutor.currency || "USD"
+        }).select().single());   /* status + meeting_link: database defaults */
+      },
+      async myBookings(userId) {
+        return unwrap(await db().from("tuvio_bookings").select("*")
+          .or(`learner_id.eq.${userId},tutor_id.eq.${userId}`).order("starts_at")) || [];
+      },
+      async transitionBooking(bookingId, status) {
+        return unwrap(await db().rpc("tuvio_transition_booking", { p_booking_id: bookingId, p_status: status }));
+      },
+      async setMeetingLink(bookingId, link) {
+        return unwrap(await db().from("tuvio_bookings").update({ meeting_link: link })
+          .eq("id", bookingId).select().single());
+      },
+      async conversations(userId) {
+        return unwrap(await db().from("tuvio_conversations").select("*")
+          .or(`learner_id.eq.${userId},tutor_id.eq.${userId}`)) || [];
+      },
+      async conversationForBooking(booking) {
+        const found = unwrap(await db().from("tuvio_conversations").select("*")
+          .eq("booking_id", booking.id).maybeSingle());
+        if (found) return found;
+        return unwrap(await db().from("tuvio_conversations").insert({
+          booking_id: booking.id, requirement_id: booking.requirement_id || null,
+          learner_id: booking.learner_id, tutor_id: booking.tutor_id }).select().single());
+      },
+      async messages(conversationId) {
+        return unwrap(await db().from("tuvio_messages").select("*")
+          .eq("conversation_id", conversationId).order("created_at")) || [];
+      },
+      async sendMessage(conversationId, senderId, body) {
+        return unwrap(await db().from("tuvio_messages").insert({
+          conversation_id: conversationId, sender_id: senderId, body }).select().single());
+      },
+      async submitReview(bookingId, rating, body) {
+        return unwrap(await db().rpc("tuvio_submit_review", {
+          p_booking_id: bookingId, p_rating: Number(rating), p_body: body }));
+      },
+      async createTicket(ownerId, v) {
+        return unwrap(await db().from("tuvio_support_tickets").insert({
+          owner_id: ownerId, booking_id: v.bookingId || null, kind: v.kind,
+          subject: v.subject, body: v.body }).select().single());
+      },
+      async myTickets(ownerId) {
+        return unwrap(await db().from("tuvio_support_tickets").select("*").eq("owner_id", ownerId)) || [];
+      },
+
+      /* ---- admin (database role check is the real gate) ---- */
+      async submittedTutors() {
+        const rows = unwrap(await db().from("tuvio_tutor_profiles").select("*")
+          .eq("approval_status", "submitted")) || [];
+        if (!rows.length) return [];
+        const people = unwrap(await db().from("tuvio_profiles").select("*")
+          .in("id", rows.map((r) => r.user_id))) || [];
+        const byId = Object.fromEntries(people.map((p) => [p.id, p]));
+        return rows.map((r) => ({ ...r, display_name: byId[r.user_id]?.display_name || "", country: byId[r.user_id]?.country || "" }));
+      },
+      async adminReviewTutor(tutorId, decision, reason, identityCheck, qualificationCheck) {
+        return unwrap(await db().rpc("tuvio_admin_review_tutor", {
+          p_tutor_id: tutorId, p_decision: decision, p_reason: reason || null,
+          p_identity_check: identityCheck, p_qualification_check: qualificationCheck }));
+      },
+      async adminTickets() { return unwrap(await db().from("tuvio_support_tickets").select("*")) || []; },
+      async adminBookings() {
+        return unwrap(await db().from("tuvio_bookings").select("*").order("starts_at")) || [];
+      }
+    };
+    return api;
+  }
+
+  /* Browser client: only when config.js holds the real Leresta project values
+     and the Supabase library loaded. Otherwise null, and every call above
+     fails closed as not_configured. */
+  function browserClient() {
+    const c = globalThis.TUVIO_CONFIG || {};
+    if (!globalThis.TuvioIsConfigured?.(c) || !globalThis.supabase?.createClient) return null;
+    return globalThis.supabase.createClient(c.supabaseUrl.trim(), c.supabaseAnonKey.trim());
+  }
+  globalThis.TuvioAPI = { createApi, browserClient, normalizeTutor, filterTutors, filterInstitutes,
+    bookingEnd, bookingTransitions, checkDone, slugify, TuvioError, ROLES };
+})();
