@@ -141,11 +141,26 @@
       ]
     },
     {
-      "source": "/(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|schedule|resources/mine)(/.*)?",
+      "source": "/(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|schedule|resources/mine|my-requirements|offer-tools|my-reviews|attendance)(/.*)?",
       "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(js|css)",
+      "has": [
+        {
+          "type": "query",
+          "key": "v"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     }
