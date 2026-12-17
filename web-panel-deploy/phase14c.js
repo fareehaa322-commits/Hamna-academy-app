@@ -94,7 +94,7 @@
       return ("/" + page + (r.param ? "/:id" : "")).slice(0, 80);
     } catch { return "/"; }
   }
-  const ANON_EVENTS = ["page_view", "search"];
+  const ANON_EVENTS = ["page_view", "search", "signup_started", "tutor_profile_view"]; /* 0055 */
   async function track(eventName, props) {
     if (!trackingAllowed() || !db()) return { accepted: false, reason: "off" };
     if (!state().user && !ANON_EVENTS.includes(eventName)) {

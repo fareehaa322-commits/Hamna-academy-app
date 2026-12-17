@@ -191,6 +191,7 @@
         try {
           await rpc("tuvio_accept_offer", {
             p_offer_id: offerId, p_starts_at: new Date(v).toISOString(), p_lesson_minutes: 60 });
+          window.LerestaAnalytics?.track("booking_created", { kind: "offer" }).catch(() => {});
           out.innerHTML = `<p class="note">${esc(tt("Offer accepted — booking created.", "پیشکش قبول — بکنگ بن گئی۔"))}
             <a href="/bookings">${esc(tt("Open bookings", "بکنگ کھولیں"))}</a></p>`;
         } catch (e) { out.innerHTML = errHtml(e); ev.target.disabled = false; }
@@ -206,6 +207,7 @@
         ev.target.disabled = true;
         try {
           const conv = await rpc("tuvio_message_offer_tutor", { p_offer_id: offerId, p_body: body });
+          window.LerestaAnalytics?.track("message_sent", {}).catch(() => {});
           out.innerHTML = `<p class="note">${esc(tt("Message sent.", "پیغام بھیج دیا۔"))}
             <a href="/messages?conversation=${esc(conv)}">${esc(tt("Open conversation", "گفتگو کھولیں"))}</a></p>`;
           wrap.querySelector("[data-p7-msg]").value = "";

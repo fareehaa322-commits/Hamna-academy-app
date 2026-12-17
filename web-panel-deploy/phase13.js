@@ -137,7 +137,7 @@
           ${k.activity == null ? `<p class="note">${esc((k.data_notes||[]).join(" ") || tt(
             "Daily/monthly active users are not shown: no analytics events exist yet, so no number is invented.",
             "روزانہ/ماہانہ فعال صارفین نہیں دکھائے جاتے: ابھی analytics events موجود نہیں۔"))}</p>` : ""}
-          ${["users", "supply", "demand", "bookings", "quality", "queues", "soft_deleted", "finance_record_only"].filter((s) => k[s] != null)
+          ${["activity", "users", "supply", "demand", "bookings", "quality", "queues", "soft_deleted", "finance_record_only"].filter((s) => k[s] != null)
             .map((s) => `<h4>${esc(s)}</h4>${kvHtml(k[s], 0)}`).join("")}
           <h4>${esc(tt("Trend", "رجحان"))} (${esc(ts.bucket)})</h4>${kvHtml(ts.series || [], 0)}`;
       } catch (e) { out.innerHTML = errHtml(e); }
