@@ -32,9 +32,10 @@
       <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — setup required", "ادائیگی — ترتیب باقی ہے")}</button></div>`
   };
   const roleName = (r) => ({ learner: t("Learner", "طالب علم"), guardian: t("Parent / guardian", "والدین / سرپرست"),
-    tutor: t("Tutor", "استاد"), admin: t("Admin", "ایڈمن") }[r] || r || "");
+    tutor: t("Tutor", "استاد"), institute: t("Institute", "ادارہ"), admin: t("Admin", "ایڈمن") }[r] || r || "");
   const dashRoute = () => S.profile?.role === "admin" ? "dashboard-admin"
-    : S.profile?.role === "tutor" ? "dashboard-tutor" : "dashboard-student";
+    : S.profile?.role === "tutor" ? "dashboard-tutor"
+    : S.profile?.role === "institute" ? "dashboard-institute" : "dashboard-student";
   const when = (iso) => iso ? new Date(iso).toLocaleString(lang === "ur" ? "ur-PK" : "en-GB",
     { dateStyle: "medium", timeStyle: "short" }) : "—";
   const money = (rate, currency) => rate == null || rate === "" ? t("Rate not set", "فیس مقرر نہیں")
@@ -102,13 +103,15 @@
   function nav(active) {
     const r = S.profile?.role;
     const rows = r === "admin"
-      ? [["dashboard-admin", "shield", t("Tutor reviews", "استاد جائزے")], ["admin-tickets", "flag", t("Support tickets", "معاونت ٹکٹس")],
+      ? [["dashboard-admin", "shield", t("Tutor reviews", "استاد جائزے")], ["admin-institutes", "home", t("Institute reviews", "ادارہ جائزے")], ["admin-tickets", "flag", t("Support tickets", "معاونت ٹکٹس")],
          ["admin-bookings", "calendar", t("Bookings", "بکنگز")]]
       : r === "tutor"
       ? [["dashboard-tutor", "home", t("Overview", "جائزہ")], ["tutor-profile", "user", t("My tutor profile", "میرا استاد پروفائل")],
          ["open-requirements", "inbox", t("Open requirements", "کھلی ضرورتیں")], ["tutor-offers", "doc", t("My offers", "میری پیشکشیں")],
          ["bookings", "calendar", t("Bookings", "بکنگز")], ["messages", "chat", t("Messages", "پیغامات")],
          ["support", "flag", t("Support", "معاونت")]]
+      : r === "institute"
+      ? [["dashboard-institute", "home", t("My institute", "میرا ادارہ")], ["support", "flag", t("Support", "معاونت")]]
       : [["dashboard-student", "home", t("Overview", "جائزہ")], ["post", "pen", t("Post a requirement", "اپنی ضرورت لکھیں")],
          ["my-requirements", "inbox", t("My requirements", "میری ضرورتیں")], ["my-offers", "doc", t("Offers received", "موصول پیشکشیں")],
          ["bookings", "calendar", t("Bookings", "بکنگز")], ["messages", "chat", t("Messages", "پیغامات")],
@@ -124,7 +127,7 @@
   /* ---------- auth pages ---------- */
   function profileFields(v = {}) {
     return `<div class="form-grid">
-      ${field(t("I am a *", "میں ہوں *"), sel("role", [["learner", roleName("learner")], ["guardian", roleName("guardian")], ["tutor", roleName("tutor")]], v.role))}
+      ${field(t("I am a *", "میں ہوں *"), sel("role", [["learner", roleName("learner")], ["guardian", roleName("guardian")], ["tutor", roleName("tutor")], ["institute", roleName("institute")]], v.role))}
       ${field(t("Display name *", "ظاہر ہونے والا نام *"), input("displayName", `required maxlength="80" value="${esc(v.displayName || "")}" autocomplete="name"`))}
       ${field(t("Country", "ملک"), input("country", `maxlength="60" value="${esc(v.country || "")}" autocomplete="country-name"`))}
       ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(v.timezone || tz())}"`))}
@@ -706,6 +709,49 @@
       : emptyState("calendar", "", t("No bookings", "کوئی بکنگ نہیں"), "", "")) + L.payment()));
   }
 
+  async function mountInstituteDash(el) {
+    if (!gate(el, ["institute"])) return;
+    const inst = await api.myInstitute(S.user.id);
+    setHtml(el, dash("dashboard-institute", `
+      <div class="stat-grid">${stat(t("Listing status", "لسٹنگ کی حالت"),
+        String(inst?.approval_status || t("not created", "نہیں بنی")).replace(/_/g, " "))}</div>
+      <div class="form-card"><h3>${t("Your institute listing", "آپ کے ادارے کی لسٹنگ")}</h3>
+      <p class="sub">${t("It appears in the public directory only after admin approval. Editing a live listing sends it back for review.",
+        "یہ عوامی فہرست میں صرف ایڈمن کی منظوری کے بعد آئے گی۔ لائیو لسٹنگ بدلنے سے وہ دوبارہ جائزے میں جائے گی۔")}</p>
+      <form id="fn-institute"><div class="form-grid">
+        ${field(t("Institute name *", "ادارے کا نام *"), input("name", `required maxlength="200" value="${esc(inst?.name || S.profile.display_name || "")}"`), true)}
+        ${field(t("Country", "ملک"), input("country", `maxlength="60" value="${esc(inst?.country || "")}"`))}
+        ${field(t("Website (https://…)", "ویب سائٹ"), input("website", `type="url" maxlength="300" value="${esc(inst?.website || "")}"`))}
+        ${field(t("Description", "تفصیل"), `<textarea name="description" maxlength="2000">${esc(inst?.description || "")}</textarea>`, true)}
+      </div><div class="form-actions">
+        <button class="btn btn-ghost" type="submit" value="draft">${t("Save draft", "مسودہ محفوظ کریں")}</button>
+        <button class="btn btn-primary" type="submit" value="submit">${t("Submit for approval", "منظوری کے لیے جمع کرائیں")}</button>
+      </div></form></div>${referralCard()}${L.payment()}`));
+    onSubmit($f("#fn-institute", el), async (f, action) => {
+      await api.saveInstitute(S.user.id, { ...Object.fromEntries(f), slug: inst?.slug }, action === "submit");
+      S.flash = t("Institute listing saved.", "ادارے کی لسٹنگ محفوظ ہو گئی۔");
+      render(false);
+    });
+  }
+  async function mountAdminInstitutes(el) {
+    if (!gate(el, ["admin"])) return;
+    const rows = await api.submittedInstitutes();
+    setHtml(el, dash("admin-institutes", rows.length ? rows.map((p) => `<div class="list-card">
+      <h3>${esc(p.name)} ${pill(p.approval_status)}</h3><p>${esc(p.description || "")}</p>
+      <p class="fn-meta">${esc([p.country, p.website].filter(Boolean).join(" · "))}</p>
+      <form data-inst-review="${esc(p.id)}"><div class="form-grid">
+        ${field(t("Decision", "فیصلہ"), sel("decision", [["approved", t("Approve", "منظور کریں")],
+          ["changes_requested", t("Request changes", "تبدیلی مانگیں")], ["rejected", t("Reject", "مسترد کریں")]]))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save decision", "فیصلہ محفوظ کریں")}</button></div></form>
+      </div>`).join("")
+      : emptyState("shield", "", t("No institute listings waiting for review", "جائزے کے منتظر کوئی ادارہ لسٹنگ نہیں"), "", "")));
+    $$f("[data-inst-review]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.adminReviewInstitute(form.dataset.instReview, f.get("decision"));
+      S.flash = t("Decision saved.", "فیصلہ محفوظ ہو گیا۔");
+      render(false);
+    }));
+  }
+
   /* ---------- routes ---------- */
   const MOUNTS = {
     tutors: mountTutors, tutor: mountTutorDetail, institutes: mountInstitutes,
@@ -715,7 +761,8 @@
     "tutor-offers": mountTutorOffers, "tutor-profile": mountTutorProfile,
     bookings: mountBookings, messages: mountMessages, review: mountReview, support: mountSupport,
     "dashboard-student": mountStudentDash, "dashboard-tutor": mountTutorDash,
-    "dashboard-admin": mountAdmin, "admin-tickets": mountAdminTickets, "admin-bookings": mountAdminBookings
+    "dashboard-admin": mountAdmin, "admin-tickets": mountAdminTickets, "admin-bookings": mountAdminBookings,
+    "dashboard-institute": mountInstituteDash, "admin-institutes": mountAdminInstitutes
   };
   const TITLES = {
     tutor: () => [t("Tutor profile", "استاد پروفائل"), t("Tutor profile", "استاد پروفائل"), ""],
@@ -736,7 +783,9 @@
     "dashboard-tutor": () => [t("Dashboard", "ڈیش بورڈ"), t("Tutor dashboard", "استاد ڈیش بورڈ"), ""],
     "dashboard-admin": () => [t("Admin", "ایڈمن"), t("Tutor profile reviews", "استاد پروفائل جائزے"), t("Internal only. The database checks the admin role on every call.", "صرف اندرونی۔ ڈیٹا بیس ہر کال پر ایڈمن کردار جانچتا ہے۔")],
     "admin-tickets": () => [t("Admin", "ایڈمن"), t("Support tickets", "معاونت ٹکٹس"), ""],
-    "admin-bookings": () => [t("Admin", "ایڈمن"), t("All bookings", "تمام بکنگز"), ""]
+    "admin-bookings": () => [t("Admin", "ایڈمن"), t("All bookings", "تمام بکنگز"), ""],
+    "dashboard-institute": () => [t("Dashboard", "ڈیش بورڈ"), t("Institute dashboard", "ادارہ ڈیش بورڈ"), ""],
+    "admin-institutes": () => [t("Admin", "ایڈمن"), t("Institute reviews", "ادارہ جائزے"), ""]
   };
   /* The designed tutor filters are kept exactly; only the results area is
      replaced by the live one. */

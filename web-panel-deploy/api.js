@@ -16,7 +16,7 @@
  * code "not_configured" instead of pretending to work. Payments are not
  * implemented here at all (setup_required in the UI; no card fields exist). */
 (function () {
-  const ROLES = ["learner", "guardian", "tutor"];
+  const ROLES = ["learner", "guardian", "tutor", "institute"];
   const OPEN_REQUIREMENT = ["open", "published", "active"];
   const CHECK_DONE = ["checked", "completed", "complete", "approved", "passed", "pass", "verified"];
   const LANGUAGE_ALIASES = { en: "english", ur: "urdu", ar: "arabic", hi: "hindi", ms: "malay", zh: "chinese", fr: "french", es: "spanish" };
@@ -160,7 +160,7 @@
         return unwrap(await db().from("tuvio_profiles").select("*").eq("id", userId).maybeSingle());
       },
       async ensureProfile(p) {
-        if (!ROLES.includes(p.role)) throw new TuvioError("Choose learner, guardian or tutor.");
+        if (!ROLES.includes(p.role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
         return unwrap(await db().rpc("tuvio_ensure_profile", {
           p_role: p.role, p_display_name: p.displayName, p_country: p.country || null,
           p_timezone: p.timezone || null, p_referral_code: p.referralCode || null
@@ -177,7 +177,7 @@
         return api.myProfile(user.id);
       },
       async register({ email, password, role, displayName, country, timezone, referralCode }) {
-        if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian or tutor.");
+        if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
         const d = unwrap(await db().auth.signUp({ email, password, options: { data: {
           tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
           tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "" } } }));
@@ -358,6 +358,27 @@
       },
       async myTickets(ownerId) {
         return unwrap(await db().from("tuvio_support_tickets").select("*").eq("owner_id", ownerId)) || [];
+      },
+
+      /* ---- institute (self-service, admin-approved listing) ---- */
+      async myInstitute(ownerId) {
+        return unwrap(await db().from("tuvio_institutes").select("*").eq("owner_id", ownerId).maybeSingle());
+      },
+      async saveInstitute(ownerId, v, submit) {
+        const row = { owner_id: ownerId, name: v.name, description: v.description || null,
+          country: v.country || null, website: v.website || null,
+          slug: v.slug || slugify(v.name, ownerId),
+          approval_status: submit ? "submitted" : "draft" };
+        return unwrap(await db().from("tuvio_institutes")
+          .upsert(row, { onConflict: "owner_id" }).select().single());
+      },
+      async submittedInstitutes() {
+        return unwrap(await db().from("tuvio_institutes").select("*")
+          .eq("approval_status", "submitted")) || [];
+      },
+      async adminReviewInstitute(id, decision) {
+        return unwrap(await db().rpc("tuvio_admin_review_institute",
+          { p_institute_id: id, p_decision: decision }));
       },
 
       /* ---- admin (database role check is the real gate) ---- */
