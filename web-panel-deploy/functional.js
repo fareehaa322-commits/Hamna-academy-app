@@ -1448,7 +1448,9 @@
         <div><dt>${t("Booked time zone", "بکنگ کا ٹائم زون")}</dt><dd>${esc(b.timezone || "—")}</dd></div>
         <div><dt>${t("Agreed rate", "طے شدہ فیس")}</dt><dd>${money(b.rate, b.currency)} · ${t("not paid here — payments are not set up", "یہاں ادا نہیں ہوئی — ادائیگیاں ترتیب نہیں دی گئیں")}</dd></div>
         <div><dt>${t("Lesson link", "سبق کا لنک")}</dt><dd>${/^https?:\/\//.test(b.meeting_link || "")
-          ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>`
+          ? (Date.now() >= new Date(b.starts_at).getTime() - 15*6e4 && Date.now() <= new Date(b.ends_at).getTime() + 30*6e4
+            ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>`
+            : t("Join opens 15 minutes before the lesson.", "Join سبق سے 15 منٹ پہلے کھلتا ہے۔"))
           : t("Not added yet — the tutor adds the private link; students only Join.", "ابھی شامل نہیں — نجی لنک استاد شامل کرے گا؛ طالب علم صرف Join کرے گا۔")}</dd></div>
         <div><dt>${t("Class provider", "کلاس کا ذریعہ")}</dt><dd>${esc({zoom:"Zoom",meet:"Google Meet",builtin:t("Leresta classroom (coming soon)", "Leresta کلاس روم (opening soon)")}[b.class_provider] || "Zoom")} · ${t("Recording", "ریکارڈنگ")}: ${b.recording_consent ? t("consented", "اجازت ہے") : t("OFF (no consent)", "بند (اجازت نہیں)")}</dd></div>
         ${b.attendance ? `<div><dt>${t("Attendance", "حاضری")}</dt><dd>${pill(b.attendance)} ${esc(b.attendance_note || "")}</dd></div>` : ""}
@@ -1637,7 +1639,7 @@
       </div>
       ${upcoming.length ? `<div class="list-card"><h3>${t("Upcoming classes (reminder list)", "آنے والی کلاسیں (یاد دہانی فہرست)")}</h3>
         ${upcoming.slice(0, 5).map((b) => `<p>${esc(b.subject_text || t("Lesson", "سبق"))} — ${esc(when(b.starts_at))}
-          ${/^https?:\/\//.test(b.meeting_link || "") ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>` : ""}</p>`).join("")}
+          ${/^https?:\/\//.test(b.meeting_link || "") && Date.now() >= new Date(b.starts_at).getTime() - 15*6e4 && Date.now() <= new Date(b.ends_at).getTime() + 30*6e4 ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>` : ""}</p>`).join("")}
         <p class="fn-meta">${t("Phone push reminders are opening soon; this list is live in your dashboard and notifications.",
           "فون Push یاد دہانی جلد کھلے گا؛ یہ فہرست آپ کے ڈیش بورڈ اور اطلاعات میں لائیو ہے۔")}</p></div>` : ""}
       ${bundle.profile?.review_reason ? `<p class="note amber"><b>${t("Reviewer note:", "جائزہ لینے والے کا نوٹ:")}</b> ${esc(bundle.profile.review_reason)}</p>` : ""}
