@@ -868,7 +868,7 @@
         <button class="btn btn-ghost btn-sm" type="button" data-block="${isBlocked ? "0" : "1"}">${isBlocked ? t("Unblock", "بلاک ہٹائیں") : t("Block", "بلاک کریں")}</button>` : ""}
       </div>
       ${shareHtml(`${tu.displayName || "Tutor"} (${tu.publicId || ""})`, "#/tutor/" + encodeURIComponent(tu.publicId || tu.id))}
-      <p class="fn-meta">${t("Phone number and identity documents are never shown on this page. Contact stays inside Leresta messages.",
+      <p class="fn-meta">${t("Phone number and identity documents are never shown on this page. Contact stays within Leresta messages.",
         "فون نمبر اور شناختی دستاویزات اس صفحے پر کبھی نہیں دکھائے جاتے۔ رابطہ Leresta پیغامات کے اندر رہتا ہے۔")}</p>
       <dl class="kv">
         <div><dt>${t("Teacher ID", "استاد ID")}</dt><dd dir="ltr"><b>${esc(tu.publicId || "—")}</b></dd></div>
@@ -968,7 +968,7 @@
             t("Institutes appear only after admin approval, so this list can honestly be empty. Search by institute ID (LER-I-…), name, city or country.",
               "ادارے صرف ایڈمن کی منظوری کے بعد آتے ہیں، اس لیے یہ فہرست سچائی سے خالی ہو سکتی ہے۔ ادارہ ID (LER-I-…)، نام، شہر یا ملک سے تلاش کریں۔"), "")}
         <div class="list-card" style="margin-top:20px"><h3>${t("Are you an institute?", "کیا آپ ادارہ ہیں؟")}</h3>
-        <p>${t("Create an institute account, fill your listing (subjects, languages, country/city, online), upload verification documents privately, and submit. After admin approval your institute shows here with its own Institute ID — with a blue Verified badge if documents were checked — and students can message you inside Leresta.",
+        <p>${t("Create an institute account, fill your listing (subjects, languages, country/city, online), upload verification documents privately, and submit. After admin approval your institute shows here with its own Institute ID — with a blue Verified badge if documents were checked — and students can message you within Leresta.",
           "ادارے کا اکاؤنٹ بنائیں، لسٹنگ بھریں (مضامین، زبانیں، ملک/شہر، آن لائن)، تصدیقی دستاویزات نجی طور پر اپ لوڈ کریں اور جمع کرائیں۔ ایڈمن کی منظوری کے بعد آپ کا ادارہ اپنی Institute ID کے ساتھ یہاں نظر آئے گا — دستاویزات جانچی گئی ہوں تو نیلے Verified بیج کے ساتھ — اور طلبہ Leresta کے اندر آپ کو پیغام بھیج سکیں گے۔")}</p>
         <a class="btn btn-primary" href="#/register">${t("Create institute account", "ادارے کا اکاؤنٹ بنائیں")}</a></div>`);
     };
@@ -1009,7 +1009,7 @@
         ${shareHtml(`${i.name} (${i.public_id || ""})`, "#/institute/" + encodeURIComponent(i.public_id || i.id))}
         ${/^https?:\/\//.test(i.website || "") ? `<a class="btn btn-ghost btn-sm" href="${esc(i.website)}" target="_blank" rel="noopener noreferrer">${t("Institute website", "ادارے کی ویب سائٹ")}</a>` : ""}
       </div>
-      <p class="fn-meta">${t("Contact number and documents are never shown here. Contact stays inside Leresta messages.",
+      <p class="fn-meta">${t("Contact number and documents are never shown here. Contact stays within Leresta messages.",
         "رابطہ نمبر اور دستاویزات یہاں کبھی نہیں دکھائے جاتے۔ رابطہ Leresta پیغامات کے اندر رہتا ہے۔")}</p>
     </div>
     <h2 style="margin-top:28px">${t("Our teachers", "ہمارے اساتذہ")}</h2>
@@ -1518,7 +1518,7 @@
     const active = conversations.find((c) => String(c.id) === q.get("conversation")) || null;
     const msgs = active ? await api.messages(active.id) : [];
     setHtml(el, dash("messages", `
-      <p class="note">${t("Messages stay inside Leresta. Never share a phone number, address, password or a child's private details, and never pay outside the platform.",
+      <p class="note">${t("Messages stay within Leresta. Never share a phone number, address, password or a child's private details, and never pay outside the platform.",
         "پیغامات Leresta کے اندر رہتے ہیں۔ فون نمبر، پتا، پاس ورڈ یا بچے کی نجی تفصیلات کبھی نہ بانٹیں، اور پلیٹ فارم سے باہر ادائیگی کبھی نہ کریں۔")}</p>
       <div class="chat-layout ${active ? "has-active" : ""}">
       <div class="chat-list">
@@ -1719,7 +1719,7 @@
         "تصدیقی دستاویزات اپ لوڈ کریں: ادارے کی رجسٹریشن/کاروباری دستاویز اور مالک کا شناختی کارڈ۔ یہ نجی رہتی ہیں — صرف آپ اور ایڈمن کھول سکتے ہیں۔")}</li>
       <li>${t("Submit for review. Admin checks the listing and documents.",
         "جائزے کے لیے جمع کرائیں۔ ایڈمن لسٹنگ اور دستاویزات جانچتا ہے۔")}</li>
-      <li>${t("After approval your institute shows in the public Institutes list, with a blue Verified badge if documents were checked. Students can see it and message you inside Leresta.",
+      <li>${t("After approval your institute shows in the public Institutes list, with a blue Verified badge if documents were checked. Students can see it and message you within Leresta.",
         "منظوری کے بعد آپ کا ادارہ عوامی اداروں کی فہرست میں نظر آئے گا، دستاویزات جانچی گئی ہوں تو نیلے Verified بیج کے ساتھ۔ طلبہ اسے دیکھ کر Leresta کے اندر آپ کو پیغام بھیج سکتے ہیں۔")}</li>
     </ol>
     <p class="fn-meta">${t("Unapproved institutes never show publicly. Editing an approved listing sends it back for review.",

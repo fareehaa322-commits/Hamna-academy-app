@@ -297,7 +297,7 @@
   "Ciri Institusi Premium (satu setiap baris)"
  ],
  [
-  "A separate Quran academy, inside Leresta",
+  "Quran is a subject category on Leresta",
   "أكاديمية قرآن منفصلة، داخل Leresta",
   "Leresta 内独立的古兰经学院",
   "Akademi Quran berasingan, di dalam Leresta"

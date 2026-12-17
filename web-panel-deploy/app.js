@@ -196,8 +196,8 @@ const ROUTE_META = {
   how: ["How it works — Leresta", "How Leresta works for learners, tutors and institutes, step by step."],
   pricing: ["Pricing — Leresta", "Credits, free leads, Premium and teacher subscription plans on Leresta. Payments are currently OFF."],
   blog: ["Blog — Leresta", "Guides and news about learning with tutors: Quran, school, IT, languages and skills."],
-  hamna: ["HAMNA International Quran Academy — inside Leresta",
-    "Live 1-on-1 Quran classes: Noorani Qaida, Nazra, Tajweed, Hifz and Islamic Studies. One free trial class. A separate academy inside Leresta with its own teachers, plans and panel."],
+  hamna: ["Page not found — Leresta",
+    "This page is not part of Leresta. Quran is a subject category on Leresta — find Quran tutors or post a requirement."],
   payments: ["Payments — Leresta", "Payment providers, credits, commission and subscription plans. All payments are currently OFF (opening soon); no money is taken."],
   help: ["Help centre — Leresta", "Answers and support routes for Leresta learners, tutors and institutes."],
   safety: ["Trust & safety — Leresta", "Verification, child safety, blocking, reporting and moderation on Leresta."],
@@ -527,20 +527,6 @@ function homePage() {
     </nav>
   </div></section>
 
-  <section class="section"><div class="wrap"><div class="band hamna-band" style="background:linear-gradient(135deg,#08695F,#172C38)">
-    <div>
-      <div class="hamna-brand">${hamnaMark}<span><b>HAMNA</b><small>${t("International Quran Academy","انٹرنیشنل قرآن اکیڈمی")}</small></span></div>
-      <h2>${t("A separate Quran academy, inside Leresta","Leresta کے اندر الگ قرآن اکیڈمی")}</h2>
-      <p>${t("Live 1-on-1 Noorani Qaida, Nazra, Tajweed, Hifz and Islamic Studies with HAMNA's own teachers and monthly plans — and one free trial class. HAMNA teacher profiles join the public marketplace only with each teacher's consent.","HAMNA کے اپنے اساتذہ اور ماہانہ plans کے ساتھ لائیو 1-on-1 نورانی قاعدہ، ناظرہ، تجوید، حفظ اور اسلامیات — اور ایک مفت آزمائشی کلاس۔ HAMNA اساتذہ کے پروفائل عوامی مارکیٹ میں صرف ہر استاد کی اجازت سے آئیں گے۔")}</p>
-      <p style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap">
-        <a class="btn btn-light" href="/hamna">${t("Visit HAMNA Academy","HAMNA اکیڈمی دیکھیں")}</a>
-        <a class="btn btn-outline-light" href="/panel/">HAMNA Panel</a></p>
-    </div>
-    <div class="grid grid-2" style="gap:14px">
-      ${[["$30",t("Basic · 2 classes / week","Basic · ہفتے میں 2 کلاسز")],["$40",t("Standard · 4 classes / week","Standard · ہفتے میں 4 کلاسز")],["$49",t("Premium · 5 classes / week","Premium · ہفتے میں 5 کلاسز")],[t("Free","مفت"),t("1 trial class","1 آزمائشی کلاس")]]
-        .map(([p, d]) => `<div class="card" style="margin:0"><p class="price" style="font-size:1.5rem;font-weight:800;color:var(--midnight)">${p}</p><p>${d}</p></div>`).join("")}
-    </div>
-  </div></div></section>
 
   <section class="section"><div class="wrap">
     <div class="head"><span class="eyebrow">${t("Questions","سوالات")}</span>
@@ -964,7 +950,7 @@ function rankingPage() {
     t("Plain rules, published before launch. The same order applies to everyone.","سادہ اصول، آغاز سے پہلے شائع شدہ۔ یہی ترتیب سب پر لاگو ہوتی ہے۔")) + `
   <section class="section"><div class="wrap">
     <div class="grid grid-2">${rows.map(([h, p]) => `<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join("")}</div>
-    <p class="note" style="margin-top:22px">${t("Unapproved, suspended or incomplete profiles never appear in search. Contact numbers stay private — you message inside Leresta.","غیر منظور شدہ، معطل یا نامکمل پروفائل تلاش میں کبھی نہیں آتے۔ رابطہ نمبر نجی رہتے ہیں — پیغام Leresta کے اندر ہوتا ہے۔")}</p>
+    <p class="note" style="margin-top:22px">${t("Unapproved, suspended or incomplete profiles never appear in search. Contact numbers stay private — you message within Leresta.","غیر منظور شدہ، معطل یا نامکمل پروفائل تلاش میں کبھی نہیں آتے۔ رابطہ نمبر نجی رہتے ہیں — پیغام Leresta کے اندر ہوتا ہے۔")}</p>
     <p style="margin-top:18px"><a class="btn btn-primary" href="/tutors">${t("Find tutors","استاد تلاش کریں")}</a>
     <a class="btn btn-ghost" href="/become">${t("Become a tutor","استاد بنیں")}</a></p>
   </div></section>`;

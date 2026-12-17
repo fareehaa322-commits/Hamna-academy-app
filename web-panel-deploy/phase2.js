@@ -374,7 +374,7 @@
         <div><dt>${esc(tt("Posted", "شائع ہوا"))}</dt><dd>${esc(when(job.created_at))}</dd></div>
       </dl>
       <h3>${esc(tt("Eligibility & lead cost", "اہلیت اور لیڈ قیمت"))}</h3>
-      <p>${esc(tt(`Only approved tutors can apply, by sending an offer inside Leresta. Your first ${job.free_leads} offers are free; after that one offer costs ${job.lead_credits} credits. Invalid, spam or unread-after-7-days leads are refunded. Contact details are never shown here and must stay inside the platform.`,
+      <p>${esc(tt(`Only approved tutors can apply, by sending an offer within Leresta. Your first ${job.free_leads} offers are free; after that one offer costs ${job.lead_credits} credits. Invalid, spam or unread-after-7-days leads are refunded. Contact details are never shown here and must stay inside the platform.`,
         `صرف منظور شدہ اساتذہ Leresta کے اندر پیشکش بھیج کر درخواست دے سکتے ہیں۔ پہلی ${job.free_leads} پیشکشیں مفت ہیں؛ اس کے بعد ایک پیشکش پر ${job.lead_credits} کریڈٹ لگتے ہیں۔ غلط، spam یا 7 دن نہ پڑھی لیڈ واپس ہوتی ہے۔ رابطہ تفصیلات یہاں کبھی نہیں دکھائی جاتیں اور پلیٹ فارم کے اندر رہنا ضروری ہے۔`))}</p>
       <div class="fn-actions">
         ${isTutor

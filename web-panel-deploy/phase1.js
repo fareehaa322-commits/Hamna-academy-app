@@ -1,11 +1,13 @@
 "use strict";
-/* Phase 1 (2026-12-17 owner decisions): HAMNA academy section inside Leresta,
+/* Phase 1 (2026-12-17 owner decisions; HAMNA detached same day by owner
+   correction — Leresta is independent, HAMNA is separate and not part of
+   Leresta, Quran is a subject category): detached /hamna notice,
    payments scaffold (OFF), 5-language chrome, business-settings gating.
    No fake data, no card fields, no charges. Built-in classroom is
    Coming Soon / opening soon and is never selectable as available. */
 (function () {
   const DEFAULTS = {
-    commission_percent: 15, academy_commission_percent: 20,
+    commission_percent: 15,
     credit_price_usd: 0.10, free_leads: 3, lead_credits: 10,
     lead_refund_rule: "invalid_or_spam_or_unread_7d",
     home_tuition_enabled: false, verification_fee_enabled: false,
@@ -28,11 +30,11 @@
     ms: {"Find tutors":"Cari tutor","Institutes":"Institut","Jobs":"Kerja","How it works":"Cara ia berfungsi","Pricing":"Harga","Blog":"Blog","Become a tutor":"Jadi tutor","Home":"Laman utama","Search":"Cari","Messages":"Mesej","Bookings":"Tempahan","Profile":"Profil","Log in":"Log masuk","Sign up":"Daftar","Menu":"Menu","HAMNA Academy":"Akademi HAMNA","Payments":"Pembayaran","Learn without limits":"Belajar tanpa had","Post a requirement":"Hantar keperluan","Trust & safety":"Kepercayaan & keselamatan","Help centre":"Pusat bantuan","Policies (drafts)":"Polisi (draf)","Blog / Articles":"Blog / Artikel","Points & subscription":"Mata & langganan","Overview":"Gambaran keseluruhan","My profile":"Profil saya","Settings":"Tetapan","Notifications":"Pemberitahuan","Credits":"Kredit","Earnings & payout":"Pendapatan & pembayaran","My requirements":"Keperluan saya","Offers":"Tawaran","Favourites":"Kegemaran","Documents":"Dokumen","Availability":"Ketersediaan","Support":"Sokongan","Admin":"Admin","Users & roles":"Pengguna & peranan","Reports":"Laporan","Announcements":"Pengumuman","Save":"Simpan","Cancel":"Batal","Submit":"Hantar","Send":"Hantar","Back":"Kembali","Next":"Seterusnya","Continue":"Teruskan","Close menu":"Tutup menu","Email":"E-mel","Password":"Kata laluan","Full name":"Nama penuh","Country":"Negara","City":"Bandar","Subject":"Subjek","Level":"Tahap","Language":"Bahasa","Budget":"Bajet","Currency":"Mata wang","Student / Learner":"Pelajar","Tutor / Teacher":"Tutor / Guru","Institute":"Institut","Guardian / Parent":"Penjaga / Ibu bapa","Who are you?":"Siapa anda?","Selected":"Dipilih","Create free account":"Daftar percuma","Register as:":"Daftar sebagai:","Student":"Pelajar","Teacher":"Guru","Parent":"Ibu bapa","Academy":"Akademi","Company":"Syarikat","Loading…":"Memuatkan…","That did not work.":"Tidak berjaya.","Nothing was saved unless the page says so.":"Tiada apa disimpan melainkan halaman menyatakannya.","No messages":"Tiada mesej","No bookings":"Tiada tempahan","Verified":"Disahkan","Featured":"Pilihan","Free":"Percuma","month":"bulan","year":"tahun","Subscribe — opening soon":"Langgan — perlu persediaan","Buy — opening soon":"Beli — perlu persediaan","Coming soon":"Akan datang","Opening soon":"Perlu persediaan","Classroom":"Bilik darjah","Online":"Dalam talian","All subjects →":"Semua subjek →","Browse tutors by subject":"Layari tutor mengikut subjek","Visit HAMNA Academy":"Lawati Akademi HAMNA","Open":"Buka","Filters":"Penapis","Any level":"Mana-mana tahap","Any language":"Mana-mana bahasa","Popular subjects:":"Subjek popular:","Log out":"Log keluar","My dashboard":"Papan pemuka saya","Check your email":"Semak e-mel anda","Already have an account?":"Sudah ada akaun?","Join class":"Sertai kelas","Book":"Tempah","Request":"Minta","Accept":"Terima","Decline":"Tolak","Report":"Lapor","Block":"Sekat","Review":"Ulasan","Completed":"Selesai","Cancelled":"Dibatalkan","Pending":"Menunggu","Approved":"Diluluskan","Rejected":"Ditolak"}
   };
   const L5 = {
-    en:{hamna:"HAMNA International Quran Academy",sub:"Live 1-on-1 Quran classes inside Leresta — a separate academy with its own teachers, plans and panel.",trial:"1 free trial class",panel:"HAMNA panel login (CEO / Super Admin / Admin / HR / Finance)",courses:"Courses",plans:"Monthly plans",pay:"Payments",paySub:"All payment providers are OFF (opening soon). No card details are asked for and no money is taken here."},
-    ur:{hamna:"HAMNA انٹرنیشنل قرآن اکیڈمی",sub:"Leresta کے اندر الگ اکیڈمی — اپنے اساتذہ، plans اور panel کے ساتھ، لائیو 1-on-1 قرآن کلاسز۔",trial:"1 مفت آزمائشی کلاس",panel:"HAMNA panel لاگ اِن (CEO / Super Admin / Admin / HR / Finance)",courses:"کورسز",plans:"ماہانہ plans",pay:"ادائیگیاں",paySub:"تمام payment providers بند ہیں (opening soon)۔ یہاں کارڈ کی تفصیل نہیں مانگی جاتی اور کوئی رقم نہیں لی جاتی۔"},
-    ar:{hamna:"أكاديمية حمزة الدولية للقرآن",sub:"دروس قرآن مباشرة فردية داخل Leresta — أكاديمية مستقلة بمعلميها وخططها ولوحتها.",trial:"درس تجريبي مجاني واحد",panel:"دخول لوحة HAMNA",courses:"الدورات",plans:"الخطط الشهرية",pay:"المدفوعات",paySub:"جميع مزودي الدفع متوقفون. لا تُطلب تفاصيل البطاقة ولا يُؤخذ أي مال هنا."},
-    zh:{hamna:"HAMNA 国际古兰经学院",sub:"Leresta 内独立学院——拥有自己的教师、计划和管理面板，提供一对一直播古兰经课程。",trial:"1 节免费试听课",panel:"HAMNA 管理面板登录",courses:"课程",plans:"月度计划",pay:"付款",paySub:"所有付款服务均已关闭。此处不索取卡信息，也不收取任何费用。"},
-    ms:{hamna:"Akademi Al-Quran Antarabangsa HAMNA",sub:"Kelas Al-Quran 1-ke-1 secara langsung dalam Leresta — akademi berasingan dengan guru, pelan dan panel sendiri.",trial:"1 kelas percubaan percuma",panel:"Log masuk panel HAMNA",courses:"Kursus",plans:"Pelan bulanan",pay:"Pembayaran",paySub:"Semua penyedia pembayaran ditutup. Tiada butiran kad diminta dan tiada wang diambil di sini."}
+    en:{hamna:"This page is not part of Leresta",sub:"Leresta is an independent marketplace. HAMNA International Quran Academy is separate and is not part of Leresta. Quran is a subject category on Leresta, like Maths or English.",pay:"Payments",paySub:"All payment providers are OFF (opening soon). No card details are asked for and no money is taken here."},
+    ur:{hamna:"یہ صفحہ Leresta کا حصہ نہیں",sub:"Leresta ایک آزاد مارکیٹ پلیس ہے۔ HAMNA انٹرنیشنل قرآن اکیڈمی الگ ہے اور Leresta کا حصہ نہیں۔ قرآن Leresta پر ایک مضمون کی قسم ہے، جیسے ریاضی یا انگریزی۔",pay:"ادائیگیاں",paySub:"تمام payment providers بند ہیں (opening soon)۔ یہاں کارڈ کی تفصیل نہیں مانگی جاتی اور کوئی رقم نہیں لی جاتی۔"},
+    ar:{hamna:"هذه الصفحة ليست جزءًا من Leresta",sub:"Leresta سوق مستقل. أكاديمية HAMNA الدولية للقرآن منفصلة وليست جزءًا من Leresta. القرآن فئة موضوع على Leresta، مثل الرياضيات أو الإنجليزية.",pay:"المدفوعات",paySub:"جميع مزودي الدفع متوقفون. لا تُطلب تفاصيل البطاقة ولا يُؤخذ أي مال هنا."},
+    zh:{hamna:"此页面不属于 Leresta",sub:"Leresta 是一个独立的市场。HAMNA 国际古兰经学院是独立的，不属于 Leresta。古兰经是 Leresta 上的一个科目类别，如数学或英语。",pay:"付款",paySub:"所有付款服务均已关闭。此处不索取卡信息，也不收取任何费用。"},
+    ms:{hamna:"Halaman ini bukan sebahagian daripada Leresta",sub:"Leresta ialah pasaran bebas. Akademi Al-Quran Antarabangsa HAMNA adalah berasingan dan bukan sebahagian daripada Leresta. Al-Quran ialah kategori subjek di Leresta, seperti Matematik atau Bahasa Inggeris.",pay:"Pembayaran",paySub:"Semua penyedia pembayaran ditutup. Tiada butiran kad diminta dan tiada wang diambil di sini."}
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tr = (en) => (DICT[uiLang] && DICT[uiLang][en]) || en;
@@ -129,27 +131,17 @@
       ${card("Teacher Premium", money(s.teacher_premium_usd), "month",
         ["Everything in Pro","Top search ranking and earliest access to new requirements","Half-price lead credits and Featured discount","Cancel any time; access until period expiry"])}
     </div>
-    <p class="note" style="margin-top:20px">Free-leads period: your first ${esc(s.free_leads)} leads/offers are free; after that one lead costs ${esc(s.lead_credits)} credits (${money(s.lead_credits * s.credit_price_usd)} at ${money(s.credit_price_usd)}/credit). Invalid, spam or unread-after-7-days leads are refunded under the lead-refund rule. Marketplace commission ${esc(s.commission_percent)}% and HAMNA academy commission ${esc(s.academy_commission_percent)}% apply only to payments processed through the platform once payments open.</p>`;
+    <p class="note" style="margin-top:20px">Free-leads period: your first ${esc(s.free_leads)} leads/offers are free; after that one lead costs ${esc(s.lead_credits)} credits (${money(s.lead_credits * s.credit_price_usd)} at ${money(s.credit_price_usd)}/credit). Invalid, spam or unread-after-7-days leads are refunded under the lead-refund rule. A single marketplace commission of ${esc(s.commission_percent)}% applies only to payments processed through the platform once payments open.</p>`;
   }
   function hamnaPage() {
     const x = L5[uiLang] || L5.en;
-    const courses = ["Noorani Qaida","Nazra Quran","Tajweed","Hifz","Islamic Studies"];
-    const plans = [["Basic","$30","2 classes / week"],["Standard","$40","4 classes / week"],["Premium","$49","5 classes / week"]];
-    return `<section class="page-head hamna-hero"><div class="wrap">
-      <p class="crumbs"><a href="/">Leresta</a> / HAMNA</p>
-      <div class="hamna-brand"><svg class="hamna-mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="17" fill="#ffffff22"/><path d="M32 12c4 7 12 9 12 18a12 12 0 1 1-24 0c0-9 8-11 12-18z" fill="none" stroke="#E3B341" stroke-width="4"/><path d="M20 50h24" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
-      <span><b>HAMNA</b><small>International Quran Academy</small></span></div>
+    return `<section class="page-head"><div class="wrap">
+      <p class="crumbs"><a href="/">Leresta</a> / ${esc(tr("Page not found"))}</p>
       <h1>${esc(x.hamna)}</h1>
       <p class="lead">${esc(x.sub)}</p>
-      <p><span class="status-pill">✓ ${esc(x.trial)}</span></p>
-      <div class="row"><a class="btn btn-primary" href="/post">${esc(tr("Post a requirement"))}</a>
-      <a class="btn btn-outline" href="/panel/">${esc(x.panel)}</a></div></div></section>
-      <section class="wrap" style="padding:28px 0"><h2>${esc(x.courses)}</h2>
-      <div class="grid grid-3">${courses.map((c)=>`<div class="card"><h3>${esc(c)}</h3><p>Live 1-on-1 · Zoom / Google Meet</p><p><span class="status-pill">Leresta classroom — coming soon</span></p></div>`).join("")}</div>
-      <h2 style="margin-top:28px">${esc(x.plans)}</h2>
-      <div class="grid grid-3">${plans.map(([n,p,d])=>`<div class="card plan-card"><h3>${n}</h3><p><span class="price">${p}</span> / month</p><p>${d}</p><p>Renews monthly; cancel any time, access until period expiry. Payments OFF — nothing is charged here.</p></div>`).join("")}</div>
-      <p class="note" style="margin-top:20px">Teacher missed a class? Make-up class or refund/credit. Child accounts are managed by a parent/guardian. HAMNA teacher profiles appear in the public marketplace only after that teacher's consent. Recording is OFF by default and only with consent. Payments are currently OFF (opening soon) — no money is taken on this page.</p>
-      </section>`;
+      <div class="row"><a class="btn btn-primary" href="/tutors?subject=Quran">${esc(tr("Find Quran tutors"))}</a>
+      <a class="btn btn-outline" href="/post">${esc(tr("Post a requirement"))}</a>
+      <a class="btn btn-ghost" href="/subjects">${esc(tr("Browse all subjects"))}</a></div></div></section>`;
   }
   function paymentsPage() {
     const x = L5[uiLang] || L5.en;

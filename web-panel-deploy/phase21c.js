@@ -135,7 +135,7 @@
       <video controls preload="metadata" playsinline
         style="width:100%;max-height:420px;border-radius:12px;background:#000"
         src="${esc(url)}" aria-label="${esc(tt("Intro video", "تعارفی ویڈیو"))} ${esc(name || "")}"></video>
-      <p class="fn-meta">${tt("If the video does not play, message the tutor inside Leresta instead. Never pay outside Leresta.",
+      <p class="fn-meta">${tt("If the video does not play, message the tutor within Leresta instead. Never pay outside Leresta.",
         "اگر ویڈیو نہ چلے تو Leresta کے اندر استاد کو پیغام بھیجیں۔ Leresta سے باہر کبھی ادائیگی نہ کریں۔")}</p></div>`;
   }
 
@@ -150,7 +150,7 @@
         <select id="p21c-job-age">${opts(AGE_BANDS, s.age || "", "All ages", "تمام عمریں")}</select></label>
       <label>${tt("Posted by", "شائع کرنے والا")}
         <select id="p21c-job-entity">${opts(ENTITY_TYPES, s.entity || "", "Everyone", "سب")}</select></label>
-      </div><p class="fn-meta">${tt("Filters run on the server. Contact details are never shown; tutors respond with offers inside Leresta.",
+      </div><p class="fn-meta">${tt("Filters run on the server. Contact details are never shown; tutors respond with offers within Leresta.",
         "فلٹر سرور پر چلتے ہیں۔ رابطہ تفصیلات کبھی نہیں دکھائی جاتیں؛ اساتذہ Leresta کے اندر پیشکش بھیجتے ہیں۔")}</p>
       <div id="p21c-job-results"></div></div>`;
   }

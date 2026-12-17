@@ -2,7 +2,7 @@
 /* Phase 12D (2026-12-17 owner correction, supersedes Brand Option 3):
    HAMNA DETACHMENT. Leresta is an independent international marketplace
    (like TeacherOn). HAMNA is separate and is NOT an official/default
-   institute inside Leresta; Quran is a subject category like Maths/English
+   institute within Leresta; Quran is a subject category like Maths/English
    and Quran teachers use ordinary individual tutor accounts. Academies,
    institutes and companies register as independent accounts — HAMNA may
    later register as an ordinary institute, with no auto-migration of its
