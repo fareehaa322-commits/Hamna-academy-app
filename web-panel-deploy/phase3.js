@@ -325,8 +325,8 @@
         </div>`).join("") : `<p class="fn-meta">${esc(tt("No applicants yet.", "ابھی کوئی درخواست گزار نہیں۔"))}</p>`}
       </div>`).join("") : `<p class="fn-meta">${esc(tt("No jobs posted yet.", "ابھی کوئی کام شائع نہیں ہوا۔"))}</p>`}
       <div class="form-card"><h3>${esc(tt("Recruiters / team", "بھرتی کنندگان / ٹیم"))}</h3>
-      <p class="sub">${esc(tt("Invite a recruiter by email. The invite is recorded here; no email is sent until email sending is connected. They accept after registering with that same email.",
-        "بھرتی کنندہ کو ای میل سے مدعو کریں۔ دعوت یہاں درج ہوتی ہے؛ ای میل بھیجنا جڑنے تک کوئی ای میل نہیں جاتی۔ وہ اسی ای میل سے رجسٹر کر کے قبول کرتے ہیں۔"))}</p>
+      <p class="sub">${esc(tt("Invite a recruiter by email. The invite is recorded here; no email is sent until email sending is connected. They accept after registering with that same email. Invites expire after 14 days; invite again to extend.",
+        "بھرتی کنندہ کو ای میل سے مدعو کریں۔ دعوت یہاں درج ہوتی ہے؛ ای میل بھیجنا جڑنے تک کوئی ای میل نہیں جاتی۔ وہ اسی ای میل سے رجسٹر کر کے قبول کرتے ہیں۔ دعوت 14 دن بعد ختم ہو جاتی ہے؛ بڑھانے کے لیے دوبارہ مدعو کریں۔"))}</p>
       <form id="p3-recruit"><div class="form-grid">
         <div class="field"><label>${esc(tt("Recruiter email", "بھرتی کنندہ ای میل"))} *<input name="email" type="email" required></label></div>
         <div class="field"><label>${esc(tt("Role", "کردار"))}<select name="role">
@@ -334,7 +334,7 @@
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${esc(tt("Record invite", "دعوت درج کریں"))}</button></div>
       <p class="fn-meta" role="status"></p></form>
       ${members.length ? members.map((m) => `<p class="fn-meta">${esc(m.invited_email)} · ${esc(m.member_role)}
-        · <span class="status-pill">${esc(m.status)}</span>
+        · <span class="status-pill">${esc(m.status)}</span>${m.status === "invited" && m.expires_at ? ` · ${esc(tt("invite expires", "دعوت ختم"))} ${esc(when(m.expires_at))}` : ""}
         ${m.status !== "revoked" ? `<button class="btn btn-ghost btn-sm" type="button" data-revoke="${esc(m.id)}">${esc(tt("Revoke", "واپس لیں"))}</button>` : ""}</p>`).join("")
         : `<p class="fn-meta">${esc(tt("No recruiters yet.", "ابھی کوئی بھرتی کنندہ نہیں۔"))}</p>`}</div>
       <div class="list-card"><h3>${esc(tt("Contact requests (record only)", "رابطہ درخواستیں (صرف ریکارڈ)"))}</h3>
