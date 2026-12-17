@@ -64,6 +64,8 @@
       slug: r.slug || "",
       displayName: r.display_name || r.name || "",
       country: r.country || "",
+      countryCode: r.country_code || "",
+      city: r.city || "",
       headline: r.headline || "",
       bio: r.bio || "",
       hourlyRate: r.hourly_rate == null ? null : Number(r.hourly_rate),
@@ -74,8 +76,21 @@
       qualificationCheck: r.qualification_check,
       photoPath: r.photo_path || "",
       introVideoPath: r.intro_video_path || "",
+      feePeriod: r.fee_period || "hour",
+      verifiedBadge: r.verified_badge === true,
+      experienceYears: r.experience_years == null ? null : Number(r.experience_years),
+      educationText: r.education_text || "",
+      experienceText: r.experience_text || "",
+      teachingModes: asArray(r.teaching_modes).map(String),
+      ageGroups: r.age_groups || "",
+      lessonTypes: r.lesson_types || "",
+      trialOffered: r.trial_offered === true,
+      gender: r.gender || "",
+      isPremium: r.is_premium === true,
+      profileViews: Number(r.profile_views || 0),
+      completedLessons: Number(r.completed_lessons || 0),
       subjects, languages,
-      countries: asArray(r.countries).map(String),
+      countries: asArray(r.countries_taught ?? r.countries).map(String),
       countryCodes: asArray(r.country_codes).map(String),
       levels: [...new Set([...asArray(r.levels).map(String), ...subjects.map((s) => s.level).filter(Boolean)])],
       availability: asArray(r.availability ?? r.tuvio_availability),
@@ -126,6 +141,13 @@
         if (tu.hourlyRate == null || (q.currency && tu.currency !== q.currency) || tu.hourlyRate > Number(q.budget)) return false;
       }
       if (q.availability && !availabilityMatches(tu.availability, q.availability)) return false;
+      if (q.mode && !(tu.teachingModes || []).includes(q.mode)) return false;
+      if (q.city && !lower(tu.city).includes(lower(q.city))) return false;
+      if (q.gender && tu.gender !== q.gender) return false;
+      if (q.minExperience !== "" && q.minExperience != null && (tu.experienceYears == null || tu.experienceYears < Number(q.minExperience))) return false;
+      if (q.minRating !== "" && q.minRating != null && (tu.averageRating == null || Number(tu.averageRating) < Number(q.minRating))) return false;
+      if (q.verifiedOnly && !tu.verifiedBadge) return false;
+      if (q.trialOnly && !tu.trialOffered) return false;
       const checks = q.checks || [];
       if (checks.includes("identity") && !checkDone(tu.identityCheck)) return false;
       if (checks.includes("qualification") && !checkDone(tu.qualificationCheck)) return false;
@@ -156,6 +178,25 @@
   const slugify = (name, id) => (lower(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tutor") +
     "-" + String(id || "").replace(/-/g, "").slice(0, 8);
 
+  /* Country -> time zone / dialling code (data in geo.js, LERESTA_GEO).
+     Primary zone is first in each list: selecting a country auto-selects it,
+     and the user may change to another zone of the same country. */
+  const geo = () => globalThis.LERESTA_GEO || {};
+  const countryInfo = (code) => geo()[String(code || "").toUpperCase()] || null;
+  const primaryTimezone = (code) => countryInfo(code)?.zones?.[0] || "";
+  const dialCode = (code) => countryInfo(code)?.dial || "+";
+  /* Full international number: "+92" + national part. A leading trunk 0 in
+     the national part is dropped; an already-international number is kept. */
+  function normalizeContact(countryCode, raw) {
+    let v = String(raw || "").replace(/[\s\-()]/g, "");
+    if (!v) return null;
+    const dial = dialCode(countryCode);
+    if (v.startsWith("00")) v = "+" + v.slice(2);
+    if (!v.startsWith("+")) v = dial + v.replace(/^0+/, "");
+    else if (dial !== "+" && v.startsWith(dial + "0")) v = dial + v.slice(dial.length + 1);
+    return /^\+[0-9]{7,15}$/.test(v) ? v : null;
+  }
+
   function createApi(client) {
     const db = () => { if (!client) throw notConfigured(); return client; };
     const api = {
@@ -169,10 +210,34 @@
       },
       async ensureProfile(p) {
         if (!ROLES.includes(p.role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
+        const contact = p.contactNumber ? normalizeContact(p.countryCode, p.contactNumber) : null;
+        if (p.contactNumber && !contact)
+          throw new TuvioError("Contact number must be full international format with country code, e.g. +92 300 1234567.");
         return unwrap(await db().rpc("tuvio_ensure_profile", {
           p_role: p.role, p_display_name: p.displayName, p_country: p.country || null,
-          p_timezone: p.timezone || null, p_referral_code: p.referralCode || null
+          p_timezone: p.timezone || null, p_referral_code: p.referralCode || null,
+          p_country_code: p.countryCode || null, p_city: p.city || null,
+          p_contact_number: contact
         }));
+      },
+      /* Private contact number: own row or admin only (RLS). Never public. */
+      async myContact(userId) {
+        const row = unwrap(await db().from("tuvio_private_contacts").select("*")
+          .eq("user_id", userId).maybeSingle());
+        return row?.contact_number || "";
+      },
+      async saveContact(userId, countryCode, raw) {
+        const contact = normalizeContact(countryCode, raw);
+        if (!contact) throw new TuvioError("Contact number must be full international format with country code, e.g. +92 300 1234567.");
+        return unwrap(await db().from("tuvio_private_contacts")
+          .upsert({ user_id: userId, contact_number: contact }, { onConflict: "user_id" })
+          .select().single());
+      },
+      async adminContacts(userIds) {
+        if (!userIds?.length) return {};
+        const rows = unwrap(await db().from("tuvio_private_contacts").select("*")
+          .in("user_id", userIds)) || [];
+        return Object.fromEntries(rows.map((r) => [r.user_id, r.contact_number]));
       },
       async ensureProfileFor(user) {
         if (!user) return null;
@@ -181,13 +246,17 @@
         const m = user.user_metadata || {};
         if (!ROLES.includes(m.tuvio_role)) return null;   /* UI asks for the missing details */
         await api.ensureProfile({ role: m.tuvio_role, displayName: m.tuvio_display_name || "",
-          country: m.tuvio_country, timezone: m.tuvio_timezone, referralCode: m.tuvio_referral_code });
+          country: m.tuvio_country, countryCode: m.tuvio_country_code, city: m.tuvio_city,
+          contactNumber: m.tuvio_contact_number,
+          timezone: m.tuvio_timezone, referralCode: m.tuvio_referral_code });
         return api.myProfile(user.id);
       },
-      async register({ email, password, role, displayName, country, timezone, referralCode }) {
+      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode }) {
         if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
         const d = unwrap(await db().auth.signUp({ email, password, options: { data: {
           tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
+          tuvio_country_code: countryCode || "", tuvio_city: city || "",
+          tuvio_contact_number: contactNumber ? (normalizeContact(countryCode, contactNumber) || "") : "",
           tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "" } } }));
         if (!d?.session) return { needsEmailConfirmation: true, user: d?.user || null, profile: null };
         const profile = await api.ensureProfileFor(d.user);
@@ -245,6 +314,9 @@
           budget_max: v.budgetMax === "" || v.budgetMax == null ? null : Number(v.budgetMax),
           currency: v.currency || "USD", timezone: v.timezone || null,
           preferred_times: v.preferredTimes || null, start_date: v.startDate || null,
+          mode: v.mode || "online", city: v.city || null, country_code: v.countryCode || null,
+          preferred_gender: v.preferredGender || null, engagement: v.engagement || null,
+          budget_period: v.budgetPeriod || "hour", travel_required: Boolean(v.travelRequired),
           status: "open"   /* table default is draft; posting means open to approved tutors */
         }).select().single());
         if (subjectIds.length) unwrap(await db().from("tuvio_requirement_subjects").insert(
@@ -302,6 +374,13 @@
           user_id: userId, slug: v.slug || slugify(displayName, userId), headline: v.headline,
           bio: v.bio, hourly_rate: v.hourlyRate === "" ? null : Number(v.hourlyRate),
           currency: v.currency, lesson_minutes: Number(v.lessonMinutes || 60), timezone: v.timezone,
+          experience_years: v.experienceYears === "" || v.experienceYears == null ? null : Number(v.experienceYears),
+          education_text: v.educationText || null, experience_text: v.experienceText || null,
+          teaching_modes: v.teachingModes?.length ? v.teachingModes : ["online"],
+          age_groups: v.ageGroups || null, lesson_types: v.lessonTypes || null,
+          trial_offered: Boolean(v.trialOffered), gender: v.gender || null,
+          fee_period: v.feePeriod || "hour",
+          photo_path: v.photoPath || null, intro_video_path: v.introVideoPath || null,
           approval_status: v.currentStatus === "approved" ? "approved" : submit ? "submitted" : "draft"
         };
         const saved = unwrap(await db().from("tuvio_tutor_profiles")
@@ -387,7 +466,8 @@
       },
       async saveInstitute(ownerId, v, submit) {
         const row = { owner_id: ownerId, name: v.name, description: v.description || null,
-          country: v.country || null, website: v.website || null,
+          country: v.country || null, country_code: v.countryCode || null,
+          city: v.city || null, timezone: v.timezone || null, website: v.website || null,
           slug: v.slug || slugify(v.name, ownerId),
           approval_status: submit ? "submitted" : "draft" };
         return unwrap(await db().from("tuvio_institutes")
@@ -402,6 +482,129 @@
           { p_institute_id: id, p_decision: decision }));
       },
 
+
+      /* ---- TeacherOn-parity: media, documents, credits, social ---- */
+      publicFileUrl(bucket, path) {
+        if (!path) return "";
+        return db().storage.from(bucket).getPublicUrl(path).data?.publicUrl || "";
+      },
+      async uploadFile(bucket, userId, file) {
+        const safe = String(file.name || "file").replace(/[^A-Za-z0-9._-]/g, "_");
+        const path = `${userId}/${Date.now()}-${safe}`;
+        unwrap(await db().storage.from(bucket).upload(path, file, { upsert: true }));
+        return path;
+      },
+      async signedFileUrl(bucket, path) {
+        const d = unwrap(await db().storage.from(bucket).createSignedUrl(path, 3600));
+        return d?.signedUrl || "";
+      },
+      async myDocuments(userId) {
+        return unwrap(await db().from("tuvio_documents").select("*").eq("user_id", userId)) || [];
+      },
+      async saveDocument(userId, kind, storagePath) {
+        return unwrap(await db().from("tuvio_documents").upsert(
+          { user_id: userId, kind, storage_path: storagePath, status: "submitted", review_reason: null },
+          { onConflict: "user_id,kind" }).select().single());
+      },
+      async adminDocuments() { return unwrap(await db().from("tuvio_documents").select("*")) || []; },
+      async adminReviewDocument(id, status, reason) {
+        return unwrap(await db().from("tuvio_documents").update({ status, review_reason: reason || null })
+          .eq("id", id).select().single());
+      },
+      async announcements() {
+        return unwrap(await db().from("tuvio_announcements").select("*").order("created_at", { ascending: false })) || [];
+      },
+      async adminCreateAnnouncement(v) {
+        return unwrap(await db().from("tuvio_announcements").insert({
+          title: v.title, body: v.body, audience: v.audience || "all", active: true }).select().single());
+      },
+      async notifications(userId) {
+        return unwrap(await db().from("tuvio_notifications").select("*").eq("user_id", userId)
+          .order("created_at", { ascending: false }).limit(50)) || [];
+      },
+      async markNotificationRead(id) {
+        return unwrap(await db().from("tuvio_notifications").update({ read_at: new Date().toISOString() })
+          .eq("id", id).select().single());
+      },
+      async myCredits(userId) {
+        const row = unwrap(await db().from("tuvio_credits").select("*").eq("user_id", userId).maybeSingle());
+        const tx = unwrap(await db().from("tuvio_credit_transactions").select("*").eq("user_id", userId)
+          .order("created_at", { ascending: false }).limit(30)) || [];
+        return { balance: row?.balance ?? 0, lastDailyClaim: row?.last_daily_claim || null, transactions: tx };
+      },
+      async claimDailyCredits() { return unwrap(await db().rpc("tuvio_claim_daily_credits")); },
+      async myFavourites(userId) {
+        return unwrap(await db().from("tuvio_favourites").select("*").eq("user_id", userId)) || [];
+      },
+      async toggleFavourite(userId, tutorId, on) {
+        if (on) return unwrap(await db().from("tuvio_favourites").upsert({ user_id: userId, tutor_id: tutorId }).select().single());
+        unwrap(await db().from("tuvio_favourites").delete().eq("user_id", userId).eq("tutor_id", tutorId));
+        return null;
+      },
+      async mySavedJobs(userId) {
+        return unwrap(await db().from("tuvio_saved_jobs").select("*").eq("user_id", userId)) || [];
+      },
+      async toggleSavedJob(userId, requirementId, on) {
+        if (on) return unwrap(await db().from("tuvio_saved_jobs").upsert({ user_id: userId, requirement_id: requirementId }).select().single());
+        unwrap(await db().from("tuvio_saved_jobs").delete().eq("user_id", userId).eq("requirement_id", requirementId));
+        return null;
+      },
+      async reportUser(reporterId, reportedId, reason) {
+        return unwrap(await db().from("tuvio_reports").insert(
+          { reporter_id: reporterId, reported_id: reportedId, reason }).select().single());
+      },
+      async blockUser(userId, blockedId, on) {
+        if (on) return unwrap(await db().from("tuvio_blocks").upsert({ user_id: userId, blocked_id: blockedId }).select().single());
+        unwrap(await db().from("tuvio_blocks").delete().eq("user_id", userId).eq("blocked_id", blockedId));
+        return null;
+      },
+      async myBlocks(userId) {
+        return unwrap(await db().from("tuvio_blocks").select("*").eq("user_id", userId)) || [];
+      },
+      async adminReports() { return unwrap(await db().from("tuvio_reports").select("*")) || []; },
+      async adminUpdateReport(id, status) {
+        return unwrap(await db().from("tuvio_reports").update({ status }).eq("id", id).select().single());
+      },
+      async requestPayout(tutorId, v) {
+        return unwrap(await db().from("tuvio_payout_requests").insert({
+          tutor_id: tutorId, amount: Number(v.amount), currency: v.currency || "USD",
+          method: v.method || null }).select().single());
+      },
+      async myPayoutRequests(tutorId) {
+        return unwrap(await db().from("tuvio_payout_requests").select("*").eq("tutor_id", tutorId)) || [];
+      },
+      async adminPayoutRequests() { return unwrap(await db().from("tuvio_payout_requests").select("*")) || []; },
+      async adminReviewPayout(id, status, reason) {
+        return unwrap(await db().from("tuvio_payout_requests").update({ status, review_reason: reason || null })
+          .eq("id", id).select().single());
+      },
+      async setAttendance(bookingId, attendance, note) {
+        return unwrap(await db().from("tuvio_bookings").update({ attendance, attendance_note: note || null })
+          .eq("id", bookingId).select().single());
+      },
+      async recordProfileView(tutorId) {
+        try { await db().rpc("tuvio_record_profile_view", { p_tutor_id: tutorId }); } catch { /* counting only */ }
+      },
+      async directConversation(learnerId, tutorId) {
+        const found = unwrap(await db().from("tuvio_conversations").select("*")
+          .eq("learner_id", learnerId).eq("tutor_id", tutorId)
+          .is("booking_id", null).is("requirement_id", null).maybeSingle());
+        if (found) return found;
+        return unwrap(await db().from("tuvio_conversations").insert(
+          { learner_id: learnerId, tutor_id: tutorId }).select().single());
+      },
+      async updatePassword(password) { return unwrap(await db().auth.updateUser({ password })); },
+      async saveNotificationPrefs(userId, prefs) {
+        return unwrap(await db().from("tuvio_profiles").update({ notification_prefs: prefs })
+          .eq("id", userId).select().single());
+      },
+      async updateMyProfile(userId, v) {
+        return unwrap(await db().from("tuvio_profiles").update({
+          display_name: v.displayName, country: v.country || null,
+          country_code: v.countryCode || null, city: v.city || null,
+          timezone: v.timezone || null }).eq("id", userId).select().single());
+      },
+
       /* ---- admin (database role check is the real gate) ---- */
       async submittedTutors() {
         const rows = unwrap(await db().from("tuvio_tutor_profiles").select("*")
@@ -410,7 +613,7 @@
         const people = unwrap(await db().from("tuvio_profiles").select("*")
           .in("id", rows.map((r) => r.user_id))) || [];
         const byId = Object.fromEntries(people.map((p) => [p.id, p]));
-        return rows.map((r) => ({ ...r, display_name: byId[r.user_id]?.display_name || "", country: byId[r.user_id]?.country || "" }));
+        return rows.map((r) => ({ ...r, display_name: byId[r.user_id]?.display_name || "", country: byId[r.user_id]?.country || "", city: byId[r.user_id]?.city || "" }));
       },
       async adminReviewTutor(tutorId, decision, reason, identityCheck, qualificationCheck) {
         return unwrap(await db().rpc("tuvio_admin_review_tutor", {
@@ -434,5 +637,6 @@
     return globalThis.supabase.createClient(c.supabaseUrl.trim(), c.supabaseAnonKey.trim());
   }
   globalThis.TuvioAPI = { createApi, browserClient, normalizeTutor, filterTutors, filterInstitutes,
-    bookingEnd, bookingTransitions, checkDone, slugify, TuvioError, ROLES };
+    bookingEnd, bookingTransitions, checkDone, slugify, TuvioError, ROLES,
+    countryInfo, primaryTimezone, dialCode, normalizeContact };
 })();

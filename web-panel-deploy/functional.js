@@ -71,6 +71,101 @@
       });
     });
   }
+
+  /* ---------- location block: country -> time (auto) -> city -> name -> contact ----------
+     User order 2026-12-17. Country select holds all 258 countries; choosing
+     one auto-selects its primary time zone (changeable to another zone of
+     that country), shows city suggestions (free text always allowed), and
+     auto-fills + visibly shows the dialling code, e.g. "+92 Pakistan".
+     Contact number is private: stored full international, never public. */
+  const GEO = () => globalThis.LERESTA_GEO || {};
+  const countryOptions = (value) => Object.entries(GEO())
+    .sort((a, b) => a[1].name.localeCompare(b[1].name))
+    .map(([code, c]) => [code, c.name]);
+  function tzNoteText(code, zone) {
+    const c = GEO()[code]; if (!c || !zone) return "";
+    let abbr = "", off = "", now = "";
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric",
+        minute: "2-digit", hour12: true, timeZoneName: "short" }).formatToParts(new Date());
+      now = parts.filter((x) => x.type !== "timeZoneName").map((x) => x.value).join("").trim();
+      abbr = parts.find((x) => x.type === "timeZoneName")?.value || "";
+      off = new Intl.DateTimeFormat("en-GB", { timeZone: zone, timeZoneName: "shortOffset" })
+        .formatToParts(new Date()).find((x) => x.type === "timeZoneName")?.value || "";
+    } catch { /* unknown zone: show the name only */ }
+    return `${c.name} — ${zone}${abbr ? ` (${abbr}${off ? ", " + off.replace("GMT", "UTC") : ""})` : ""}` +
+      (now ? ` · ${t("time there now", "وہاں ابھی وقت")} ${now}` : "");
+  }
+  function locationFields(v = {}, opts = {}) {
+    const code = String(v.countryCode || "").toUpperCase();
+    const info = GEO()[code];
+    const zone = v.timezone || info?.zones?.[0] || "";
+    const zones = info?.zones?.length ? info.zones : (zone ? [zone] : ["UTC"]);
+    const nameField = opts.nameField || "displayName";
+    const uid = opts.uid || "loc";
+    return `<div data-geo="${uid}" style="display:contents">
+      ${field(t("Country *", "ملک *"), `<select name="countryCode" data-geo-country required autocomplete="country">
+        <option value="">${t("Select your country", "اپنا ملک منتخب کریں")}</option>
+        ${countryOptions().map(([c, n]) => `<option value="${c}" ${c === code ? "selected" : ""}>${esc(n)}</option>`).join("")}
+      </select>`)}
+      ${field(t("Time zone (auto from country)", "ٹائم زون (ملک سے خودکار)"),
+        `<select name="timezone" data-geo-tz>${zones.map((z) =>
+          `<option value="${esc(z)}" ${z === zone ? "selected" : ""}>${esc(z)}</option>`).join("")}</select>
+         <p class="fn-meta" data-geo-tz-note>${esc(tzNoteText(code, zone))}</p>`)}
+      ${field(t("City *", "شہر *"), `<input name="city" data-geo-city required maxlength="120"
+        list="${uid}-cities" value="${esc(v.city || "")}" autocomplete="address-level2"
+        placeholder="${t("Start typing or write your city", "لکھنا شروع کریں یا اپنا شہر لکھیں")}">
+        <datalist id="${uid}-cities">${(info?.cities || []).map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>`)}
+      ${field(opts.nameLabel || t("Your name *", "آپ کا نام *"),
+        input(nameField, `required maxlength="${opts.nameMax || 80}" value="${esc(v[nameField] || v.displayName || "")}" autocomplete="name"`))}
+      ${field(t("Contact number * (private)", "رابطہ نمبر * (نجی)"),
+        `<div style="display:flex;gap:8px;align-items:stretch">
+           <span data-geo-dial style="display:inline-flex;align-items:center;padding:0 14px;border-radius:14px;background:var(--lavender);font-weight:700;white-space:nowrap">${esc(info ? `${info.dial} ${info.name}` : "+")}</span>
+           <input name="contactNumber" data-geo-contact type="tel" required autocomplete="tel" dir="ltr"
+             placeholder="${esc(info ? info.dial + " …" : "+92 …")}" value="${esc(v.contactNumber || "")}">
+         </div>
+         <p class="fn-meta">${t("Country code comes automatically with the country — just write the rest of your number. It is saved as the full international number and is never shown publicly; only you and admin can see it.",
+           "ملک کا کوڈ ملک کے ساتھ خود آ جاتا ہے — بس باقی نمبر لکھیں۔ یہ مکمل بین الاقوامی نمبر کے طور پر محفوظ ہوتا ہے اور کبھی عوامی طور پر نہیں دکھایا جاتا؛ صرف آپ اور ایڈمن دیکھ سکتے ہیں۔")}</p>`, true)}
+    </div>`;
+  }
+  function wireGeo(root) {
+    $$f("[data-geo]", root).forEach((box) => {
+      const country = $f("[data-geo-country]", box), tzSel = $f("[data-geo-tz]", box),
+        note = $f("[data-geo-tz-note]", box), city = $f("[data-geo-city]", box),
+        dial = $f("[data-geo-dial]", box), contact = $f("[data-geo-contact]", box);
+      const list = box.querySelector("datalist");
+      let lastDial = GEO()[country.value]?.dial || "";
+      const paintNote = () => { if (note) note.textContent = tzNoteText(country.value, tzSel.value); };
+      country.addEventListener("change", () => {
+        const info = GEO()[country.value]; if (!info) return;
+        /* auto time: primary zone of the chosen country, changeable below */
+        tzSel.innerHTML = info.zones.map((z, i) =>
+          `<option value="${esc(z)}" ${i === 0 ? "selected" : ""}>${esc(z)}</option>`).join("");
+        if (list) list.innerHTML = info.cities.map(([n]) => `<option value="${esc(n)}">`).join("");
+        dial.textContent = `${info.dial} ${info.name}`;
+        contact.placeholder = `${info.dial} …`;
+        const cur = contact.value.replace(/[\s\-()]/g, "");
+        if (!cur || cur === lastDial || cur === "+") contact.value = info.dial + " ";
+        else if (lastDial && cur.startsWith(lastDial)) contact.value = info.dial + " " + cur.slice(lastDial.length);
+        lastDial = info.dial;
+        paintNote();
+      });
+      city.addEventListener("input", () => {
+        const hit = (GEO()[country.value]?.cities || [])
+          .find(([n]) => n.toLowerCase() === city.value.trim().toLowerCase());
+        if (hit && [...tzSel.options].some((o) => o.value === hit[1])) { tzSel.value = hit[1]; paintNote(); }
+      });
+      tzSel.addEventListener("change", paintNote);
+      paintNote();
+    });
+  }
+  /* Read the location block out of a submitted form. */
+  const geoFromForm = (f) => {
+    const code = String(f.get("countryCode") || "").toUpperCase();
+    return { countryCode: code, country: GEO()[code]?.name || "", timezone: f.get("timezone") || "",
+      city: (f.get("city") || "").trim(), contactNumber: f.get("contactNumber") || "" };
+  };
+
   function formError(form, e) {
     let box = $f("[data-fn-error]", form);
     if (!box) { box = document.createElement("div"); box.dataset.fnError = ""; form.appendChild(box); }
@@ -125,18 +220,25 @@
   function nav(active) {
     const r = S.profile?.role;
     const rows = r === "admin"
-      ? [["dashboard-admin", "shield", t("Tutor reviews", "استاد جائزے")], ["admin-institutes", "home", t("Institute reviews", "ادارہ جائزے")], ["admin-tickets", "flag", t("Support tickets", "معاونت ٹکٹس")],
-         ["admin-bookings", "calendar", t("Bookings", "بکنگز")]]
+      ? [["dashboard-admin", "shield", t("Tutor reviews", "استاد جائزے")], ["admin-institutes", "home", t("Institute reviews", "ادارہ جائزے")],
+         ["admin-documents", "doc", t("Documents", "دستاویزات")], ["admin-announcements", "flag", t("Announcements", "اعلانات")],
+         ["admin-reports", "flag", t("Reports", "رپورٹس")], ["admin-payouts", "doc", t("Payout requests", "ادائیگی درخواستیں")],
+         ["admin-tickets", "flag", t("Support tickets", "معاونت ٹکٹس")], ["admin-bookings", "calendar", t("Bookings", "بکنگز")],
+         ["notifications", "inbox", t("Notifications", "اطلاعات")], ["settings", "user", t("Settings", "ترتیبات")]]
       : r === "tutor"
       ? [["dashboard-tutor", "home", t("Overview", "جائزہ")], ["tutor-profile", "user", t("My tutor profile", "میرا استاد پروفائل")],
          ["open-requirements", "inbox", t("Open requirements", "کھلی ضرورتیں")], ["tutor-offers", "doc", t("My offers", "میری پیشکشیں")],
          ["bookings", "calendar", t("Bookings", "بکنگز")], ["messages", "chat", t("Messages", "پیغامات")],
-         ["support", "flag", t("Support", "معاونت")]]
+         ["credits", "doc", t("Credits & earnings", "کریڈٹ اور کمائی")], ["notifications", "inbox", t("Notifications", "اطلاعات")],
+         ["settings", "user", t("Settings", "ترتیبات")], ["support", "flag", t("Support", "معاونت")]]
       : r === "institute"
-      ? [["dashboard-institute", "home", t("My institute", "میرا ادارہ")], ["support", "flag", t("Support", "معاونت")]]
+      ? [["dashboard-institute", "home", t("My institute", "میرا ادارہ")], ["notifications", "inbox", t("Notifications", "اطلاعات")],
+         ["settings", "user", t("Settings", "ترتیبات")], ["support", "flag", t("Support", "معاونت")]]
       : [["dashboard-student", "home", t("Overview", "جائزہ")], ["post", "pen", t("Post a requirement", "اپنی ضرورت لکھیں")],
          ["my-requirements", "inbox", t("My requirements", "میری ضرورتیں")], ["my-offers", "doc", t("Offers received", "موصول پیشکشیں")],
          ["bookings", "calendar", t("Bookings", "بکنگز")], ["messages", "chat", t("Messages", "پیغامات")],
+         ["favourites", "user", t("Favourite tutors", "پسندیدہ اساتذہ")], ["credits", "doc", t("Credits", "کریڈٹ")],
+         ["notifications", "inbox", t("Notifications", "اطلاعات")], ["settings", "user", t("Settings", "ترتیبات")],
          ["support", "flag", t("Support", "معاونت")]];
     return `<aside class="side"><div class="who"><b>${esc(S.profile?.display_name || "")}</b>
       <small>${esc(roleName(r))}</small></div>
@@ -149,10 +251,8 @@
   /* ---------- auth pages ---------- */
   function profileFields(v = {}) {
     return `<div class="form-grid">
+      ${locationFields(v, { uid: "profile" })}
       ${field(t("I am a *", "میں ہوں *"), sel("role", [["learner", roleName("learner")], ["guardian", roleName("guardian")], ["tutor", roleName("tutor")], ["institute", roleName("institute")]], v.role))}
-      ${field(t("Display name *", "ظاہر ہونے والا نام *"), input("displayName", `required maxlength="80" value="${esc(v.displayName || "")}" autocomplete="name"`))}
-      ${field(t("Country", "ملک"), input("country", `maxlength="60" value="${esc(v.country || "")}" autocomplete="country-name"`))}
-      ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(v.timezone || tz())}"`))}
       ${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", `maxlength="40" value="${esc(v.referralCode || "")}"`))}
     </div>`;
   }
@@ -162,8 +262,9 @@
       <p class="sub">${t("You are logged in, but no Leresta profile exists for this account yet.", "آپ لاگ اِن ہیں، مگر اس اکاؤنٹ کا Leresta پروفائل ابھی موجود نہیں۔")}</p>
       <form id="fn-profile">${profileFields()}
       <div class="form-actions"><button class="btn btn-primary" type="submit">${t("Save profile", "پروفائل محفوظ کریں")}</button></div></form></div>`);
+    wireGeo(el);
     onSubmit($f("#fn-profile", el), async (f) => {
-      await api.ensureProfile(Object.fromEntries(f));
+      await api.ensureProfile({ ...Object.fromEntries(f), ...geoFromForm(f) });
       S.profile = await api.myProfile(S.user.id);
       location.hash = "#/" + dashRoute(); render(false);
     });
@@ -183,8 +284,9 @@
         </div>
         <div class="form-actions"><a class="btn btn-ghost" href="#/login">${t("Log in", "لاگ اِن")}</a>
         <button class="btn btn-primary" type="submit">${t("Create account", "اکاؤنٹ بنائیں")}</button></div></form></div>`);
+    wireGeo(el);
     onSubmit($f("#fn-register", el), async (f) => {
-      const v = Object.fromEntries(f);
+      const v = { ...Object.fromEntries(f), ...geoFromForm(f) };
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
         setHtml(el, emptyState("chat", "", t("Check your email", "اپنی ای میل دیکھیں"),
@@ -222,16 +324,22 @@
     TuvioAPI.checkDone(tu.identityCheck) ? t("Identity check completed", "شناخت کی جانچ مکمل") : "",
     TuvioAPI.checkDone(tu.qualificationCheck) ? t("Qualification check completed", "قابلیت کی جانچ مکمل") : ""
   ].filter(Boolean);
+  const modeLabel = (m) => ({ online: t("Online", "آن لائن"), home: t("Home / in person", "گھر / بالمشافہ"),
+    assignment: t("Assignment help", "اسائنمنٹ مدد"), both: t("Online + home", "آن لائن + گھر") }[m] || m);
   const tutorCard = (tu) => `<div class="card fn-tutor">
-    <span class="icon-box">${icon("user", 24)}</span>
-    <h3>${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</h3>
+    ${tu.photoPath ? `<img src="${esc(api.publicFileUrl("tuvio-tutor-photos", tu.photoPath))}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover">` : `<span class="icon-box">${icon("user", 24)}</span>`}
+    <h3>${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
     <p>${esc(tu.headline || "")}</p>
     <div class="chips">${tu.subjects.map((s) => `<span class="chip">${esc(s.name)}${s.level ? " · " + esc(labelOf(LEVELS, s.level)) : ""}</span>`).join("")}</div>
     <p class="fn-meta">${[tu.languages.map((l) => l.name).filter(Boolean).join(", "),
-      (tu.countries?.length ? tu.countries.join(", ") : tu.country), tu.timezone].filter(Boolean).map(esc).join(" · ")}</p>
+      [tu.city, tu.country].filter(Boolean).join(", "), tu.timezone,
+      (tu.teachingModes || []).map(modeLabel).join(", "),
+      tu.experienceYears != null ? tu.experienceYears + " " + t("years experience", "سال تجربہ") : "",
+      tu.trialOffered ? t("Trial lesson offered (tutor decides terms)", "آزمائشی سبق دستیاب (شرائط استاد طے کرے گا)") : "",
+      tu.completedLessons ? tu.completedLessons + " " + t("completed lessons", "مکمل اسباق") : ""].filter(Boolean).map(esc).join(" · ")}</p>
     ${checkLabels(tu).map((c) => `<p class="fn-check">${icon("check", 15)} ${esc(c)}</p>`).join("")}
     ${tu.reviewCount > 0 && tu.averageRating != null ? `<p class="fn-meta">${t("Rating", "ریٹنگ")} ${esc(Number(tu.averageRating).toFixed(1))} · ${esc(tu.reviewCount)} ${t("reviews from completed lessons", "مکمل اسباق سے رائے")}</p>` : ""}
-    <p class="fn-price"><b>${money(tu.hourlyRate, tu.currency)}</b> <small>/ ${esc(tu.lessonMinutes)} ${t("minutes", "منٹ")}</small></p>
+    <p class="fn-price"><b>${money(tu.hourlyRate, tu.currency)}</b> <small>/ ${esc(tu.feePeriod || "hour")}${tu.feePeriod === "hour" || !tu.feePeriod ? " · " + esc(tu.lessonMinutes) + " " + t("minutes", "منٹ") : ""}</small></p>
     <a class="btn btn-primary btn-sm" href="#/tutor?id=${encodeURIComponent(tu.id)}">${t("View profile", "پروفائل دیکھیں")}</a></div>`;
   const noTutors = () => emptyState("search", "", t("No approved tutor profiles match", "کوئی منظور شدہ استاد پروفائل میل نہیں کھاتا"),
     t("Only real profiles that passed review are listed, so this list can honestly be empty. Post a requirement instead and tutors can respond with offers.",
@@ -250,13 +358,42 @@
   async function mountTutors(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const rows = await api.publicTutors();
+    const extra = { mode: "", city: "", gender: "", minExperience: "", minRating: "", verifiedOnly: false, trialOnly: false, sort: "premium" };
+    const bar = document.createElement("div");
+    bar.className = "list-card";
+    bar.innerHTML = `<div class="form-grid">
+      ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("x-mode", [["", t("All modes", "تمام طریقے")], ["online", modeLabel("online")], ["home", modeLabel("home")], ["assignment", modeLabel("assignment")]]))}
+      ${field(t("City", "شہر"), input("x-city", 'autocomplete="off"'))}
+      ${field(t("Tutor gender", "استاد کی جنس"), sel("x-gender", [["", t("Any", "کوئی بھی")], ["female", t("Female", "خاتون")], ["male", t("Male", "مرد")]]))}
+      ${field(t("Min. experience (years)", "کم از کم تجربہ (سال)"), input("x-exp", 'type="number" min="0"'))}
+      ${field(t("Min. rating", "کم از کم ریٹنگ"), sel("x-rating", [["", t("Any", "کوئی بھی")], ["3", "3+"], ["4", "4+"], ["4.5", "4.5+"]]))}
+      ${field(t("Sort by", "ترتیب"), sel("x-sort", [["premium", t("Premium first", "Premium پہلے")], ["rating", t("Highest rating", "سب سے زیادہ ریٹنگ")], ["price-low", t("Fee low to high", "فیس کم سے زیادہ")], ["experience", t("Most experience", "سب سے زیادہ تجربہ")], ["newest", t("Newest tutors", "نئے اساتذہ")]]))}
+      <label class="check"><input type="checkbox" name="x-verified"> <span>${t("Verified badge only", "صرف تصدیق شدہ بیج")}</span></label>
+      <label class="check"><input type="checkbox" name="x-trial"> <span>${t("Trial lesson offered", "آزمائشی سبق دستیاب")}</span></label>
+    </div>`;
+    el.parentElement?.insertBefore(bar, el);
     const paint = () => {
-      const out = TuvioAPI.filterTutors(rows, TF);
+      extra.mode = bar.querySelector('[name="x-mode"]')?.value || "";
+      extra.city = bar.querySelector('[name="x-city"]')?.value || "";
+      extra.gender = bar.querySelector('[name="x-gender"]')?.value || "";
+      extra.minExperience = bar.querySelector('[name="x-exp"]')?.value || "";
+      extra.minRating = bar.querySelector('[name="x-rating"]')?.value || "";
+      extra.verifiedOnly = Boolean(bar.querySelector('[name="x-verified"]')?.checked);
+      extra.trialOnly = Boolean(bar.querySelector('[name="x-trial"]')?.checked);
+      extra.sort = bar.querySelector('[name="x-sort"]')?.value || "premium";
+      let out = TuvioAPI.filterTutors(rows, { ...TF, ...extra });
+      out = [...out].sort((a, b) =>
+        extra.sort === "rating" ? (Number(b.averageRating || 0) - Number(a.averageRating || 0))
+        : extra.sort === "price-low" ? ((a.hourlyRate ?? 1e9) - (b.hourlyRate ?? 1e9))
+        : extra.sort === "experience" ? ((b.experienceYears || 0) - (a.experienceYears || 0))
+        : extra.sort === "newest" ? String(b.raw?.created_at || "").localeCompare(String(a.raw?.created_at || ""))
+        : (Number(b.isPremium) - Number(a.isPremium)) || (Number(b.averageRating || 0) - Number(a.averageRating || 0)));
       setHtml(el, `<div class="results-bar"><p><b>${out.length}</b> ${t("approved tutor profiles", "منظور شدہ استاد پروفائلز")}</p></div>
         ${out.length ? `<div class="grid grid-3">${out.map(tutorCard).join("")}</div>` : noTutors()}
         <p class="note" style="margin-top:20px">${t("A budget only compares rates already priced in that same currency; no exchange rate is invented. Identity and qualification checks are labelled separately, and ratings appear only where completed lessons produced them.",
           "بجٹ صرف اسی کرنسی کی فیس سے موازنہ کرتا ہے؛ کوئی شرحِ مبادلہ فرض نہیں کی جاتی۔ شناخت اور قابلیت کی جانچ الگ ظاہر ہوتی ہیں، اور ریٹنگ صرف وہاں آتی ہے جہاں مکمل اسباق سے بنی ہو۔")}</p>`);
     };
+    bar.addEventListener("input", paint); bar.addEventListener("change", paint);
     ["#f-level", "#f-budget", "#f-currency", "#f-availability"].forEach((s) => {
       const n = $f(s); if (n) { n.addEventListener("input", paint); n.addEventListener("change", paint); }
     });
@@ -272,15 +409,37 @@
       `<a class="btn btn-primary" href="#/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`));
     let reviews = null;
     try { reviews = await api.tutorReviews(tu.id); } catch { reviews = null; }
+    api.recordProfileView(tu.id);
+    let isFav = false, isBlocked = false;
+    if (S.user) {
+      try { isFav = (await api.myFavourites(S.user.id)).some((x) => String(x.tutor_id) === String(tu.id)); } catch { /* optional */ }
+      try { isBlocked = (await api.myBlocks(S.user.id)).some((x) => String(x.blocked_id) === String(tu.id)); } catch { /* optional */ }
+    }
+    const similar = (await api.publicTutors().catch(() => []))
+      .filter((x) => String(x.id) !== String(tu.id) && x.subjects.some((s) => tu.subjects.some((y) => y.name === s.name))).slice(0, 3);
     const days = [t("Sunday","اتوار"),t("Monday","پیر"),t("Tuesday","منگل"),t("Wednesday","بدھ"),t("Thursday","جمعرات"),t("Friday","جمعہ"),t("Saturday","ہفتہ")];
     const canBook = S.user && ["learner", "guardian"].includes(S.profile?.role);
     setHtml(el, `<div class="split" style="align-items:start"><div>
-      <div class="list-card"><h3>${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</h3>
+      <div class="list-card">
+      ${tu.photoPath ? `<img src="${esc(api.publicFileUrl("tuvio-tutor-photos", tu.photoPath))}" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover">` : ""}
+      <h3>${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
       <p><b>${esc(tu.headline || "")}</b></p><p>${esc(tu.bio || "")}</p>
+      ${tu.introVideoPath ? `<p class="fn-meta">${t("Intro video uploaded — sign in as a learner/guardian to watch it in the app.", "تعارفی ویڈیو اپ لوڈ ہے — دیکھنے کے لیے طالب علم/سرپرست کے طور پر لاگ اِن کریں۔")}</p>` : ""}
+      ${S.user && String(S.user.id) !== String(tu.id) ? `<div class="fn-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-fav="${isFav ? "0" : "1"}">${isFav ? t("Remove favourite", "پسندیدہ سے ہٹائیں") : t("Save as favourite", "پسندیدہ میں محفوظ کریں")}</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-share>${t("Copy profile link", "پروفائل لنک نقل کریں")}</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-report>${t("Report", "رپورٹ")}</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-block="${isBlocked ? "0" : "1"}">${isBlocked ? t("Unblock", "بلاک ہٹائیں") : t("Block", "بلاک کریں")}</button>
+      </div>` : ""}
       <dl class="kv">
         <div><dt>${t("Subjects", "مضامین")}</dt><dd>${tu.subjects.map((s) => esc(s.name) + (s.level ? " · " + esc(labelOf(LEVELS, s.level)) : "")).join(", ") || "—"}</dd></div>
         <div><dt>${t("Lesson languages", "سبق کی زبانیں")}</dt><dd>${tu.languages.map((l) => esc(l.name)).join(", ") || "—"}</dd></div>
-        <div><dt>${t("Rate", "فیس")}</dt><dd>${money(tu.hourlyRate, tu.currency)} / ${esc(tu.lessonMinutes)} ${t("minutes", "منٹ")}</dd></div>
+        <div><dt>${t("Rate", "فیس")}</dt><dd>${money(tu.hourlyRate, tu.currency)} / ${esc(tu.feePeriod || "hour")} · ${esc(tu.lessonMinutes)} ${t("minutes", "منٹ")}</dd></div>
+        <div><dt>${t("Teaching mode / city", "پڑھانے کا طریقہ / شہر")}</dt><dd>${esc([(tu.teachingModes || []).map(modeLabel).join(", "), [tu.city, tu.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "—")}</dd></div>
+        <div><dt>${t("Experience", "تجربہ")}</dt><dd>${tu.experienceYears != null ? esc(tu.experienceYears) + " " + t("years", "سال") : "—"}${tu.experienceText ? "<br>" + esc(tu.experienceText) : ""}</dd></div>
+        <div><dt>${t("Education", "تعلیم")}</dt><dd>${esc(tu.educationText || "—")}</dd></div>
+        <div><dt>${t("Age groups / lesson types", "عمر کے گروپ / سبق کی اقسام")}</dt><dd>${esc([tu.ageGroups, tu.lessonTypes].filter(Boolean).join(" · ") || "—")}</dd></div>
+        <div><dt>${t("Completed lessons / profile views", "مکمل اسباق / پروفائل دیکھے گئے")}</dt><dd>${esc(tu.completedLessons || 0)} / ${esc(tu.profileViews || 0)}</dd></div>
         <div><dt>${t("Countries taught / time zone", "جن ممالک کے طلبہ کو پڑھاتے ہیں / ٹائم زون")}</dt><dd>${esc([(tu.countries?.length ? tu.countries.join(", ") : tu.country), tu.timezone].filter(Boolean).join(" · ") || "—")}</dd></div>
         <div><dt>${t("Checks completed", "مکمل جانچیں")}</dt><dd>${checkLabels(tu).map(esc).join(" · ") || t("None recorded on this profile", "اس پروفائل پر کوئی درج نہیں")}</dd></div>
         <div><dt>${t("Weekly availability", "ہفتہ وار دستیابی")}</dt><dd>${tu.availability.length
@@ -303,8 +462,34 @@
         </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send booking request", "بکنگ درخواست بھیجیں")}</button></div></form></div>`
       : S.user ? `<p class="note">${t("Booking requests are sent from a learner or guardian account.", "بکنگ درخواستیں طالب علم یا سرپرست اکاؤنٹ سے بھیجی جاتی ہیں۔")}</p>`
       : L.loginFirst()}
+      ${canBook ? `<div class="list-card" style="margin-top:20px"><h3>${t("Message this tutor", "اس استاد کو پیغام بھیجیں")}</h3>
+        <p>${t("Contact stays inside Leresta; the tutor's phone number is never shown. Replies are free.", "رابطہ Leresta کے اندر رہتا ہے؛ استاد کا فون نمبر کبھی نہیں دکھایا جاتا۔ جواب مفت ہیں۔")}</p>
+        <button class="btn btn-ghost btn-sm" type="button" data-contact>${t("Start conversation", "گفتگو شروع کریں")}</button></div>` : ""}
       <div style="margin-top:20px">${L.payment()}</div>
-    </div></div>`);
+    </div></div>
+    ${similar.length ? `<h2 style="margin-top:28px">${t("Similar tutors", "ملتے جلتے اساتذہ")}</h2><div class="grid grid-3">${similar.map(tutorCard).join("")}</div>` : ""}`);
+    const favBtn = $f("[data-fav]", el);
+    if (favBtn) favBtn.onclick = async () => { favBtn.disabled = true;
+      try { await api.toggleFavourite(S.user.id, tu.id, favBtn.dataset.fav === "1"); render(false); }
+      catch (e) { favBtn.insertAdjacentHTML("afterend", L.error(e)); favBtn.disabled = false; } };
+    const shareBtn = $f("[data-share]", el);
+    if (shareBtn) shareBtn.onclick = async () => {
+      try { await navigator.clipboard.writeText(location.href); shareBtn.textContent = t("Link copied", "لنک نقل ہو گیا"); } catch { shareBtn.textContent = location.href; } };
+    const reportBtn = $f("[data-report]", el);
+    if (reportBtn) reportBtn.onclick = async () => {
+      const reason = prompt(t("Why are you reporting this tutor?", "آپ اس استاد کی رپورٹ کیوں کر رہے ہیں؟"));
+      if (!reason) return;
+      try { await api.reportUser(S.user.id, tu.id, reason); reportBtn.textContent = t("Report sent to admin", "رپورٹ ایڈمن کو بھیج دی گئی"); }
+      catch (e) { reportBtn.insertAdjacentHTML("afterend", L.error(e)); } };
+    const blockBtn = $f("[data-block]", el);
+    if (blockBtn) blockBtn.onclick = async () => { blockBtn.disabled = true;
+      try { await api.blockUser(S.user.id, tu.id, blockBtn.dataset.block === "1"); render(false); }
+      catch (e) { blockBtn.insertAdjacentHTML("afterend", L.error(e)); blockBtn.disabled = false; } };
+    const contactBtn = $f("[data-contact]", el);
+    if (contactBtn) contactBtn.onclick = async () => { contactBtn.disabled = true;
+      try { const c = await api.directConversation(S.user.id, tu.id);
+        location.hash = "#/messages?conversation=" + encodeURIComponent(c.id); }
+      catch (e) { contactBtn.insertAdjacentHTML("afterend", L.error(e)); contactBtn.disabled = false; } };
     onSubmit($f("#fn-book", el), async (f) => {
       await api.directBooking(S.user.id, tu, { subjectText: f.get("subjectText"),
         startsAt: new Date(f.get("starts")).toISOString(), lessonMinutes: f.get("lessonMinutes"),
@@ -322,7 +507,7 @@
       setHtml(el, `<div class="results-bar"><p><b>${out.length}</b> ${t("approved institutes", "منظور شدہ ادارے")}</p></div>
         ${out.length ? `<div class="grid grid-3">${out.map((i) => `<div class="card">
           <span class="icon-box">${icon("building", 24)}</span><h3>${esc(i.name)}</h3>
-          <p>${esc(i.description || "")}</p><p class="fn-meta">${esc(i.country || "")}</p>
+          <p>${esc(i.description || "")}</p><p class="fn-meta">${esc([i.city, i.country, i.timezone].filter(Boolean).join(" · "))}</p>
           ${/^https?:\/\//.test(i.website || "") ? `<a class="btn btn-ghost btn-sm" href="${esc(i.website)}" target="_blank" rel="noopener noreferrer">${t("Institute website", "ادارے کی ویب سائٹ")}</a>` : ""}
           </div>`).join("")}</div>`
         : emptyState("building", "", t("No approved institutes match", "کوئی منظور شدہ ادارہ میل نہیں کھاتا"),
@@ -339,7 +524,12 @@
     <p>${esc(r.goals || "")}</p>
     <dl class="kv">
       <div><dt>${t("Level / language", "درجہ / زبان")}</dt><dd>${esc([r.level ? labelOf(LEVELS, r.level) : "", r.language_code].filter(Boolean).join(" · ") || "—")}</dd></div>
-      <div><dt>${t("Budget", "بجٹ")}</dt><dd>${r.budget_min == null && r.budget_max == null ? "—" : `${esc(r.currency || "")} ${esc(r.budget_min ?? "")}–${esc(r.budget_max ?? "")}`}</dd></div>
+      <div><dt>${t("Budget", "بجٹ")}</dt><dd>${r.budget_min == null && r.budget_max == null ? "—" : `${esc(r.currency || "")} ${esc(r.budget_min ?? "")}–${esc(r.budget_max ?? "")} / ${esc(r.budget_period || "hour")}`}</dd></div>
+      <div><dt>${t("Mode / place", "طریقہ / جگہ")}</dt><dd>${esc([modeLabel(r.mode || "online"), [r.city, r.country_code].filter(Boolean).join(", "),
+        r.preferred_gender && r.preferred_gender !== "any" ? t("preferred tutor", "پسندیدہ استاد") + ": " + r.preferred_gender : "",
+        r.engagement ? String(r.engagement).replace(/_/g, " ") : "",
+        r.travel_required ? t("travel required", "سفر ضروری") : ""].filter(Boolean).join(" · "))}</dd></div>
+      <div><dt>${t("Posted", "شائع ہوا")}</dt><dd>${esc(when(r.created_at))}</dd></div>
       <div><dt>${t("Preferred times", "پسندیدہ اوقات")}</dt><dd>${esc([typeof r.preferred_times === "string" ? r.preferred_times : "", r.timezone].filter(Boolean).join(" · ") || "—")}</dd></div>
       <div><dt>${t("Start date", "آغاز کی تاریخ")}</dt><dd>${esc(r.start_date || "—")}</dd></div>
     </dl>${actions}</div>`;
@@ -362,6 +552,12 @@
         ${field(t("Currency", "کرنسی"), currencySel("currency"))}
         ${field(t("Start date", "آغاز کی تاریخ"), input("startDate", 'type="date"'))}
         ${field(t("Preferred times", "پسندیدہ اوقات"), input("preferredTimes", `maxlength="200" placeholder="${t("e.g. weekday evenings", "مثلاً ہفتے کے دن شام")}"`))}
+        ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("mode", [["online", modeLabel("online")], ["home", modeLabel("home")], ["assignment", modeLabel("assignment")], ["both", modeLabel("both")]]))}
+        ${field(t("City (for home tuition)", "شہر (گھر کی ٹیوشن کے لیے)"), input("city", `maxlength="120" value="${esc(S.profile.city || "")}"`))}
+        ${field(t("Preferred tutor gender", "پسندیدہ استاد کی جنس"), sel("preferredGender", [["any", t("Any", "کوئی بھی")], ["female", t("Female", "خاتون")], ["male", t("Male", "مرد")]]))}
+        ${field(t("Engagement", "وقت کی قسم"), sel("engagement", [["flexible", t("Flexible", "لچکدار")], ["part_time", t("Part time", "جز وقتی")], ["full_time", t("Full time", "کل وقتی")]]))}
+        ${field(t("Budget period", "بجٹ کی مدت"), sel("budgetPeriod", [["hour", t("Per hour", "فی گھنٹہ")], ["week", t("Per week", "فی ہفتہ")], ["month", t("Per month", "فی مہینہ")]]))}
+        <label class="check"><input type="checkbox" name="travelRequired"> <span>${t("Tutor must travel to us", "استاد کو ہمارے پاس آنا ہوگا")}</span></label>
         ${field(t("Your time zone", "آپ کا ٹائم زون"), input("timezone", `value="${esc(S.profile.timezone || tz())}"`))}
       </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Save requirement", "ضرورت محفوظ کریں")}</button></div>
       </form></div>`));
@@ -372,6 +568,7 @@
       const names = subjects.filter((s) => subjectIds.includes(String(s.id))).map((s) => s.name);
       if (!names.length && !typed) throw new Error(t("Select at least one subject, or type it.", "کم از کم ایک مضمون منتخب کریں، یا لکھیں۔"));
       await api.createRequirement(S.user.id, { ...Object.fromEntries(f), subjectIds, languageCodes,
+        countryCode: S.profile.country_code || "", travelRequired: f.get("travelRequired") === "on",
         subjectText: [...names, ...(typed && !names.includes(typed) ? [typed] : [])].join(", ").slice(0, 200) });
       S.flash = t("Requirement saved.", "ضرورت محفوظ ہو گئی۔");
       location.hash = "#/my-requirements";
@@ -413,12 +610,41 @@
   }
   async function mountOpenRequirements(el) {
     if (!gate(el, ["tutor"])) return;
-    const rows = (await api.openRequirements()).filter((r) => r.owner_id !== S.user.id);
-    setHtml(el, dash("open-requirements", rows.length ? rows.map((r) => reqCard(r,
-      `<p style="margin-top:16px"><a class="btn btn-primary btn-sm" href="#/make-offer?id=${encodeURIComponent(r.id)}">${t("Send an offer", "پیشکش بھیجیں")}</a></p>`)).join("")
-      : emptyState("inbox", "", t("No open requirements", "کوئی کھلی ضرورت نہیں"),
-          t("Nothing is invented to fill this page, and no students or income are promised.",
-            "یہ صفحہ بھرنے کے لیے کچھ فرض نہیں کیا جاتا، اور طالب علم یا آمدنی کا کوئی وعدہ نہیں۔"), "")));
+    const [allRows, saved, credits] = await Promise.all([
+      api.openRequirements(), api.mySavedJobs(S.user.id).catch(() => []),
+      api.myCredits(S.user.id).catch(() => ({ balance: 0 }))]);
+    const rows = allRows.filter((r) => r.owner_id !== S.user.id);
+    const savedIds = new Set(saved.map((x) => String(x.requirement_id)));
+    const paint = () => {
+      const q = ($f("#job-q", el)?.value || "").toLowerCase();
+      const mode = $f("#job-mode", el)?.value || "";
+      const sort = $f("#job-sort", el)?.value || "newest";
+      let out = rows.filter((r) => (!q || String(r.subject_text + " " + (r.goals || "") + " " + (r.city || "")).toLowerCase().includes(q))
+        && (!mode || (r.mode || "online") === mode || r.mode === "both"));
+      out = [...out].sort((a, b) => sort === "budget" ? (Number(b.budget_max || 0) - Number(a.budget_max || 0))
+        : String(b.created_at || "").localeCompare(String(a.created_at || "")));
+      const list = $f("#job-list", el);
+      if (list) list.innerHTML = out.length ? out.map((r) => reqCard(r,
+        `<div class="fn-actions"><a class="btn btn-primary btn-sm" href="#/make-offer?id=${encodeURIComponent(r.id)}">${t("Send an offer (10 credits)", "پیشکش بھیجیں (10 کریڈٹ)")}</a>
+         <button class="btn btn-ghost btn-sm" type="button" data-save-job="${esc(r.id)}" data-on="${savedIds.has(String(r.id)) ? "0" : "1"}">${savedIds.has(String(r.id)) ? t("Saved ✓ — tap to remove", "محفوظ ✓ — ہٹانے کے لیے دبائیں") : t("Save job", "کام محفوظ کریں")}</button></div>`)).join("")
+        : emptyState("inbox", "", t("No open requirements match", "کوئی کھلی ضرورت میل نہیں کھاتی"),
+            t("Nothing is invented to fill this page, and no students or income are promised.",
+              "یہ صفحہ بھرنے کے لیے کچھ فرض نہیں کیا جاتا، اور طالب علم یا آمدنی کا کوئی وعدہ نہیں۔"), "");
+      $$f("[data-save-job]", el).forEach((b) => b.onclick = async () => { b.disabled = true;
+        try { await api.toggleSavedJob(S.user.id, b.dataset.saveJob, b.dataset.on === "1"); render(false); }
+        catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); b.disabled = false; } });
+    };
+    setHtml(el, dash("open-requirements", `
+      <p class="note">${t("Your credit balance", "آپ کا کریڈٹ بیلنس")}: <b>${esc(credits.balance)}</b> · ${t("Sending an offer costs 10 credits. You got 100 free credits, and 10 more free every day from the Credits page. Buying credits is setup_required while payments are off.",
+        "پیشکش بھیجنے پر 10 کریڈٹ لگتے ہیں۔ آپ کو 100 مفت کریڈٹ ملے، اور کریڈٹ صفحے سے روزانہ 10 مزید مفت ملتے ہیں۔ ادائیگی بند ہونے تک کریڈٹ خریدنا setup_required ہے۔")}</p>
+      <div class="list-card"><div class="form-grid">
+        ${field(t("Search jobs", "کام تلاش کریں"), input("jobQ", 'id="job-q" autocomplete="off"'))}
+        ${field(t("Mode", "طریقہ"), `<select id="job-mode"><option value="">${t("All modes", "تمام طریقے")}</option><option value="online">${modeLabel("online")}</option><option value="home">${modeLabel("home")}</option><option value="assignment">${modeLabel("assignment")}</option></select>`)}
+        ${field(t("Sort", "ترتیب"), `<select id="job-sort"><option value="newest">${t("Newest first", "نئے پہلے")}</option><option value="budget">${t("Highest budget", "سب سے زیادہ بجٹ")}</option></select>`)}
+      </div></div><div id="job-list"></div>`));
+    ["#job-q", "#job-mode", "#job-sort"].forEach((sel2) => {
+      $f(sel2, el)?.addEventListener("input", paint); $f(sel2, el)?.addEventListener("change", paint); });
+    paint();
   }
   async function mountMakeOffer(el) {
     if (!gate(el, ["tutor"])) return;
@@ -461,9 +687,9 @@
   /* ---------- tutor profile ---------- */
   async function mountTutorProfile(el) {
     if (!gate(el, ["tutor"])) return;
-    const [bundle, subjects, languages, countries] = await Promise.all([
+    const [bundle, subjects, languages, countries, myContact] = await Promise.all([
       api.myTutorProfile(S.user.id), api.subjects().catch(() => []), api.languages().catch(() => []),
-      api.countries().catch(() => [])]);
+      api.countries().catch(() => []), api.myContact(S.user.id).catch(() => "")]);
     const p = bundle.profile || {};
     const mySubjects = new Set(bundle.subjects.map((s) => String(s.subject_id)));
     const myLanguages = new Set(bundle.languages.map((l) => String(l.language_code)));
@@ -473,17 +699,29 @@
     const checks = multiChecks;
     setHtml(el, dash("tutor-profile", `
       <div class="list-card"><h3>${t("Profile status", "پروفائل کی حالت")} ${pill(p.approval_status || "not created")}</h3>
-      <p>${t("Only an approved profile appears in search. Document and video upload are not built in this layer: never send identity documents by chat or email, and the identity and qualification check results are recorded by an admin separately.",
-        "تلاش میں صرف منظور شدہ پروفائل آئے گا۔ دستاویز اور ویڈیو اپ لوڈ اس مرحلے میں نہیں بنا: شناختی دستاویزات چیٹ یا ای میل سے کبھی نہ بھیجیں، اور شناخت و قابلیت کی جانچ کے نتائج ایڈمن الگ الگ درج کرتا ہے۔")}</p>
+      <p>${t("Only an approved profile appears in search. Upload your photo, intro video and documents below — documents stay private (only you and admin). Never send identity documents by chat or email. Identity and qualification check results are recorded by an admin separately; both checked gives the blue Verified badge.",
+        "تلاش میں صرف منظور شدہ پروفائل آئے گا۔ اپنی تصویر، تعارفی ویڈیو اور دستاویزات نیچے اپ لوڈ کریں — دستاویزات نجی رہتی ہیں (صرف آپ اور ایڈمن)۔ شناختی دستاویزات چیٹ یا ای میل سے کبھی نہ بھیجیں۔ شناخت و قابلیت کی جانچ ایڈمن الگ درج کرتا ہے؛ دونوں مکمل ہونے پر نیلا Verified بیج ملتا ہے۔")}</p>
+      <p class="fn-meta">${t("Identity check", "شناخت کی جانچ")}: ${esc(String(p.identity_check || "not_checked").replace(/_/g, " "))} · ${t("Qualification check", "قابلیت کی جانچ")}: ${esc(String(p.qualification_check || "not_checked").replace(/_/g, " "))} · ${t("Profile views", "پروفائل دیکھے گئے")}: ${esc(p.profile_views || 0)}</p>
       ${p.review_reason ? `<p class="note amber"><b>${t("Reviewer note:", "جائزہ لینے والے کا نوٹ:")}</b> ${esc(p.review_reason)}</p>` : ""}</div>
       <div class="form-card"><h2>${t("Tutor profile", "استاد پروفائل")}</h2>
       <form id="fn-tutor"><div class="form-grid">
+        ${locationFields({ countryCode: S.profile.country_code, timezone: p.timezone || S.profile.timezone,
+            city: S.profile.city, displayName: S.profile.display_name, contactNumber: myContact }, { uid: "tutor" })}
         ${field(t("Headline *", "سرخی *"), input("headline", `required maxlength="140" value="${esc(p.headline || "")}"`), true)}
         ${field(t("About your teaching *", "اپنی تدریس کے بارے میں *"), `<textarea name="bio" required maxlength="3000">${esc(p.bio || "")}</textarea>`, true)}
         ${field(t("Rate per lesson", "فی سبق فیس"), input("hourlyRate", `type="number" min="0" step="any" value="${esc(p.hourly_rate ?? "")}"`))}
         ${field(t("Currency", "کرنسی"), currencySel("currency", p.currency))}
         ${field(t("Lesson minutes", "سبق کے منٹ"), input("lessonMinutes", `type="number" min="15" max="240" step="15" value="${esc(p.lesson_minutes || 60)}"`))}
-        ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(p.timezone || S.profile.timezone || tz())}"`))}
+        ${field(t("Fee period", "فیس کی مدت"), sel("feePeriod", [["hour", t("Per hour", "فی گھنٹہ")], ["week", t("Per week", "فی ہفتہ")], ["month", t("Per month", "فی مہینہ")]], p.fee_period || "hour"))}
+        ${field(t("Experience (years)", "تجربہ (سال)"), input("experienceYears", `type="number" min="0" max="70" value="${esc(p.experience_years ?? "")}"`))}
+        ${field(t("Gender (optional, for search filter)", "جنس (اختیاری، تلاش فلٹر کے لیے)"), sel("gender", [["", t("Not shown", "نہ دکھائیں")], ["female", t("Female", "خاتون")], ["male", t("Male", "مرد")], ["prefer_not_say", t("Prefer not to say", "نہ بتانا پسند ہے")]], p.gender || ""))}
+        ${field(t("Education", "تعلیم"), `<textarea name="educationText" maxlength="2000">${esc(p.education_text || "")}</textarea>`, true)}
+        ${field(t("Teaching experience details", "تدریسی تجربے کی تفصیل"), `<textarea name="experienceText" maxlength="2000">${esc(p.experience_text || "")}</textarea>`, true)}
+        ${field(t("Age groups you teach", "جن عمر کے گروپ کو پڑھاتے ہیں"), input("ageGroups", `maxlength="200" value="${esc(p.age_groups || "")}" placeholder="${t("e.g. children 5-12, adults", "مثلاً بچے 5-12، بالغ")}"`))}
+        ${field(t("Lesson types", "سبق کی اقسام"), input("lessonTypes", `maxlength="200" value="${esc(p.lesson_types || "")}" placeholder="${t("e.g. 1-to-1, group, exam prep", "مثلاً ون ٹو ون، گروپ، امتحان کی تیاری")}"`))}
+        <div class="field"><label>${t("Teaching modes", "پڑھانے کے طریقے")}</label>
+          ${["online", "home", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(p.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
+        <label class="check"><input type="checkbox" name="trialOffered" ${p.trial_offered ? "checked" : ""}> <span>${t("I offer a trial lesson (terms are mine to agree — no free-trial promise by Leresta)", "میں آزمائشی سبق دیتا ہوں (شرائط میری ہوں گی — Leresta مفت آزمائش کا وعدہ نہیں کرتا)")}</span></label>
         ${field(t("Level for the subjects below", "نیچے مضامین کا درجہ"), levelSel("level", bundle.subjects[0]?.level || "", true), true)}
         ${field(t("Subjects — select as many as you teach", "مضامین — جتنے پڑھاتے ہیں منتخب کریں"),
             checks("subjectIds", subjects.map((s) => [s.id, s.category ? `${s.name} (${s.category})` : s.name]), mySubjects), true)}
@@ -497,6 +735,19 @@
         <button class="btn btn-ghost" type="submit" value="draft">${t("Save draft", "مسودہ محفوظ کریں")}</button>
         <button class="btn btn-primary" type="submit" value="submit">${t("Submit for review", "جائزے کے لیے جمع کرائیں")}</button>
       </div></form></div>
+      <div class="list-card" style="margin-top:20px"><h3>${t("Photo, intro video & documents", "تصویر، تعارفی ویڈیو اور دستاویزات")}</h3>
+      <p class="fn-meta">${t("Photo is public on your profile. Intro video is for signed-in learners. ID/CV documents are private — only you and admin can open them.",
+        "تصویر پروفائل پر عوامی ہے۔ تعارفی ویڈیو لاگ اِن طلبہ کے لیے ہے۔ شناختی کارڈ/CV نجی ہیں — صرف آپ اور ایڈمن کھول سکتے ہیں۔")}</p>
+      <div id="fn-docs"><p>${L.loading()}</p></div>
+      <form id="fn-media"><div class="form-grid">
+        ${field(t("Profile photo (JPG/PNG/WebP)", "پروفائل تصویر"), input("photo", 'type="file" accept="image/jpeg,image/png,image/webp"'))}
+        ${field(t("Intro video (MP4/WebM/MOV)", "تعارفی ویڈیو"), input("video", 'type="file" accept="video/mp4,video/webm,video/quicktime"'))}
+        ${field(t("ID card — front", "شناختی کارڈ — سامنے"), input("idFront", 'type="file" accept="image/*,application/pdf"'))}
+        ${field(t("ID card — back", "شناختی کارڈ — پیچھے"), input("idBack", 'type="file" accept="image/*,application/pdf"'))}
+        ${field(t("CV / certificate", "CV / سند"), input("cv", 'type="file" accept="image/*,application/pdf"'))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Upload selected files", "منتخب فائلیں اپ لوڈ کریں")}</button></div>
+      <p class="fn-meta">${t("Face/liveness verification is setup_required — admin compares your photo and ID manually for now.",
+        "چہرہ تصدیق setup_required ہے — فی الحال ایڈمن آپ کی تصویر اور شناختی کارڈ دستی طور پر ملاتا ہے۔")}</p></form></div>
       <div class="list-card" style="margin-top:20px"><h3>${t("Weekly availability", "ہفتہ وار دستیابی")}</h3>
       ${bundle.availability.length ? bundle.availability.map((a) => `<p>${esc(days[Number(a.weekday)]?.[1] ?? a.weekday)}
           ${esc(String(a.start_time || "").slice(0, 5))}–${esc(String(a.end_time || "").slice(0, 5))} ${esc(a.timezone || "")}
@@ -508,17 +759,57 @@
         ${field(t("To *", "تک *"), input("endTime", 'type="time" required'))}
         ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(p.timezone || S.profile.timezone || tz())}"`))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Add slot", "وقت شامل کریں")}</button></div></form></div>`));
-    wireMulti(el);
+    wireMulti(el); wireGeo(el);
     onSubmit($f("#fn-tutor", el), async (f, which) => {
+      const geo = geoFromForm(f);
+      S.profile = await api.ensureProfile({ role: "tutor", displayName: f.get("displayName"), ...geo });
       await api.saveTutorProfile(S.user.id, S.profile.display_name, {
         slug: p.slug || "", currentStatus: p.approval_status || "", headline: f.get("headline"), bio: f.get("bio"), hourlyRate: f.get("hourlyRate"),
-        currency: f.get("currency"), lessonMinutes: f.get("lessonMinutes"), timezone: f.get("timezone"),
+        currency: f.get("currency"), lessonMinutes: f.get("lessonMinutes"), timezone: geo.timezone,
         level: f.get("level"), subjectIds: f.getAll("subjectIds"), languageCodes: f.getAll("languageCodes"),
-        countryCodes: f.getAll("countryCodes")
+        countryCodes: f.getAll("countryCodes"), feePeriod: f.get("feePeriod"),
+        experienceYears: f.get("experienceYears"), gender: f.get("gender"),
+        educationText: f.get("educationText"), experienceText: f.get("experienceText"),
+        ageGroups: f.get("ageGroups"), lessonTypes: f.get("lessonTypes"),
+        teachingModes: f.getAll("teachingModes"), trialOffered: f.get("trialOffered") === "on",
+        photoPath: p.photo_path || "", introVideoPath: p.intro_video_path || ""
       }, which === "submit");
       S.flash = p.approval_status === "approved" ? t("Profile saved. It stays approved.", "پروفائل محفوظ ہو گیا۔ یہ منظور رہتا ہے۔") : which === "submit"
         ? t("Profile submitted for review. It is not in search until an admin approves it.", "پروفائل جائزے کے لیے جمع ہو گیا۔ ایڈمن کی منظوری تک تلاش میں نہیں آئے گا۔")
         : t("Draft saved.", "مسودہ محفوظ ہو گیا۔");
+      render(false);
+    });
+    api.myDocuments(S.user.id).then((docs) => {
+      const box = $f("#fn-docs", el); if (!box) return;
+      box.innerHTML = docs.length ? docs.map((d) => `<p>${esc(d.kind.replace(/_/g, " "))} ${pill(d.status)}${d.review_reason ? " — " + esc(d.review_reason) : ""}</p>`).join("")
+        : `<p>${t("No documents uploaded yet.", "ابھی کوئی دستاویز اپ لوڈ نہیں ہوئی۔")}</p>`;
+    }).catch(() => {});
+    onSubmit($f("#fn-media", el), async (f) => {
+      const photo = f.get("photo"), video = f.get("video");
+      let photoPath = p.photo_path || "", videoPath = p.intro_video_path || "";
+      if (photo?.size) photoPath = await api.uploadFile("tuvio-tutor-photos", S.user.id, photo);
+      if (video?.size) videoPath = await api.uploadFile("tuvio-intro-videos", S.user.id, video);
+      if (photo?.size || video?.size) {
+        if (!p.user_id) throw new Error(t("Save your tutor profile first, then upload photo/video.", "پہلے استاد پروفائل محفوظ کریں، پھر تصویر/ویڈیو اپ لوڈ کریں۔"));
+        await api.saveTutorProfile(S.user.id, S.profile.display_name, {
+          slug: p.slug || "", currentStatus: p.approval_status || "", headline: p.headline || "", bio: p.bio || "",
+          hourlyRate: p.hourly_rate ?? "", currency: p.currency || "USD", lessonMinutes: p.lesson_minutes || 60,
+          timezone: p.timezone || S.profile.timezone, level: bundle.subjects[0]?.level || "",
+          subjectIds: [...mySubjects], languageCodes: [...myLanguages], countryCodes: [...myCountries],
+          feePeriod: p.fee_period || "hour", experienceYears: p.experience_years ?? "", gender: p.gender || "",
+          educationText: p.education_text || "", experienceText: p.experience_text || "",
+          ageGroups: p.age_groups || "", lessonTypes: p.lesson_types || "",
+          teachingModes: p.teaching_modes || ["online"], trialOffered: p.trial_offered,
+          photoPath, introVideoPath: videoPath }, false);
+      }
+      for (const [fieldName, kind] of [["idFront", "id_front"], ["idBack", "id_back"], ["cv", "cv"]]) {
+        const file = f.get(fieldName);
+        if (file?.size) {
+          const path = await api.uploadFile("tuvio-verification", S.user.id, file);
+          await api.saveDocument(S.user.id, kind, path);
+        }
+      }
+      S.flash = t("Files uploaded. Documents are private and waiting for admin review.", "فائلیں اپ لوڈ ہو گئیں۔ دستاویزات نجی ہیں اور ایڈمن جائزے کی منتظر ہیں۔");
       render(false);
     });
     onSubmit($f("#fn-slot", el), async (f) => { await api.addAvailability(S.user.id, Object.fromEntries(f)); render(false); });
@@ -539,8 +830,9 @@
         <div><dt>${t("Booked time zone", "بکنگ کا ٹائم زون")}</dt><dd>${esc(b.timezone || "—")}</dd></div>
         <div><dt>${t("Agreed rate", "طے شدہ فیس")}</dt><dd>${money(b.rate, b.currency)} · ${t("not paid here — payments are not set up", "یہاں ادا نہیں ہوئی — ادائیگیاں ترتیب نہیں دی گئیں")}</dd></div>
         <div><dt>${t("Lesson link", "سبق کا لنک")}</dt><dd>${/^https?:\/\//.test(b.meeting_link || "")
-          ? `<a href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${esc(b.meeting_link)}</a>`
-          : t("Not added yet", "ابھی شامل نہیں")}</dd></div>
+          ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>`
+          : t("Not added yet — the tutor adds the private link; students only Join.", "ابھی شامل نہیں — نجی لنک استاد شامل کرے گا؛ طالب علم صرف Join کرے گا۔")}</dd></div>
+        ${b.attendance ? `<div><dt>${t("Attendance", "حاضری")}</dt><dd>${pill(b.attendance)} ${esc(b.attendance_note || "")}</dd></div>` : ""}
       </dl>
       ${mine ? `<div class="fn-actions">
         ${TuvioAPI.bookingTransitions(b.status, isTutor).map((s) =>
@@ -551,7 +843,11 @@
         <a class="btn btn-ghost btn-sm" href="#/support?booking=${encodeURIComponent(b.id)}">${t("Support / dispute", "معاونت / تنازع")}</a>
         <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — setup required", "ادائیگی — ترتیب باقی ہے")}</button>
       </div>
-      ${isTutor ? `<form data-link="${esc(b.id)}"><div class="form-grid">
+      ${isTutor ? `<form data-attendance="${esc(b.id)}"><div class="form-grid">
+          ${field(t("Attendance", "حاضری"), sel("attendance", [["present", t("Present", "حاضر")], ["late", t("Late", "دیر سے")], ["absent", t("Absent", "غیر حاضر")]], b.attendance || "present"))}
+          ${field(t("Note (optional)", "نوٹ (اختیاری)"), input("note", `maxlength="300" value="${esc(b.attendance_note || "")}"`))}
+        </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Save attendance", "حاضری محفوظ کریں")}</button></div></form>
+        <form data-link="${esc(b.id)}"><div class="form-grid">
           ${field(t("Private lesson link (https)", "نجی سبق لنک (https)"), input("link", `type="url" pattern="https://.*" value="${esc(b.meeting_link || "")}"`))}
         </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Save lesson link", "سبق لنک محفوظ کریں")}</button></div></form>` : ""}` : ""}
     </div>`;
@@ -570,6 +866,9 @@
     });
     $$f("[data-link]", el).forEach((form) => onSubmit(form, async (f) => {
       await api.setMeetingLink(form.dataset.link, f.get("link")); render(false);
+    }));
+    $$f("[data-attendance]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.setAttendance(form.dataset.attendance, f.get("attendance"), f.get("note")); render(false);
     }));
   }
   async function mountMessages(el) {
@@ -655,9 +954,10 @@
       "کوئی شخص رجسٹریشن کے وقت یہ لکھ سکتا ہے۔ حوالے کے انعام کا کوئی وعدہ نہیں: انعام کے اصول اور ادائیگیاں ابھی ترتیب نہیں دی گئیں۔")}</p></div>`;
   async function mountStudentDash(el) {
     if (!gate(el, ["learner", "guardian"])) return;
-    const [reqs, bookings, offers] = await Promise.all([
+    const [reqs, bookings, offers, myContact] = await Promise.all([
       api.myRequirements(S.user.id), api.myBookings(S.user.id),
-      api.offersForMyRequirements(S.user.id).then((x) => x.offers).catch(() => [])]);
+      api.offersForMyRequirements(S.user.id).then((x) => x.offers).catch(() => []),
+      api.myContact(S.user.id).catch(() => "")]);
     const open = (s) => !["completed", "cancelled", "refunded", "closed"].includes(String(s || "").toLowerCase());
     setHtml(el, dash("dashboard-student", `
       <div class="stat-grid">
@@ -671,20 +971,43 @@
         <div class="fn-actions"><a class="btn btn-primary btn-sm" href="#/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>
         <a class="btn btn-ghost btn-sm" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>
         <a class="btn btn-ghost btn-sm" href="#/bookings">${t("Bookings", "بکنگز")}</a></div></div>
-      ${referralCard()}${L.payment()}`));
+      <div class="form-card"><h3>${t("My profile", "میرا پروفائل")}</h3>
+      <form id="fn-myprofile"><div class="form-grid">
+        ${locationFields({ countryCode: S.profile.country_code, timezone: S.profile.timezone,
+            city: S.profile.city, displayName: S.profile.display_name, contactNumber: myContact }, { uid: "student" })}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save profile", "پروفائل محفوظ کریں")}</button></div></form></div>
+      ${await announcementsCard()}${referralCard()}${L.payment()}`));
+    wireGeo(el);
+    onSubmit($f("#fn-myprofile", el), async (f) => {
+      S.profile = await api.ensureProfile({ role: S.profile.role,
+        displayName: f.get("displayName"), ...geoFromForm(f) });
+      S.flash = t("Profile saved.", "پروفائل محفوظ ہو گیا۔");
+      render(false);
+    });
   }
   async function mountTutorDash(el) {
     if (!gate(el, ["tutor"])) return;
-    const [bundle, bookings, offers, openReqs] = await Promise.all([
+    const [bundle, bookings, offers, openReqs, credits, announce] = await Promise.all([
       api.myTutorProfile(S.user.id), api.myBookings(S.user.id), api.myOffersAsTutor(S.user.id),
-      api.openRequirements().catch(() => [])]);
+      api.openRequirements().catch(() => []), api.myCredits(S.user.id).catch(() => ({ balance: 0 })),
+      announcementsCard()]);
+    const upcoming = bookings.filter((b) => ["accepted", "scheduled"].includes(String(b.status).toLowerCase())
+      && new Date(b.starts_at) > new Date()).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
     setHtml(el, dash("dashboard-tutor", `
       <div class="stat-grid">
         ${stat(t("Profile status", "پروفائل کی حالت"), String(bundle.profile?.approval_status || t("not created", "نہیں بنا")).replace(/_/g, " "))}
         ${stat(t("Open requirements", "کھلی ضرورتیں"), openReqs.filter((r) => r.owner_id !== S.user.id).length)}
         ${stat(t("My offers", "میری پیشکشیں"), offers.length)}
         ${stat(t("Bookings", "بکنگز"), bookings.length)}
+        ${stat(t("Credits", "کریڈٹ"), credits.balance)}
+        ${stat(t("Profile views", "پروفائل دیکھے گئے"), bundle.profile?.profile_views || 0)}
+        ${stat(t("Completed lessons", "مکمل اسباق"), bookings.filter((b) => String(b.status).toLowerCase() === "completed").length)}
       </div>
+      ${upcoming.length ? `<div class="list-card"><h3>${t("Upcoming classes (reminder list)", "آنے والی کلاسیں (یاد دہانی فہرست)")}</h3>
+        ${upcoming.slice(0, 5).map((b) => `<p>${esc(b.subject_text || t("Lesson", "سبق"))} — ${esc(when(b.starts_at))}
+          ${/^https?:\/\//.test(b.meeting_link || "") ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>` : ""}</p>`).join("")}
+        <p class="fn-meta">${t("Phone push reminders are setup_required; this list is live in your dashboard and notifications.",
+          "فون Push یاد دہانی setup_required ہے؛ یہ فہرست آپ کے ڈیش بورڈ اور اطلاعات میں لائیو ہے۔")}</p></div>` : ""}
       ${bundle.profile?.review_reason ? `<p class="note amber"><b>${t("Reviewer note:", "جائزہ لینے والے کا نوٹ:")}</b> ${esc(bundle.profile.review_reason)}</p>` : ""}
       <div class="list-card"><h3>${t("Next step", "اگلا مرحلہ")}</h3>
         <p>${bundle.profile?.approval_status === "approved"
@@ -693,7 +1016,7 @@
               "پروفائل مکمل کر کے جمع کرائیں۔ تلاش میں صرف ایڈمن کی منظوری کے بعد آئے گا، اور طالب علم یا آمدنی کا کوئی وعدہ نہیں۔")}</p>
         <div class="fn-actions"><a class="btn btn-primary btn-sm" href="#/tutor-profile">${t("My tutor profile", "میرا استاد پروفائل")}</a>
         <a class="btn btn-ghost btn-sm" href="#/open-requirements">${t("Open requirements", "کھلی ضرورتیں")}</a></div></div>
-      ${referralCard()}${L.payment()}`));
+      ${announce}${referralCard()}${L.payment()}`));
   }
 
   /* ---------- admin ---------- */
@@ -703,10 +1026,12 @@
   async function mountAdmin(el) {
     if (!gate(el, ["admin"])) return;
     const rows = await api.submittedTutors();
+    const contacts = await api.adminContacts(rows.map((r) => r.user_id)).catch(() => ({}));
     setHtml(el, dash("dashboard-admin", rows.length ? rows.map((p) => `<div class="list-card">
       <h3>${esc(p.display_name || p.slug || p.user_id)} ${pill(p.approval_status)}</h3>
       <p><b>${esc(p.headline || "")}</b></p><p>${esc(p.bio || "")}</p>
       <p class="fn-meta">${money(p.hourly_rate, p.currency)} / ${esc(p.lesson_minutes || 60)} ${t("minutes", "منٹ")} · ${esc([p.country, p.timezone].filter(Boolean).join(" · "))}</p>
+      ${contacts[p.user_id] ? `<p class="fn-meta">${t("Private contact (admin only)", "نجی رابطہ (صرف ایڈمن)")} <span dir="ltr">${esc(contacts[p.user_id])}</span></p>` : ""}
       <form data-review="${esc(p.user_id)}"><div class="form-grid">
         ${field(t("Identity check", "شناخت کی جانچ"), checkSel("identity", p.identity_check))}
         ${field(t("Qualification check", "قابلیت کی جانچ"), checkSel("qualification", p.qualification_check))}
@@ -742,7 +1067,8 @@
 
   async function mountInstituteDash(el) {
     if (!gate(el, ["institute"])) return;
-    const inst = await api.myInstitute(S.user.id);
+    const [inst, myContact] = await Promise.all([api.myInstitute(S.user.id),
+      api.myContact(S.user.id).catch(() => "")]);
     setHtml(el, dash("dashboard-institute", `
       <div class="stat-grid">${stat(t("Listing status", "لسٹنگ کی حالت"),
         String(inst?.approval_status || t("not created", "نہیں بنی")).replace(/_/g, " "))}</div>
@@ -750,16 +1076,21 @@
       <p class="sub">${t("It appears in the public directory only after admin approval. Editing a live listing sends it back for review.",
         "یہ عوامی فہرست میں صرف ایڈمن کی منظوری کے بعد آئے گی۔ لائیو لسٹنگ بدلنے سے وہ دوبارہ جائزے میں جائے گی۔")}</p>
       <form id="fn-institute"><div class="form-grid">
-        ${field(t("Institute name *", "ادارے کا نام *"), input("name", `required maxlength="200" value="${esc(inst?.name || S.profile.display_name || "")}"`), true)}
-        ${field(t("Country", "ملک"), input("country", `maxlength="60" value="${esc(inst?.country || "")}"`))}
+        ${locationFields({ countryCode: inst?.country_code || S.profile.country_code,
+            timezone: inst?.timezone || S.profile.timezone, city: inst?.city || S.profile.city,
+            name: inst?.name || S.profile.display_name, contactNumber: myContact },
+          { uid: "institute", nameField: "name", nameLabel: t("Institute name *", "ادارے کا نام *"), nameMax: 200 })}
         ${field(t("Website (https://…)", "ویب سائٹ"), input("website", `type="url" maxlength="300" value="${esc(inst?.website || "")}"`))}
         ${field(t("Description", "تفصیل"), `<textarea name="description" maxlength="2000">${esc(inst?.description || "")}</textarea>`, true)}
       </div><div class="form-actions">
         <button class="btn btn-ghost" type="submit" value="draft">${t("Save draft", "مسودہ محفوظ کریں")}</button>
         <button class="btn btn-primary" type="submit" value="submit">${t("Submit for approval", "منظوری کے لیے جمع کرائیں")}</button>
       </div></form></div>${referralCard()}${L.payment()}`));
+    wireGeo(el);
     onSubmit($f("#fn-institute", el), async (f, action) => {
-      await api.saveInstitute(S.user.id, { ...Object.fromEntries(f), slug: inst?.slug }, action === "submit");
+      const geo = geoFromForm(f);
+      await api.saveContact(S.user.id, geo.countryCode, geo.contactNumber);
+      await api.saveInstitute(S.user.id, { ...Object.fromEntries(f), ...geo, slug: inst?.slug }, action === "submit");
       S.flash = t("Institute listing saved.", "ادارے کی لسٹنگ محفوظ ہو گئی۔");
       render(false);
     });
@@ -767,9 +1098,11 @@
   async function mountAdminInstitutes(el) {
     if (!gate(el, ["admin"])) return;
     const rows = await api.submittedInstitutes();
+    const contacts = await api.adminContacts(rows.map((r) => r.owner_id).filter(Boolean)).catch(() => ({}));
     setHtml(el, dash("admin-institutes", rows.length ? rows.map((p) => `<div class="list-card">
       <h3>${esc(p.name)} ${pill(p.approval_status)}</h3><p>${esc(p.description || "")}</p>
-      <p class="fn-meta">${esc([p.country, p.website].filter(Boolean).join(" · "))}</p>
+      <p class="fn-meta">${esc([p.city, p.country, p.timezone, p.website].filter(Boolean).join(" · "))}</p>
+      ${contacts[p.owner_id] ? `<p class="fn-meta">${t("Private contact (admin only)", "نجی رابطہ (صرف ایڈمن)")} <span dir="ltr">${esc(contacts[p.owner_id])}</span></p>` : ""}
       <form data-inst-review="${esc(p.id)}"><div class="form-grid">
         ${field(t("Decision", "فیصلہ"), sel("decision", [["approved", t("Approve", "منظور کریں")],
           ["changes_requested", t("Request changes", "تبدیلی مانگیں")], ["rejected", t("Reject", "مسترد کریں")]]))}
@@ -783,6 +1116,186 @@
     }));
   }
 
+
+  /* ---------- notifications, credits, favourites, settings ---------- */
+  const announcementsCard = async () => {
+    const rows = await api.announcements().catch(() => []);
+    return rows.length ? `<div class="list-card"><h3>${t("Announcements", "اعلانات")}</h3>
+      ${rows.slice(0, 5).map((a) => `<p><b>${esc(a.title)}</b><br>${esc(a.body)}<br><small>${esc(when(a.created_at))}</small></p>`).join("")}</div>` : "";
+  };
+  async function mountNotifications(el) {
+    if (!gate(el)) return;
+    const rows = await api.notifications(S.user.id);
+    const unread = rows.filter((n) => !n.read_at).length;
+    setHtml(el, dash("notifications", `
+      <p class="note">${t("In-app notifications are live. Push notifications (phone alerts when the site is closed) are setup_required, and email notifications start after SMTP is connected.",
+        "ایپ کے اندر اطلاعات لائیو ہیں۔ Push اطلاعات (سائٹ بند ہونے پر فون الرٹ) setup_required ہیں، اور ای میل اطلاعات SMTP منسلک ہونے کے بعد شروع ہوں گی۔")}</p>
+      ${rows.length ? rows.map((n) => `<div class="list-card">
+        <h3>${esc(n.title)} ${n.read_at ? "" : pill(t("unread", "نہ پڑھی"))}</h3>
+        <p>${esc(n.body || "")}</p><p class="fn-meta">${esc(when(n.created_at))}</p>
+        <div class="fn-actions">${n.link_hash ? `<a class="btn btn-ghost btn-sm" href="${esc(n.link_hash)}">${t("Open", "کھولیں")}</a>` : ""}
+        ${n.read_at ? "" : `<button class="btn btn-ghost btn-sm" type="button" data-read="${esc(n.id)}">${t("Mark read", "پڑھی ہوئی نشان زد کریں")}</button>`}</div></div>`).join("")
+      : emptyState("inbox", "", t("No notifications yet", "ابھی کوئی اطلاع نہیں"),
+          t("New offers, bookings, messages, reviews and requirements will appear here.", "نئی پیشکشیں، بکنگز، پیغامات، رائے اور ضرورتیں یہاں آئیں گی۔"), "")}`));
+    $$f("[data-read]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api.markNotificationRead(b.dataset.read); render(false); }
+      catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); b.disabled = false; } });
+  }
+  async function mountCredits(el) {
+    if (!gate(el, ["learner", "guardian", "tutor"])) return;
+    const [credits, bookings, payouts] = await Promise.all([
+      api.myCredits(S.user.id), api.myBookings(S.user.id).catch(() => []),
+      S.profile.role === "tutor" ? api.myPayoutRequests(S.user.id).catch(() => []) : Promise.resolve([])]);
+    const completed = bookings.filter((b) => String(b.status).toLowerCase() === "completed" && b.tutor_id === S.user.id);
+    const byCurrency = {};
+    completed.forEach((b) => { if (b.rate != null) byCurrency[b.currency || "USD"] = (byCurrency[b.currency || "USD"] || 0) + Number(b.rate); });
+    setHtml(el, dash("credits", `
+      <div class="stat-grid">${stat(t("Credit balance", "کریڈٹ بیلنس"), credits.balance)}
+      ${stat(t("Completed lessons (as tutor)", "مکمل اسباق (بطور استاد)"), completed.length)}</div>
+      <div class="list-card"><h3>${t("How credits work", "کریڈٹ کیسے کام کرتے ہیں")}</h3>
+      <p>${t("Every account got 100 free credits. Sending an offer to a student requirement costs 10 credits; replies inside a conversation are free. Claim 10 free credits every day below. Buying credits and Premium membership are setup_required while payments are off — no price is charged and no card is asked.",
+        "ہر اکاؤنٹ کو 100 مفت کریڈٹ ملے۔ طالب علم کی ضرورت پر پیشکش بھیجنے پر 10 کریڈٹ لگتے ہیں؛ گفتگو کے اندر جواب مفت ہیں۔ نیچے روزانہ 10 مفت کریڈٹ لیں۔ ادائیگی بند ہونے تک کریڈٹ خریدنا اور Premium رکنیت setup_required ہے — کوئی قیمت نہیں لی جاتی اور کارڈ نہیں مانگا جاتا۔")}</p>
+      <div class="fn-actions"><button class="btn btn-primary btn-sm" type="button" id="fn-claim">${t("Claim today's 10 free credits", "آج کے 10 مفت کریڈٹ لیں")}</button>
+      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy credits — setup required", "کریڈٹ خریدیں — ترتیب باقی ہے")}</button>
+      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Premium membership — setup required", "Premium رکنیت — ترتیب باقی ہے")}</button></div>
+      <p class="fn-meta">${t("Premium (when payments open) will boost search position and give earlier access to new requirements. Admin can already grant Premium manually.",
+        "Premium (جب ادائیگی کھلے گی) تلاش میں اوپر لائے گا اور نئی ضرورتوں تک پہلے رسائی دے گا۔ ایڈمن ابھی بھی دستی طور پر Premium دے سکتا ہے۔")}</p></div>
+      ${S.profile.role === "tutor" ? `<div class="list-card"><h3>${t("Earnings (agreed rates, not paid here)", "کمائی (طے شدہ فیس، یہاں ادا نہیں ہوئی)")}</h3>
+      ${Object.keys(byCurrency).length ? Object.entries(byCurrency).map(([c, v]) => `<p><b>${esc(c)} ${esc(v.toFixed(2))}</b> — ${t("from completed lessons at agreed rates. This is not money held by Leresta; payments/escrow are setup_required.",
+        "مکمل اسباق کی طے شدہ فیس سے۔ یہ Leresta کے پاس موجود رقم نہیں؛ ادائیگی/ایسکرو setup_required ہے۔")}</p>`).join("")
+        : `<p>${t("No completed lessons yet, so no earnings to show. Nothing is invented.", "ابھی کوئی مکمل سبق نہیں، اس لیے دکھانے کے لیے کمائی نہیں۔ کچھ فرض نہیں کیا جاتا۔")}</p>`}
+      <form id="fn-payout"><div class="form-grid">
+        ${field(t("Payout request amount", "ادائیگی درخواست کی رقم"), input("amount", 'type="number" min="0" step="any" required'))}
+        ${field(t("Currency", "کرنسی"), currencySel("currency"))}
+        ${field(t("Preferred method (no account numbers here)", "پسندیدہ طریقہ (یہاں اکاؤنٹ نمبر نہ لکھیں)"), input("method", `maxlength="120" placeholder="${t("e.g. bank transfer, Payoneer", "مثلاً بینک ٹرانسفر، Payoneer")}"`))}
+      </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Request payout (admin reviews; no money moves yet)", "ادائیگی کی درخواست (ایڈمن جائزہ لے گا؛ ابھی رقم نہیں جائے گی)")}</button></div></form>
+      ${payouts.length ? payouts.map((x) => `<p>${money(x.amount, x.currency)} ${pill(x.status)} ${esc(x.review_reason || "")}</p>`).join("") : ""}</div>` : ""}
+      <div class="list-card"><h3>${t("Credit history", "کریڈٹ کی تاریخ")}</h3>
+      ${credits.transactions.length ? credits.transactions.map((x) => `<p>${x.delta > 0 ? "+" : ""}${esc(x.delta)} · ${esc(String(x.reason).replace(/_/g, " "))} · <small>${esc(when(x.created_at))}</small></p>`).join("")
+        : `<p>${t("No credit movements yet.", "ابھی کریڈٹ کی کوئی حرکت نہیں۔")}</p>`}</div>
+      ${referralCard()}${L.payment()}`));
+    const claim = $f("#fn-claim", el);
+    if (claim) claim.onclick = async () => { claim.disabled = true;
+      try { const bal = await api.claimDailyCredits();
+        S.flash = t("Credit balance now", "اب کریڈٹ بیلنس") + ": " + bal; render(false); }
+      catch (e) { claim.insertAdjacentHTML("afterend", L.error(e)); claim.disabled = false; } };
+    onSubmit($f("#fn-payout", el), async (f) => {
+      await api.requestPayout(S.user.id, Object.fromEntries(f));
+      S.flash = t("Payout request saved for admin review. No money has moved.", "ادائیگی درخواست ایڈمن جائزے کے لیے محفوظ ہو گئی۔ کوئی رقم نہیں گئی۔");
+      render(false);
+    });
+  }
+  async function mountFavourites(el) {
+    if (!gate(el, ["learner", "guardian"])) return;
+    const [favs, tutors] = await Promise.all([api.myFavourites(S.user.id), api.publicTutors().catch(() => [])]);
+    const mine = tutors.filter((tu) => favs.some((f) => String(f.tutor_id) === String(tu.id)));
+    setHtml(el, dash("favourites", mine.length ? `<div class="grid grid-3">${mine.map(tutorCard).join("")}</div>`
+      : emptyState("user", "", t("No favourite tutors yet", "ابھی کوئی پسندیدہ استاد نہیں"),
+          t("Open a tutor profile and tap Save as favourite.", "استاد پروفائل کھول کر پسندیدہ میں محفوظ کریں دبائیں۔"),
+          `<a class="btn btn-primary" href="#/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`)));
+  }
+  async function mountSettings(el) {
+    if (!gate(el)) return;
+    const prefs = S.profile.notification_prefs || { in_app: true, email: true };
+    setHtml(el, dash("settings", `
+      <div class="list-card"><h3>${t("Account", "اکاؤنٹ")}</h3>
+      <dl class="kv"><div><dt>${t("Name", "نام")}</dt><dd>${esc(S.profile.display_name || "")}</dd></div>
+      <div><dt>Email</dt><dd dir="ltr">${esc(S.user.email || "")}</dd></div>
+      <div><dt>${t("Role", "کردار")}</dt><dd>${esc(roleName(S.profile.role))}</dd></div>
+      <div><dt>${t("Country / city / time zone", "ملک / شہر / ٹائم زون")}</dt><dd>${esc([S.profile.country, S.profile.city, S.profile.timezone].filter(Boolean).join(" · "))}</dd></div></dl></div>
+      <div class="form-card"><h3>${t("Change password", "پاس ورڈ بدلیں")}</h3>
+      <form id="fn-password"><div class="form-grid">
+        ${field(t("New password *", "نیا پاس ورڈ *"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save new password", "نیا پاس ورڈ محفوظ کریں")}</button></div></form></div>
+      <div class="form-card"><h3>${t("Notification preferences", "اطلاعات کی ترجیحات")}</h3>
+      <form id="fn-prefs">
+        <label class="check"><input type="checkbox" name="inApp" ${prefs.in_app !== false ? "checked" : ""}> <span>${t("In-app notifications", "ایپ کے اندر اطلاعات")}</span></label>
+        <label class="check"><input type="checkbox" name="email" ${prefs.email !== false ? "checked" : ""}> <span>${t("Email notifications (start after SMTP setup)", "ای میل اطلاعات (SMTP ترتیب کے بعد شروع ہوں گی)")}</span></label>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save preferences", "ترجیحات محفوظ کریں")}</button></div></form>
+      <p class="fn-meta">${t("Language: use the EN / اردو switch at the top. More interface languages are setup_required.",
+        "زبان: اوپر EN / اردو سوئچ استعمال کریں۔ مزید انٹرفیس زبانیں setup_required ہیں۔")}</p></div>
+      ${referralCard()}`));
+    onSubmit($f("#fn-password", el), async (f) => {
+      await api.updatePassword(f.get("password"));
+      S.flash = t("Password changed.", "پاس ورڈ بدل گیا۔"); render(false);
+    });
+    onSubmit($f("#fn-prefs", el), async (f) => {
+      S.profile = await api.saveNotificationPrefs(S.user.id,
+        { in_app: f.get("inApp") === "on", email: f.get("email") === "on" });
+      S.flash = t("Preferences saved.", "ترجیحات محفوظ ہو گئیں۔"); render(false);
+    });
+  }
+
+  /* ---------- admin: documents, announcements, reports, payouts ---------- */
+  async function mountAdminDocuments(el) {
+    if (!gate(el, ["admin"])) return;
+    const rows = await api.adminDocuments();
+    setHtml(el, dash("admin-documents", rows.length ? rows.map((d) => `<div class="list-card">
+      <h3>${esc(d.kind.replace(/_/g, " "))} ${pill(d.status)}</h3>
+      <p class="fn-meta">${t("Tutor", "استاد")} ${esc(d.user_id)} · ${esc(when(d.created_at))}</p>
+      <div class="fn-actions"><button class="btn btn-ghost btn-sm" type="button" data-open-doc="${esc(d.storage_path)}">${t("Open document (private link)", "دستاویز کھولیں (نجی لنک)")}</button></div>
+      <form data-doc-review="${esc(d.id)}"><div class="form-grid">
+        ${field(t("Decision", "فیصلہ"), sel("status", [["approved", t("Approve", "منظور کریں")], ["rejected", t("Reject", "مسترد کریں")], ["submitted", t("Back to submitted", "واپس جمع شدہ")]]))}
+        ${field(t("Reason", "وجہ"), input("reason", 'maxlength="500"'))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save", "محفوظ کریں")}</button></div></form></div>`).join("")
+      : emptyState("doc", "", t("No documents uploaded yet", "ابھی کوئی دستاویز اپ لوڈ نہیں ہوئی"), "", "")));
+    $$f("[data-open-doc]", el).forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const url = await api.signedFileUrl("tuvio-verification", b.dataset.openDoc);
+        if (url) window.open(url, "_blank", "noopener"); } catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); }
+      b.disabled = false; });
+    $$f("[data-doc-review]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.adminReviewDocument(form.dataset.docReview, f.get("status"), f.get("reason"));
+      S.flash = t("Document decision saved.", "دستاویز کا فیصلہ محفوظ ہو گیا۔"); render(false); }));
+  }
+  async function mountAdminAnnouncements(el) {
+    if (!gate(el, ["admin"])) return;
+    const rows = await api.announcements().catch(() => []);
+    setHtml(el, dash("admin-announcements", `
+      <div class="form-card"><h3>${t("New announcement", "نیا اعلان")}</h3>
+      <form id="fn-announce"><div class="form-grid">
+        ${field(t("Title *", "عنوان *"), input("title", 'required maxlength="200"'), true)}
+        ${field(t("Message *", "پیغام *"), `<textarea name="body" required maxlength="2000"></textarea>`, true)}
+        ${field(t("Audience", "کس کے لیے"), sel("audience", [["all", t("Everyone", "سب")], ["tutor", roleName("tutor")], ["learner", roleName("learner")], ["guardian", roleName("guardian")], ["institute", roleName("institute")]]))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Publish announcement", "اعلان شائع کریں")}</button></div></form></div>
+      ${rows.length ? rows.map((a) => `<div class="list-card"><h3>${esc(a.title)} ${pill(a.audience)}</h3><p>${esc(a.body)}</p>
+        <p class="fn-meta">${esc(when(a.created_at))}</p></div>`).join("") : `<p class="lead">${t("No announcements yet.", "ابھی کوئی اعلان نہیں۔")}</p>`}`));
+    onSubmit($f("#fn-announce", el), async (f) => {
+      await api.adminCreateAnnouncement(Object.fromEntries(f));
+      S.flash = t("Announcement published.", "اعلان شائع ہو گیا۔"); render(false); });
+  }
+  async function mountAdminReports(el) {
+    if (!gate(el, ["admin"])) return;
+    const rows = await api.adminReports();
+    setHtml(el, dash("admin-reports", rows.length ? rows.map((r) => `<div class="list-card">
+      <h3>${t("Report", "رپورٹ")} ${pill(r.status)}</h3><p>${esc(r.reason)}</p>
+      <p class="fn-meta">${t("Reporter", "رپورٹ کرنے والا")} ${esc(r.reporter_id)} · ${t("Reported", "جس کی رپورٹ ہوئی")} ${esc(r.reported_id)} · ${esc(when(r.created_at))}</p>
+      <form data-report-review="${esc(r.id)}"><div class="form-grid">
+        ${field(t("Status", "حالت"), sel("status", [["reviewed", t("Reviewed", "جائزہ لیا")], ["closed", t("Closed", "بند")], ["open", t("Open", "کھلی")]]))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save", "محفوظ کریں")}</button></div></form></div>`).join("")
+      : emptyState("flag", "", t("No reports", "کوئی رپورٹ نہیں"), "", "")));
+    $$f("[data-report-review]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.adminUpdateReport(form.dataset.reportReview, f.get("status"));
+      S.flash = t("Report updated.", "رپورٹ اپ ڈیٹ ہو گئی۔"); render(false); }));
+  }
+  async function mountAdminPayouts(el) {
+    if (!gate(el, ["admin"])) return;
+    const rows = await api.adminPayoutRequests();
+    setHtml(el, dash("admin-payouts", `<p class="note">${t("Payments are setup_required: approving here records the decision only, no money moves.",
+      "ادائیگی setup_required ہے: یہاں منظوری صرف فیصلہ درج کرتی ہے، رقم نہیں جاتی۔")}</p>` +
+      (rows.length ? rows.map((x) => `<div class="list-card">
+      <h3>${money(x.amount, x.currency)} ${pill(x.status)}</h3>
+      <p class="fn-meta">${t("Tutor", "استاد")} ${esc(x.tutor_id)} · ${esc(x.method || "")} · ${esc(when(x.created_at))}</p>
+      <form data-payout-review="${esc(x.id)}"><div class="form-grid">
+        ${field(t("Decision", "فیصلہ"), sel("status", [["approved", t("Approve (record only)", "منظور کریں (صرف ریکارڈ)")], ["rejected", t("Reject", "مسترد کریں")]]))}
+        ${field(t("Reason", "وجہ"), input("reason", 'maxlength="500"'))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save", "محفوظ کریں")}</button></div></form></div>`).join("")
+      : emptyState("doc", "", t("No payout requests", "کوئی ادائیگی درخواست نہیں"), "", ""))));
+    $$f("[data-payout-review]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.adminReviewPayout(form.dataset.payoutReview, f.get("status"), f.get("reason"));
+      S.flash = t("Payout decision recorded. No money moved.", "ادائیگی کا فیصلہ درج ہو گیا۔ کوئی رقم نہیں گئی۔"); render(false); }));
+  }
+
   /* ---------- routes ---------- */
   const MOUNTS = {
     tutors: mountTutors, tutor: mountTutorDetail, institutes: mountInstitutes,
@@ -793,7 +1306,11 @@
     bookings: mountBookings, messages: mountMessages, review: mountReview, support: mountSupport,
     "dashboard-student": mountStudentDash, "dashboard-tutor": mountTutorDash,
     "dashboard-admin": mountAdmin, "admin-tickets": mountAdminTickets, "admin-bookings": mountAdminBookings,
-    "dashboard-institute": mountInstituteDash, "admin-institutes": mountAdminInstitutes
+    "dashboard-institute": mountInstituteDash, "admin-institutes": mountAdminInstitutes,
+    notifications: mountNotifications, credits: mountCredits, favourites: mountFavourites,
+    settings: mountSettings, "admin-documents": mountAdminDocuments,
+    "admin-announcements": mountAdminAnnouncements, "admin-reports": mountAdminReports,
+    "admin-payouts": mountAdminPayouts
   };
   const TITLES = {
     tutor: () => [t("Tutor profile", "استاد پروفائل"), t("Tutor profile", "استاد پروفائل"), ""],
@@ -816,7 +1333,15 @@
     "admin-tickets": () => [t("Admin", "ایڈمن"), t("Support tickets", "معاونت ٹکٹس"), ""],
     "admin-bookings": () => [t("Admin", "ایڈمن"), t("All bookings", "تمام بکنگز"), ""],
     "dashboard-institute": () => [t("Dashboard", "ڈیش بورڈ"), t("Institute dashboard", "ادارہ ڈیش بورڈ"), ""],
-    "admin-institutes": () => [t("Admin", "ایڈمن"), t("Institute reviews", "ادارہ جائزے"), ""]
+    "admin-institutes": () => [t("Admin", "ایڈمن"), t("Institute reviews", "ادارہ جائزے"), ""],
+    notifications: () => [t("Notifications", "اطلاعات"), t("Notifications", "اطلاعات"), ""],
+    credits: () => [t("Credits", "کریڈٹ"), t("Credits & earnings", "کریڈٹ اور کمائی"), ""],
+    favourites: () => [t("Favourites", "پسندیدہ"), t("Favourite tutors", "پسندیدہ اساتذہ"), ""],
+    settings: () => [t("Settings", "ترتیبات"), t("Settings", "ترتیبات"), ""],
+    "admin-documents": () => [t("Admin", "ایڈمن"), t("Tutor documents", "استاد دستاویزات"), ""],
+    "admin-announcements": () => [t("Admin", "ایڈمن"), t("Announcements", "اعلانات"), ""],
+    "admin-reports": () => [t("Admin", "ایڈمن"), t("Reports", "رپورٹس"), ""],
+    "admin-payouts": () => [t("Admin", "ایڈمن"), t("Payout requests", "ادائیگی درخواستیں"), ""]
   };
   /* The designed tutor filters are kept exactly; only the results area is
      replaced by the live one. */
