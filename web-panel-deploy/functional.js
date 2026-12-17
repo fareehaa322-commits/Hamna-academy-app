@@ -1062,13 +1062,6 @@
       api.openRequirements(), api.mySavedJobs(S.user.id).catch(() => []),
       api.myCredits(S.user.id).catch(() => ({ balance: 0 }))]);
     const pricing = await api.pricingSettings().catch(() => null);
-    const biz = { commission_percent:15, academy_commission_percent:20, credit_price_usd:0.10,
-      free_leads:3, lead_credits:10, lead_refund_rule:"invalid_or_spam_or_unread_7d",
-      home_tuition_enabled:false, verification_fee_enabled:false, verification_fee_usd:5,
-      free_trial_classes:1, cancellation_hours:12, teacher_missed_rule:"makeup_or_credit",
-      recording_default_off:true, student_premium_usd:49, teacher_starter_usd:4.99,
-      teacher_pro_usd:9.99, teacher_premium_usd:19.99, payments_enabled:false,
-      ...(await api.businessSettings().catch(() => ({}))) };
     const rows = allRows.filter((r) => r.owner_id !== S.user.id);
     const savedIds = new Set(saved.map((x) => String(x.requirement_id)));
     const paint = () => {
@@ -2172,6 +2165,13 @@
     const rows = await api.adminSettings().catch(() => []);
     const terms = await api.promotionTerms().catch(() => ({ credits: 50, days: 7 }));
     const pricing = await api.pricingSettings().catch(() => null);
+    const biz = { commission_percent:15, academy_commission_percent:20, credit_price_usd:0.10,
+      free_leads:3, lead_credits:10, lead_refund_rule:"invalid_or_spam_or_unread_7d",
+      home_tuition_enabled:false, verification_fee_enabled:false, verification_fee_usd:5,
+      free_trial_classes:1, cancellation_hours:12, teacher_missed_rule:"makeup_or_credit",
+      recording_default_off:true, student_premium_usd:49, teacher_starter_usd:4.99,
+      teacher_pro_usd:9.99, teacher_premium_usd:19.99, payments_enabled:false,
+      ...(await api.businessSettings().catch(() => ({}))) };
     const plan = (kind, tier) => pricing?.plans?.[kind]?.[tier] || {};
     const featText = (kind, tier) => (plan(kind, tier).features || []).join("\n");
     setHtml(el, dash("admin/settings", `
