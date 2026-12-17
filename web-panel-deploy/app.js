@@ -116,10 +116,10 @@ function route() {
   let page = ROUTE_ALIASES[joined] || joined || "home";
   let param = "";
   if (segments[0] === "tutor" && segments.length === 2 &&
-      !["overview","profile","documents","offers","earnings","analytics","availability","make-offer","jobs"].includes(segments[1])) {
+      !["overview","profile","documents","offers","earnings","analytics","availability","make-offer","jobs","interviews"].includes(segments[1])) {
     page = "tutor-detail"; param = segments[1];
   } else if (segments[0] === "institute" && segments.length === 2 &&
-      !["overview","listing","teachers","documents","jobs"].includes(segments[1])) {
+      !["overview","listing","teachers","documents","jobs","hiring"].includes(segments[1])) {
     page = "institute-detail"; param = segments[1];
   } else if (joined === "tutor") {
     page = "tutor-detail";

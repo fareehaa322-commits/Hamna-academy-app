@@ -69,6 +69,18 @@
       "destination": "/seo/resources.html"
     },
     {
+      "source": "/courses",
+      "destination": "/seo/courses.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/seo/about.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/seo/contact.html"
+    },
+    {
       "source": "/((?!panel(?:/|$)|[^/]+\\.[^/]+$).*)",
       "destination": "/index.html"
     }
