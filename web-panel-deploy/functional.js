@@ -1384,7 +1384,7 @@
     onSubmit($f("#fn-tutor", el), async (f, which) => {
       const geo = geoFromForm(f);
       S.profile = await api.ensureProfile({ role: "tutor", displayName: f.get("displayName"), ...geo });
-      await api.saveTutorProfile(S.user.id, S.profile.display_name, {
+      const savedProfile = await api.saveTutorProfile(S.user.id, S.profile.display_name, {
         slug: p.slug || "", currentStatus: p.approval_status || "", headline: f.get("headline"), bio: f.get("bio"), hourlyRate: f.get("hourlyRate"),
         currency: f.get("currency"), lessonMinutes: f.get("lessonMinutes"), timezone: geo.timezone,
         level: f.get("level"), subjectIds: f.getAll("subjectIds"), languageCodes: f.getAll("languageCodes"),
@@ -1395,7 +1395,9 @@
         teachingModes: f.getAll("teachingModes"), trialOffered: f.get("trialOffered") === "on",
         photoPath: p.photo_path || "", introVideoPath: p.intro_video_path || ""
       }, which === "submit");
-      S.flash = p.approval_status === "approved" ? t("Profile saved. It stays approved.", "پروفائل محفوظ ہو گیا۔ یہ منظور رہتا ہے۔") : which === "submit"
+      S.flash = savedProfile?.approval_status === "changes_requested" && p.approval_status === "approved"
+        ? t("Profile saved. A critical edit sent it back for re-review; it is out of search until an admin re-approves it.", "پروفائل محفوظ ہو گیا۔ اہم تبدیلی کی وجہ سے دوبارہ جائزہ ہوگا؛ ایڈمن کی دوبارہ منظوری تک تلاش میں نہیں آئے گا۔")
+        : savedProfile?.approval_status === "approved" ? t("Profile saved. It stays approved.", "پروفائل محفوظ ہو گیا۔ یہ منظور رہتا ہے۔") : which === "submit"
         ? t("Profile submitted for review. It is not in search until an admin approves it.", "پروفائل جائزے کے لیے جمع ہو گیا۔ ایڈمن کی منظوری تک تلاش میں نہیں آئے گا۔")
         : t("Draft saved.", "مسودہ محفوظ ہو گیا۔");
       render(false);
