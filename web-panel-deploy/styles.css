@@ -507,3 +507,25 @@ body.drawer-open{overflow:hidden}
   .filter-bar-row input[type="search"]{flex:1 1 160px}
   .mode-chip{padding:8px 12px}
 }
+
+/* Hero + branding fix (2026-12-17, user phone screenshot 12:13):
+   wordmark is Leresta; decorative hero cards must never overlap hero text
+   on phone/iPad; hero search fields stack full width so nothing truncates
+   ("Any le" / "Any la"). Desktop >1100px keeps the two-column hero. */
+.wordmark{letter-spacing:-.02em}
+@media(max-width:1100px){
+  .hero-in{grid-template-columns:minmax(0,1fr);gap:0;padding:44px 0 56px}
+  .hero-art{display:none}
+  .hero .lead,.hero-note{max-width:none}
+  .search-card{grid-template-columns:minmax(0,1fr);padding:14px;gap:10px}
+  .search-card .field{min-width:0}
+  .search-card .field input,.search-card .field select{width:100%;min-height:52px;font-size:16px}
+  .search-card .btn{width:100%;height:54px}
+  .hero-auth .btn{flex:1 1 auto;text-align:center;justify-content:center}
+}
+@media(max-width:767px){
+  .wordmark{font-size:1.18rem}
+  .hero h1{font-size:2.15rem}
+  .hero-auth{flex-direction:column}
+  .hero-auth .btn{width:100%}
+}

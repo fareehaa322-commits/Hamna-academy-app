@@ -91,10 +91,10 @@
       try { await navigator.share({ title: b.dataset.shareTitle, text: b.dataset.shareTitle, url: b.dataset.shareUrl }); }
       catch { /* user cancelled the share sheet */ } });
   }
-  const dashRoute = () => isAdminRole() ? "admin/overview"
+  const dashRoute = () => isSuperAdmin() ? "ceo" : S.profile?.role === "admin" ? "admin"
     : S.profile?.role === "tutor" ? "tutor/overview"
     : S.profile?.role === "institute" ? "institute/overview" : "learner/overview";
-  const profileRoute = () => isAdminRole() ? "admin/users"
+  const profileRoute = () => isSuperAdmin() ? "super-admin" : S.profile?.role === "admin" ? "admin"
     : S.profile?.role === "tutor" ? "tutor/profile"
     : S.profile?.role === "institute" ? "institute/listing" : "learner/profile";
   const when = (iso) => iso ? new Date(iso).toLocaleString(lang === "ur" ? "ur-PK" : "en-GB",
@@ -253,8 +253,24 @@
     S.permissions = S.user ? await api.myPermissions().then((x) => Array.isArray(x) ? x : []).catch(() => []) : [];
   }
   S.ready = refreshSession().catch(() => { S.user = null; S.profile = null; });
+  function paintHeroAuth() {
+    const el = $f("#hero-auth");
+    if (!el || !S.user || !S.profile) return;
+    const btn = (href, label, primary) =>
+      `<a class="btn ${primary ? "btn-primary" : "btn-outline"} btn-lg" href="#/${href}">${label}</a>`;
+    el.innerHTML = isSuperAdmin()
+      ? btn("admin", t("Admin home", "ایڈمن ہوم"), false)
+        + btn("ceo", t("CEO home", "CEO ہوم"), true)
+        + btn("super-admin", t("Super Admin home", "سپر ایڈمن ہوم"), false)
+      : S.profile.role === "admin"
+      ? btn("admin", t("Go to Admin home", "ایڈمن ہوم پر جائیں"), true)
+        + btn("search", t("Search tutors", "استاد تلاش کریں"), false)
+      : btn(dashRoute(), t("Go to my dashboard", "میرے ڈیش بورڈ پر جائیں"), true)
+        + btn("search", t("Search tutors", "استاد تلاش کریں"), false);
+  }
   function paintAuth() {
     paintDrawer();
+    paintHeroAuth();
     if (!S.user) return;
     const name = esc(S.profile?.display_name || S.user.email || "");
     const html = `<a class="btn btn-ghost btn-sm" href="#/${dashRoute()}">${t("Dashboard", "ڈیش بورڈ")}</a>
@@ -329,7 +345,9 @@
     /* Every row is its own page/route showing only its own content.
        Desktop/iPad: this side sidebar. Mobile: wrapped links + bottom nav. */
     const rows = isAdminRole()
-      ? [["admin/overview", "home", isSuperAdmin() ? t("Super Admin / CEO overview", "سپر ایڈمن / CEO جائزہ") : t("Admin overview", "ایڈمن جائزہ")],
+      ? [["admin", "home", t("Admin home", "ایڈمن ہوم")],
+         ...(isSuperAdmin() ? [["ceo", "shield", t("CEO home", "CEO ہوم")],
+           ["super-admin", "settings", t("Super Admin home", "سپر ایڈمن ہوم")]] : []),
          ["admin/tutors", "shield", t("Tutor approvals", "استاد منظوریاں")],
          ["admin/institutes", "building", t("Institute approvals", "ادارہ منظوریاں")],
          ["admin/documents", "doc", t("Documents", "دستاویزات")],
@@ -1920,8 +1938,30 @@
 
 
   /* ---------- admin overview / users / settings, tutor analytics ---------- */
-  async function mountAdminOverview(el) {
+  /* Three SEPARATE staff homes (user order 2026-12-17): Admin home,
+     CEO home and Super Admin home are three different profiles/pages,
+     each with its own title, profile header and only its own content.
+     A super_admin (CEO account) can open all three; a plain admin can
+     open only Admin home and gets a clear notice on the other two. */
+  async function mountAdminHome(el, kind) {
     if (!gate(el, ["admin", "super_admin"], "*")) return;
+    const homes = {
+      admin: { route: "admin", label: t("Admin", "ایڈمن"),
+        title: t("Admin home", "ایڈمن ہوم") },
+      ceo: { route: "ceo", label: t("CEO", "CEO"),
+        title: t("CEO home", "CEO ہوم") },
+      super: { route: "super-admin", label: t("Super Admin", "سپر ایڈمن"),
+        title: t("Super Admin home", "سپر ایڈمن ہوم") }
+    };
+    const home = homes[kind] || homes.admin;
+    if (kind !== "admin" && !isSuperAdmin()) {
+      setHtml(el, dash("admin", emptyState("shield", "403",
+        `${home.title} — ${t("separate profile, CEO / Super Admin only", "الگ پروفائل، صرف CEO / سپر ایڈمن")}`,
+        t("Admin, CEO and Super Admin are three separate profiles. Your account is Admin, so this home does not open for you. The database enforces the same rule.",
+          "ایڈمن، CEO اور سپر ایڈمن تین الگ پروفائلز ہیں۔ آپ کا اکاؤنٹ ایڈمن ہے، اس لیے یہ ہوم آپ کے لیے نہیں کھلے گا۔ ڈیٹا بیس بھی یہی اصول نافذ کرتا ہے۔"),
+        `<a class="btn btn-primary" href="#/admin">${t("Go to Admin home", "ایڈمن ہوم پر جائیں")}</a>`)));
+      return;
+    }
     const [tutors, institutes, docs, bookings, reports, payouts, tickets, users, posts] = await Promise.all([
       api.submittedTutors().catch(() => []), api.submittedInstitutes().catch(() => []),
       api.adminDocuments().catch(() => []), api.adminBookings().catch(() => []),
@@ -1934,34 +1974,58 @@
     const card = (href, ic, title, n, note) => `<a class="card" href="#/${href}" style="text-decoration:none">
       <span class="icon-box">${icon(ic, 24)}</span><h3>${title}</h3>
       <p><b style="font-size:1.5rem">${esc(n)}</b> ${note}</p></a>`;
-    setHtml(el, dash("admin/overview", `
-      <div class="list-card"><h3>${isSuperAdmin()
-        ? t("Super Admin / CEO", "سپر ایڈمن / CEO") : t("Admin", "ایڈمن")}</h3>
-      <p>${isSuperAdmin()
-        ? t("You are the owner level: everything an admin can do, plus user roles and platform settings. Each section below is its own page.",
-            "آپ مالک کی سطح پر ہیں: ایڈمن کا ہر کام، اس کے علاوہ صارفین کے کردار اور پلیٹ فارم ترتیبات۔ نیچے ہر حصہ اپنا الگ صفحہ ہے۔")
-        : t("You can review tutors, institutes, documents, bookings, reports and announcements. Changing user roles and platform settings is super admin (CEO) only — the database enforces this.",
-            "آپ اساتذہ، اداروں، دستاویزات، بکنگز، رپورٹس اور اعلانات کا جائزہ لے سکتے ہیں۔ صارفین کے کردار اور پلیٹ فارم ترتیبات صرف سپر ایڈمن (CEO) کے لیے ہیں — ڈیٹا بیس یہی نافذ کرتا ہے۔")}</p></div>
-      ${hasPerm("manage_posts") && !postedToday ? `<p class="note amber" role="alert"><b>${t("Daily posting: no blog post published today yet.",
-        "روزانہ پوسٹنگ: آج ابھی کوئی بلاگ پوسٹ شائع نہیں ہوئی۔")}</b>
-        <a href="#/admin/posts">${t("Publish today's article", "آج کا مضمون شائع کریں")} →</a></p>` : ""}
-      ${flagged ? `<p class="note amber" role="alert"><b>${esc(flagged)} ${t("booking(s) flagged — a participant is suspended.",
-        "بکنگز flagged ہیں — ایک شریک suspend ہے۔")}</b> <a href="#/admin/bookings">${t("Open bookings", "بکنگز کھولیں")} →</a></p>` : ""}
-      <div class="grid grid-3">
+    const profileHeader = `<div class="list-card"><div class="fn-card-top">
+      ${avatarHtml(S.profile.display_name, S.profile.photo_path || "", 64)}
+      <div><span class="public-id">${esc(home.label)}</span>
+      <h3>${esc(S.profile.display_name || S.user.email || "")} — ${home.title}</h3>
+      <p class="fn-meta">${esc(S.user.email || "")}${S.profile.public_id ? " · " + esc(S.profile.public_id) : ""}</p></div></div>
+      <p>${kind === "admin"
+        ? t("This is the Admin profile: day-to-day admin tasks — tutor and institute approvals, documents, bookings, reports and support. CEO and Super Admin are separate profiles with their own homes.",
+            "یہ ایڈمن پروفائل ہے: روزمرہ ایڈمن کام — استاد اور ادارہ منظوریاں، دستاویزات، بکنگز، رپورٹس اور معاونت۔ CEO اور سپر ایڈمن الگ پروفائلز ہیں، ان کے اپنے ہوم ہیں۔")
+        : kind === "ceo"
+        ? t("This is the CEO profile: business overview, roles and permissions, platform settings and reports. It is separate from the Admin home and the Super Admin home.",
+            "یہ CEO پروفائل ہے: کاروباری جائزہ، کردار اور اجازتیں، پلیٹ فارم ترتیبات اور رپورٹس۔ یہ ایڈمن ہوم اور سپر ایڈمن ہوم سے الگ ہے۔")
+        : t("This is the Super Admin profile: users, roles, permissions and system control. It is separate from the Admin home and the CEO home.",
+            "یہ سپر ایڈمن پروفائل ہے: صارفین، کردار، اجازتیں اور نظام کا کنٹرول۔ یہ ایڈمن ہوم اور CEO ہوم سے الگ ہے۔")}</p>
+      ${isSuperAdmin() ? `<div class="fn-actions">
+        <a class="btn ${kind === "admin" ? "btn-primary" : "btn-outline"} btn-sm" href="#/admin">${t("Admin home", "ایڈمن ہوم")}</a>
+        <a class="btn ${kind === "ceo" ? "btn-primary" : "btn-outline"} btn-sm" href="#/ceo">${t("CEO home", "CEO ہوم")}</a>
+        <a class="btn ${kind === "super" ? "btn-primary" : "btn-outline"} btn-sm" href="#/super-admin">${t("Super Admin home", "سپر ایڈمن ہوم")}</a>
+      </div>` : ""}</div>`;
+    const adminCards = `
         ${card("admin/tutors", "shield", t("Tutor approvals", "استاد منظوریاں"), tutors.length, t("waiting for review", "جائزے کے منتظر"))}
         ${card("admin/institutes", "building", t("Institute approvals", "ادارہ منظوریاں"), institutes.length, t("waiting for review", "جائزے کے منتظر"))}
         ${card("admin/documents", "doc", t("Documents", "دستاویزات"), docs.filter((d) => d.status === "submitted").length, t("submitted", "جمع شدہ"))}
         ${card("admin/bookings", "calendar", t("Bookings", "بکنگز"), bookings.length, t("total", "کل"))}
         ${card("admin/reports", "flag", t("Reports", "رپورٹس"), reports.filter((r) => r.status === "open").length, t("open", "کھلی"))}
-        ${card("admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں"), payouts.filter((x) => x.status === "requested").length, t("requested (record only)", "درخواست شدہ (صرف ریکارڈ)"))}
         ${card("admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس"), tickets.length, t("total", "کل"))}
-        ${card("admin/users", "users", t("Users & roles", "صارفین اور کردار"), users.length, t("accounts", "اکاؤنٹس"))}
         ${card("admin/announcements", "flag", t("Announcements", "اعلانات"), "→", t("publish by audience", "سامعین کے حساب سے شائع کریں"))}
-        ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published — daily posting for Google", "شائع شدہ — Google کے لیے روزانہ پوسٹنگ"))}
+        ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published — daily posting for Google", "شائع شدہ — Google کے لیے روزانہ پوسٹنگ"))}`;
+    const ceoCards = `
+        ${card("admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), "→", t("create roles, assign permissions", "کردار بنائیں، اجازتیں دیں"))}
         ${card("admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات"), "→", t("payments setup_required", "ادائیگی setup_required"))}
-        ${isSuperAdmin() ? card("admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), "→", t("create roles, assign permissions", "کردار بنائیں، اجازتیں دیں")) : ""}
-      </div>
-      ${await announcementsCard()}`));
+        ${card("admin/reports", "flag", t("Reports", "رپورٹس"), reports.filter((r) => r.status === "open").length, t("open", "کھلی"))}
+        ${card("admin/bookings", "calendar", t("Bookings overview", "بکنگز جائزہ"), bookings.length, t("total", "کل"))}
+        ${card("admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں"), payouts.filter((x) => x.status === "requested").length, t("requested (record only)", "درخواست شدہ (صرف ریکارڈ)"))}
+        ${card("admin/announcements", "flag", t("Announcements", "اعلانات"), "→", t("publish by audience", "سامعین کے حساب سے شائع کریں"))}
+        ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published", "شائع شدہ"))}
+        ${card("admin/users", "users", t("Users overview", "صارفین جائزہ"), users.length, t("accounts", "اکاؤنٹس"))}`;
+    const superCards = `
+        ${card("admin/users", "users", t("Users & roles", "صارفین اور کردار"), users.length, t("accounts — change roles, suspend", "اکاؤنٹس — کردار بدلیں، suspend کریں"))}
+        ${card("admin/roles", "shield", t("Roles & Permissions", "کردار اور اجازتیں"), "→", t("who can do what", "کون کیا کر سکتا ہے"))}
+        ${card("admin/settings", "settings", t("System / platform settings", "نظام / پلیٹ فارم ترتیبات"), "→", t("payments setup_required", "ادائیگی setup_required"))}
+        ${card("admin/documents", "doc", t("Documents", "دستاویزات"), docs.filter((d) => d.status === "submitted").length, t("submitted", "جمع شدہ"))}
+        ${card("admin/reports", "flag", t("Reports", "رپورٹس"), reports.filter((r) => r.status === "open").length, t("open", "کھلی"))}
+        ${card("admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس"), tickets.length, t("total", "کل"))}`;
+    setHtml(el, dash(home.route, `
+      ${profileHeader}
+      ${kind !== "super" && hasPerm("manage_posts") && !postedToday ? `<p class="note amber" role="alert"><b>${t("Daily posting: no blog post published today yet.",
+        "روزانہ پوسٹنگ: آج ابھی کوئی بلاگ پوسٹ شائع نہیں ہوئی۔")}</b>
+        <a href="#/admin/posts">${t("Publish today's article", "آج کا مضمون شائع کریں")} →</a></p>` : ""}
+      ${kind === "admin" && flagged ? `<p class="note amber" role="alert"><b>${esc(flagged)} ${t("booking(s) flagged — a participant is suspended.",
+        "بکنگز flagged ہیں — ایک شریک suspend ہے۔")}</b> <a href="#/admin/bookings">${t("Open bookings", "بکنگز کھولیں")} →</a></p>` : ""}
+      <div class="grid grid-3">${kind === "admin" ? adminCards : kind === "ceo" ? ceoCards : superCards}</div>
+      ${kind === "super" ? "" : await announcementsCard()}`));
   }
   async function mountAdminUsers(el) {
     if (!gate(el, ["admin", "super_admin"], hasPerm("suspend_users") ? "suspend_users" : "manage_users")) return;
@@ -2309,7 +2373,10 @@
     "institute/teachers": (el) => mountInstituteDash(el, "teachers"),
     "institute/documents": (el) => mountInstituteDash(el, "documents"),
     bookings: mountBookings, messages: mountMessages, review: mountReview, support: mountSupport,
-    "admin/overview": mountAdminOverview, "admin/tutors": mountAdmin,
+    admin: (el) => mountAdminHome(el, "admin"),
+    ceo: (el) => mountAdminHome(el, "ceo"),
+    "super-admin": (el) => mountAdminHome(el, "super"),
+    "admin/overview": (el) => mountAdminHome(el, "admin"), "admin/tutors": mountAdmin,
     "admin/institutes": mountAdminInstitutes, "admin/documents": mountAdminDocuments,
     "admin/bookings": mountAdminBookings, "admin/reports": mountAdminReports,
     "admin/announcements": mountAdminAnnouncements, "admin/users": mountAdminUsers,
@@ -2348,7 +2415,10 @@
     messages: () => [t("Messages", "پیغامات"), t("Messages", "پیغامات"), ""],
     review: () => [t("Review", "رائے"), t("Write a review", "رائے لکھیں"), ""],
     support: () => [t("Support", "معاونت"), t("Support or dispute", "معاونت یا تنازع"), ""],
-    "admin/overview": () => [t("Admin / CEO", "ایڈمن / CEO"), t("Admin / Super Admin (CEO)", "ایڈمن / سپر ایڈمن (CEO)"), t("Internal only. The database checks the role on every call.", "صرف اندرونی۔ ڈیٹا بیس ہر کال پر کردار جانچتا ہے۔")],
+    admin: () => [t("Admin home", "ایڈمن ہوم"), t("Admin home", "ایڈمن ہوم"), t("Admin profile and day-to-day admin tasks only. CEO and Super Admin have their own separate homes.", "ایڈمن پروفائل اور روزمرہ ایڈمن کام۔ CEO اور سپر ایڈمن کے اپنے الگ ہوم ہیں۔")],
+    ceo: () => [t("CEO home", "CEO ہوم"), t("CEO home", "CEO ہوم"), t("CEO profile: overview, roles, platform settings and reports. Separate from Admin and Super Admin homes.", "CEO پروفائل: جائزہ، کردار، پلیٹ فارم ترتیبات اور رپورٹس۔ ایڈمن اور سپر ایڈمن ہوم سے الگ۔")],
+    "super-admin": () => [t("Super Admin home", "سپر ایڈمن ہوم"), t("Super Admin home", "سپر ایڈمن ہوم"), t("Super Admin profile: users, roles, permissions and system control. Separate from Admin and CEO homes.", "سپر ایڈمن پروفائل: صارفین، کردار، اجازتیں اور نظام۔ ایڈمن اور CEO ہوم سے الگ۔")],
+    "admin/overview": () => [t("Admin home", "ایڈمن ہوم"), t("Admin home", "ایڈمن ہوم"), ""],
     "admin/tutors": () => [t("Admin", "ایڈمن"), t("Tutor approvals", "استاد منظوریاں"), ""],
     "admin/institutes": () => [t("Admin", "ایڈمن"), t("Institute approvals", "ادارہ منظوریاں"), ""],
     "admin/documents": () => [t("Admin", "ایڈمن"), t("Documents", "دستاویزات"), ""],
