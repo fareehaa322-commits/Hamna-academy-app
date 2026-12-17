@@ -259,7 +259,7 @@ function drawer(active) {
     </div>
     <div id="drawer-profile"></div>
     <nav class="drawer-nav" id="drawer-links">${guest.map(([pg,k,l]) =>
-      `<a href="/${pg}" data-drawer-page="${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("")}<a href="/panel/" data-drawer-page="panel">HAMNA Panel</a></nav>
+      `<a href="/${pg}" data-drawer-page="${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("")}</nav>
     <div class="drawer-foot">
       ${langSelect()}
       <span id="drawer-auth" style="display:contents"></span>
@@ -292,7 +292,6 @@ function footer() {
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["register?role=institute",t("For institutes","اداروں کے لیے")],["pricing",t("Pricing","قیمتیں")],["payments",t("Payments","ادائیگیاں")]])}
       <div><h4>HAMNA</h4><ul>
         <li><a href="/hamna">${t("HAMNA Academy","HAMNA اکیڈمی")}</a></li>
-        <li><a href="/panel/">HAMNA Panel</a></li>
         <li><a href="/trust">${t("Trust & safety","اعتماد اور حفاظت")}</a></li>
         <li><a href="/help">${t("Help centre","مدد مرکز")}</a></li>
         <li><a href="/policies">${t("Policies (drafts)","پالیسیاں (مسودے)")}</a></li></ul></div>
@@ -337,8 +336,6 @@ const faqHtml = () => `<div class="faq">${FAQS().map(([q, a], i) => `
 const searchForm = (id) => `<form class="search-card search-card-simple" id="${id}">
   <div class="mode-tabs" role="group" aria-label="${t("Lesson type","سبق کی قسم")}">
     <button type="button" class="mode-tab on" data-hero-mode="online" aria-pressed="true">${t("Online","آن لائن")}</button>
-    <button type="button" class="mode-tab" data-hero-mode="home" aria-pressed="false" disabled
-      title="${t("Home tuition is not open yet","گھر پر ٹیوشن ابھی کھلی نہیں")}">${t("Home","گھر پر")} <small>${t("not open yet","ابھی نہیں")}</small></button>
   </div>
   <div class="field"><label for="${id}-subject">${t("What do you want to learn?","آپ کیا سیکھنا چاہتے ہیں؟")}</label>
     <input id="${id}-subject" name="subject" list="subject-list" placeholder="${t("e.g. Mathematics, Quran, English","مثلاً ریاضی، قرآن، انگریزی")}" autocomplete="off">
@@ -596,7 +593,6 @@ function tutorsPage() {
       <div class="filter-bar-row mode-chips" role="group" aria-label="${t("Teaching mode","پڑھانے کا طریقہ")}">
         <button type="button" class="mode-chip on" data-mode-chip="">${t("All","سب")}</button>
         <button type="button" class="mode-chip" data-mode-chip="online">${t("Online","آن لائن")}</button>
-        <button type="button" class="mode-chip" data-mode-chip="home">${t("Home","گھر پر")}</button>
         <button type="button" class="mode-chip" data-mode-chip="assignment">${t("Assignment help","Assignment مدد")}</button>
       </div>
       <div class="filter-chips-row" id="filter-chips" aria-live="polite"></div>
@@ -941,7 +937,7 @@ function dashboard(kind) {
 
 function rankingPage() {
   const rows = [
-    [t("1. Match to your search","۱۔ آپ کی تلاش سے مطابقت"), t("Subject, level, lesson language, mode (online/home), country/city, budget and availability decide who is relevant to you first.","مضمون، درجہ، سبق کی زبان، طریقہ (آن لائن/گھر)، ملک/شہر، بجٹ اور اوقات پہلے طے کرتے ہیں کہ کون آپ کے لیے موزوں ہے۔")],
+    [t("1. Match to your search","۱۔ آپ کی تلاش سے مطابقت"), t("Subject, level, lesson language, mode (online), country/city, budget and availability decide who is relevant to you first.","مضمون، درجہ، سبق کی زبان، طریقہ (آن لائن)، ملک/شہر، بجٹ اور اوقات پہلے طے کرتے ہیں کہ کون آپ کے لیے موزوں ہے۔")],
     [t("2. Verified checks","۲۔ تصدیق شدہ جانچیں"), t("A blue Verified badge means identity AND qualification were both checked by admin. Each check is labelled separately — we never claim a check that was not done.","نیلا Verified بیج مطلب شناخت اور قابلیت دونوں ایڈمن نے جانچیں۔ ہر جانچ الگ ظاہر ہوتی ہے — جو جانچ نہ ہوئی ہو اس کا دعویٰ کبھی نہیں۔")],
     [t("3. Profile strength","۳۔ پروفائل کی مضبوطی"), t("Complete profiles rank better: photo, clear headline and bio, subjects, languages, rate, experience and availability. Tutors see their own checklist and percentage in their dashboard.","مکمل پروفائل بہتر درجے پر آتا ہے: تصویر، واضح سرخی اور تعارف، مضامین، زبانیں، فیس، تجربہ اور اوقات۔ استاد اپنا چیک لسٹ اور فیصد ڈیش بورڈ میں دیکھ سکتا ہے۔")],
     [t("4. Real reviews","۴۔ اصل آراء"), t("Ratings come only from completed lessons on Leresta. New tutors show “No reviews yet” honestly.","ریٹنگ صرف Leresta پر مکمل اسباق سے آتی ہے۔ نئے استاد کے پاس سچائی سے ”ابھی کوئی رائے نہیں“ لکھا آتا ہے۔")],
@@ -958,7 +954,20 @@ function rankingPage() {
 }
 
 /* ---------- render & events ---------- */
+function notFoundPage() {
+  return pageHead(t("Page not found","صفحہ نہیں ملا"), t("404 — page not found","404 — صفحہ نہیں ملا"),
+    t("This page does not exist or has moved. Nothing is broken in your account.",
+      "یہ صفحہ موجود نہیں یا منتقل ہو گیا ہے۔ آپ کے اکاؤنٹ میں کوئی خرابی نہیں۔")) + `
+  <section class="section"><div class="wrap">
+    ${emptyState("search", "404", t("We could not find that page","وہ صفحہ نہیں ملا"),
+      t("Check the address, or start again from a page below.","پتہ جانچیں، یا نیچے کسی صفحے سے دوبارہ شروع کریں۔"),
+      `<a class="btn btn-primary" href="/">${t("Home","ہوم")}</a>
+       <a class="btn btn-outline" href="/tutors">${t("Find tutors","استاد تلاش کریں")}</a>
+       <a class="btn btn-ghost" href="/help">${t("Help centre","مدد مرکز")}</a>`)}
+  </div></section>`;
+}
 const PAGES = {
+  "not-found": notFoundPage,
   home: homePage, tutors: tutorsPage, institutes: institutesPage, post: postPage,
   become: becomePage, how: howPage, ranking: rankingPage, help: helpPage, safety: safetyPage, policies: policiesPage,
   login: () => authPage("login"), register: () => authPage("register"),
@@ -970,7 +979,7 @@ let appliedHash = "";
 function render(scroll = true) {
   syncUrlFromHash();
   const { page, q, segments } = route();
-  current = PAGES[page] ? page : "home";
+  current = PAGES[page] ? page : "not-found";
   if (current !== "tutors") appliedHash = "";
   if (current === "tutors" && [...q.keys()].length && location.pathname + location.search !== appliedHash) {
     appliedHash = location.pathname + location.search;
@@ -986,6 +995,11 @@ function render(scroll = true) {
   document.getElementById("main").innerHTML = PAGES[current]();
   document.getElementById("site-footer").innerHTML = footer();
   applySeo(current, segments.join("/"));
+  if (current === "not-found") {
+    document.title = "404 — Page not found | Leresta";
+    const rm = document.querySelector('meta[name="robots"]');
+    if (rm) rm.setAttribute("content", "noindex,nofollow");
+  }
   bind();
   if (window.TuvioFunctional) window.TuvioFunctional.afterRender(current);
   if (scroll) window.scrollTo(0, 0);

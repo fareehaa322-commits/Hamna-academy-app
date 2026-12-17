@@ -680,7 +680,7 @@
     const bar = document.createElement("div");
     bar.className = "fn-extra-filters";
     bar.innerHTML = `<div class="form-grid">
-      ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("x-mode", [["", t("All modes", "تمام طریقے")], ["online", modeLabel("online")], ["home", modeLabel("home")], ["assignment", modeLabel("assignment")]]))}
+      ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("x-mode", [["", t("All modes", "تمام طریقے")], ["online", modeLabel("online")], ["assignment", modeLabel("assignment")]]))}
       ${field(t("City", "شہر"), input("x-city", 'autocomplete="off"'))}
       ${field(t("Tutor gender", "استاد کی جنس"), sel("x-gender", [["", t("Any", "کوئی بھی")], ["female", t("Female", "خاتون")], ["male", t("Male", "مرد")]]))}
       ${field(t("Min. experience (years)", "کم از کم تجربہ (سال)"), input("x-exp", 'type="number" min="0"'))}
@@ -959,8 +959,8 @@
             t("Institutes appear only after admin approval, so this list can honestly be empty. Search by institute ID (LER-I-…), name, city or country.",
               "ادارے صرف ایڈمن کی منظوری کے بعد آتے ہیں، اس لیے یہ فہرست سچائی سے خالی ہو سکتی ہے۔ ادارہ ID (LER-I-…)، نام، شہر یا ملک سے تلاش کریں۔"), "")}
         <div class="list-card" style="margin-top:20px"><h3>${t("Are you an institute?", "کیا آپ ادارہ ہیں؟")}</h3>
-        <p>${t("Create an institute account, fill your listing (subjects, languages, country/city, online or home), upload verification documents privately, and submit. After admin approval your institute shows here with its own Institute ID — with a blue Verified badge if documents were checked — and students can message you inside Leresta.",
-          "ادارے کا اکاؤنٹ بنائیں، لسٹنگ بھریں (مضامین، زبانیں، ملک/شہر، آن لائن یا گھر)، تصدیقی دستاویزات نجی طور پر اپ لوڈ کریں اور جمع کرائیں۔ ایڈمن کی منظوری کے بعد آپ کا ادارہ اپنی Institute ID کے ساتھ یہاں نظر آئے گا — دستاویزات جانچی گئی ہوں تو نیلے Verified بیج کے ساتھ — اور طلبہ Leresta کے اندر آپ کو پیغام بھیج سکیں گے۔")}</p>
+        <p>${t("Create an institute account, fill your listing (subjects, languages, country/city, online), upload verification documents privately, and submit. After admin approval your institute shows here with its own Institute ID — with a blue Verified badge if documents were checked — and students can message you inside Leresta.",
+          "ادارے کا اکاؤنٹ بنائیں، لسٹنگ بھریں (مضامین، زبانیں، ملک/شہر، آن لائن)، تصدیقی دستاویزات نجی طور پر اپ لوڈ کریں اور جمع کرائیں۔ ایڈمن کی منظوری کے بعد آپ کا ادارہ اپنی Institute ID کے ساتھ یہاں نظر آئے گا — دستاویزات جانچی گئی ہوں تو نیلے Verified بیج کے ساتھ — اور طلبہ Leresta کے اندر آپ کو پیغام بھیج سکیں گے۔")}</p>
         <a class="btn btn-primary" href="#/register">${t("Create institute account", "ادارے کا اکاؤنٹ بنائیں")}</a></div>`);
     };
     ["#i-q", "#i-country"].forEach((x) => $f(x)?.addEventListener("input", paint));
@@ -1075,8 +1075,8 @@
         ${field(t("Currency", "کرنسی"), currencySel("currency"))}
         ${field(t("Start date", "آغاز کی تاریخ"), input("startDate", 'type="date"'))}
         ${field(t("Preferred times", "پسندیدہ اوقات"), input("preferredTimes", `maxlength="200" placeholder="${t("e.g. weekday evenings", "مثلاً ہفتے کے دن شام")}"`))}
-        ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("mode", [["online", modeLabel("online")], ["home", modeLabel("home")], ["assignment", modeLabel("assignment")], ["both", modeLabel("both")]]))}
-        ${field(t("City (for home tuition)", "شہر (گھر کی ٹیوشن کے لیے)"), input("city", `maxlength="120" value="${esc(S.profile.city || "")}"`))}
+        ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("mode", [["online", modeLabel("online")], ["assignment", modeLabel("assignment")]]))}
+        ${field(t("City", "شہر"), input("city", `maxlength="120" value="${esc(S.profile.city || "")}"`))}
         ${field(t("Preferred tutor gender", "پسندیدہ استاد کی جنس"), sel("preferredGender", [["any", t("Any", "کوئی بھی")], ["female", t("Female", "خاتون")], ["male", t("Male", "مرد")]]))}
         ${field(t("Engagement", "وقت کی قسم"), sel("engagement", [["flexible", t("Flexible", "لچکدار")], ["part_time", t("Part time", "جز وقتی")], ["full_time", t("Full time", "کل وقتی")]]))}
         ${field(t("Budget period", "بجٹ کی مدت"), sel("budgetPeriod", [["hour", t("Per hour", "فی گھنٹہ")], ["week", t("Per week", "فی ہفتہ")], ["month", t("Per month", "فی مہینہ")]]))}
@@ -1191,7 +1191,7 @@
         <a href="#/pricing">${t("Points value & subscription", "Points کی قیمت اور subscription")} →</a></p>
       <div class="list-card"><div class="form-grid">
         ${field(t("Search jobs", "کام تلاش کریں"), input("jobQ", 'id="job-q" autocomplete="off"'))}
-        ${field(t("Mode", "طریقہ"), `<select id="job-mode"><option value="">${t("All modes", "تمام طریقے")}</option><option value="online">${modeLabel("online")}</option><option value="home">${modeLabel("home")}</option><option value="assignment">${modeLabel("assignment")}</option></select>`)}
+        ${field(t("Mode", "طریقہ"), `<select id="job-mode"><option value="">${t("All modes", "تمام طریقے")}</option><option value="online">${modeLabel("online")}</option><option value="assignment">${modeLabel("assignment")}</option></select>`)}
         ${field(t("Sort", "ترتیب"), `<select id="job-sort"><option value="newest">${t("Newest first", "نئے پہلے")}</option><option value="budget">${t("Highest budget", "سب سے زیادہ بجٹ")}</option></select>`)}
       </div></div><div id="job-list"></div>`));
     ["#job-q", "#job-mode", "#job-sort"].forEach((sel2) => {
@@ -1329,7 +1329,7 @@
         ${field(t("Age groups you teach", "جن عمر کے گروپ کو پڑھاتے ہیں"), input("ageGroups", `maxlength="200" value="${esc(p.age_groups || "")}" placeholder="${t("e.g. children 5-12, adults", "مثلاً بچے 5-12، بالغ")}"`))}
         ${field(t("Lesson types", "سبق کی اقسام"), input("lessonTypes", `maxlength="200" value="${esc(p.lesson_types || "")}" placeholder="${t("e.g. 1-to-1, group, exam prep", "مثلاً ون ٹو ون، گروپ، امتحان کی تیاری")}"`))}
         <div class="field"><label>${t("Teaching modes", "پڑھانے کے طریقے")}</label>
-          ${["online", "home", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(p.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
+          ${["online", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(p.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
         <label class="check"><input type="checkbox" name="trialOffered" ${p.trial_offered ? "checked" : ""}> <span>${t("I offer a trial lesson (terms are mine to agree — no free-trial promise by Leresta)", "میں آزمائشی سبق دیتا ہوں (شرائط میری ہوں گی — Leresta مفت آزمائش کا وعدہ نہیں کرتا)")}</span></label>
         ${field(t("Level for the subjects below", "نیچے مضامین کا درجہ"), levelSel("level", bundle.subjects[0]?.level || "", true), true)}
         ${field(t("Subjects — select as many as you teach", "مضامین — جتنے پڑھاتے ہیں منتخب کریں"),
@@ -1699,8 +1699,8 @@
   const instituteHow = () => `<div class="list-card"><h3>${t("How an institute works here", "ادارہ یہاں کیسے کام کرتا ہے")}</h3>
     <ol>
       <li>${t("Create the institute account (you are here).", "ادارے کا اکاؤنٹ بنائیں (آپ یہیں ہیں)۔")}</li>
-      <li>${t("Fill the institute listing: name, subjects, languages, country/city, online or home, description. Your contact number stays private.",
-        "ادارے کی لسٹنگ بھریں: نام، مضامین، زبانیں، ملک/شہر، آن لائن یا گھر، تفصیل۔ آپ کا رابطہ نمبر نجی رہتا ہے۔")}</li>
+      <li>${t("Fill the institute listing: name, subjects, languages, country/city, online, description. Your contact number stays private.",
+        "ادارے کی لسٹنگ بھریں: نام، مضامین، زبانیں، ملک/شہر، آن لائن، تفصیل۔ آپ کا رابطہ نمبر نجی رہتا ہے۔")}</li>
       <li>${t("Upload verification documents: institute registration/business document and the owner's ID. They stay private — only you and admin can open them.",
         "تصدیقی دستاویزات اپ لوڈ کریں: ادارے کی رجسٹریشن/کاروباری دستاویز اور مالک کا شناختی کارڈ۔ یہ نجی رہتی ہیں — صرف آپ اور ایڈمن کھول سکتے ہیں۔")}</li>
       <li>${t("Submit for review. Admin checks the listing and documents.",
@@ -1766,7 +1766,7 @@
         ${field(t("Languages — select as many as you teach in", "زبانیں — جتنی زبانوں میں پڑھاتے ہیں منتخب کریں"),
             multiChecks("languages", languages.map((x) => [x.name, x.name]), new Set(inst?.languages || [])), true)}
         <div class="field"><label>${t("Teaching modes", "پڑھانے کے طریقے")}</label>
-          ${["online", "home", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(inst?.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
+          ${["online", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(inst?.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
         ${field(t("Website (https://…)", "ویب سائٹ"), input("website", `type="url" maxlength="300" value="${esc(inst?.website || "")}"`))}
         ${field(t("Description", "تفصیل"), `<textarea name="description" maxlength="2000">${esc(inst?.description || "")}</textarea>`, true)}
       </div><div class="form-actions">
