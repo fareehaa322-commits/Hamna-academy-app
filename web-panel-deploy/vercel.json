@@ -81,6 +81,14 @@
       "destination": "/seo/contact.html"
     },
     {
+      "source": "/subjects",
+      "destination": "/seo/subjects.html"
+    },
+    {
+      "source": "/cities",
+      "destination": "/seo/cities.html"
+    },
+    {
       "source": "/((?!panel(?:/|$)|[^/]+\\.[^/]+$).*)",
       "destination": "/index.html"
     }

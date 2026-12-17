@@ -129,6 +129,10 @@ function route() {
     page = "job-detail"; param = segments[1];
   } else if (segments[0] === "resources" && segments.length === 2 && segments[1] === "mine") {
     page = "resources/mine";
+  } else if (segments[0] === "subjects" && segments.length === 2) {
+    page = "subject-landing"; param = segments[1];
+  } else if (segments[0] === "cities" && segments.length === 2) {
+    page = "city-landing"; param = segments[1];
   }
   return { page, segments, param, q: new URLSearchParams(qs || "") };
 }

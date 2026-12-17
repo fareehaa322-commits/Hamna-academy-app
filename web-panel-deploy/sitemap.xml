@@ -22,4 +22,6 @@
   <url><loc>https://app.hamnainternationalquranacademy.com/courses</loc></url>
   <url><loc>https://app.hamnainternationalquranacademy.com/about</loc></url>
   <url><loc>https://app.hamnainternationalquranacademy.com/contact</loc></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/subjects</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/cities</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
 </urlset>

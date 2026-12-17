@@ -519,7 +519,7 @@
       },
       async myBookings(userId) {
         return unwrap(await db().from("tuvio_bookings").select("*")
-          .or(`learner_id.eq.${userId},tutor_id.eq.${userId}`).order("starts_at")) || [];
+          .or(`learner_id.eq.${userId},tutor_id.eq.${userId},guardian_id.eq.${userId}`).order("starts_at")) || [];
       },
       async transitionBooking(bookingId, status) {
         return unwrap(await db().rpc("tuvio_transition_booking", { p_booking_id: bookingId, p_status: status }));
@@ -560,7 +560,7 @@
       },
       async conversations(userId) {
         return unwrap(await db().from("tuvio_conversations").select("*")
-          .or(`learner_id.eq.${userId},tutor_id.eq.${userId}`)) || [];
+          .or(`learner_id.eq.${userId},tutor_id.eq.${userId},guardian_id.eq.${userId}`)) || [];
       },
       async conversationForBooking(booking) {
         const found = unwrap(await db().from("tuvio_conversations").select("*")
