@@ -29,3 +29,6 @@ Disallow: /seo/
 Disallow: /review
 
 Sitemap: https://app.hamnainternationalquranacademy.com/sitemap.xml
+
+Disallow: /resources/mine
+Disallow: /institute/jobs

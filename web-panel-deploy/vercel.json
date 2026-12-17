@@ -65,6 +65,10 @@
       "destination": "/seo/ranking.html"
     },
     {
+      "source": "/resources",
+      "destination": "/seo/resources.html"
+    },
+    {
       "source": "/((?!panel(?:/|$)|[^/]+\\.[^/]+$).*)",
       "destination": "/index.html"
     }
@@ -88,6 +92,22 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(self), microphone=(self), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://js.stripe.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "X-Permitted-Cross-Domain-Policies",
+          "value": "none"
         }
       ]
     },
@@ -101,7 +121,7 @@
       ]
     },
     {
-      "source": "/(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|schedule)(/.*)?",
+      "source": "/(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|schedule|resources/mine)(/.*)?",
       "headers": [
         {
           "key": "X-Robots-Tag",

@@ -119,12 +119,16 @@ function route() {
       !["overview","profile","documents","offers","earnings","analytics","availability","make-offer","jobs"].includes(segments[1])) {
     page = "tutor-detail"; param = segments[1];
   } else if (segments[0] === "institute" && segments.length === 2 &&
-      !["overview","listing","teachers","documents"].includes(segments[1])) {
+      !["overview","listing","teachers","documents","jobs"].includes(segments[1])) {
     page = "institute-detail"; param = segments[1];
   } else if (joined === "tutor") {
     page = "tutor-detail";
   } else if (segments[0] === "blog" && segments.length === 2) {
     page = "blog-detail"; param = segments[1];
+  } else if (segments[0] === "jobs" && segments.length === 2) {
+    page = "job-detail"; param = segments[1];
+  } else if (segments[0] === "resources" && segments.length === 2 && segments[1] === "mine") {
+    page = "resources/mine";
   }
   return { page, segments, param, q: new URLSearchParams(qs || "") };
 }
@@ -189,7 +193,9 @@ const ROUTE_META = {
   policies: ["Policies — Leresta", "Draft Leresta policies: terms, privacy, refunds, cancellation and safeguarding."],
   login: ["Log in — Leresta", "Log in to your Leresta account."],
   ranking: ["How ranking works — Leresta", "How tutors are ordered in Leresta search: relevance and verified checks first, Featured placements always labelled. No pure pay-to-rank."],
-  register: ["Sign up — Leresta", "Create a Leresta account as a student, teacher, parent/guardian, academy or company."]
+  register: ["Sign up — Leresta", "Create a Leresta account as a student, teacher, parent/guardian, academy or company."],
+  "job-detail": ["Job detail — Leresta", "Open learning requirement: subject, level, mode, place, budget and how to apply. Contact details are never shown."],
+  resources: ["Resource store — Leresta", "Approved learning resources from Leresta tutors and institutes. Free resources download now; paid checkout opens when payments open."]
 };
 function applySeo(page, joined) {
   const meta = ROUTE_META[page] || ROUTE_META.home;
@@ -288,7 +294,7 @@ function footer() {
     <div class="footer-in">
       <div><a class="logo" href="/">${logoMark}${wordmark}</a>
         <p>${t("Learn without limits. Leresta is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ Leresta اس لیے بنایا جا رہا ہے کہ سیکھنے والے، آزاد اساتذہ اور ادارے آن لائن اسباق کے لیے جُڑ سکیں — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p></div>
-      ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how-it-works",t("How it works","یہ کیسے کام کرتا ہے")],["pricing",t("Pricing","قیمتیں")],["ranking",t("How ranking works","ترتیب کیسے بنتی ہے")],["blog",t("Blog / Articles","بلاگ / مضامین")]])}
+      ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how-it-works",t("How it works","یہ کیسے کام کرتا ہے")],["pricing",t("Pricing","قیمتیں")],["ranking",t("How ranking works","ترتیب کیسے بنتی ہے")],["resources",t("Resource store","وسائل اسٹور")],["blog",t("Blog / Articles","بلاگ / مضامین")]])}
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["register?role=institute",t("For institutes","اداروں کے لیے")],["pricing",t("Pricing","قیمتیں")],["payments",t("Payments","ادائیگیاں")]])}
       <div><h4>HAMNA</h4><ul>
         <li><a href="/hamna">${t("HAMNA Academy","HAMNA اکیڈمی")}</a></li>

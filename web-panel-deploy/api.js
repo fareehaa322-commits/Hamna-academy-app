@@ -244,7 +244,8 @@
           p_role: p.role, p_display_name: p.displayName, p_country: p.country || null,
           p_timezone: p.timezone || null, p_referral_code: p.referralCode || null,
           p_country_code: p.countryCode || null, p_city: p.city || null,
-          p_contact_number: contact
+          p_contact_number: contact,
+          p_org_type: ["academy","company","school","other"].includes(p.orgType) ? p.orgType : null
         }));
       },
       /* Private contact number: own row or admin only (RLS). Never public. */
@@ -274,17 +275,18 @@
         if (!ROLES.includes(m.tuvio_role)) return null;   /* UI asks for the missing details */
         await api.ensureProfile({ role: m.tuvio_role, displayName: m.tuvio_display_name || "",
           country: m.tuvio_country, countryCode: m.tuvio_country_code, city: m.tuvio_city,
-          contactNumber: m.tuvio_contact_number,
+          contactNumber: m.tuvio_contact_number, orgType: m.tuvio_org_type,
           timezone: m.tuvio_timezone, referralCode: m.tuvio_referral_code });
         return api.myProfile(user.id);
       },
-      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode }) {
+      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode, orgType }) {
         if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
         const d = unwrap(await db().auth.signUp({ email, password, options: { data: {
           tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
           tuvio_country_code: countryCode || "", tuvio_city: city || "",
           tuvio_contact_number: contactNumber ? (normalizeContact(countryCode, contactNumber) || "") : "",
-          tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "" } } }));
+          tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "",
+          tuvio_org_type: role === "institute" && ["academy","company","school","other"].includes(orgType) ? orgType : "" } } }));
         if (!d?.session) return { needsEmailConfirmation: true, user: d?.user || null, profile: null };
         const profile = await api.ensureProfileFor(d.user);
         return { needsEmailConfirmation: false, user: d.user, profile };
@@ -372,6 +374,59 @@
       async publicPricing() {
         return unwrap(await db().rpc("tuvio_public_pricing")) || {};
       },
+      /* Public job detail: safe projection only (no owner/goals/contact). */
+      async publicJob(id) {
+        const rows = unwrap(await db().rpc("tuvio_public_job", { p_id: id })) || [];
+        return rows[0] || null;
+      },
+      async shortlistOffer(offerId, on) {
+        return unwrap(await db().rpc("tuvio_shortlist_offer",
+          { p_offer_id: offerId, p_shortlist: on !== false }));
+      },
+      /* Resource store P2: catalog/seller/admin/entitlement (record-only
+         for paid items while payments are OFF; no money moves). */
+      async publicResources() {
+        return unwrap(await db().rpc("tuvio_public_resources")) || [];
+      },
+      async myResources(userId) {
+        return unwrap(await db().from("tuvio_resources")
+          .select("id,seller_id,title,description,subject_text,level,language_code,price_usd,licence,preview_text,status,review_reason,created_at,updated_at")
+          .eq("seller_id", userId).order("created_at", { ascending: false })) || [];
+      },
+      async saveResource(userId, v) {
+        const row = { seller_id: userId, title: v.title, description: v.description || null,
+          subject_text: v.subjectText || null, level: v.level || null,
+          language_code: v.languageCode || null,
+          price_usd: v.priceUsd === "" || v.priceUsd == null ? 0 : Number(v.priceUsd),
+          licence: v.licence || null, preview_text: v.previewText || null,
+          status: v.submit ? "submitted" : "draft" };
+        if (v.filePath) row.file_path = v.filePath;
+        if (v.id) return unwrap(await db().from("tuvio_resources").update(row)
+          .eq("id", v.id).eq("seller_id", userId)
+          .select("id,title,status,price_usd").single());
+        return unwrap(await db().from("tuvio_resources").insert(row)
+          .select("id,title,status,price_usd").single());
+      },
+      async deleteResource(id, userId) {
+        return unwrap(await db().from("tuvio_resources").delete()
+          .eq("id", id).eq("seller_id", userId));
+      },
+      async claimResource(id) {
+        return unwrap(await db().rpc("tuvio_claim_resource", { p_resource_id: id }));
+      },
+      async myEntitlements(userId) {
+        return unwrap(await db().from("tuvio_resource_entitlements").select("*")
+          .eq("user_id", userId).order("created_at", { ascending: false })) || [];
+      },
+      async adminResources() {
+        return unwrap(await db().from("tuvio_resources")
+          .select("id,seller_id,title,description,subject_text,level,language_code,price_usd,licence,preview_text,status,review_reason,created_at")
+          .order("created_at", { ascending: false })) || [];
+      },
+      async adminReviewResource(id, decision, reason) {
+        return unwrap(await db().rpc("tuvio_admin_review_resource",
+          { p_resource_id: id, p_decision: decision, p_reason: reason || null }));
+      },
       async requirement(id) {
         return unwrap(await db().from("tuvio_requirements").select("*").eq("id", id).maybeSingle());
       },
@@ -417,6 +472,7 @@
           experience_years: v.experienceYears === "" || v.experienceYears == null ? null : Number(v.experienceYears),
           education_text: v.educationText || null, experience_text: v.experienceText || null,
           teaching_modes: v.teachingModes?.length ? v.teachingModes : ["online"],
+          org_type: ["academy","company","school","other"].includes(v.orgType) ? v.orgType : null,
           age_groups: v.ageGroups || null, lesson_types: v.lessonTypes || null,
           trial_offered: Boolean(v.trialOffered), gender: v.gender || null,
           fee_period: v.feePeriod || "hour",
@@ -760,8 +816,34 @@
         return row?.value || {};
       },
       async saveBusinessSettings(value) {
-        return unwrap(await db().from("tuvio_settings").upsert(
-          { key: "business_settings", value }, { onConflict: "key" }).select().single());
+        /* business_settings is the single pricing source: merge (never drop
+           keys the form does not send), payments stay OFF from the UI, and
+           legacy mirrors are re-synced from it after every save. */
+        const current = await api.businessSettings().catch(() => ({}));
+        const merged = { ...current, ...value, payments_enabled: false };
+        const out = unwrap(await db().from("tuvio_settings").upsert(
+          { key: "business_settings", value: merged }, { onConflict: "key" }).select().single());
+        await api.syncPricingMirrors(merged).catch(() => {});
+        return out;
+      },
+      async syncPricingMirrors(biz) {
+        const rows = unwrap(await db().from("tuvio_settings").select("*")
+          .in("key", ["subscription_plans", "offer_terms", "credit_packs"])) || [];
+        const by = Object.fromEntries(rows.map((r) => [r.key, r.value || {}]));
+        const plans = JSON.parse(JSON.stringify(by.subscription_plans || {}));
+        plans.tutor = plans.tutor || {}; plans.institute = plans.institute || {};
+        plans.tutor.premium = { ...(plans.tutor.premium || {}), monthly: Number(biz.teacher_pro_usd ?? 9.99) };
+        plans.institute.premium = { ...(plans.institute.premium || {}), monthly: Number(biz.teacher_premium_usd ?? 19.99) };
+        plans._source = "business_settings"; plans._legacy_mirror = true;
+        const writes = [
+          { key: "subscription_plans", value: plans },
+          { key: "offer_terms", value: { ...by.offer_terms,
+            free_offers: Number(biz.free_leads ?? 3), offer_credits: Number(biz.lead_credits ?? 10),
+            _source: "business_settings" } },
+          { key: "credit_packs", value: { ...by.credit_packs,
+            credit_price_usd: Number(biz.credit_price_usd ?? 0.1), _source: "business_settings" } }];
+        for (const w of writes)
+          unwrap(await db().from("tuvio_settings").upsert(w, { onConflict: "key" }).select().single());
       },
       async adminSettings() {
         return unwrap(await db().from("tuvio_settings").select("*").order("key")) || [];
@@ -794,11 +876,26 @@
         const rows = unwrap(await db().from("tuvio_settings").select("*")
           .in("key", ["credit_packs", "offer_terms", "subscription_plans", "promotion", "business_settings"])) || [];
         const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+        /* Single source: every price/credit number below derives from
+           business_settings. Legacy subscription_plans/offer_terms/
+           credit_packs rows are mirrors (feature text + pack sizes only);
+           their stored prices are never displayed. */
+        const biz = by.business_settings || {};
+        const legacy = by.subscription_plans || {};
+        const plans = {
+          tutor: { free: legacy.tutor?.free || { name: "Free", monthly: 0, yearly: 0, features: [] },
+            premium: { ...(legacy.tutor?.premium || {}), name: "Premium Tutor",
+              monthly: Number(biz.teacher_pro_usd ?? 9.99) } },
+          institute: { free: legacy.institute?.free || { name: "Free", monthly: 0, yearly: 0, features: [] },
+            premium: { ...(legacy.institute?.premium || {}), name: "Premium Institute",
+              monthly: Number(biz.teacher_premium_usd ?? 19.99) } } };
         return {
-          packs: by.credit_packs?.packs || [], currency: by.credit_packs?.currency || "USD",
-          freeOffers: Number(by.offer_terms?.free_offers ?? 3),
-          offerCredits: Number(by.offer_terms?.offer_credits ?? 10),
-          plans: by.subscription_plans || {},
+          packs: (by.credit_packs?.packs || []).map((pk) => ({ credits: pk.credits,
+            price: Math.round(Number(pk.credits) * Number(biz.credit_price_usd ?? 0.1) * 100) / 100 })),
+          currency: by.credit_packs?.currency || "USD",
+          freeOffers: Number(biz.free_leads ?? 3),
+          offerCredits: Number(biz.lead_credits ?? 10),
+          plans,
           promotion: { credits: Number(by.promotion?.credits ?? 50), days: Number(by.promotion?.days ?? 7) },
           business: by.business_settings || {},
           paymentsEnabled: by.business_settings?.payments_enabled === true,
@@ -814,6 +911,29 @@
         };
       },
       async savePricingSetting(key, value) {
+        /* Legacy admin forms still post these keys; translate their price
+           fields into business_settings (the source) and keep only
+           non-price data (features, pack sizes) in the mirror rows. */
+        if (key === "offer_terms")
+          return api.saveBusinessSettings({ free_leads: Number(value.free_offers ?? 3),
+            lead_credits: Number(value.offer_credits ?? 10) });
+        if (key === "subscription_plans") {
+          const biz = await api.businessSettings().catch(() => ({}));
+          await api.saveBusinessSettings({
+            teacher_pro_usd: Number(value.tutor?.premium?.monthly ?? biz.teacher_pro_usd ?? 9.99),
+            teacher_premium_usd: Number(value.institute?.premium?.monthly ?? biz.teacher_premium_usd ?? 19.99) });
+          return unwrap(await db().from("tuvio_settings").upsert(
+            { key, value: { ...value, _source: "business_settings", _legacy_mirror: true } },
+            { onConflict: "key" }).select().single());
+        }
+        if (key === "credit_packs") {
+          const biz = await api.businessSettings().catch(() => ({}));
+          const packs = (value.packs || []).map((pk) => ({ credits: Number(pk.credits),
+            price: Math.round(Number(pk.credits) * Number(biz.credit_price_usd ?? 0.1) * 100) / 100 }));
+          return unwrap(await db().from("tuvio_settings").upsert(
+            { key, value: { ...value, packs, credit_price_usd: Number(biz.credit_price_usd ?? 0.1),
+              _source: "business_settings" } }, { onConflict: "key" }).select().single());
+        }
         return unwrap(await db().from("tuvio_settings").upsert(
           { key, value }, { onConflict: "key" }).select().single());
       },

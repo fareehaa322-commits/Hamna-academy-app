@@ -1145,7 +1145,8 @@
           <div><dt>${t("Posted", "شائع ہوا")}</dt><dd>${esc(when(r.created_at))}</dd></div>
         </dl>
         <p class="fn-meta">${t("Contact details are never shown here. Register as a tutor and get approved to send an offer.", "رابطہ تفصیلات یہاں کبھی نہیں دکھائی جاتیں۔ استاد کے طور پر رجسٹر ہو کر منظوری کے بعد پیشکش بھیجیں۔")}</p>
-        <a class="btn btn-primary btn-sm" href="#/register?role=tutor">${t("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں")}</a></div>`;
+        <div class="fn-actions"><a class="btn btn-outline btn-sm" href="/jobs/${encodeURIComponent(r.id)}">${t("View job details", "کام کی تفصیل دیکھیں")}</a>
+        <a class="btn btn-primary btn-sm" href="#/register?role=tutor">${t("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں")}</a></div></div>`;
       setHtml(el, `<p class="note">${t("Anyone can see open learning requirements here — subject, level, mode, place and budget only. No names, numbers or contact details are shown.", "کھلی تعلیمی ضرورتیں یہاں کوئی بھی دیکھ سکتا ہے — صرف مضمون، درجہ، طریقہ، جگہ اور بجٹ۔ نام، نمبر یا رابطہ تفصیلات نہیں دکھائی جاتیں۔")}</p>`
         + (rows.length ? rows.map(card).join("")
           : emptyState("inbox", "", t("No open requirements right now", "اس وقت کوئی کھلی ضرورت نہیں"),
@@ -1768,6 +1769,7 @@
         <div class="field"><label>${t("Teaching modes", "پڑھانے کے طریقے")}</label>
           ${["online", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(inst?.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
         ${field(t("Website (https://…)", "ویب سائٹ"), input("website", `type="url" maxlength="300" value="${esc(inst?.website || "")}"`))}
+        ${field(t("Organisation type *", "ادارے کی قسم *"), sel("orgType", [["academy", t("Academy", "اکیڈمی")], ["company", t("Company / employer", "کمپنی / آجر")], ["school", t("School", "اسکول")], ["other", t("Other", "دیگر")]], inst?.org_type || S.profile.org_type || "academy"))}
         ${field(t("Description", "تفصیل"), `<textarea name="description" maxlength="2000">${esc(inst?.description || "")}</textarea>`, true)}
       </div><div class="form-actions">
         <button class="btn btn-ghost" type="submit" value="draft">${t("Save draft", "مسودہ محفوظ کریں")}</button>
@@ -2812,7 +2814,7 @@
        pages stay open; users without a verified factor are never gated. */
     const MFA_PUBLIC = ["home", "tutors", "tutor-detail", "institutes", "institute-detail",
       "blog", "blog-detail", "register", "how", "help", "safety", "policies", "become",
-      "pricing", "payments", "hamna", "jobs", "ranking"];
+      "pricing", "payments", "hamna", "jobs", "job-detail", "resources", "ranking"];
     if (mfa && S.user && S.profile && mfaEligible() && !MFA_PUBLIC.includes(page)
         && await mfa.needsChallenge()) {
       const el = $f("#fn-main") || $f("#main");
