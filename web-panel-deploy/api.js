@@ -88,6 +88,8 @@
       trialOffered: r.trial_offered === true,
       gender: r.gender || "",
       isPremium: r.is_premium === true,
+      isPromoted: r.is_promoted === true,
+      promotedUntil: r.promoted_until || null,
       profileViews: Number(r.profile_views || 0),
       completedLessons: Number(r.completed_lessons || 0),
       subjects, languages,
@@ -692,6 +694,47 @@
       },
       async adminSettings() {
         return unwrap(await db().from("tuvio_settings").select("*").order("key")) || [];
+      },
+      async myPermissions() { return unwrap(await db().rpc("tuvio_my_permissions")) || []; },
+      async customRoles() { return unwrap(await db().from("tuvio_custom_roles").select("*").order("created_at")) || []; },
+      async userCustomRoles() { return unwrap(await db().from("tuvio_user_custom_roles").select("*")) || []; },
+      async ceoSaveCustomRole(id, name, description, permissions) {
+        return unwrap(await db().rpc("tuvio_ceo_save_custom_role",
+          { p_role_id: id || null, p_name: name, p_description: description || null, p_permissions: permissions }));
+      },
+      async ceoDeleteCustomRole(id) { return unwrap(await db().rpc("tuvio_ceo_delete_custom_role", { p_role_id: id })); },
+      async ceoAssignCustomRole(userId, roleId, assign) {
+        return unwrap(await db().rpc("tuvio_ceo_assign_custom_role",
+          { p_user_id: userId, p_role_id: roleId, p_assign: assign !== false }));
+      },
+      async adminGrantCredits(userId, amount, reason) {
+        return unwrap(await db().rpc("tuvio_admin_grant_credits",
+          { p_user_id: userId, p_amount: Number(amount), p_reason: reason || "admin_grant" }));
+      },
+      async adminSaveTutorProfile(userId, v) {
+        return unwrap(await db().from("tuvio_tutor_profiles").upsert({
+          user_id: userId, headline: v.headline || null, bio: v.bio || null,
+          hourly_rate: v.hourlyRate === "" || v.hourlyRate == null ? null : Number(v.hourlyRate),
+          currency: v.currency || "USD" }, { onConflict: "user_id" }).select().single());
+      },
+      async promotionTerms() {
+        const row = unwrap(await db().from("tuvio_settings").select("*").eq("key", "promotion").maybeSingle());
+        const v = row?.value || {};
+        return { credits: Number(v.credits ?? 50), days: Number(v.days ?? 7) };
+      },
+      async savePromotionTerms(credits, days) {
+        return unwrap(await db().from("tuvio_settings").upsert(
+          { key: "promotion", value: { credits: Number(credits), days: Number(days) } },
+          { onConflict: "key" }).select().single());
+      },
+      async promoteListing(kind) { return unwrap(await db().rpc("tuvio_promote_listing", { p_kind: kind })); },
+      async adminGrantPromotion(userId, kind, days) {
+        return unwrap(await db().rpc("tuvio_admin_grant_promotion",
+          { p_user_id: userId, p_kind: kind, p_days: Number(days || 7) }));
+      },
+      async myPromotions(userId) {
+        return unwrap(await db().from("tuvio_promotions").select("*")
+          .eq("user_id", userId).order("created_at", { ascending: false })) || [];
       },
       async instituteDetail(key) {
         const rows = await api.institutes();

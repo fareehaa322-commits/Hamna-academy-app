@@ -10,7 +10,7 @@
  * this site and no charge is attempted. Each route shows only its own page. */
 (function () {
   const api = TuvioAPI.createApi(TuvioAPI.browserClient());
-  const S = { user: null, profile: null, flash: "", ready: null };
+  const S = { user: null, profile: null, permissions: [], flash: "", ready: null };
   const $f = (s, r = document) => r.querySelector(s);
   const $$f = (s, r = document) => [...r.querySelectorAll(s)];
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
@@ -36,6 +36,22 @@
     super_admin: t("Super Admin / CEO", "سپر ایڈمن / CEO") }[r] || r || "");
   const isAdminRole = () => ["admin", "super_admin"].includes(S.profile?.role);
   const isSuperAdmin = () => S.profile?.role === "super_admin";
+  const hasPerm = (perm) => isAdminRole() || (S.permissions || []).includes(perm);
+  const PERMISSIONS = [
+    ["add_edit_teacher", t("Add / edit teacher", "استاد شامل / تبدیل کریں")],
+    ["verify_teacher", t("Verify teacher documents", "استاد دستاویزات تصدیق کریں")],
+    ["approve_tutor", t("Approve tutor", "استاد منظور کریں")],
+    ["approve_institute", t("Approve institute", "ادارہ منظور کریں")],
+    ["verify_institute", t("Verify institute (badge)", "ادارہ تصدیق (بیج)")],
+    ["manage_users", t("Manage users", "صارفین سنبھالیں")],
+    ["announcements", t("Announcements", "اعلانات")],
+    ["reports", t("Reports", "رپورٹس")],
+    ["bookings", t("Bookings", "بکنگز")],
+    ["payout_requests", t("Payout requests", "ادائیگی درخواستیں")],
+    ["platform_settings", t("Platform settings", "پلیٹ فارم ترتیبات")],
+    ["support_tickets", t("Support tickets", "معاونت ٹکٹس")],
+    ["credits_grant", t("Grant credits / promotion", "کریڈٹ / پروموشن دیں")]
+  ];
   const dashRoute = () => isAdminRole() ? "admin/overview"
     : S.profile?.role === "tutor" ? "tutor/overview"
     : S.profile?.role === "institute" ? "institute/overview" : "learner/overview";
@@ -195,27 +211,71 @@
     if (!api.isConfigured()) { S.user = null; S.profile = null; return; }
     S.user = await api.currentUser();
     S.profile = S.user ? await api.ensureProfileFor(S.user).catch(() => null) : null;
+    S.permissions = S.user ? await api.myPermissions().then((x) => Array.isArray(x) ? x : []).catch(() => []) : [];
   }
   S.ready = refreshSession().catch(() => { S.user = null; S.profile = null; });
   function paintAuth() {
+    paintDrawer();
     if (!S.user) return;
     const name = esc(S.profile?.display_name || S.user.email || "");
     const html = `<a class="btn btn-ghost btn-sm" href="#/${dashRoute()}">${t("Dashboard", "ڈیش بورڈ")}</a>
       <span class="fn-who" title="${name}">${name}</span>
       <button class="btn btn-primary btn-sm" type="button" data-fn-logout>${t("Log out", "لاگ آؤٹ")}</button>`;
-    ["#auth-actions", "#auth-actions-mobile"].forEach((s) => { const el = $f(s); if (el) el.innerHTML = html; });
+    ["#auth-actions"].forEach((sel) => { const el = $f(sel); if (el) el.innerHTML = html; });
+    bindLogout();
+  }
+  function bindLogout() {
     $$f("[data-fn-logout]").forEach((b) => b.onclick = async () => {
       b.disabled = true;
       try { await api.logout(); } catch { /* session is dropped locally below either way */ }
-      S.user = null; S.profile = null; location.hash = "#/home"; render(false);
+      S.user = null; S.profile = null; S.permissions = [];
+      if (window.closeDrawer) closeDrawer();
+      location.hash = "#/home"; render(false);
     });
   }
+  /* Hamburger drawer content for the signed-in role: profile card on top,
+     every page of that role, settings, logout. Guest list is in app.js. */
+  function paintDrawer() {
+    const linksEl = $f("#drawer-links"), profEl = $f("#drawer-profile"),
+      authEl = $f("#drawer-auth");
+    if (!linksEl || !S.user || !S.profile) return;
+    const active = route().page;
+    const rows = drawerRows();
+    linksEl.innerHTML = rows.map(([pg, ic, l]) =>
+      `<a href="#/${pg}" data-drawer-page="${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 19)}<span>${l}</span></a>`).join("");
+    $$f("a", linksEl).forEach((a) => a.addEventListener("click", () => window.closeDrawer && closeDrawer()));
+    const idLine = S.profile.public_id || "";
+    profEl.innerHTML = `<a class="drawer-profile" href="#/${profileRoute()}">
+      ${avatarHtml(S.profile.display_name, S.profile.photo_path || "", 52)}
+      <span><b>${esc(S.profile.display_name || S.user.email || "")}</b>
+      <small>${esc(roleName(S.profile.role))}${idLine ? " · " + esc(idLine) : ""}</small>
+      <small>${t("Open my profile", "میرا پروفائل کھولیں")} →</small></span></a>`;
+    profEl.querySelector("a")?.addEventListener("click", () => window.closeDrawer && closeDrawer());
+    if (authEl) authEl.innerHTML =
+      `<button class="btn btn-primary btn-sm" type="button" data-fn-logout>${t("Log out", "لاگ آؤٹ")}</button>`;
+    bindLogout();
+  }
+  function drawerRows() {
+    const pub = [["home", "home", t("Home", "ہوم")],
+      ["search", "search", t("Find tutors", "استاد تلاش کریں")],
+      ["institutes", "building", t("Institutes", "ادارے")],
+      ["jobs", "inbox", t("Jobs", "کام")],
+      ["how", "info", t("How it works", "یہ کیسے کام کرتا ہے")],
+      ["help", "flag", t("Help centre", "مدد مرکز")]];
+    const mine = navRows().filter(([pg]) => !pub.some(([x]) => x === pg));
+    return [...pub, ...mine,
+      ["policies", "doc", t("Policies (drafts)", "پالیسیاں (مسودے)")]];
+  }
   /* Returns true when the page may continue. */
-  function gate(el, roles) {
+  function gate(el, roles, permission) {
     if (!api.isConfigured()) { setHtml(el, L.notConfigured()); return false; }
     if (!S.user) { setHtml(el, L.loginFirst()); return false; }
     if (!S.profile) { mountProfileSetup(el); return false; }
-    if (roles && !roles.includes(S.profile.role)) {
+    if (roles && !roles.includes(S.profile.role)
+        && !(permission && (hasPerm(permission)
+             || (permission === "verify_teacher" && hasPerm("verify_institute"))
+             || (permission === "approve_institute" && hasPerm("verify_institute"))))
+        && !(permission === "*" && (S.permissions || []).length)) {
       setHtml(el, emptyState("shield", "", t("This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"),
         `${t("Your account role is", "آپ کے اکاؤنٹ کا کردار ہے")} ${esc(roleName(S.profile.role))}. ${t("The database enforces the same rule, so this is not only hidden in the interface.", "ڈیٹا بیس بھی یہی اصول نافذ کرتا ہے، اس لیے یہ صرف انٹرفیس میں چھپا نہیں ہے۔")}`,
         `<a class="btn btn-primary" href="#/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
@@ -223,7 +283,7 @@
     }
     return true;
   }
-  function nav(active) {
+  function navRows() {
     const r = S.profile?.role;
     /* Every row is its own page/route showing only its own content.
        Desktop/iPad: this side sidebar. Mobile: wrapped links + bottom nav. */
@@ -236,6 +296,7 @@
          ["admin/reports", "flag", t("Reports", "رپورٹس")],
          ["admin/announcements", "flag", t("Announcements", "اعلانات")],
          ["admin/users", "users", t("Users & roles", "صارفین اور کردار")],
+         ...(isSuperAdmin() ? [["admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں")]] : []),
          ["admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں")],
          ["admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس")],
          ["admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات")],
@@ -280,8 +341,33 @@
          ["notifications", "inbox", t("Notifications", "اطلاعات")],
          ["settings", "settings", t("Settings", "ترتیبات")],
          ["support", "flag", t("Support", "معاونت")]];
+    /* A non-admin with CEO-assigned permissions also gets the admin pages
+       those permissions open (database enforces the same rule). */
+    if (!isAdminRole() && (S.permissions || []).length) {
+      const permPage = { add_edit_teacher: ["admin/roles-teacher", "users", t("Add / edit teacher", "استاد شامل / تبدیل کریں")],
+        verify_teacher: ["admin/documents", "doc", t("Documents", "دستاویزات")],
+        approve_tutor: ["admin/tutors", "shield", t("Tutor approvals", "استاد منظوریاں")],
+        approve_institute: ["admin/institutes", "building", t("Institute approvals", "ادارہ منظوریاں")],
+        verify_institute: ["admin/institutes", "building", t("Institute approvals", "ادارہ منظوریاں")],
+        manage_users: ["admin/users", "users", t("Users & roles", "صارفین اور کردار")],
+        announcements: ["admin/announcements", "flag", t("Announcements", "اعلانات")],
+        reports: ["admin/reports", "flag", t("Reports", "رپورٹس")],
+        bookings: ["admin/bookings", "calendar", t("All bookings", "تمام بکنگز")],
+        payout_requests: ["admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں")],
+        platform_settings: ["admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات")],
+        support_tickets: ["admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس")] };
+      const seen = new Set(rows.map(([pg]) => pg));
+      (S.permissions || []).forEach((perm) => {
+        const row = permPage[perm];
+        if (row && !seen.has(row[0])) { rows.push(row); seen.add(row[0]); }
+      });
+    }
+    return rows;
+  }
+  function nav(active) {
+    const rows = navRows();
     return `<aside class="side"><div class="who"><b>${esc(S.profile?.display_name || "")}</b>
-      <small>${esc(roleName(r))}</small></div>
+      <small>${esc(roleName(S.profile?.role))}</small></div>
       <nav>${rows.map(([pg, ic, l]) => `<a href="#/${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 18)} ${l}</a>`).join("")}</nav></aside>`;
   }
   const dash = (active, content) => `<div class="dash" style="padding:0">${nav(active)}<section>
@@ -420,7 +506,7 @@
   const tutorCard = (tu) => `<div class="card fn-tutor">
     <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath)}
       <div>${publicIdPill(tu.publicId)}
-      <h3><a href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
+      <h3><a href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
       <p class="fn-meta">${esc([tu.city, tu.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(tu.headline || "")}</p>
     <div class="chips">${tu.subjects.map((x) => `<span class="chip">${esc(x.name)}${x.level ? " · " + esc(labelOf(LEVELS, x.level)) : ""}</span>`).join("")}</div>
@@ -446,7 +532,7 @@
     setHtml(el, `<p class="lead">${L.loading()}</p>`);
     try {
       const rows = await api.publicTutors();
-      setHtml(el, rows.length ? `<div class="grid grid-4">${rows.slice(0, 4).map(tutorCard).join("")}</div>
+      setHtml(el, rows.length ? `<div class="grid grid-4">${[...rows].sort((a,b)=>Number(b.isPromoted)-Number(a.isPromoted)).slice(0, 4).map(tutorCard).join("")}</div>
         <p style="margin-top:24px"><a class="btn btn-ghost" href="#/search">${t("All tutors", "تمام اساتذہ")}</a></p>` : noTutors());
     } catch (e) { setHtml(el, L.error(e)); }
   }
@@ -478,12 +564,12 @@
       extra.trialOnly = Boolean(bar.querySelector('[name="x-trial"]')?.checked);
       extra.sort = bar.querySelector('[name="x-sort"]')?.value || "premium";
       let out = TuvioAPI.filterTutors(rows, { ...TF, ...extra });
-      out = [...out].sort((a, b) =>
+      out = [...out].sort((a, b) => (Number(b.isPromoted) - Number(a.isPromoted)) || (
         extra.sort === "rating" ? (Number(b.averageRating || 0) - Number(a.averageRating || 0))
         : extra.sort === "price-low" ? ((a.hourlyRate ?? 1e9) - (b.hourlyRate ?? 1e9))
         : extra.sort === "experience" ? ((b.experienceYears || 0) - (a.experienceYears || 0))
         : extra.sort === "newest" ? String(b.raw?.created_at || "").localeCompare(String(a.raw?.created_at || ""))
-        : (Number(b.isPremium) - Number(a.isPremium)) || (Number(b.averageRating || 0) - Number(a.averageRating || 0)));
+        : (Number(b.isPremium) - Number(a.isPremium)) || (Number(b.averageRating || 0) - Number(a.averageRating || 0))));
       setHtml(el, `<div class="results-bar"><p><b>${out.length}</b> ${t("approved tutor profiles", "منظور شدہ استاد پروفائلز")}</p></div>
         ${out.length ? `<div class="grid grid-3">${out.map(tutorCard).join("")}</div>` : noTutors()}
         <p class="note" style="margin-top:20px">${t("A budget only compares rates already priced in that same currency; no exchange rate is invented. Identity and qualification checks are labelled separately, and ratings appear only where completed lessons produced them.",
@@ -497,6 +583,21 @@
     $$f("[data-check]").forEach((c) => c.addEventListener("change", () => setTimeout(paint, 0)));
     paint();
   }
+
+  /* Shareable public page meta (SEO/social): title + description follow
+     the tutor/institute being viewed; canonical stays the listing link. */
+  function setShareMeta(title, description, hash) {
+    document.title = title + " — Leresta";
+    const set = (sel, attr, val) => { const el = document.querySelector(sel);
+      if (el) el.setAttribute(attr, val); };
+    set('meta[name="description"]', "content", description);
+    set('meta[property="og:title"]', "content", title + " — Leresta");
+    set('meta[property="og:description"]', "content", description);
+    const url = location.origin + location.pathname + hash;
+    set('meta[property="og:url"]', "content", url);
+    set('link[rel="canonical"]', "href", url);
+  }
+
   async function mountTutorDetail(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const tu = await api.publicTutor(route().param || route().q.get("id") || "");
@@ -511,6 +612,8 @@
       try { isFav = (await api.myFavourites(S.user.id)).some((x) => String(x.tutor_id) === String(tu.id)); } catch { /* optional */ }
       try { isBlocked = (await api.myBlocks(S.user.id)).some((x) => String(x.blocked_id) === String(tu.id)); } catch { /* optional */ }
     }
+    setShareMeta(`${tu.displayName || "Tutor"} (${tu.publicId || ""}) — ${tu.subjects.map((x) => x.name).join(", ")}`,
+      tu.headline || tu.bio || "Tutor profile on Leresta", "#/tutor/" + encodeURIComponent(tu.publicId || tu.id));
     const similar = (await api.publicTutors().catch(() => []))
       .filter((x) => String(x.id) !== String(tu.id) && x.subjects.some((s) => tu.subjects.some((y) => y.name === s.name))).slice(0, 3);
     const days = [t("Sunday","اتوار"),t("Monday","پیر"),t("Tuesday","منگل"),t("Wednesday","بدھ"),t("Thursday","جمعرات"),t("Friday","جمعہ"),t("Saturday","ہفتہ")];
@@ -519,7 +622,7 @@
       <div class="list-card">
       <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath, 112)}
         <div>${publicIdPill(tu.publicId)}
-        <h3 style="font-size:1.6rem">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
+        <h3 style="font-size:1.6rem">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
         <p class="fn-meta"><b>${t("From", "کہاں سے ہیں")}:</b> ${esc([tu.city, tu.country].filter(Boolean).join(", ") || "—")}${tu.timezone ? " · " + esc(tu.timezone) : ""}</p>
         <p class="fn-meta">${tu.reviewCount > 0 && tu.averageRating != null
           ? `${t("Rating", "ریٹنگ")} ${esc(Number(tu.averageRating).toFixed(1))} · ${esc(tu.reviewCount)} ${t("reviews", "رائے")}`
@@ -621,7 +724,7 @@
   const instituteCard = (i, teacherCount) => `<div class="card fn-tutor">
     <div class="fn-card-top"><span class="avatar-initials" style="width:72px;height:72px" aria-hidden="true">${icon("building", 30)}</span>
       <div>${publicIdPill(i.public_id)}
-      <h3><a href="#/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}</h3>
+      <h3><a href="#/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}</h3>
       <p class="fn-meta">${esc([i.city, i.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(i.description || "")}</p>
     ${(i.subjects || []).length ? `<div class="chips">${i.subjects.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
@@ -634,7 +737,9 @@
     const rows = await api.institutes();
     const allTeachers = await api.instituteTeachers(rows.map((i) => i.id)).catch(() => []);
     const paint = () => {
-      const out = TuvioAPI.filterInstitutes(rows, { q: $f("#i-q")?.value || "", country: $f("#i-country")?.value || "" });
+      const out = TuvioAPI.filterInstitutes(rows, { q: $f("#i-q")?.value || "", country: $f("#i-country")?.value || "" })
+        .sort((a, b) => Number(Boolean(b.promoted_until && new Date(b.promoted_until) > new Date()))
+          - Number(Boolean(a.promoted_until && new Date(a.promoted_until) > new Date())));
       setHtml(el, `<div class="results-bar"><p><b>${out.length}</b> ${t("approved institutes", "منظور شدہ ادارے")}</p></div>
         ${out.length ? `<div class="grid grid-3">${out.map((i) =>
           instituteCard(i, allTeachers.filter((x) => x.institute_id === i.id).length)).join("")}</div>`
@@ -656,12 +761,14 @@
       t("It may not exist, or it has not been approved. Unapproved institutes are never shown.",
         "ہو سکتا ہے یہ موجود نہ ہو، یا منظور نہ ہوا ہو۔ غیر منظور شدہ ادارے کبھی نہیں دکھائے جاتے۔"),
       `<a class="btn btn-primary" href="#/institutes">${t("All institutes", "تمام ادارے")}</a>`));
+    setShareMeta(`${i.name} (${i.public_id || ""})`,
+      i.description || "Institute listing on Leresta", "#/institute/" + encodeURIComponent(i.public_id || i.id));
     const teachers = await api.instituteTeachers([i.id]).catch(() => []);
     const canBook = S.user && ["learner", "guardian"].includes(S.profile?.role);
     setHtml(el, `<div class="list-card">
       <div class="fn-card-top"><span class="avatar-initials" style="width:112px;height:112px" aria-hidden="true">${icon("building", 44)}</span>
         <div>${publicIdPill(i.public_id)}
-        <h3 style="font-size:1.6rem">${esc(i.name)}${i.verified ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}</h3>
+        <h3 style="font-size:1.6rem">${esc(i.name)}${i.verified ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}</h3>
         <p class="fn-meta"><b>${t("From", "کہاں سے ہے")}:</b> ${esc([i.city, i.country].filter(Boolean).join(", ") || "—")}${i.timezone ? " · " + esc(i.timezone) : ""}</p>
         </div></div>
       <h4>${t("About this institute", "اس ادارے کے بارے میں")}</h4>
@@ -893,6 +1000,40 @@
   }
 
   /* ---------- tutor profile ---------- */
+
+  /* Promote / Featured: credits buy days at the top of search. Terms come
+     from platform settings (CEO can change); expiry is automatic. */
+  async function promoteCard(kind, listing) {
+    const [terms, credits, history] = await Promise.all([
+      api.promotionTerms().catch(() => ({ credits: 50, days: 7 })),
+      api.myCredits(S.user.id).catch(() => ({ balance: 0 })),
+      api.myPromotions(S.user.id).catch(() => [])]);
+    const until = listing?.promoted_until;
+    const active = until && new Date(until) > new Date();
+    const mine = history.filter((h) => h.kind === kind);
+    return `<div class="list-card"><h3>★ ${t("Promote this listing (Featured)", "اس لسٹنگ کو پروموٹ کریں (Featured)")}</h3>
+      <p>${t(`Promoted listings rank first in search with a Featured badge. It costs ${terms.credits} credits for ${terms.days} days. Your credit balance is ${credits.balance}. Credits are free right now (100 on signup + 10 daily); buying credits with money is setup_required while payments are off. Promotion ends by itself on the date below — nothing to switch off.`,
+        `پروموٹڈ لسٹنگ تلاش میں سب سے اوپر Featured بیج کے ساتھ آتی ہے۔ اس کی قیمت ${terms.days} دن کے لیے ${terms.credits} کریڈٹ ہے۔ آپ کا کریڈٹ بیلنس ${credits.balance} ہے۔ کریڈٹ ابھی مفت ہیں (سائن اپ پر 100 + روزانہ 10)؛ پیسوں سے کریڈٹ خریدنا ادائیگی بند ہونے تک setup_required ہے۔ پروموشن نیچے دی گئی تاریخ پر خود ختم ہو جاتی ہے — بند کرنے کی ضرورت نہیں۔`)}</p>
+      ${active ? `<p><span class="status-pill featured-pill">★ ${t("Featured now", "ابھی Featured ہے")}</span>
+        ${t("until", "اس تاریخ تک")} <b>${esc(when(until))}</b></p>`
+        : `<p class="fn-meta">${t("Not promoted right now.", "ابھی پروموٹ نہیں ہے۔")}${listing?.approval_status !== "approved" ? " " + t("Only an approved listing can be promoted.", "صرف منظور شدہ لسٹنگ پروموٹ ہو سکتی ہے۔") : ""}</p>`}
+      <div class="fn-actions"><button class="btn btn-primary btn-sm" type="button" data-promote="${kind}">
+        ${t(`Promote — ${terms.credits} credits / ${terms.days} days`, `پروموٹ کریں — ${terms.credits} کریڈٹ / ${terms.days} دن`)}</button>
+      <a class="btn btn-ghost btn-sm" href="#/credits">${t("My credits", "میرے کریڈٹ")}</a></div>
+      ${mine.length ? `<h4>${t("Promotion history", "پروموشن کی تاریخ")}</h4>${mine.map((h) =>
+        `<p class="fn-meta">${esc(when(h.starts_at))} → ${esc(when(h.ends_at))} · ${esc(h.credits_spent)} ${t("credits", "کریڈٹ")}${h.granted_by ? " · " + t("granted free by admin", "ایڈمن نے مفت دی") : ""}</p>`).join("")}` : ""}
+      </div>`;
+  }
+  function wirePromote(el) {
+    $$f("[data-promote]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { const until = await api.promoteListing(b.dataset.promote);
+        S.flash = t("Promoted. Featured until", "پروموٹ ہو گیا۔ Featured اس تاریخ تک") + ": " + when(until);
+        render(false); }
+      catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); b.disabled = false; }
+    });
+  }
+
   async function mountTutorProfile(el, section = "profile") {
     if (!gate(el, ["tutor"])) return;
     const [bundle, subjects, languages, countries, myContact] = await Promise.all([
@@ -970,10 +1111,12 @@
         ${field(t("To *", "تک *"), input("endTime", 'type="time" required'))}
         ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(p.timezone || S.profile.timezone || tz())}"`))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Add slot", "وقت شامل کریں")}</button></div></form></div>`;
+    const promoteHtml = section === "profile" ? await promoteCard("tutor", p) : "";
     setHtml(el, dash(section === "documents" ? "tutor/documents"
       : section === "availability" ? "tutor/availability" : "tutor/profile",
       section === "documents" ? documentsHtml
-      : section === "availability" ? availabilityHtml : profileHtml));
+      : section === "availability" ? availabilityHtml : profileHtml + promoteHtml));
+    wirePromote(el);
     wireMulti(el); wireGeo(el);
     onSubmit($f("#fn-tutor", el), async (f, which) => {
       const geo = geoFromForm(f);
@@ -1250,7 +1393,7 @@
     ["checked", t("Check completed", "جانچ مکمل")], ["pending", t("Check pending", "جانچ باقی ہے")], ["rejected", t("Check rejected", "جانچ مسترد")]],
     TuvioAPI.checkDone(v) ? "checked" : String(v || "not_checked"));
   async function mountAdmin(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "approve_tutor")) return;
     const rows = await api.submittedTutors();
     const contacts = await api.adminContacts(rows.map((r) => r.user_id)).catch(() => ({}));
     setHtml(el, dash("admin/tutors", rows.length ? rows.map((p) => `<div class="list-card">
@@ -1277,7 +1420,7 @@
     }));
   }
   async function mountAdminTickets(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "support_tickets")) return;
     const rows = await api.adminTickets();
     setHtml(el, dash("admin/tickets", rows.length ? rows.map((x) => `<div class="list-card">
       <h3>${esc(x.subject)} ${pill(x.kind)} ${pill(x.status)}</h3><p>${esc(x.body || "")}</p>
@@ -1285,7 +1428,7 @@
       : emptyState("flag", "", t("No support tickets", "کوئی معاونت ٹکٹ نہیں"), "", "")));
   }
   async function mountAdminBookings(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "bookings")) return;
     const rows = await api.adminBookings();
     setHtml(el, dash("admin/bookings", (rows.length ? rows.map((b) => bookingCard(b, false)).join("")
       : emptyState("calendar", "", t("No bookings", "کوئی بکنگ نہیں"), "", "")) + L.payment()));
@@ -1391,10 +1534,12 @@
         : `<p>${t("Save your institute listing first, then add teachers.", "پہلے ادارے کی لسٹنگ محفوظ کریں، پھر اساتذہ شامل کریں۔")}</p>`}
       </div>
       `;
+    const instPromoteHtml = section === "overview" && inst ? await promoteCard("institute", inst) : "";
     setHtml(el, dash("institute/" + section,
       section === "listing" ? listingHtml
       : section === "teachers" ? teachersHtml
-      : section === "documents" ? documentsHtml : overviewHtml));
+      : section === "documents" ? documentsHtml : overviewHtml + instPromoteHtml));
+    wirePromote(el);
     wireMulti(el); wireGeo(el);
     $$f("[data-teacher-form]", el).forEach((form) => onSubmit(form, async (f) => {
       const existing = teachers.find((x) => String(x.id) === form.dataset.teacherForm);
@@ -1441,7 +1586,7 @@
     });
   }
   async function mountAdminInstitutes(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "approve_institute")) return;
     const rows = await api.submittedInstitutes();
     const [contacts, allDocs] = await Promise.all([
       api.adminContacts(rows.map((r) => r.owner_id).filter(Boolean)).catch(() => ({})),
@@ -1577,9 +1722,13 @@
         <label class="check"><input type="checkbox" name="inApp" ${prefs.in_app !== false ? "checked" : ""}> <span>${t("In-app notifications", "ایپ کے اندر اطلاعات")}</span></label>
         <label class="check"><input type="checkbox" name="email" ${prefs.email !== false ? "checked" : ""}> <span>${t("Email notifications (start after SMTP setup)", "ای میل اطلاعات (SMTP ترتیب کے بعد شروع ہوں گی)")}</span></label>
         <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save preferences", "ترجیحات محفوظ کریں")}</button></div></form>
-      <p class="fn-meta">${t("Language: use the EN / اردو switch at the top. More interface languages are setup_required.",
-        "زبان: اوپر EN / اردو سوئچ استعمال کریں۔ مزید انٹرفیس زبانیں setup_required ہیں۔")}</p></div>
+      <div class="fn-actions"><span><b>${t("Language", "زبان")}:</b></span>
+        <button class="btn ${lang === "en" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="en">English</button>
+        <button class="btn ${lang === "ur" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="ur">اردو</button></div>
+      <p class="fn-meta">${t("More interface languages are setup_required.", "مزید انٹرفیس زبانیں setup_required ہیں۔")}</p></div>
       `));
+    $$f("[data-lang]", el).forEach((b) => b.onclick = () => {
+      lang = b.dataset.lang; localStorage.setItem("tuvio-lang", lang); render(false); });
     onSubmit($f("#fn-password", el), async (f) => {
       await api.updatePassword(f.get("password"));
       S.flash = t("Password changed.", "پاس ورڈ بدل گیا۔"); render(false);
@@ -1593,7 +1742,7 @@
 
   /* ---------- admin: documents, announcements, reports, payouts ---------- */
   async function mountAdminDocuments(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "verify_teacher")) return;
     const rows = await api.adminDocuments();
     setHtml(el, dash("admin/documents", rows.length ? rows.map((d) => `<div class="list-card">
       <h3>${esc(d.kind.replace(/_/g, " "))} ${pill(d.status)}</h3>
@@ -1613,7 +1762,7 @@
       S.flash = t("Document decision saved.", "دستاویز کا فیصلہ محفوظ ہو گیا۔"); render(false); }));
   }
   async function mountAdminAnnouncements(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "announcements")) return;
     const rows = await api.announcements().catch(() => []);
     setHtml(el, dash("admin/announcements", `
       <div class="form-card"><h3>${t("New announcement", "نیا اعلان")}</h3>
@@ -1629,7 +1778,7 @@
       S.flash = t("Announcement published.", "اعلان شائع ہو گیا۔"); render(false); });
   }
   async function mountAdminReports(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "reports")) return;
     const rows = await api.adminReports();
     setHtml(el, dash("admin/reports", rows.length ? rows.map((r) => `<div class="list-card">
       <h3>${t("Report", "رپورٹ")} ${pill(r.status)}</h3><p>${esc(r.reason)}</p>
@@ -1643,7 +1792,7 @@
       S.flash = t("Report updated.", "رپورٹ اپ ڈیٹ ہو گئی۔"); render(false); }));
   }
   async function mountAdminPayouts(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "payout_requests")) return;
     const rows = await api.adminPayoutRequests();
     setHtml(el, dash("admin/payouts", `<p class="note">${t("Payments are setup_required: approving here records the decision only, no money moves.",
       "ادائیگی setup_required ہے: یہاں منظوری صرف فیصلہ درج کرتی ہے، رقم نہیں جاتی۔")}</p>` +
@@ -1663,7 +1812,7 @@
 
   /* ---------- admin overview / users / settings, tutor analytics ---------- */
   async function mountAdminOverview(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "*")) return;
     const [tutors, institutes, docs, bookings, reports, payouts, tickets, users] = await Promise.all([
       api.submittedTutors().catch(() => []), api.submittedInstitutes().catch(() => []),
       api.adminDocuments().catch(() => []), api.adminBookings().catch(() => []),
@@ -1691,11 +1840,12 @@
         ${card("admin/users", "users", t("Users & roles", "صارفین اور کردار"), users.length, t("accounts", "اکاؤنٹس"))}
         ${card("admin/announcements", "flag", t("Announcements", "اعلانات"), "→", t("publish by audience", "سامعین کے حساب سے شائع کریں"))}
         ${card("admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات"), "→", t("payments setup_required", "ادائیگی setup_required"))}
+        ${isSuperAdmin() ? card("admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), "→", t("create roles, assign permissions", "کردار بنائیں، اجازتیں دیں")) : ""}
       </div>
       ${await announcementsCard()}`));
   }
   async function mountAdminUsers(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "manage_users")) return;
     const users = await api.adminUsers();
     const roleOptions = ["learner", "guardian", "tutor", "institute", "admin", "super_admin"];
     setHtml(el, dash("admin/users", `
@@ -1719,8 +1869,9 @@
     }));
   }
   async function mountAdminSettings(el) {
-    if (!gate(el, ["admin", "super_admin"])) return;
+    if (!gate(el, ["admin", "super_admin"], "platform_settings")) return;
     const rows = await api.adminSettings().catch(() => []);
+    const terms = await api.promotionTerms().catch(() => ({ credits: 50, days: 7 }));
     setHtml(el, dash("admin/settings", `
       <div class="list-card"><h3>${t("Platform settings", "پلیٹ فارم ترتیبات")}</h3>
       <p>${t("These are the real stored settings. Payments stay setup_required and commission stays unset until the owner decides in writing — this page does not invent or change money values.",
@@ -1728,7 +1879,19 @@
       ${rows.length ? `<dl class="kv">${rows.map((r) => `<div><dt dir="ltr">${esc(r.key)}</dt>
         <dd dir="ltr">${esc(JSON.stringify(r.value))}</dd></div>`).join("")}</dl>`
         : `<p>${t("No settings rows could be loaded.", "ترتیبات لوڈ نہیں ہو سکیں۔")}</p>`}
-      </div>${L.payment()}`));
+      </div>
+      <div class="form-card"><h3>${t("Promotion (Featured) price", "پروموشن (Featured) قیمت")}</h3>
+      <p class="fn-meta">${t("Tutor and institute listings rank first in search while promoted. Change the credit cost and days here; existing promotions keep their end date. Admin/CEO can also grant promotion free from CEO Roles & Permissions.",
+        "پروموٹ ہونے پر استاد اور ادارے کی لسٹنگ تلاش میں سب سے اوپر آتی ہے۔ کریڈٹ قیمت اور دن یہاں بدلیں؛ موجودہ پروموشن کی آخری تاریخ وہی رہے گی۔ ایڈمن/CEO، CEO Roles & Permissions سے مفت پروموشن بھی دے سکتا ہے۔")}</p>
+      <form id="fn-promo-terms"><div class="form-grid">
+        ${field(t("Credits cost", "کریڈٹ قیمت"), input("credits", `type="number" min="0" max="100000" required value="${esc(terms.credits)}"`))}
+        ${field(t("Days", "دن"), input("days", `type="number" min="1" max="365" required value="${esc(terms.days)}"`))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save promotion price", "پروموشن قیمت محفوظ کریں")}</button></div></form></div>
+      ${L.payment()}`));
+    onSubmit($f("#fn-promo-terms", el), async (f) => {
+      await api.savePromotionTerms(f.get("credits"), f.get("days"));
+      S.flash = t("Promotion price saved.", "پروموشن قیمت محفوظ ہو گئی۔"); render(false);
+    });
   }
   async function mountTutorAnalytics(el) {
     if (!gate(el, ["tutor"])) return;
@@ -1756,6 +1919,106 @@
         <a class="btn btn-ghost btn-sm" href="#/tutor/earnings">${t("Earnings & payout", "کمائی اور ادائیگی")}</a>
         ${bundle.profile?.public_id ? `<a class="btn btn-primary btn-sm" href="#/tutor/${encodeURIComponent(bundle.profile.public_id)}">${t("Open my public teacher page", "میرا عوامی استاد صفحہ کھولیں")}</a>` : ""}
       </div></div>`));
+  }
+
+
+  /* ---------- CEO roles & permissions + staff tools ---------- */
+  const permLabel = (perm) => (PERMISSIONS.find(([k]) => k === perm) || [perm, perm])[1];
+  async function mountAdminRoles(el) {
+    if (!gate(el, ["super_admin"])) return;
+    const [roles, assignments, users] = await Promise.all([
+      api.customRoles(), api.userCustomRoles(), api.adminUsers()]);
+    const userName = (id) => { const u = users.find((x) => String(x.id) === String(id));
+      return u ? `${u.display_name || "—"} (${roleName(u.role)})` : id; };
+    const roleForm = (r = {}) => `<form data-role-form="${esc(r.id || "")}"><div class="form-grid">
+      ${field(t("Role name *", "کردار کا نام *"), input("name", `required maxlength="80" value="${esc(r.name || "")}" placeholder="${t("e.g. Document checker", "مثلاً دستاویز جانچنے والا")}"`))}
+      ${field(t("Description", "تفصیل"), input("description", `maxlength="500" value="${esc(r.description || "")}"`))}
+      <div class="field full"><label>${t("Permissions — tick what this role may do", "اجازتیں — منتخب کریں یہ کردار کیا کر سکتا ہے")}</label>
+      ${PERMISSIONS.map(([k, l]) => `<label class="check"><input type="checkbox" name="permissions" value="${k}" ${(r.permissions || []).includes(k) ? "checked" : ""}> <span>${l}</span></label>`).join("")}
+      <p class="fn-meta">${t("The database enforces these: a role with only “Verify teacher documents” can approve documents but cannot change platform settings or roles. Only you (CEO / super admin) can create, edit or assign roles — a regular admin cannot grant themselves more permissions.",
+        "ڈیٹا بیس یہ نافذ کرتا ہے: صرف ”استاد دستاویزات تصدیق“ والا کردار دستاویزات منظور کر سکتا ہے مگر پلیٹ فارم ترتیبات یا کردار نہیں بدل سکتا۔ کردار صرف آپ (CEO / سپر ایڈمن) بنا، بدل یا دے سکتے ہیں — عام ایڈمن خود کو زیادہ اجازتیں نہیں دے سکتا۔")}</p></div>
+      </div><div class="form-actions">
+      <button class="btn btn-primary btn-sm" type="submit">${r.id ? t("Save role", "کردار محفوظ کریں") : t("Create role", "کردار بنائیں")}</button>
+      ${r.id ? `<button class="btn btn-ghost btn-sm" type="button" data-del-role="${esc(r.id)}">${t("Delete role", "کردار حذف کریں")}</button>` : ""}
+      </div></form>`;
+    setHtml(el, dash("admin/roles", `
+      <div class="list-card"><h3>${t("Built-in roles", "بنیادی کردار")}</h3>
+      <p>${["learner","guardian","tutor","institute","admin","super_admin"].map((r) => pill(roleName(r))).join(" ")}</p>
+      <p class="fn-meta">${t("Change a user's built-in role on Users & roles. Custom roles below add staff permissions on top of a normal account.",
+        "صارف کا بنیادی کردار Users & roles پر بدلیں۔ نیچے والے اپنے بنائے کردار عام اکاؤنٹ کے اوپر عملے کی اجازتیں دیتے ہیں۔")}</p>
+      <div class="fn-actions"><a class="btn btn-ghost btn-sm" href="#/admin/users">${t("Users & roles", "صارفین اور کردار")}</a></div></div>
+      <div class="form-card"><h3>${t("Create a role", "کردار بنائیں")}</h3>${roleForm()}</div>
+      ${roles.length ? roles.map((r) => `<div class="list-card">
+        <h3>${esc(r.name)}</h3><p>${esc(r.description || "")}</p>
+        <p>${(r.permissions || []).map((perm) => pill(permLabel(perm))).join(" ") || t("No permissions ticked", "کوئی اجازت منتخب نہیں")}</p>
+        <p class="fn-meta">${t("Assigned to", "جن کو دیا گیا")}: ${esc(assignments.filter((a) => String(a.role_id) === String(r.id)).map((a) => userName(a.user_id)).join(", ") || "—")}</p>
+        <details><summary class="btn btn-ghost btn-sm">${t("Edit role", "کردار بدلیں")}</summary>${roleForm(r)}</details>
+        <form data-assign-role="${esc(r.id)}"><div class="form-grid">
+          ${field(t("User", "صارف"), sel("userId", users.map((u) => [u.id, `${u.display_name || "—"} (${roleName(u.role)})`])))}
+          ${field(t("Action", "عمل"), sel("assign", [["yes", t("Assign this role", "یہ کردار دیں")], ["no", t("Remove this role", "یہ کردار ہٹائیں")]]))}
+        </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save assignment", "تفویض محفوظ کریں")}</button></div></form>
+      </div>`).join("") : `<p class="lead">${t("No custom roles yet. Create the first one above.", "ابھی کوئی اپنا بنایا کردار نہیں۔ پہلا اوپر بنائیں۔")}</p>`}
+      ${await staffToolsHtml(users)}`));
+    $$f("[data-role-form]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.ceoSaveCustomRole(form.dataset.roleForm || null, f.get("name"),
+        f.get("description"), f.getAll("permissions"));
+      S.flash = t("Role saved.", "کردار محفوظ ہو گیا۔"); render(false);
+    }));
+    $$f("[data-del-role]", el).forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api.ceoDeleteCustomRole(b.dataset.delRole);
+        S.flash = t("Role deleted.", "کردار حذف ہو گیا۔"); render(false); }
+      catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); b.disabled = false; }
+    });
+    $$f("[data-assign-role]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.ceoAssignCustomRole(f.get("userId"), form.dataset.assignRole, f.get("assign") === "yes");
+      S.flash = t("Assignment saved.", "تفویض محفوظ ہو گئی۔"); render(false);
+    }));
+    wireStaffTools(el);
+  }
+  async function staffToolsHtml(users) {
+    const list = users || await api.adminUsers().catch(() => []);
+    const userSel = (name) => sel(name, list.map((u) =>
+      [u.id, `${u.display_name || "—"} (${roleName(u.role)})`]));
+    return `<div class="form-card"><h3>${t("Add / edit a teacher", "استاد شامل / تبدیل کریں")}</h3>
+      <p class="fn-meta">${t("Pick an existing account and save its teacher listing (headline, about, fee). A new listing goes for review like any other — approval and verification stay separate decisions.",
+        "موجودہ اکاؤنٹ منتخب کر کے اس کی استاد لسٹنگ محفوظ کریں (سرخی، تعارف، فیس)۔ نئی لسٹنگ باقیوں کی طرح جائزے میں جائے گی — منظوری اور تصدیق الگ فیصلے رہیں گے۔")}</p>
+      <form id="fn-staff-teacher"><div class="form-grid">
+        ${field(t("User account", "صارف اکاؤنٹ"), userSel("userId"))}
+        ${field(t("Headline", "سرخی"), input("headline", 'maxlength="140"'))}
+        ${field(t("About teaching", "تدریس کے بارے میں"), `<textarea name="bio" maxlength="3000"></textarea>`, true)}
+        ${field(t("Rate per lesson", "فی سبق فیس"), input("hourlyRate", 'type="number" min="0" step="any"'))}
+        ${field(t("Currency", "کرنسی"), currencySel("currency"))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save teacher listing", "استاد لسٹنگ محفوظ کریں")}</button></div></form></div>
+    <div class="form-card"><h3>${t("Grant credits / free promotion", "کریڈٹ / مفت پروموشن دیں")}</h3>
+      <form id="fn-staff-credits"><div class="form-grid">
+        ${field(t("User", "صارف"), userSel("userId"))}
+        ${field(t("Credits to add", "شامل کرنے والے کریڈٹ"), input("amount", 'type="number" min="1" max="100000" required value="50"'))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Grant credits", "کریڈٹ دیں")}</button></div></form>
+      <form id="fn-staff-promote"><div class="form-grid">
+        ${field(t("User", "صارف"), userSel("userId"))}
+        ${field(t("Listing", "لسٹنگ"), sel("kind", [["tutor", t("Teacher listing", "استاد لسٹنگ")], ["institute", t("Institute listing", "ادارہ لسٹنگ")]]))}
+        ${field(t("Free promotion days", "مفت پروموشن دن"), input("days", 'type="number" min="1" max="365" required value="7"'))}
+      </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Grant free promotion (Featured)", "مفت پروموشن دیں (Featured)")}</button></div></form></div>`;
+  }
+  function wireStaffTools(el) {
+    onSubmit($f("#fn-staff-teacher", el), async (f) => {
+      await api.adminSaveTutorProfile(f.get("userId"), Object.fromEntries(f));
+      S.flash = t("Teacher listing saved.", "استاد لسٹنگ محفوظ ہو گئی۔"); render(false);
+    });
+    onSubmit($f("#fn-staff-credits", el), async (f) => {
+      const bal = await api.adminGrantCredits(f.get("userId"), f.get("amount"));
+      S.flash = t("Credits granted. Balance now", "کریڈٹ دے دیے۔ اب بیلنس") + ": " + bal; render(false);
+    });
+    onSubmit($f("#fn-staff-promote", el), async (f) => {
+      const until = await api.adminGrantPromotion(f.get("userId"), f.get("kind"), f.get("days"));
+      S.flash = t("Promotion granted until", "پروموشن دے دی، اس تاریخ تک") + ": " + when(until); render(false);
+    });
+  }
+  async function mountStaffTeacher(el) {
+    if (!gate(el, ["admin", "super_admin"], "add_edit_teacher")) return;
+    setHtml(el, dash("admin/roles-teacher", await staffToolsHtml()));
+    wireStaffTools(el);
   }
 
   /* ---------- routes ---------- */
@@ -1786,7 +2049,8 @@
     "admin/bookings": mountAdminBookings, "admin/reports": mountAdminReports,
     "admin/announcements": mountAdminAnnouncements, "admin/users": mountAdminUsers,
     "admin/payouts": mountAdminPayouts, "admin/tickets": mountAdminTickets,
-    "admin/settings": mountAdminSettings,
+    "admin/settings": mountAdminSettings, "admin/roles": mountAdminRoles,
+    "admin/roles-teacher": mountStaffTeacher,
     notifications: mountNotifications, credits: mountCredits,
     settings: mountSettings
   };
@@ -1829,6 +2093,8 @@
     "admin/payouts": () => [t("Admin", "ایڈمن"), t("Payout requests", "ادائیگی درخواستیں"), ""],
     "admin/tickets": () => [t("Admin", "ایڈمن"), t("Support tickets", "معاونت ٹکٹس"), ""],
     "admin/settings": () => [t("Admin", "ایڈمن"), t("Platform settings", "پلیٹ فارم ترتیبات"), ""],
+    "admin/roles": () => [t("CEO", "CEO"), t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), t("Create roles, tick permissions, assign them to users. Only the CEO / super admin can do this.", "کردار بنائیں، اجازتیں منتخب کریں، صارفین کو دیں۔ یہ صرف CEO / سپر ایڈمن کر سکتا ہے۔")],
+    "admin/roles-teacher": () => [t("Staff", "عملہ"), t("Add / edit teacher", "استاد شامل / تبدیل کریں"), ""],
     notifications: () => [t("Notifications", "اطلاعات"), t("Notifications", "اطلاعات"), ""],
     credits: () => [t("Credits", "کریڈٹ"), t("Credits", "کریڈٹ"), ""],
     profile: () => [t("Profile", "پروفائل"), t("My profile", "میرا پروفائل"), ""],

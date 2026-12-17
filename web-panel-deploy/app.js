@@ -127,7 +127,8 @@ function header(active) {
     ["how", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["become", "become", t("Become a tutor","استاد بنیں")]
   ];
   return protoBanner() + `<div class="wrap header-in">
-    <a class="logo" href="#/home" aria-label="tuvio — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="${t("Menu — all pages","مینو — تمام صفحات")}">${icon("menu", 26)}<span class="menu-btn-label">${t("Menu","مینو")}</span></button>
+    <a class="logo" href="#/home" aria-label="Leresta — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
     <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, k, l]) => `<a href="#/${p}" class="${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
     <div class="header-actions">
       <div class="lang-toggle" role="group" aria-label="Language / زبان">
@@ -136,16 +137,51 @@ function header(active) {
       </div>
       <span id="auth-actions" style="display:contents"><a class="btn btn-outline btn-sm auth-btn" href="#/login">${t("Log in","لاگ اِن")}</a>
       <a class="btn btn-primary btn-sm auth-btn" href="#/register">${t("Sign up","سائن اپ")}</a></span>
-      <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-label="${t("Menu","مینو")}">${icon("menu")}</button>
     </div>
-  </div>
-  <div class="mobile-nav" id="mobile-nav"><div class="wrap">
-    ${links.map(([p, k, l]) => `<a href="#/${p}">${l}</a>`).join("")}
-    <a href="#/post">${t("Post a requirement","اپنی ضرورت لکھیں")}</a>
-    <a href="#/help">${t("Help","مدد")}</a>
-    <div class="row" id="auth-actions-mobile"><a class="btn btn-outline auth-btn" href="#/login">${t("Log in","لاگ اِن")}</a>
-    <a class="btn btn-primary auth-btn" href="#/register">${t("Sign up","سائن اپ")}</a></div>
-  </div></div>`;
+  </div>`;
+}
+/* Hamburger drawer: three lines at the top on every size (user order
+   2026-12-17). It lives in #drawer-root under <body> — NOT inside the
+   header, whose backdrop-filter would trap position:fixed (the bottom-nav
+   bug). functional.js fills #drawer-profile / #drawer-links for the signed
+   in role; the guest list below is the default. */
+function drawer(active) {
+  const guest = [
+    ["home","home",t("Home","ہوم")],["search","tutors",t("Find tutors","استاد تلاش کریں")],
+    ["institutes","institutes",t("Institutes","ادارے")],["jobs","jobs",t("Jobs","کام")],
+    ["post","post",t("Post a requirement","اپنی ضرورت لکھیں")],
+    ["become","become",t("Become a tutor","استاد بنیں")],
+    ["how","how",t("How it works","یہ کیسے کام کرتا ہے")],
+    ["safety","safety",t("Trust & safety","اعتماد اور حفاظت")],
+    ["help","help",t("Help centre","مدد مرکز")],
+    ["policies","policies",t("Policies (drafts)","پالیسیاں (مسودے)")],
+    ["login","login",t("Log in","لاگ اِن")],["register","register",t("Sign up","سائن اپ")]
+  ];
+  return `<div class="drawer-overlay" id="drawer-overlay" hidden></div>
+  <aside class="drawer" id="drawer" aria-label="${t("Menu — all pages","مینو — تمام صفحات")}" aria-hidden="true">
+    <div class="drawer-head">
+      <a class="logo" href="#/home">${logoMark}${wordmark}</a>
+      <button class="drawer-close" id="drawer-close" type="button" aria-label="${t("Close menu","مینو بند کریں")}">✕</button>
+    </div>
+    <div id="drawer-profile"></div>
+    <nav class="drawer-nav" id="drawer-links">${guest.map(([pg,k,l]) =>
+      `<a href="#/${pg}" data-drawer-page="${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("")}</nav>
+    <div class="drawer-foot">
+      <div class="lang-toggle" role="group" aria-label="Language / زبان">
+        <button type="button" data-lang="en" aria-pressed="${lang === "en"}">EN</button>
+        <button type="button" data-lang="ur" aria-pressed="${lang === "ur"}">اردو</button>
+      </div>
+      <span id="drawer-auth" style="display:contents"></span>
+    </div>
+  </aside>`;
+}
+function closeDrawer() {
+  const d = document.getElementById("drawer"), o = document.getElementById("drawer-overlay"),
+    b = document.getElementById("menu-btn");
+  if (d) { d.classList.remove("open"); d.setAttribute("aria-hidden", "true"); }
+  if (o) o.hidden = true;
+  if (b) b.setAttribute("aria-expanded", "false");
+  document.body?.classList.remove("drawer-open");
 }
 function bottomNav(active) {
   return `<nav class="bottom-nav" aria-label="${t("App navigation","ایپ نیویگیشن")}">
@@ -161,7 +197,7 @@ function footer() {
     <div class="footer-in">
       <div><a class="logo" href="#/home">${logoMark}${wordmark}</a>
         <p>${t("Learn without limits. Leresta is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ Leresta اس لیے بنایا جا رہا ہے کہ سیکھنے والے، آزاد اساتذہ اور ادارے آن لائن اسباق کے لیے جُڑ سکیں — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p></div>
-      ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how",t("How it works","یہ کیسے کام کرتا ہے")]])}
+      ${col(t("Learn","سیکھیں"), [["search",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how",t("How it works","یہ کیسے کام کرتا ہے")]])}
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["institutes",t("For institutes","اداروں کے لیے")],["tutor/overview",t("Tutor dashboard","استاد ڈیش بورڈ")],["learner/overview",t("Student dashboard","طالب علم ڈیش بورڈ")]])}
       ${col(t("Trust","اعتماد"), [["safety",t("Trust & safety","اعتماد اور حفاظت")],["help",t("Help centre","مدد مرکز")],["policies",t("Policies (drafts)","پالیسیاں (مسودے)")],["admin/overview",t("Admin / CEO","ایڈمن / CEO")]])}
     </div>
@@ -768,6 +804,9 @@ function render(scroll = true) {
   document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
   document.getElementById("site-header").innerHTML = header(current);
   document.getElementById("bottom-nav-root").innerHTML = bottomNav(current);
+  const drawerRoot = document.getElementById("drawer-root");
+  if (drawerRoot) drawerRoot.innerHTML = drawer(current);
+  document.body?.classList.remove("drawer-open");
   document.getElementById("main").innerHTML = PAGES[current]();
   document.getElementById("site-footer").innerHTML = footer();
   document.title = "Leresta — " + t("Learn without limits","سیکھنے کی کوئی حد نہیں");
@@ -806,9 +845,20 @@ function bind() {
   });
   const menu = $("#menu-btn");
   if (menu) menu.onclick = () => {
-    const nav = $("#mobile-nav"); const open = nav.classList.toggle("open");
+    const d = $("#drawer"), o = $("#drawer-overlay");
+    const open = d.classList.toggle("open");
+    d.setAttribute("aria-hidden", String(!open));
+    if (o) o.hidden = !open;
     menu.setAttribute("aria-expanded", String(open));
+    document.body?.classList.toggle("drawer-open", open);
+    if (open) $("#drawer-close")?.focus();
   };
+  const drawerClose = $("#drawer-close");
+  if (drawerClose) drawerClose.onclick = closeDrawer;
+  const overlay = $("#drawer-overlay");
+  if (overlay) overlay.onclick = closeDrawer;
+  $$("#drawer a").forEach((a) => a.addEventListener("click", closeDrawer));
+  document.onkeydown = (e) => { if (e.key === "Escape") closeDrawer(); };
   const search = $("#hero-search");
   if (search) search.onsubmit = (e) => {
     e.preventDefault();

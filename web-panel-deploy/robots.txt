@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://app.hamnainternationalquranacademy.com/sitemap.xml
