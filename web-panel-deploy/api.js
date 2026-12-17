@@ -588,7 +588,7 @@
         const row = unwrap(await db().from("tuvio_credits").select("*").eq("user_id", userId).maybeSingle());
         const tx = unwrap(await db().from("tuvio_credit_transactions").select("*").eq("user_id", userId)
           .order("created_at", { ascending: false }).limit(30)) || [];
-        return { balance: row?.balance ?? 0, lastDailyClaim: row?.last_daily_claim || null, transactions: tx };
+        return { balance: row?.balance ?? 0, freeOffersUsed: row?.free_offers_used ?? 0, lastDailyClaim: row?.last_daily_claim || null, transactions: tx };
       },
       async claimDailyCredits() { return unwrap(await db().rpc("tuvio_claim_daily_credits")); },
       async myFavourites(userId) {
@@ -716,6 +716,28 @@
           user_id: userId, headline: v.headline || null, bio: v.bio || null,
           hourly_rate: v.hourlyRate === "" || v.hourlyRate == null ? null : Number(v.hourlyRate),
           currency: v.currency || "USD" }, { onConflict: "user_id" }).select().single());
+      },
+      /* Points value + subscription (0017): prices live in tuvio_settings,
+         CEO-editable; purchase/subscribe stays setup_required. */
+      async pricingSettings() {
+        const rows = unwrap(await db().from("tuvio_settings").select("*")
+          .in("key", ["credit_packs", "offer_terms", "subscription_plans", "promotion"])) || [];
+        const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+        return {
+          packs: by.credit_packs?.packs || [], currency: by.credit_packs?.currency || "USD",
+          freeOffers: Number(by.offer_terms?.free_offers ?? 3),
+          offerCredits: Number(by.offer_terms?.offer_credits ?? 10),
+          plans: by.subscription_plans || {},
+          promotion: { credits: Number(by.promotion?.credits ?? 50), days: Number(by.promotion?.days ?? 7) }
+        };
+      },
+      async savePricingSetting(key, value) {
+        return unwrap(await db().from("tuvio_settings").upsert(
+          { key, value }, { onConflict: "key" }).select().single());
+      },
+      async adminGrantPremium(userId, kind, days) {
+        return unwrap(await db().rpc("tuvio_admin_grant_premium",
+          { p_user_id: userId, p_kind: kind, p_days: Number(days || 30) }));
       },
       async promotionTerms() {
         const row = unwrap(await db().from("tuvio_settings").select("*").eq("key", "promotion").maybeSingle());

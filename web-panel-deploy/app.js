@@ -125,7 +125,7 @@ function header(active) {
   const links = [
     ["search", "tutors", t("Find tutors","استاد تلاش کریں")], ["institutes", "institutes", t("Institutes","ادارے")],
     ["jobs", "jobs", t("Jobs","کام")],
-    ["how", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["blog", "blog", t("Blog","بلاگ")],
+    ["how", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["pricing", "pricing", t("Pricing","قیمتیں")], ["blog", "blog", t("Blog","بلاگ")],
     ["become", "become", t("Become a tutor","استاد بنیں")]
   ];
   return protoBanner() + `<div class="wrap header-in">
@@ -154,6 +154,7 @@ function drawer(active) {
     ["post","post",t("Post a requirement","اپنی ضرورت لکھیں")],
     ["become","become",t("Become a tutor","استاد بنیں")],
     ["how","how",t("How it works","یہ کیسے کام کرتا ہے")],
+    ["pricing","pricing",t("Points & subscription","Points اور subscription")],
     ["blog","blog",t("Blog / Articles","بلاگ / مضامین")],
     ["safety","safety",t("Trust & safety","اعتماد اور حفاظت")],
     ["help","help",t("Help centre","مدد مرکز")],
