@@ -96,8 +96,8 @@ function header(active) {
         <button type="button" data-lang="en" aria-pressed="${lang === "en"}">EN</button>
         <button type="button" data-lang="ur" aria-pressed="${lang === "ur"}">اردو</button>
       </div>
-      <span id="auth-actions" style="display:contents"><a class="btn btn-ghost btn-sm" href="#/login">${t("Log in","لاگ اِن")}</a>
-      <a class="btn btn-primary btn-sm" href="#/register">${t("Get started","شروع کریں")}</a></span>
+      <span id="auth-actions" style="display:contents"><a class="btn btn-outline btn-sm auth-btn" href="#/login">${t("Log in","لاگ اِن")}</a>
+      <a class="btn btn-primary btn-sm auth-btn" href="#/register">${t("Sign up","سائن اپ")}</a></span>
       <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-label="${t("Menu","مینو")}">${icon("menu")}</button>
     </div>
   </div>
@@ -105,9 +105,15 @@ function header(active) {
     ${links.map(([p, l]) => `<a href="#/${p}">${l}</a>`).join("")}
     <a href="#/post">${t("Post a requirement","اپنی ضرورت لکھیں")}</a>
     <a href="#/help">${t("Help","مدد")}</a>
-    <div class="row" id="auth-actions-mobile"><a class="btn btn-ghost btn-sm" href="#/login">${t("Log in","لاگ اِن")}</a>
-    <a class="btn btn-primary btn-sm" href="#/register">${t("Get started","شروع کریں")}</a></div>
-  </div></div>`;
+    <div class="row" id="auth-actions-mobile"><a class="btn btn-outline auth-btn" href="#/login">${t("Log in","لاگ اِن")}</a>
+    <a class="btn btn-primary auth-btn" href="#/register">${t("Sign up","سائن اپ")}</a></div>
+  </div></div>
+  <nav class="bottom-nav" aria-label="${t("App navigation","ایپ نیویگیشن")}">
+    ${[["home","home",t("Home","ہوم")],["tutors","search",t("Search","تلاش")],
+       ["messages","chat",t("Messages","پیغامات")],["bookings","calendar",t("Bookings","بکنگز")],
+       ["profile","user",t("Profile","پروفائل")]].map(([pg,ic,l]) =>
+      `<a href="#/${pg}" class="${active === pg ? "on" : ""}">${icon(ic,22)}<span>${l}</span></a>`).join("")}
+  </nav>`;
 }
 function footer() {
   const col = (h, rows) => `<div><h4>${h}</h4><ul>${rows.map(([p, l]) => `<li><a href="#/${p}">${l}</a></li>`).join("")}</ul></div>`;
@@ -181,6 +187,10 @@ function homePage() {
       <h1>${t(`Find the right tutor for the way <span class="accent">you learn<svg viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8C60 2 140 2 198 7" stroke="#087F75" stroke-width="4" fill="none" stroke-linecap="round"/></svg></span>.`,
               `اپنے سیکھنے کے انداز کے مطابق <span class="accent">صحیح استاد</span> تلاش کریں۔`)}</h1>
       <p class="lead">${t("Leresta is being built to connect learners, independent tutors and institutes worldwide — searchable profiles, prices shown up front, and lessons in your language and time zone.","Leresta اس لیے بنایا جا رہا ہے کہ دنیا بھر کے سیکھنے والے، آزاد اساتذہ اور ادارے جُڑ سکیں — قابلِ تلاش پروفائلز، پہلے سے ظاہر قیمتیں، اور آپ کی زبان و ٹائم زون میں اسباق۔")}</p>
+      <div class="hero-auth">
+        <a class="btn btn-primary btn-lg" href="#/register">${t("Sign up — student, tutor, institute or guardian","سائن اپ — طالب علم، استاد، ادارہ یا سرپرست")}</a>
+        <a class="btn btn-outline btn-lg" href="#/login">${t("Log in","لاگ اِن")}</a>
+      </div>
       ${searchForm("hero-search")}
       <div class="popular"><span>${t("Popular subjects:","مقبول مضامین:")}</span>
         ${["Mathematics","English","Coding","Arabic","Exam preparation"].map((s) => `<a class="chip" href="#/tutors?subject=${encodeURIComponent(s)}">${s}</a>`).join("")}</div>
@@ -397,7 +407,7 @@ function instituteResults() {
   ${emptyState("building", t("No listings yet","ابھی کوئی لسٹنگ نہیں"),
     t("No institutes are published yet","ابھی کوئی ادارہ شائع نہیں ہوا"),
     t("Institute listings are planned to start with manual approval: the organisation and its owner are checked before a profile, tutor roster or course appears here.","اداروں کی لسٹنگ دستی منظوری سے شروع کرنے کا منصوبہ ہے: پروفائل، اساتذہ کی فہرست یا کورس آنے سے پہلے ادارے اور اس کے مالک کی جانچ ہوگی۔"),
-    `<a class="btn btn-primary" href="#/register">${t("Institute registration (planned)","ادارے کی رجسٹریشن (منصوبہ)")}</a>
+    `<a class="btn btn-primary" href="#/register">${t("Create institute account","ادارے کا اکاؤنٹ بنائیں")}</a>
      <button class="btn btn-ghost" type="button" data-reset-inst>${t("Clear filters","فلٹرز صاف کریں")}</button>`)}`;
 }
 function institutesPage() {
@@ -629,7 +639,7 @@ function authPage(mode) {
     ["learn", "book", t("I want to learn","میں سیکھنا چاہتا ہوں"), t("Search tutors, post requirements, book lessons.","اساتذہ تلاش کریں، ضرورتیں لکھیں، اسباق بُک کریں۔")],
     ["teach", "user", t("I want to teach","میں پڑھانا چاہتا ہوں"), t("Profile, documents, availability and offers.","پروفائل، دستاویزات، اوقات اور پیشکشیں۔")],
     ["guardian", "heart", t("Parent / guardian","والدین / سرپرست"), t("Manage a child's lessons and progress.","بچے کے اسباق اور پیش رفت سنبھالیں۔")],
-    ["institute", "building", t("Institute (planned)","ادارہ (منصوبہ)"), t("Organisation profile, roster and admissions. Manual approval first.","ادارے کا پروفائل، فہرست اور داخلے۔ پہلے دستی منظوری۔")]
+    ["institute", "building", t("Institute","ادارہ"), t("Organisation profile, roster and admissions. Manual approval first.","ادارے کا پروفائل، فہرست اور داخلے۔ پہلے دستی منظوری۔")]
   ];
   const isLogin = mode === "login";
   return pageHead(isLogin ? t("Log in","لاگ اِن") : t("Get started","شروع کریں"),
@@ -719,7 +729,7 @@ function render(scroll = true) {
   document.getElementById("site-header").innerHTML = header(current);
   document.getElementById("main").innerHTML = PAGES[current]();
   document.getElementById("site-footer").innerHTML = footer();
-  document.title = "tuvio — " + t("Learn without limits","سیکھنے کی کوئی حد نہیں");
+  document.title = "Leresta — " + t("Learn without limits","سیکھنے کی کوئی حد نہیں");
   bind();
   if (window.TuvioFunctional) window.TuvioFunctional.afterRender(current);
   if (scroll) window.scrollTo(0, 0);

@@ -275,6 +275,10 @@
         return { user: d.user, profile: await api.ensureProfileFor(d.user) };
       },
       async logout() { unwrap(await db().auth.signOut()); },
+      async resetPassword(email) {
+        return unwrap(await db().auth.resetPasswordForEmail(email,
+          { redirectTo: globalThis.location?.origin + globalThis.location?.pathname }));
+      },
 
       /* ---- public ---- */
       async subjects() { return unwrap(await db().from("tuvio_subjects").select("*").eq("active", true).order("name")) || []; },
@@ -468,18 +472,59 @@
         const row = { owner_id: ownerId, name: v.name, description: v.description || null,
           country: v.country || null, country_code: v.countryCode || null,
           city: v.city || null, timezone: v.timezone || null, website: v.website || null,
+          subjects: v.subjects || [], languages: v.languages || [],
+          teaching_modes: v.teachingModes?.length ? v.teachingModes : ["online"],
           slug: v.slug || slugify(v.name, ownerId),
           approval_status: submit ? "submitted" : "draft" };
         return unwrap(await db().from("tuvio_institutes")
           .upsert(row, { onConflict: "owner_id" }).select().single());
       },
+      async instituteTeachers(instituteIds) {
+        if (!instituteIds?.length) return [];
+        return unwrap(await db().from("tuvio_institute_teachers").select("*")
+          .in("institute_id", instituteIds).eq("active", true).order("name")) || [];
+      },
+      async myInstituteTeachers(instituteId) {
+        if (!instituteId) return [];
+        return unwrap(await db().from("tuvio_institute_teachers").select("*")
+          .eq("institute_id", instituteId).order("name")) || [];
+      },
+      async saveInstituteTeacher(instituteId, v) {
+        const row = { institute_id: instituteId, name: v.name,
+          subjects: v.subjects || [], languages: v.languages || [],
+          photo_path: v.photoPath || null,
+          experience_years: v.experienceYears === "" || v.experienceYears == null ? null : Number(v.experienceYears),
+          experience_text: v.experienceText || null,
+          fee: v.fee === "" || v.fee == null ? null : Number(v.fee),
+          currency: v.currency || "USD", active: v.active !== false,
+          updated_at: new Date().toISOString() };
+        if (v.id) return unwrap(await db().from("tuvio_institute_teachers").update(row)
+          .eq("id", v.id).select().single());
+        return unwrap(await db().from("tuvio_institute_teachers").insert(row).select().single());
+      },
+      async deleteInstituteTeacher(id) {
+        unwrap(await db().from("tuvio_institute_teachers").delete().eq("id", id));
+        return null;
+      },
+      async instituteBooking(learnerId, institute, teacher, v) {
+        const minutes = Number(v.lessonMinutes || 60);
+        return unwrap(await db().from("tuvio_bookings").insert({
+          learner_id: learnerId, tutor_id: institute.owner_id,
+          institute_id: institute.id, institute_teacher_id: teacher?.id || null,
+          requirement_id: null, offer_id: null,
+          subject_text: v.subjectText, kind: "lesson", starts_at: v.startsAt,
+          ends_at: bookingEnd(v.startsAt, minutes), timezone: v.timezone,
+          rate: teacher?.fee ?? null, currency: teacher?.currency || "USD"
+        }).select().single());
+      },
       async submittedInstitutes() {
         return unwrap(await db().from("tuvio_institutes").select("*")
           .eq("approval_status", "submitted")) || [];
       },
-      async adminReviewInstitute(id, decision) {
+      async adminReviewInstitute(id, decision, reason, verified) {
         return unwrap(await db().rpc("tuvio_admin_review_institute",
-          { p_institute_id: id, p_decision: decision }));
+          { p_institute_id: id, p_decision: decision, p_reason: reason || null,
+            p_verified: Boolean(verified) }));
       },
 
 
