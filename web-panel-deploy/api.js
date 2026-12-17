@@ -352,7 +352,7 @@
           mode: v.mode || "online", city: v.city || null, country_code: v.countryCode || null,
           preferred_gender: v.preferredGender || null, engagement: v.engagement || null,
           budget_period: v.budgetPeriod || "hour", travel_required: Boolean(v.travelRequired),
-          status: "open"   /* table default is draft; posting means open to approved tutors */
+          status: "draft"   /* Phase21: moderation required before open; submit via requirement panel */
         }).select().single());
         if (subjectIds.length) unwrap(await db().from("tuvio_requirement_subjects").insert(
           subjectIds.map((id) => ({ requirement_id: row.id, subject_id: id }))));
