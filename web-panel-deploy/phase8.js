@@ -376,3 +376,5 @@
   if (typeof render === "function" && P8[startPage]) render(false);
   window.LerestaPhase8 = { routes: Object.keys(P8) };
 })();
+
+/* phase8 deploy retrigger 2026-12-17 */
