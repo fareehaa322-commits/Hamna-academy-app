@@ -75,6 +75,8 @@
       photoPath: r.photo_path || "",
       introVideoPath: r.intro_video_path || "",
       subjects, languages,
+      countries: asArray(r.countries).map(String),
+      countryCodes: asArray(r.country_codes).map(String),
       levels: [...new Set([...asArray(r.levels).map(String), ...subjects.map((s) => s.level).filter(Boolean)])],
       availability: asArray(r.availability ?? r.tuvio_availability),
       averageRating: r.average_rating ?? r.rating_avg ?? r.rating ?? null,
@@ -105,13 +107,19 @@
   function filterTutors(tutors, f) {
     const q = f || {};
     return (tutors || []).filter((tu) => {
-      if (q.subject) {
-        const w = lower(q.subject);
+      const wantedSubjects = [...asArray(q.subjects), ...(q.subject ? [q.subject] : [])].map(lower).filter(Boolean);
+      if (wantedSubjects.length) {
         const hay = [...tu.subjects.map((s) => s.name), tu.headline].map(lower);
-        if (!hay.some((h) => h.includes(w) || w.includes(h) && h)) return false;
+        if (!wantedSubjects.some((w) => hay.some((h) => h.includes(w) || (w.includes(h) && h)))) return false;
       }
       if (q.level && !tu.levels.map(lower).includes(lower(q.level))) return false;
-      if (q.language && !languageMatches(tu.languages, q.language)) return false;
+      const wantedLanguages = [...asArray(q.languages), ...(q.language ? [q.language] : [])].filter(Boolean);
+      if (wantedLanguages.length && !wantedLanguages.some((w) => languageMatches(tu.languages, w))) return false;
+      const wantedCountries = [...asArray(q.countries), ...(q.country ? [q.country] : [])].map(lower).filter(Boolean);
+      if (wantedCountries.length) {
+        const hay = [...(tu.countries || []), ...(tu.countryCodes || []), tu.country].map(lower);
+        if (!wantedCountries.some((w) => hay.includes(w))) return false;
+      }
       if (q.budget !== "" && q.budget != null) {
         /* No currency conversion is invented: a budget only compares rates
            already priced in the same currency. */
@@ -202,6 +210,7 @@
       /* ---- public ---- */
       async subjects() { return unwrap(await db().from("tuvio_subjects").select("*").eq("active", true).order("name")) || []; },
       async languages() { return unwrap(await db().from("tuvio_languages").select("*").order("name")) || []; },
+      async countries() { return unwrap(await db().from("tuvio_countries").select("*").order("name")) || []; },
       async publicTutors() {
         /* The view has no availability column; approved tutors' slots are
            public-readable in tuvio_availability, so they are merged here.
@@ -227,15 +236,22 @@
 
       /* ---- requirements & offers ---- */
       async createRequirement(ownerId, v) {
-        return unwrap(await db().from("tuvio_requirements").insert({
-          owner_id: ownerId, subject_id: v.subjectId || null, subject_text: v.subjectText,
-          level: v.level || null, goals: v.goals || null, language_code: v.languageCode || null,
+        const subjectIds = [...new Set(asArray(v.subjectIds).concat(v.subjectId ? [v.subjectId] : []).map(String).filter(Boolean))];
+        const languageCodes = [...new Set(asArray(v.languageCodes).concat(v.languageCode ? [v.languageCode] : []).map(String).filter(Boolean))];
+        const row = unwrap(await db().from("tuvio_requirements").insert({
+          owner_id: ownerId, subject_id: subjectIds[0] || null, subject_text: v.subjectText,
+          level: v.level || null, goals: v.goals || null, language_code: languageCodes[0] || null,
           budget_min: v.budgetMin === "" || v.budgetMin == null ? null : Number(v.budgetMin),
           budget_max: v.budgetMax === "" || v.budgetMax == null ? null : Number(v.budgetMax),
           currency: v.currency || "USD", timezone: v.timezone || null,
           preferred_times: v.preferredTimes || null, start_date: v.startDate || null,
           status: "open"   /* table default is draft; posting means open to approved tutors */
         }).select().single());
+        if (subjectIds.length) unwrap(await db().from("tuvio_requirement_subjects").insert(
+          subjectIds.map((id) => ({ requirement_id: row.id, subject_id: id }))));
+        if (languageCodes.length) unwrap(await db().from("tuvio_requirement_languages").insert(
+          languageCodes.map((code) => ({ requirement_id: row.id, language_code: code }))));
+        return { ...row, subjectIds, languageCodes };
       },
       async myRequirements(ownerId) {
         return unwrap(await db().from("tuvio_requirements").select("*").eq("owner_id", ownerId)) || [];
@@ -271,13 +287,15 @@
 
       /* ---- tutor profile ---- */
       async myTutorProfile(userId) {
-        const [profile, subjects, languages, availability] = await Promise.all([
+        const [profile, subjects, languages, countries, availability] = await Promise.all([
           db().from("tuvio_tutor_profiles").select("*").eq("user_id", userId).maybeSingle().then(unwrap),
           db().from("tuvio_tutor_subjects").select("*").eq("tutor_id", userId).then(unwrap),
           db().from("tuvio_tutor_languages").select("*").eq("tutor_id", userId).then(unwrap),
+          db().from("tuvio_tutor_countries").select("*").eq("tutor_id", userId).then(unwrap).catch(() => []),
           db().from("tuvio_availability").select("*").eq("tutor_id", userId).then(unwrap)
         ]);
-        return { profile, subjects: subjects || [], languages: languages || [], availability: availability || [] };
+        return { profile, subjects: subjects || [], languages: languages || [],
+          countries: countries || [], availability: availability || [] };
       },
       async saveTutorProfile(userId, displayName, v, submit) {
         const row = {
@@ -297,6 +315,9 @@
         unwrap(await db().from("tuvio_tutor_languages").delete().eq("tutor_id", userId));
         if (v.languageCodes?.length) unwrap(await db().from("tuvio_tutor_languages").insert(
           v.languageCodes.map((code) => ({ tutor_id: userId, language_code: code }))));
+        unwrap(await db().from("tuvio_tutor_countries").delete().eq("tutor_id", userId));
+        if (v.countryCodes?.length) unwrap(await db().from("tuvio_tutor_countries").insert(
+          [...new Set(v.countryCodes.map(String))].map((code) => ({ tutor_id: userId, country_code: code }))));
         return saved;
       },
       async addAvailability(tutorId, v) {

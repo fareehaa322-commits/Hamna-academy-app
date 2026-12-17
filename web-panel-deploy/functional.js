@@ -49,6 +49,28 @@
   const levelSel = (name, v, any) => sel(name, [...(any ? [["", t("Any level", "کوئی بھی درجہ")]] : []),
     ...LEVELS.map(([x, en, ur]) => [x, t(en, ur)])], v);
   const setHtml = (el, html) => { if (el && document.contains(el)) el.innerHTML = html; };
+  /* Multi-select: search box + checkboxes + selected count. Select as many
+     as you want — there is no limit. rows: [value, label] */
+  const multiChecks = (name, rows, chosen = new Set()) => rows.length
+    ? `<div class="fn-multi" data-multi="${name}">
+        <div class="fn-multi-head"><input type="search" data-multi-search placeholder="${t("Search the list…", "فہرست میں تلاش کریں…")}" aria-label="${t("Search the list", "فہرست میں تلاش")}">
+        <span class="fn-multi-count" data-multi-count>${chosen.size} ${t("selected", "منتخب")}</span></div>
+        <div class="fn-checks fn-multi-box">${rows.map(([v, l]) =>
+          `<label class="check" data-multi-row data-text="${esc(String(l).toLowerCase())}"><input type="checkbox" name="${name}" value="${esc(v)}" ${chosen.has(String(v)) ? "checked" : ""}> <span>${esc(l)}</span></label>`).join("")}</div>
+        <p class="fn-meta">${t("Tick as many as apply — there is no limit.", "جتنے چاہیں منتخب کریں — کوئی حد نہیں۔")}</p></div>`
+    : `<p class="fn-meta">${t("Nothing is in the database list yet — an admin must add it first.", "ڈیٹا بیس فہرست میں ابھی کچھ نہیں — پہلے ایڈمن کو شامل کرنا ہوگا۔")}</p>`;
+  function wireMulti(root) {
+    $$f("[data-multi]", root).forEach((box) => {
+      const search = $f("[data-multi-search]", box), count = $f("[data-multi-count]", box);
+      const update = () => { if (count) count.textContent =
+        `${$$f('input[type="checkbox"]:checked', box).length} ${t("selected", "منتخب")}`; };
+      box.addEventListener("change", update); update();
+      search?.addEventListener("input", () => {
+        const q = search.value.trim().toLowerCase();
+        $$f("[data-multi-row]", box).forEach((r) => { r.style.display = !q || r.dataset.text.includes(q) ? "" : "none"; });
+      });
+    });
+  }
   function formError(form, e) {
     let box = $f("[data-fn-error]", form);
     if (!box) { box = document.createElement("div"); box.dataset.fnError = ""; form.appendChild(box); }
@@ -205,7 +227,8 @@
     <h3>${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</h3>
     <p>${esc(tu.headline || "")}</p>
     <div class="chips">${tu.subjects.map((s) => `<span class="chip">${esc(s.name)}${s.level ? " · " + esc(labelOf(LEVELS, s.level)) : ""}</span>`).join("")}</div>
-    <p class="fn-meta">${[tu.languages.map((l) => l.name).filter(Boolean).join(", "), tu.country, tu.timezone].filter(Boolean).map(esc).join(" · ")}</p>
+    <p class="fn-meta">${[tu.languages.map((l) => l.name).filter(Boolean).join(", "),
+      (tu.countries?.length ? tu.countries.join(", ") : tu.country), tu.timezone].filter(Boolean).map(esc).join(" · ")}</p>
     ${checkLabels(tu).map((c) => `<p class="fn-check">${icon("check", 15)} ${esc(c)}</p>`).join("")}
     ${tu.reviewCount > 0 && tu.averageRating != null ? `<p class="fn-meta">${t("Rating", "ریٹنگ")} ${esc(Number(tu.averageRating).toFixed(1))} · ${esc(tu.reviewCount)} ${t("reviews from completed lessons", "مکمل اسباق سے رائے")}</p>` : ""}
     <p class="fn-price"><b>${money(tu.hourlyRate, tu.currency)}</b> <small>/ ${esc(tu.lessonMinutes)} ${t("minutes", "منٹ")}</small></p>
@@ -234,9 +257,10 @@
         <p class="note" style="margin-top:20px">${t("A budget only compares rates already priced in that same currency; no exchange rate is invented. Identity and qualification checks are labelled separately, and ratings appear only where completed lessons produced them.",
           "بجٹ صرف اسی کرنسی کی فیس سے موازنہ کرتا ہے؛ کوئی شرحِ مبادلہ فرض نہیں کی جاتی۔ شناخت اور قابلیت کی جانچ الگ ظاہر ہوتی ہیں، اور ریٹنگ صرف وہاں آتی ہے جہاں مکمل اسباق سے بنی ہو۔")}</p>`);
     };
-    ["#f-subject", "#f-level", "#f-language", "#f-budget", "#f-currency", "#f-availability"].forEach((s) => {
+    ["#f-level", "#f-budget", "#f-currency", "#f-availability"].forEach((s) => {
       const n = $f(s); if (n) { n.addEventListener("input", paint); n.addEventListener("change", paint); }
     });
+    $$f("[data-filter-check]").forEach((c) => c.addEventListener("change", () => setTimeout(paint, 0)));
     $$f("[data-check]").forEach((c) => c.addEventListener("change", () => setTimeout(paint, 0)));
     paint();
   }
@@ -257,7 +281,7 @@
         <div><dt>${t("Subjects", "مضامین")}</dt><dd>${tu.subjects.map((s) => esc(s.name) + (s.level ? " · " + esc(labelOf(LEVELS, s.level)) : "")).join(", ") || "—"}</dd></div>
         <div><dt>${t("Lesson languages", "سبق کی زبانیں")}</dt><dd>${tu.languages.map((l) => esc(l.name)).join(", ") || "—"}</dd></div>
         <div><dt>${t("Rate", "فیس")}</dt><dd>${money(tu.hourlyRate, tu.currency)} / ${esc(tu.lessonMinutes)} ${t("minutes", "منٹ")}</dd></div>
-        <div><dt>${t("Country / time zone", "ملک / ٹائم زون")}</dt><dd>${esc([tu.country, tu.timezone].filter(Boolean).join(" · ") || "—")}</dd></div>
+        <div><dt>${t("Countries taught / time zone", "جن ممالک کے طلبہ کو پڑھاتے ہیں / ٹائم زون")}</dt><dd>${esc([(tu.countries?.length ? tu.countries.join(", ") : tu.country), tu.timezone].filter(Boolean).join(" · ") || "—")}</dd></div>
         <div><dt>${t("Checks completed", "مکمل جانچیں")}</dt><dd>${checkLabels(tu).map(esc).join(" · ") || t("None recorded on this profile", "اس پروفائل پر کوئی درج نہیں")}</dd></div>
         <div><dt>${t("Weekly availability", "ہفتہ وار دستیابی")}</dt><dd>${tu.availability.length
           ? tu.availability.map((a) => typeof a === "string" ? esc(a) : `${esc(days[Number(a.weekday)] ?? a.weekday)} ${esc(String(a.start_time || "").slice(0, 5))}–${esc(String(a.end_time || "").slice(0, 5))} ${esc(a.timezone || tu.timezone)}`).join("<br>")
@@ -326,12 +350,12 @@
       <p class="sub">${t("Approved tutors can see open requirements and send offers; you choose. Never put a phone number, email, address or a child's private details in this form.",
         "منظور شدہ اساتذہ کھلی ضرورتیں دیکھ کر پیشکش بھیج سکتے ہیں؛ انتخاب آپ کا ہے۔ اس فارم میں فون نمبر، ای میل، پتا یا بچے کی نجی تفصیلات کبھی نہ لکھیں۔")}</p>
       <form id="fn-post"><div class="form-grid">
-        ${subjects.length ? field(t("Subject from the list", "فہرست سے مضمون"),
-            sel("subjectId", [["", t("Not listed — I will type it", "فہرست میں نہیں — میں لکھوں گا")], ...subjects.map((s) => [s.id, s.name])])) : ""}
-        ${field(t("Subject *", "مضمون *"), input("subjectText", 'required maxlength="120"'))}
+        ${field(t("Subjects — select as many as you want", "مضامین — جتنے چاہیں منتخب کریں"),
+            multiChecks("subjectIds", subjects.map((s) => [s.id, s.category ? `${s.name} (${s.category})` : s.name])), true)}
+        ${field(t("Subject (type it if not listed, or leave the ticked ones)", "مضمون (فہرست میں نہ ہو تو لکھیں، ورنہ منتخب ہی رہنے دیں)"), input("subjectText", 'maxlength="200"'), true)}
         ${field(t("Level", "درجہ"), levelSel("level", "", true))}
-        ${languages.length ? field(t("Lesson language", "سبق کی زبان"),
-            sel("languageCode", [["", t("Any language", "کوئی بھی زبان")], ...languages.map((l) => [l.code, l.name])])) : ""}
+        ${field(t("Lesson languages — select as many as you want", "سبق کی زبانیں — جتنی چاہیں منتخب کریں"),
+            multiChecks("languageCodes", languages.map((l) => [l.code, l.name])), true)}
         ${field(t("Goal", "مقصد"), `<textarea name="goals" maxlength="1000"></textarea>`, true)}
         ${field(t("Budget from", "بجٹ سے"), input("budgetMin", 'type="number" min="0" step="any"'))}
         ${field(t("Budget to", "بجٹ تک"), input("budgetMax", 'type="number" min="0" step="any"'))}
@@ -341,13 +365,14 @@
         ${field(t("Your time zone", "آپ کا ٹائم زون"), input("timezone", `value="${esc(S.profile.timezone || tz())}"`))}
       </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Save requirement", "ضرورت محفوظ کریں")}</button></div>
       </form></div>`));
-    const subjectSel = $f('[name="subjectId"]', el), subjectText = $f('[name="subjectText"]', el);
-    subjectSel?.addEventListener("change", () => {
-      const name = subjects.find((s) => String(s.id) === subjectSel.value)?.name;
-      if (name && subjectText) subjectText.value = name;
-    });
+    wireMulti(el);
     onSubmit($f("#fn-post", el), async (f) => {
-      await api.createRequirement(S.user.id, Object.fromEntries(f));
+      const subjectIds = f.getAll("subjectIds"), languageCodes = f.getAll("languageCodes");
+      const typed = (f.get("subjectText") || "").trim();
+      const names = subjects.filter((s) => subjectIds.includes(String(s.id))).map((s) => s.name);
+      if (!names.length && !typed) throw new Error(t("Select at least one subject, or type it.", "کم از کم ایک مضمون منتخب کریں، یا لکھیں۔"));
+      await api.createRequirement(S.user.id, { ...Object.fromEntries(f), subjectIds, languageCodes,
+        subjectText: [...names, ...(typed && !names.includes(typed) ? [typed] : [])].join(", ").slice(0, 200) });
       S.flash = t("Requirement saved.", "ضرورت محفوظ ہو گئی۔");
       location.hash = "#/my-requirements";
     });
@@ -436,16 +461,16 @@
   /* ---------- tutor profile ---------- */
   async function mountTutorProfile(el) {
     if (!gate(el, ["tutor"])) return;
-    const [bundle, subjects, languages] = await Promise.all([
-      api.myTutorProfile(S.user.id), api.subjects().catch(() => []), api.languages().catch(() => [])]);
+    const [bundle, subjects, languages, countries] = await Promise.all([
+      api.myTutorProfile(S.user.id), api.subjects().catch(() => []), api.languages().catch(() => []),
+      api.countries().catch(() => [])]);
     const p = bundle.profile || {};
     const mySubjects = new Set(bundle.subjects.map((s) => String(s.subject_id)));
     const myLanguages = new Set(bundle.languages.map((l) => String(l.language_code)));
+    const myCountries = new Set((bundle.countries || []).map((c) => String(c.country_code)));
     const days = [[0, t("Sunday","اتوار")], [1, t("Monday","پیر")], [2, t("Tuesday","منگل")], [3, t("Wednesday","بدھ")],
       [4, t("Thursday","جمعرات")], [5, t("Friday","جمعہ")], [6, t("Saturday","ہفتہ")]];
-    const checks = (name, rows, chosen) => rows.length
-      ? `<div class="fn-checks">${rows.map(([v, l]) => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}" ${chosen.has(String(v)) ? "checked" : ""}> <span>${esc(l)}</span></label>`).join("")}</div>`
-      : `<p class="fn-meta">${t("Nothing is in the database list yet — an admin must add it first.", "ڈیٹا بیس فہرست میں ابھی کچھ نہیں — پہلے ایڈمن کو شامل کرنا ہوگا۔")}</p>`;
+    const checks = multiChecks;
     setHtml(el, dash("tutor-profile", `
       <div class="list-card"><h3>${t("Profile status", "پروفائل کی حالت")} ${pill(p.approval_status || "not created")}</h3>
       <p>${t("Only an approved profile appears in search. Document and video upload are not built in this layer: never send identity documents by chat or email, and the identity and qualification check results are recorded by an admin separately.",
@@ -460,8 +485,12 @@
         ${field(t("Lesson minutes", "سبق کے منٹ"), input("lessonMinutes", `type="number" min="15" max="240" step="15" value="${esc(p.lesson_minutes || 60)}"`))}
         ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(p.timezone || S.profile.timezone || tz())}"`))}
         ${field(t("Level for the subjects below", "نیچے مضامین کا درجہ"), levelSel("level", bundle.subjects[0]?.level || "", true), true)}
-        ${field(t("Subjects", "مضامین"), checks("subjectIds", subjects.map((s) => [s.id, s.name]), mySubjects), true)}
-        ${field(t("Lesson languages", "سبق کی زبانیں"), checks("languageCodes", languages.map((l) => [l.code, l.name]), myLanguages), true)}
+        ${field(t("Subjects — select as many as you teach", "مضامین — جتنے پڑھاتے ہیں منتخب کریں"),
+            checks("subjectIds", subjects.map((s) => [s.id, s.category ? `${s.name} (${s.category})` : s.name]), mySubjects), true)}
+        ${field(t("Lesson languages — select as many as you teach in", "سبق کی زبانیں — جتنی زبانوں میں پڑھاتے ہیں منتخب کریں"),
+            checks("languageCodes", languages.map((l) => [l.code, l.name]), myLanguages), true)}
+        ${field(t("Countries you teach students from — select as many as you want", "جن ممالک کے طلبہ کو پڑھاتے ہیں — جتنے چاہیں منتخب کریں"),
+            checks("countryCodes", countries.map((c) => [c.code, c.name]), myCountries), true)}
       </div>
       <p class="fn-meta" style="margin-top:14px">${t("One level is applied to all chosen subjects in this basic form.", "اس سادہ فارم میں منتخب تمام مضامین پر ایک ہی درجہ لگتا ہے۔")}</p>
       <div class="form-actions">
@@ -479,11 +508,13 @@
         ${field(t("To *", "تک *"), input("endTime", 'type="time" required'))}
         ${field(t("Time zone", "ٹائم زون"), input("timezone", `value="${esc(p.timezone || S.profile.timezone || tz())}"`))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Add slot", "وقت شامل کریں")}</button></div></form></div>`));
+    wireMulti(el);
     onSubmit($f("#fn-tutor", el), async (f, which) => {
       await api.saveTutorProfile(S.user.id, S.profile.display_name, {
         slug: p.slug || "", currentStatus: p.approval_status || "", headline: f.get("headline"), bio: f.get("bio"), hourlyRate: f.get("hourlyRate"),
         currency: f.get("currency"), lessonMinutes: f.get("lessonMinutes"), timezone: f.get("timezone"),
-        level: f.get("level"), subjectIds: f.getAll("subjectIds"), languageCodes: f.getAll("languageCodes")
+        level: f.get("level"), subjectIds: f.getAll("subjectIds"), languageCodes: f.getAll("languageCodes"),
+        countryCodes: f.getAll("countryCodes")
       }, which === "submit");
       S.flash = p.approval_status === "approved" ? t("Profile saved. It stays approved.", "پروفائل محفوظ ہو گیا۔ یہ منظور رہتا ہے۔") : which === "submit"
         ? t("Profile submitted for review. It is not in search until an admin approves it.", "پروفائل جائزے کے لیے جمع ہو گیا۔ ایڈمن کی منظوری تک تلاش میں نہیں آئے گا۔")

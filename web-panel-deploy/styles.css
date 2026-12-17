@@ -327,3 +327,10 @@ html[lang="ur"] .filters legend{letter-spacing:0;text-transform:none;font-size:.
 .fn-msg.mine{margin-inline-start:auto;background:var(--lavender)}
 .fn-msg small{color:var(--muted)}
 button[disabled]{opacity:.55;cursor:not-allowed}
+
+/* multi-select lists (subjects / languages / countries) */
+.fn-multi-head{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.fn-multi-head input[type="search"]{flex:1;min-width:0}
+.fn-multi-count{font-size:.85rem;font-weight:600;white-space:nowrap;color:var(--indigo,#5046E5)}
+.fn-multi-box{max-height:240px;overflow:auto;border:1px solid var(--border,#e2e2ea);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 16px}
+.filters .fn-multi-box{grid-template-columns:1fr;max-height:200px}

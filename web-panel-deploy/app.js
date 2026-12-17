@@ -47,9 +47,10 @@ const icon = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"
 const logoMark = `<svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="17" fill="#5046E5"/><circle cx="46" cy="17" r="6.5" fill="#0FA396"/><path d="M17 23h25M29.5 14v29c0 6.5 4 10 10.5 10" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/></svg>`;
 const wordmark = `<span class="wordmark" dir="ltr">tuv<i>i</i>o</span>`;
 
-const SUBJECTS = ["Mathematics","English","Science","Physics","Chemistry","Biology","Urdu","Arabic","Computer Science","Coding","Exam preparation","Music","Religious education","History","Geography","Business studies"];
+const SUBJECTS = ["Mathematics", "Arithmetic", "Algebra", "Geometry", "Trigonometry", "Calculus", "Statistics", "Probability", "Further Mathematics", "Mental Maths", "Vedic Maths", "Abacus", "English", "English Literature", "English Grammar", "Creative Writing", "Reading", "Phonics", "Spelling", "Handwriting", "Public Speaking", "Debating", "Science", "Physics", "Chemistry", "Biology", "Earth Science", "Environmental Science", "Astronomy", "Human Biology", "General Science", "Urdu", "Arabic", "Hindi", "Punjabi", "Pashto", "Sindhi", "Bengali", "Tamil", "Telugu", "Malayalam", "Gujarati", "Marathi", "Persian", "Turkish", "French", "Spanish", "German", "Italian", "Portuguese", "Russian", "Chinese (Mandarin)", "Japanese", "Korean", "Malay", "Indonesian", "Thai", "Vietnamese", "Dutch", "Swedish", "Norwegian", "Danish", "Finnish", "Polish", "Greek", "Latin", "Sign Language", "Computer Science", "Coding", "Programming", "Python", "JavaScript", "Java", "C++", "Web Development", "App Development", "Data Science", "Artificial Intelligence", "Machine Learning", "Robotics", "ICT", "Microsoft Office", "Graphic Design", "Video Editing", "UI/UX Design", "Cybersecurity", "Game Development", "Scratch", "Exam preparation", "GCSE Preparation", "A Level Preparation", "O Level Preparation", "SAT Preparation", "ACT Preparation", "IELTS Preparation", "TOEFL Preparation", "PTE Preparation", "CSS Preparation", "MDCAT Preparation", "ECAT Preparation", "Board Exam Preparation", "11+ Preparation", "University Entrance Preparation", "Spoken English", "Music", "Piano", "Guitar", "Violin", "Singing", "Music Theory", "Drawing", "Painting", "Art", "Calligraphy", "Drama", "Dance", "Photography", "Religious education", "Quran Reading", "Noorani Qaida", "Nazra Quran", "Tajweed", "Hifz (Quran Memorisation)", "Islamic Studies", "Tafseer", "Hadith", "Fiqh", "Seerah", "Aqeedah", "Arabic Grammar", "Duas", "Bible Studies", "Hinduism Studies", "Sikh Studies", "History", "Geography", "Social Studies", "Pakistan Studies", "Civics", "Political Science", "Psychology", "Sociology", "Philosophy", "Economics", "Law", "Media Studies", "Pakistan History", "World History", "Business studies", "Accounting", "Finance", "Marketing", "Entrepreneurship", "Commerce", "Management", "Human Resources", "Sales", "Primary School Subjects", "Homework Help", "Study Skills", "Chess", "Cooking", "Health & Nutrition", "Physical Education", "Special Educational Needs (SEN)", "Early Years Learning", "Adult Literacy"];
 const LEVELS = [["primary","Primary","پرائمری"],["secondary","Secondary","سیکنڈری"],["gcse","GCSE / O Level","GCSE / او لیول"],["alevel","A Level","اے لیول"],["university","University","یونیورسٹی"],["adult","Adult / general","بالغ / عمومی"]];
-const LANGUAGES = [["English","English"],["Urdu","اردو"],["Arabic","العربية"],["Hindi","हिन्दी"],["Malay","Bahasa Melayu"],["Chinese","中文"],["French","Français"],["Spanish","Español"]];
+const LANGUAGES = [["English", "English"], ["Urdu", "اردو"], ["Arabic", "العربية"], ["Hindi", "हिन्दी"], ["Punjabi", "Punjabi"], ["Pashto", "Pashto"], ["Sindhi", "Sindhi"], ["Bengali", "Bengali"], ["Tamil", "Tamil"], ["Telugu", "Telugu"], ["Malayalam", "Malayalam"], ["Gujarati", "Gujarati"], ["Marathi", "Marathi"], ["Persian", "Persian"], ["Turkish", "Turkish"], ["French", "Français"], ["Spanish", "Español"], ["German", "German"], ["Italian", "Italian"], ["Portuguese", "Portuguese"], ["Russian", "Russian"], ["Chinese", "中文"], ["Japanese", "Japanese"], ["Korean", "Korean"], ["Malay", "Bahasa Melayu"], ["Indonesian", "Indonesian"], ["Thai", "Thai"], ["Vietnamese", "Vietnamese"], ["Dutch", "Dutch"], ["Swedish", "Swedish"], ["Norwegian", "Norwegian"], ["Danish", "Danish"], ["Finnish", "Finnish"], ["Polish", "Polish"], ["Greek", "Greek"], ["Latin", "Latin"], ["Hebrew", "Hebrew"], ["Amharic", "Amharic"], ["Hausa", "Hausa"], ["Yoruba", "Yoruba"], ["Igbo", "Igbo"], ["Swahili", "Swahili"], ["Somali", "Somali"], ["Kurdish", "Kurdish"], ["Azerbaijani", "Azerbaijani"], ["Uzbek", "Uzbek"], ["Kazakh", "Kazakh"], ["Kyrgyz", "Kyrgyz"], ["Tajik", "Tajik"], ["Nepali", "Nepali"], ["Sinhala", "Sinhala"], ["Burmese", "Burmese"], ["Khmer", "Khmer"], ["Lao", "Lao"], ["Ukrainian", "Ukrainian"], ["Czech", "Czech"], ["Slovak", "Slovak"], ["Hungarian", "Hungarian"], ["Romanian", "Romanian"], ["Bulgarian", "Bulgarian"], ["Serbian", "Serbian"], ["Croatian", "Croatian"], ["Bosnian", "Bosnian"], ["Albanian", "Albanian"], ["Georgian", "Georgian"], ["Armenian", "Armenian"], ["Mongolian", "Mongolian"], ["Tagalog", "Tagalog"], ["Afrikaans", "Afrikaans"], ["Zulu", "Zulu"], ["Xhosa", "Xhosa"], ["Irish", "Irish"], ["Welsh", "Welsh"], ["Basque", "Basque"], ["Catalan", "Catalan"], ["Galician", "Galician"], ["Icelandic", "Icelandic"], ["Estonian", "Estonian"], ["Latvian", "Latvian"], ["Lithuanian", "Lithuanian"], ["Slovenian", "Slovenian"], ["Macedonian", "Macedonian"], ["Belarusian", "Belarusian"], ["Maltese", "Maltese"], ["Luxembourgish", "Luxembourgish"]];
+const COUNTRIES = ["Afghanistan", "Åland Islands", "Albania", "Algeria", "American Samoa", "Andorra", "Angola", "Anguilla", "Antarctica", "Antigua & Barbuda", "Argentina", "Armenia", "Aruba", "Ascension Island", "Australia", "Austria", "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bermuda", "Bhutan", "Bolivia", "Bosnia & Herzegovina", "Botswana", "Bouvet Island", "Brazil", "British Indian Ocean Territory", "British Virgin Islands", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cambodia", "Cameroon", "Canada", "Canary Islands", "Cape Verde", "Caribbean Netherlands", "Cayman Islands", "Central African Republic", "Ceuta & Melilla", "Chad", "Chile", "China", "Christmas Island", "Clipperton Island", "Cocos (Keeling) Islands", "Colombia", "Comoros", "Congo - Brazzaville", "Congo - Kinshasa", "Cook Islands", "Costa Rica", "Côte d’Ivoire", "Croatia", "Cuba", "Curaçao", "Cyprus", "Czechia", "Denmark", "Diego Garcia", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Falkland Islands", "Faroe Islands", "Fiji", "Finland", "France", "French Guiana", "French Polynesia", "French Southern Territories", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Gibraltar", "Greece", "Greenland", "Grenada", "Guadeloupe", "Guam", "Guatemala", "Guernsey", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Heard & McDonald Islands", "Honduras", "Hong Kong SAR China", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Isle of Man", "Israel", "Italy", "Jamaica", "Japan", "Jersey", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Kosovo", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Macao SAR China", "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Martinique", "Mauritania", "Mauritius", "Mayotte", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Montserrat", "Morocco", "Mozambique", "Myanmar (Burma)", "Namibia", "Nauru", "Nepal", "Netherlands", "New Caledonia", "New Zealand", "Nicaragua", "Niger", "Nigeria", "Niue", "Norfolk Island", "North Korea", "North Macedonia", "Northern Mariana Islands", "Norway", "Oman", "Pakistan", "Palau", "Palestinian Territories", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Pitcairn Islands", "Poland", "Portugal", "Puerto Rico", "Qatar", "Réunion", "Romania", "Russia", "Rwanda", "Samoa", "San Marino", "São Tomé & Príncipe", "Sark", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Sint Maarten", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Georgia & South Sandwich Islands", "South Korea", "South Sudan", "Spain", "Sri Lanka", "St. Barthélemy", "St. Helena", "St. Kitts & Nevis", "St. Lucia", "St. Martin", "St. Pierre & Miquelon", "St. Vincent & Grenadines", "Sudan", "Suriname", "Svalbard & Jan Mayen", "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Timor-Leste", "Togo", "Tokelau", "Tonga", "Trinidad & Tobago", "Tristan da Cunha", "Tunisia", "Türkiye", "Turkmenistan", "Turks & Caicos Islands", "Tuvalu", "U.S. Outlying Islands", "U.S. Virgin Islands", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United Nations", "United States", "Uruguay", "Uzbekistan", "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Wallis & Futuna", "Western Sahara", "Yemen", "Zambia", "Zimbabwe"];
 const AVAIL = [["weekday-morning","Weekday mornings","ہفتے کے دن صبح"],["weekday-evening","Weekday evenings","ہفتے کے دن شام"],["weekend","Weekends","ہفتہ اتوار"],["flexible","Flexible","لچکدار اوقات"]];
 const CURRENCIES = ["USD","GBP","EUR","PKR","AED","CAD","AUD"];
 const CATEGORIES = [
@@ -70,7 +71,7 @@ const labelOf = (rows, v) => { const r = rows.find((x) => x[0] === v); return r 
 
 /* ---------- prototype notices ---------- */
 const protoBanner = () => (globalThis.TuvioIsConfigured && TuvioIsConfigured()) ? "" : `<div class="proto-banner" role="note"><div class="wrap">${icon("info",16)}<span><b>${t("Service not configured yet.","سروس ابھی ترتیب نہیں دی گئی۔")}</b> ${t("The separate Leresta database project does not exist yet, so accounts, listings, bookings and messages are switched off and nothing typed here is sent anywhere. Payments are not set up.","Leresta کا الگ ڈیٹا بیس منصوبہ ابھی موجود نہیں، اس لیے اکاؤنٹس، لسٹنگز، بکنگز اور پیغامات بند ہیں اور یہاں لکھا ہوا کچھ کہیں نہیں بھیجا جاتا۔ ادائیگیاں ترتیب نہیں دی گئیں۔")}</span></div></div>`;
-const protoShort = () => `<p class="note amber" style="margin-bottom:24px"><b>${t("Design prototype only.","صرف ڈیزائن کی جھلک۔")}</b> ${t("This is not a live marketplace: listings, registration, bookings, payments and messaging are not operational, nothing here is sent or stored, and you must not enter personal, payment, identity or child information. Leresta; brand, domain and trademark checks are pending.","یہ لائیو مارکیٹ پلیس نہیں: لسٹنگز، رجسٹریشن، بکنگز، ادائیگیاں اور پیغامات کام نہیں کر رہے، یہاں کچھ بھیجا یا محفوظ نہیں ہوتا، اور ذاتی، ادائیگی، شناخت یا بچے کی معلومات ہرگز نہ لکھیں۔ Leresta عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ باقی ہے۔")}</p>`;
+const protoShort = () => `<p class="note amber" style="margin-bottom:24px"><b>${t("Design prototype only.","صرف ڈیزائن کی جھلک۔")}</b> ${t("This is not a live marketplace: listings, registration, bookings, payments and messaging are not operational, nothing here is sent or stored, and you must not enter personal, payment, identity or child information. Leresta is a provisional working name; brand, domain and trademark checks are pending.","یہ لائیو مارکیٹ پلیس نہیں: لسٹنگز، رجسٹریشن، بکنگز، ادائیگیاں اور پیغامات کام نہیں کر رہے، یہاں کچھ بھیجا یا محفوظ نہیں ہوتا، اور ذاتی، ادائیگی، شناخت یا بچے کی معلومات ہرگز نہ لکھیں۔ Leresta عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ باقی ہے۔")}</p>`;
 const localZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || t("your local time zone","آپ کا مقامی ٹائم زون"); } catch { return t("your local time zone","آپ کا مقامی ٹائم زون"); } };
 const bookingTimeline = () => `<div class="list-card"><span class="icon-box">${icon("calendar",23)}</span><h3>${t("Booking status timeline (preview)","بکنگ کی حالت کا سلسلہ (جھلک)")}</h3><p>${t("No booking exists yet. A real booking would move through these states, with times stored in UTC and shown in your local time zone","ابھی کوئی بکنگ موجود نہیں۔ اصل بکنگ ان حالتوں سے گزرے گی، اوقات UTC میں محفوظ اور آپ کے مقامی ٹائم زون میں ظاہر ہوں گے")} (${esc(localZone())}).</p><div class="timeline">${[t("Requested","درخواست"),t("Accepted","قبول"),t("Scheduled","مقرر"),t("Completed","مکمل"),t("Cancelled","منسوخ"),t("Disputed","متنازع"),t("Refunded","رقم واپس")].map(x=>`<span>${x}</span>`).join("")}</div></div>`;
 
@@ -88,7 +89,7 @@ function header(active) {
     ["how", t("How it works","یہ کیسے کام کرتا ہے")], ["become", t("Become a tutor","استاد بنیں")]
   ];
   return protoBanner() + `<div class="wrap header-in">
-    <a class="logo" href="#/home" aria-label="Leresta — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
+    <a class="logo" href="#/home" aria-label="tuvio — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
     <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, l]) => `<a href="#/${p}" class="${active === p ? "active" : ""}" ${active === p ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
     <div class="header-actions">
       <div class="lang-toggle" role="group" aria-label="Language / زبان">
@@ -118,7 +119,7 @@ function footer() {
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["institutes",t("For institutes","اداروں کے لیے")],["dashboard-tutor",t("Tutor dashboard","استاد ڈیش بورڈ")],["dashboard-student",t("Student dashboard","طالب علم ڈیش بورڈ")]])}
       ${col(t("Trust","اعتماد"), [["safety",t("Trust & safety","اعتماد اور حفاظت")],["help",t("Help centre","مدد مرکز")],["policies",t("Policies (drafts)","پالیسیاں (مسودے)")],["dashboard-admin",t("Admin","ایڈمن")]])}
     </div>
-    ${(globalThis.TuvioIsConfigured && TuvioIsConfigured()) ? "" : `<div class="footer-proto" role="note"><p><b>${t("Service not configured yet.","سروس ابھی ترتیب نہیں دی گئی۔")}</b> ${t("Until the separate Leresta database project exists and is connected, nothing typed here is sent or stored. Leresta; brand, domain and trademark checks are still pending.","جب تک Leresta کا الگ ڈیٹا بیس منصوبہ موجود اور منسلک نہ ہو، یہاں لکھا ہوا کچھ بھیجا یا محفوظ نہیں ہوتا۔ Leresta عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</p></div>`}
+    ${(globalThis.TuvioIsConfigured && TuvioIsConfigured()) ? "" : `<div class="footer-proto" role="note"><p><b>${t("Service not configured yet.","سروس ابھی ترتیب نہیں دی گئی۔")}</b> ${t("Until the separate Leresta database project exists and is connected, nothing typed here is sent or stored. Leresta is a provisional working name; brand, domain and trademark checks are still pending.","جب تک Leresta کا الگ ڈیٹا بیس منصوبہ موجود اور منسلک نہ ہو، یہاں لکھا ہوا کچھ بھیجا یا محفوظ نہیں ہوتا۔ Leresta عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</p></div>`}
     <div class="footer-base">
       <span>© 2026 tuvio · ${t("Working name — domain and trademark checks are still pending.","عبوری نام — ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</span>
       <span>${t("Payments are not set up yet; no card details are ever asked for here.","ادائیگیاں ابھی ترتیب نہیں دی گئیں؛ یہاں کارڈ کی تفصیلات کبھی نہیں مانگی جاتیں۔")}</span>
@@ -317,7 +318,13 @@ function homePage() {
 }
 
 /* ---------- Find tutors ---------- */
-let TF = { subject: "", level: "", language: "", budget: "", currency: "USD", availability: "", checks: [] };
+let TF = { subject: "", subjects: [], level: "", language: "", languages: [], countries: [], budget: "", currency: "USD", availability: "", checks: [] };
+const filterMulti = (key, rows, chosen) => `<div class="fn-multi" data-filter-multi="${key}">
+  <div class="fn-multi-head"><input type="search" data-filter-search placeholder="${t("Search the list…","فہرست میں تلاش کریں…")}" aria-label="${t("Search the list","فہرست میں تلاش")}">
+  <span class="fn-multi-count" data-filter-count>${chosen.length} ${t("selected","منتخب")}</span></div>
+  <div class="fn-checks fn-multi-box">${rows.map((v) =>
+    `<label class="check" data-filter-row data-text="${esc(String(v).toLowerCase())}"><input type="checkbox" data-filter-check="${key}" value="${esc(v)}" ${chosen.includes(v) ? "checked" : ""}> <span>${esc(v)}</span></label>`).join("")}</div>
+  <p class="fn-meta">${t("Tick as many as you want — no limit.","جتنے چاہیں منتخب کریں — کوئی حد نہیں۔")}</p></div>`;
 const CHECKS = () => [
   ["identity", t("Identity check completed","شناخت کی جانچ مکمل")],
   ["qualification", t("Qualification check completed","قابلیت کی جانچ مکمل")],
@@ -325,16 +332,19 @@ const CHECKS = () => [
 ];
 function tutorChips() {
   const rows = [];
+  TF.subjects.forEach((s) => rows.push(["subjects:" + s, s]));
   if (TF.subject) rows.push(["subject", TF.subject]);
   if (TF.level) rows.push(["level", labelOf(LEVELS, TF.level)]);
+  TF.languages.forEach((s) => rows.push(["languages:" + s, s]));
   if (TF.language) rows.push(["language", TF.language]);
+  TF.countries.forEach((s) => rows.push(["countries:" + s, s]));
   if (TF.budget) rows.push(["budget", `${t("Up to","زیادہ سے زیادہ")} ${TF.currency} ${TF.budget}`]);
   if (TF.availability) rows.push(["availability", labelOf(AVAIL, TF.availability)]);
   TF.checks.forEach((c) => rows.push(["check:" + c, (CHECKS().find((x) => x[0] === c) || [c, c])[1]]));
   return rows.map(([k, l]) => `<span class="chip">${esc(l)}<button type="button" data-clear="${esc(k)}" aria-label="${t("Remove filter","فلٹر ہٹائیں")}: ${esc(l)}">×</button></span>`).join("");
 }
 function tutorResults() {
-  const any = TF.subject || TF.level || TF.language || TF.budget || TF.availability || TF.checks.length;
+  const any = TF.subject || TF.subjects.length || TF.level || TF.language || TF.languages.length || TF.countries.length || TF.budget || TF.availability || TF.checks.length;
   return `<div class="results-bar"><p><b>0</b> ${t("tutor profiles published","استاد پروفائلز شائع شدہ")}${any ? ` · ${t("filters applied","فلٹرز لگے ہوئے ہیں")}` : ""}</p></div>
   <div class="chips">${tutorChips()}</div>
   ${emptyState("search", t("No listings yet","ابھی کوئی لسٹنگ نہیں"),
@@ -351,13 +361,14 @@ function tutorsPage() {
   <div class="wrap layout">
     <aside class="filters" aria-label="${t("Filters","فلٹرز")}">
       <h3>${t("Filters","فلٹرز")} <button type="button" data-reset-tutors>${t("Reset","ری سیٹ")}</button></h3>
-      <div class="field"><label for="f-subject">${t("Subject","مضمون")}</label>
-        <input id="f-subject" list="subject-list2" value="${esc(TF.subject)}" placeholder="${t("Any subject","کوئی بھی مضمون")}" autocomplete="off">
-        <datalist id="subject-list2">${SUBJECTS.map((s) => `<option value="${s}">`).join("")}</datalist></div>
+      <div class="field"><label>${t("Subjects — select as many as you want","مضامین — جتنے چاہیں منتخب کریں")}</label>
+        ${filterMulti("subjects", SUBJECTS, TF.subjects)}</div>
       <div class="field"><label for="f-level">${t("Level","درجہ")}</label>
         <select id="f-level">${opts(LEVELS, TF.level, "Any level", "کوئی بھی درجہ")}</select></div>
-      <div class="field"><label for="f-language">${t("Lesson language","سبق کی زبان")}</label>
-        <select id="f-language">${langOpts(TF.language)}</select></div>
+      <div class="field"><label>${t("Lesson languages — select as many as you want","سبق کی زبانیں — جتنی چاہیں منتخب کریں")}</label>
+        ${filterMulti("languages", LANGUAGES.map(([v]) => v), TF.languages)}</div>
+      <div class="field"><label>${t("Countries — select as many as you want","ممالک — جتنے چاہیں منتخب کریں")}</label>
+        ${filterMulti("countries", COUNTRIES, TF.countries)}</div>
       <div class="field"><label for="f-budget">${t("Max budget per lesson","فی سبق زیادہ سے زیادہ بجٹ")}</label>
         <div class="budget-row"><input id="f-budget" type="number" min="0" inputmode="numeric" value="${esc(TF.budget)}" placeholder="—">
         <select id="f-currency" aria-label="${t("Currency","کرنسی")}">${CURRENCIES.map((c) => `<option ${TF.currency === c ? "selected" : ""}>${c}</option>`).join("")}</select></div></div>
@@ -701,7 +712,7 @@ function render(scroll = true) {
   if (current !== "tutors") appliedHash = "";
   if (current === "tutors" && [...q.keys()].length && location.hash !== appliedHash) {
     appliedHash = location.hash;
-    TF = { ...TF, subject: q.get("subject") || "", level: q.get("level") || "", language: q.get("language") || "" };
+    TF = { ...TF, subject: "", subjects: q.get("subject") ? [q.get("subject")] : TF.subjects, level: q.get("level") || "", language: "", languages: q.get("language") ? [q.get("language")] : TF.languages };
   }
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
@@ -721,10 +732,11 @@ function bindTutorResults() {
   $$("[data-clear]").forEach((b) => b.onclick = () => {
     const k = b.dataset.clear;
     if (k.startsWith("check:")) TF.checks = TF.checks.filter((c) => c !== k.slice(6));
+    else if (/^(subjects|languages|countries):/.test(k)) { const [key, ...rest] = k.split(":"); TF[key] = TF[key].filter((x) => x !== rest.join(":")); }
     else TF[k] = "";
     render(false);
   });
-  $$("[data-reset-tutors]").forEach((b) => b.onclick = () => { TF = { subject: "", level: "", language: "", budget: "", currency: "USD", availability: "", checks: [] }; history.replaceState(null, "", "#/tutors"); render(false); });
+  $$("[data-reset-tutors]").forEach((b) => b.onclick = () => { TF = { subject: "", subjects: [], level: "", language: "", languages: [], countries: [], budget: "", currency: "USD", availability: "", checks: [] }; history.replaceState(null, "", "#/tutors"); render(false); });
 }
 function refreshInst() { const el = $("#inst-results"); if (el) { el.innerHTML = instituteResults(); bindInstResults(); } }
 function bindInstResults() {
@@ -751,7 +763,7 @@ function bind() {
     e.preventDefault();
     const f = new FormData(search); const p = new URLSearchParams();
     ["subject", "level", "language"].forEach((k) => { if (f.get(k)) p.set(k, f.get(k)); });
-    TF = { subject: f.get("subject") || "", level: f.get("level") || "", language: f.get("language") || "", budget: "", currency: "USD", availability: "", checks: [] };
+    TF = { subject: "", subjects: f.get("subject") ? [f.get("subject")] : [], level: f.get("level") || "", language: "", languages: f.get("language") ? [f.get("language")] : [], countries: [], budget: "", currency: "USD", availability: "", checks: [] };
     go("#/tutors" + (p.toString() ? "?" + p : ""));
     if (current === "tutors") render();
   };
@@ -764,7 +776,17 @@ function bind() {
 
   if (current === "tutors") {
     const on = (s, k, ev = "input") => { const el = $(s); if (el) el.addEventListener(ev, () => { TF[k] = el.value; refreshTutors(); }); };
-    on("#f-subject", "subject"); on("#f-level", "level", "change"); on("#f-language", "language", "change");
+    on("#f-level", "level", "change");
+    $$("[data-filter-multi]").forEach((box) => {
+      const key = box.dataset.filterMulti, search = $("[data-filter-search]", box), count = $("[data-filter-count]", box);
+      search?.addEventListener("input", () => { const q = search.value.trim().toLowerCase();
+        $$("[data-filter-row]", box).forEach((r) => { r.style.display = !q || r.dataset.text.includes(q) ? "" : "none"; }); });
+      $$("[data-filter-check]", box).forEach((c) => c.onchange = () => {
+        TF[key] = c.checked ? [...new Set([...TF[key], c.value])] : TF[key].filter((x) => x !== c.value);
+        if (count) count.textContent = `${TF[key].length} ${t("selected","منتخب")}`;
+        refreshTutors();
+      });
+    });
     on("#f-budget", "budget"); on("#f-currency", "currency", "change"); on("#f-availability", "availability", "change");
     $$("[data-check]").forEach((c) => c.onchange = () => {
       TF.checks = c.checked ? [...new Set([...TF.checks, c.dataset.check])] : TF.checks.filter((x) => x !== c.dataset.check);
