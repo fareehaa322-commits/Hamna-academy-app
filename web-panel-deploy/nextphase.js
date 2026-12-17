@@ -405,9 +405,9 @@
     const nav = document.querySelector(".side nav");
     if (!nav) return;
     const add = (href, label) => {
-      if (nav.querySelector(`a[href="#/${href}"]`)) return;
+      if (nav.querySelector(`a[href="/${href}"]`)) return;
       const a = document.createElement("a");
-      a.href = "#/" + href; a.textContent = label; nav.appendChild(a);
+      a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };
     if (["learner", "guardian"].includes(role)) add("learner/children", tt("My children", "میرے بچے"));
     add("schedule", tt("Schedule & series", "اوقات اور سیریز"));

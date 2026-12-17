@@ -814,7 +814,7 @@ function helpPage() {
          ["user", t("Teaching on Leresta","Leresta پر پڑھانا"), t("The planned tutor journey, with no income promises.","استاد کا منصوبہ بند راستہ، آمدنی کے وعدوں کے بغیر۔"), "become"],
          ["building", t("Institutes","ادارے"), t("Manual approval first, then profiles and admissions.","پہلے دستی منظوری، پھر پروفائلز اور داخلے۔"), "institutes"],
          ["doc", t("Policies","پالیسیاں"), t("Every policy is still a draft. See the list and its status.","ہر پالیسی ابھی مسودہ ہے۔ فہرست اور اس کی حالت دیکھیں۔"), "policies"]]
-        .map(([ic, h, p, pg], i) => `<a class="card cat-card" href="#/${pg}"><span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 24)}</span><h3>${h}</h3><p>${p}</p>
+        .map(([ic, h, p, pg], i) => `<a class="card cat-card" href="/${pg}"><span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 24)}</span><h3>${h}</h3><p>${p}</p>
           <span class="go">${t("Open","کھولیں")} <span class="flip">${icon("arrow", 16)}</span></span></a>`).join("")}
     </div>
     <div class="head"><span class="eyebrow">${t("Questions","سوالات")}</span><h2>${t("Common questions","عام سوالات")}</h2></div>

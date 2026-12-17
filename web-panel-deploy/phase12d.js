@@ -59,7 +59,7 @@
     const kill = (el) => { if (el && el.isConnected) { el.remove(); removed++; } };
 
     scope.querySelectorAll(
-      'a[href="/hamna"],a[href^="/hamna?"],a[href^="/hamna/"],a[href="#/hamna"],' +
+      'a[href="/hamna"],a[href^="/hamna?"],a[href^="/hamna/"],a[href="/hamna"],' +
       'a.nav-hamna,.hamna-band,a[href="/panel/"],a[href="/panel"],a[href^="/panel/"]'
     ).forEach((a) => {
       /* Footer HAMNA column: remove the whole column, not just the link. */

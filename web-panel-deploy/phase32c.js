@@ -132,7 +132,7 @@
           .filter((r) => r.market_visible === false)
           .flatMap((r) => [r.public_id, r.id].filter(Boolean).map(String)));
         if (!hidden.size) return;
-        el.querySelectorAll('a[href^="#/institute/"],a[href^="/institute/"]')
+        el.querySelectorAll('a[href^="/institute/"],a[href^="/institute/"]')
           .forEach((a) => {
             const key = decodeURIComponent(
               (a.getAttribute("href") || "").split("/institute/")[1] || "");

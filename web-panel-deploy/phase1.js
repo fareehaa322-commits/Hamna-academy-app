@@ -125,11 +125,11 @@
       ${card("Student Premium", money(s.student_premium_usd), "month",
         ["Priority tutor matching and earlier access to new tutors","Featured requirement shown to more tutors","Premium badge on your profile","Cancel any time; access until period expiry"])}
       ${card("Teacher Starter", money(s.teacher_starter_usd), "month",
-        [`${s.free_leads} free leads included, then ${s.lead_credits} credits per lead`,`Credit price ${money(s.credit_price_usd)} each`,"Standard search listing","Cancel any time; access until period expiry"])}
+        [`${s.free_leads} free leads included, then ${s.lead_credits} credits per lead`,`Credit price ${money(s.credit_price_usd)} each`,"25% lead-credit discount, no badge, standard search listing (no ranking benefit)","Cancel any time; access until period expiry"])}
       ${card("Teacher Pro", money(s.teacher_pro_usd), "month",
-        ["Everything in Starter","Higher search ranking + Featured badge eligibility","Half-price lead credits","Cancel any time; access until period expiry"])}
+        ["Everything in Starter","Premium badge + 50% lead-credit discount (no search-ranking benefit)","Cancel any time; access until period expiry"])}
       ${card("Teacher Premium", money(s.teacher_premium_usd), "month",
-        ["Everything in Pro","Top search ranking and earliest access to new requirements","Half-price lead credits and Featured discount","Cancel any time; access until period expiry"])}
+        ["Everything in Pro","Premium badge + 50% lead-credit discount + 50% promotion (Featured) discount + priority support (no search-ranking benefit)","Cancel any time; access until period expiry"])}
     </div>
     <p class="note" style="margin-top:20px">Free-leads period: your first ${esc(s.free_leads)} leads/offers are free; after that one lead costs ${esc(s.lead_credits)} credits (${money(s.lead_credits * s.credit_price_usd)} at ${money(s.credit_price_usd)}/credit). Invalid, spam or unread-after-7-days leads are refunded under the lead-refund rule. A single marketplace commission of ${esc(s.commission_percent)}% applies only to payments processed through the platform once payments open.</p>`;
   }

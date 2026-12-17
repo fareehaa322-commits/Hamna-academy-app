@@ -598,7 +598,7 @@
     const nav = document.querySelector(".side nav");
     if (nav && role) {
       const add = (href, label) => {
-        if (nav.querySelector(`a[href="/${href}"],a[href="#/${href}"]`)) return;
+        if (nav.querySelector(`a[href="/${href}"],a[href="/${href}"]`)) return;
         const a = document.createElement("a");
         a.href = "/" + href; a.textContent = label; nav.appendChild(a);
       };

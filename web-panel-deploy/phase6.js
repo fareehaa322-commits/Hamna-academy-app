@@ -2220,7 +2220,7 @@
     if (!state().user) return;
     document.querySelectorAll(".fn-tutor").forEach((card) => {
       if (card.querySelector("[data-p6-save]")) return;
-      const link = card.querySelector("a[href*='#/tutor/'], a[href*='/tutor/']");
+      const link = card.querySelector("a[href*='/tutor/'], a[href*='/tutor/']");
       const m = link && decodeURIComponent(link.getAttribute("href")).match(/tutor\/([^/?#]+)/);
       if (!m) return;
       const btn = document.createElement("button");
@@ -2280,7 +2280,7 @@
     const nav = document.querySelector(".side nav");
     if (!nav || !role) return;
     const add = (href, label) => {
-      if (nav.querySelector(`a[href="/${href}"],a[href="#/${href}"]`)) return;
+      if (nav.querySelector(`a[href="/${href}"],a[href="/${href}"]`)) return;
       const a = document.createElement("a");
       a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };

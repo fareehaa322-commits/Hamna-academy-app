@@ -31,11 +31,11 @@
       t("The Leresta service is not connected yet", "Leresta سروس ابھی منسلک نہیں ہے"),
       t("The separate Leresta database project does not exist yet, so accounts, listings, bookings and messages are switched off. Nothing you type here is sent anywhere. When the project exists, its public URL and anon key go into config.js and this page starts working with real data.",
         "Leresta کا الگ ڈیٹا بیس منصوبہ ابھی موجود نہیں، اس لیے اکاؤنٹس، لسٹنگز، بکنگز اور پیغامات بند ہیں۔ یہاں لکھا ہوا کچھ کہیں نہیں بھیجا جاتا۔ جب منصوبہ موجود ہوگا تو اس کا عوامی URL اور anon key، config.js میں جائے گا اور یہ صفحہ اصل ڈیٹا سے کام شروع کر دے گا۔"),
-      `<a class="btn btn-ghost" href="#/how">${t("How it works", "یہ کیسے کام کرتا ہے")}</a>`),
+      `<a class="btn btn-ghost" href="/how-it-works">${t("How it works", "یہ کیسے کام کرتا ہے")}</a>`),
     error: (e) => `<p class="note amber" role="alert"><b>${t("That did not work.", "یہ کام نہیں ہوا۔")}</b> ${esc(e?.message || e)} ${t("Nothing was saved unless the page says so.", "جب تک صفحہ نہ کہے، کچھ محفوظ نہیں ہوا۔")}</p>`,
     loginFirst: () => emptyState("user", "", t("Log in first", "پہلے لاگ اِن کریں"),
       t("This page belongs to your account, so it only opens after log in.", "یہ صفحہ آپ کے اکاؤنٹ کا ہے، اس لیے لاگ اِن کے بعد ہی کھلے گا۔"),
-      `<a class="btn btn-primary" href="#/login">${t("Log in", "لاگ اِن")}</a><a class="btn btn-ghost" href="#/register">${t("Create account", "اکاؤنٹ بنائیں")}</a>`),
+      `<a class="btn btn-primary" href="/login">${t("Log in", "لاگ اِن")}</a><a class="btn btn-ghost" href="/register">${t("Create account", "اکاؤنٹ بنائیں")}</a>`),
     payment: () => `<div class="list-card"><span class="status-pill">opening soon</span>
       <h3>${t("Payments are not set up yet", "ادائیگیاں ابھی ترتیب نہیں دی گئیں")}</h3>
       <p>${t("No payment provider is connected for Leresta, so no money can be taken or paid out here and card details are never asked for. A booking on this site is a request and a schedule only — do not pay anyone outside the platform because of it.",
@@ -78,8 +78,8 @@
       : t("This suspension is permanent unless admin lifts it.", "یہ suspension مستقل ہے جب تک ایڈمن ختم نہ کرے۔")}
      ${t("You cannot send offers, messages or bookings, and your listing is hidden from search. If you think this is a mistake, contact support.",
         "آپ پیشکش، پیغام یا بکنگ نہیں بھیج سکتے، اور آپ کی لسٹنگ تلاش سے چھپی ہے۔ اگر یہ غلطی لگے تو support سے رابطہ کریں۔")}`,
-    `<a class="btn btn-primary" href="#/support">${t("Contact support", "Support سے رابطہ کریں")}</a>
-     <a class="btn btn-ghost" href="#/help">${t("Help centre", "مدد مرکز")}</a>`);
+    `<a class="btn btn-primary" href="/support">${t("Contact support", "Support سے رابطہ کریں")}</a>
+     <a class="btn btn-ghost" href="/help">${t("Help centre", "مدد مرکز")}</a>`);
   /* Share buttons: WhatsApp, Facebook, X, copy link, native share on mobile.
      The link always opens that exact post/profile page. */
   const shareUrl = (hash) => location.origin + location.pathname + hash;
@@ -274,7 +274,7 @@
     const el = $f("#hero-auth");
     if (!el || !S.user || !S.profile) return;
     const btn = (href, label, primary) =>
-      `<a class="btn ${primary ? "btn-primary" : "btn-outline"} btn-lg" href="#/${href}">${label}</a>`;
+      `<a class="btn ${primary ? "btn-primary" : "btn-outline"} btn-lg" href="/${href}">${label}</a>`;
     el.innerHTML = isSuperAdmin()
       ? btn("admin", t("Admin home", "ایڈمن ہوم"), false)
         + btn("ceo", t("CEO home", "CEO ہوم"), true)
@@ -290,7 +290,7 @@
     paintHeroAuth();
     if (!S.user) return;
     const name = esc(S.profile?.display_name || S.user.email || "");
-    const html = `<a class="btn btn-ghost btn-sm" href="#/${dashRoute()}">${t("Dashboard", "ڈیش بورڈ")}</a>
+    const html = `<a class="btn btn-ghost btn-sm" href="/${dashRoute()}">${t("Dashboard", "ڈیش بورڈ")}</a>
       <span class="fn-who" title="${name}">${name}</span>
       <button class="btn btn-primary btn-sm" type="button" data-fn-logout>${t("Log out", "لاگ آؤٹ")}</button>`;
     ["#auth-actions"].forEach((sel) => { const el = $f(sel); if (el) el.innerHTML = html; });
@@ -314,10 +314,10 @@
     const active = route().page;
     const rows = drawerRows();
     linksEl.innerHTML = rows.map(([pg, ic, l]) =>
-      `<a href="#/${pg}" data-drawer-page="${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 19)}<span>${l}</span></a>`).join("");
+      `<a href="/${pg}" data-drawer-page="${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 19)}<span>${l}</span></a>`).join("");
     $$f("a", linksEl).forEach((a) => a.addEventListener("click", () => window.closeDrawer && closeDrawer()));
     const idLine = S.profile.public_id || "";
-    profEl.innerHTML = `<a class="drawer-profile" href="#/${profileRoute()}">
+    profEl.innerHTML = `<a class="drawer-profile" href="/${profileRoute()}">
       ${avatarHtml(S.profile.display_name, S.profile.photo_path || "", 52)}
       <span><b>${esc(S.profile.display_name || S.user.email || "")}</b>
       <small>${esc(roleName(S.profile.role))}${idLine ? " · " + esc(idLine) : ""}</small>
@@ -352,7 +352,7 @@
         && !(permission === "*" && (S.permissions || []).length)) {
       setHtml(el, emptyState("shield", "", t("This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"),
         `${t("Your account role is", "آپ کے اکاؤنٹ کا کردار ہے")} ${esc(roleName(S.profile.role))}. ${t("The database enforces the same rule, so this is not only hidden in the interface.", "ڈیٹا بیس بھی یہی اصول نافذ کرتا ہے، اس لیے یہ صرف انٹرفیس میں چھپا نہیں ہے۔")}`,
-        `<a class="btn btn-primary" href="#/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
+        `<a class="btn btn-primary" href="/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
       return false;
     }
     return true;
@@ -450,7 +450,7 @@
     const rows = navRows();
     return `<aside class="side"><div class="who"><b>${esc(S.profile?.display_name || "")}</b>
       <small>${esc(roleName(S.profile?.role))}</small></div>
-      <nav>${rows.map(([pg, ic, l]) => `<a href="#/${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 18)} ${l}</a>`).join("")}</nav></aside>`;
+      <nav>${rows.map(([pg, ic, l]) => `<a href="/${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 18)} ${l}</a>`).join("")}</nav></aside>`;
   }
   const dash = (active, content) => `<div class="dash" style="padding:0">${nav(active)}<section>
     ${S.flash ? `<p class="note" role="status"><b>${esc(S.flash)}</b></p>` : ""}${content}</section></div>`;
@@ -508,7 +508,7 @@
   async function mountRegister(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     if (S.user) return setHtml(el, emptyState("user", "", t("You are already logged in", "آپ پہلے سے لاگ اِن ہیں"), "",
-      `<a class="btn btn-primary" href="#/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
+      `<a class="btn btn-primary" href="/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
     setHtml(el, `<div class="form-card" style="max-width:680px;margin:0 auto">
       <h2>${t("Sign up — create your account", "سائن اپ — اپنا اکاؤنٹ بنائیں")}</h2>
       <p class="sub">${t("First tell us who you are: student, tutor, institute, or guardian/parent. A child's learning is managed by a guardian — never enter a child's private contact details. No identity document or card is asked for here.",
@@ -521,7 +521,7 @@
           ${field(t("Password * (at least 8 characters)", "پاس ورڈ * (کم از کم 8 حروف)"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
           </div>
           <p class="fn-meta" id="reg-step1-error" role="alert"></p>
-          <div class="form-actions"><a class="btn btn-ghost" href="#/login">${t("Log in", "لاگ اِن")}</a>
+          <div class="form-actions"><a class="btn btn-ghost" href="/login">${t("Log in", "لاگ اِن")}</a>
           <button class="btn btn-primary btn-lg" type="button" id="reg-next">${t("Continue", "آگے بڑھیں")} →</button></div>
         </div>
         <div id="reg-step-2" hidden>
@@ -531,7 +531,7 @@
           <div class="form-actions"><button class="btn btn-ghost" type="button" id="reg-back">← ${t("Back", "واپس")}</button>
           <button class="btn btn-primary btn-lg" type="submit">${t("Create my account", "میرا اکاؤنٹ بنائیں")}</button></div>
         </div>
-        <p class="fn-meta">${t("Already have an account?", "پہلے سے اکاؤنٹ ہے؟")} <a href="#/login"><b>${t("Log in", "لاگ اِن")}</b></a></p></form></div>`);
+        <p class="fn-meta">${t("Already have an account?", "پہلے سے اکاؤنٹ ہے؟")} <a href="/login"><b>${t("Log in", "لاگ اِن")}</b></a></p></form></div>`);
     const regForm = $f("#fn-register", el);
     const showStep = (n) => {
       $f("#reg-step-1", el).hidden = n !== 1;
@@ -560,7 +560,7 @@
         setHtml(el, emptyState("chat", "", t("Check your email", "اپنی ای میل دیکھیں"),
           t("If this email can be registered, a confirmation link is on its way. Confirm it, then log in — your role and profile details are saved with the account and the profile is created on first log in.",
             "اگر یہ ای میل رجسٹر ہو سکتی ہے تو تصدیقی لنک بھیجا جا رہا ہے۔ اس کی تصدیق کریں، پھر لاگ اِن کریں — آپ کا کردار اور پروفائل تفصیلات اکاؤنٹ کے ساتھ محفوظ ہیں اور پروفائل پہلے لاگ اِن پر بنے گا۔"),
-          `<a class="btn btn-primary" href="#/login">${t("Log in", "لاگ اِن")}</a>`));
+          `<a class="btn btn-primary" href="/login">${t("Log in", "لاگ اِن")}</a>`));
         return;
       }
       S.user = out.user; S.profile = out.profile;
@@ -584,7 +584,7 @@
   async function mountLogin(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     if (S.user && S.profile) return setHtml(el, emptyState("user", "", t("You are already logged in", "آپ پہلے سے لاگ اِن ہیں"), "",
-      `<a class="btn btn-primary" href="#/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
+      `<a class="btn btn-primary" href="/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
     if (S.user) return mountProfileSetup(el);
     setHtml(el, `<div class="form-card" style="max-width:520px;margin:0 auto">
       <h2>${t("Log in", "لاگ اِن")}</h2><p class="sub">${t("Use the email and password of your Leresta account.", "اپنے Leresta اکاؤنٹ کی ای میل اور پاس ورڈ استعمال کریں۔")}</p>
@@ -593,7 +593,7 @@
         ${field(t("Password *", "پاس ورڈ *"), input("password", 'type="password" required autocomplete="current-password"'), true)}
       </div>
       <p style="margin:12px 0"><button class="btn btn-ghost btn-sm" type="button" id="fn-forgot-toggle">${t("Forgot password?", "پاس ورڈ بھول گئے؟")}</button></p>
-      <div class="form-actions"><a class="btn btn-outline" href="#/register">${t("Sign up", "سائن اپ")}</a>
+      <div class="form-actions"><a class="btn btn-outline" href="/register">${t("Sign up", "سائن اپ")}</a>
       <button class="btn btn-primary btn-lg" type="submit">${t("Log in", "لاگ اِن")}</button></div></form>
       <form id="fn-forgot" hidden><div class="form-grid">
         ${field(t("Email for password reset *", "پاس ورڈ ری سیٹ کے لیے ای میل *"), input("email", 'type="email" required autocomplete="email"'), true)}
@@ -636,7 +636,7 @@
   const tutorCard = (tu) => `<div class="card fn-tutor">
     <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath)}
       <div>${publicIdPill(tu.publicId)}
-      <h3><a href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
+      <h3><a href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
       <p class="fn-meta">${esc([tu.city, tu.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(tu.headline || "")}</p>
     <div class="chips">${tu.subjects.map((x) => `<span class="chip">${esc(x.name)}${x.level ? " · " + esc(labelOf(LEVELS, x.level)) : ""}</span>`).join("")}</div>
@@ -651,17 +651,17 @@
       ? `${t("Rating", "ریٹنگ")} ${esc(Number(tu.averageRating).toFixed(1))} · ${esc(tu.reviewCount)} ${t("reviews from completed lessons", "مکمل اسباق سے رائے")}`
       : t("No reviews yet", "ابھی کوئی رائے نہیں")}</p>
     <p class="fn-price"><b>${money(tu.hourlyRate, tu.currency)}</b> <small>/ ${esc(tu.feePeriod || "hour")}${tu.feePeriod === "hour" || !tu.feePeriod ? " · " + esc(tu.lessonMinutes) + " " + t("minutes", "منٹ") : ""}</small></p>
-    <a class="btn btn-primary btn-sm" href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${t("Open teacher ID / profile", "استاد ID / پروفائل کھولیں")}</a></div>`;
+    <a class="btn btn-primary btn-sm" href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${t("Open teacher ID / profile", "استاد ID / پروفائل کھولیں")}</a></div>`;
   const noTutors = () => emptyState("search", "", t("No approved tutor profiles match", "کوئی منظور شدہ استاد پروفائل میل نہیں کھاتا"),
     t("Only real profiles that passed review are listed, so this list can honestly be empty. Post a requirement instead and tutors can respond with offers.",
       "صرف جائزے سے گزرے اصل پروفائلز درج ہوتے ہیں، اس لیے یہ فہرست سچائی سے خالی ہو سکتی ہے۔ اس کے بجائے ضرورت لکھیں اور اساتذہ پیشکش بھیج سکیں گے۔"),
-    `<a class="btn btn-primary" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`);
+    `<a class="btn btn-primary" href="/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`);
   async function mountHomePosts() {
     const el = $f("#home-posts"); if (!el || !api.isConfigured()) return;
     try {
       const posts = await api.blogPosts(3);
       setHtml(el, posts.length ? `<div class="grid grid-3">${posts.map(postCard).join("")}</div>
-        <p style="margin-top:24px"><a class="btn btn-ghost" href="#/blog">${t("All articles", "تمام مضامین")}</a></p>`
+        <p style="margin-top:24px"><a class="btn btn-ghost" href="/blog">${t("All articles", "تمام مضامین")}</a></p>`
         : `<p class="lead">${t("Articles are coming soon.", "مضامین جلد آ رہے ہیں۔")}</p>`);
     } catch { setHtml(el, ""); }
   }
@@ -673,7 +673,7 @@
     try {
       const rows = await api.publicTutors();
       setHtml(el, rows.length ? `<div class="grid grid-4">${[...rows].slice(0, 4).map(tutorCard).join("")}</div>
-        <p style="margin-top:24px"><a class="btn btn-ghost" href="#/search">${t("All tutors", "تمام اساتذہ")}</a></p>` : noTutors());
+        <p style="margin-top:24px"><a class="btn btn-ghost" href="/tutors">${t("All tutors", "تمام اساتذہ")}</a></p>` : noTutors());
     } catch (e) { setHtml(el, L.error(e)); }
   }
   async function mountTutors(el) {
@@ -725,7 +725,7 @@
       paint();
     });
     const qInput = $f("#x-q");
-    if (qInput) { qInput.value = extra.q; qInput.addEventListener("input", paint); }
+    if (qInput) { qInput.value = extra.q; qInput.addEventListener("input", () => paint()); }
     const paint = () => {
       extra.q = $f("#x-q")?.value ?? extra.q;
       extra.mode = bar.querySelector('[name="x-mode"]')?.value || "";
@@ -826,7 +826,7 @@
     const tu = await api.publicTutor(route().param || route().q.get("id") || "");
     if (!tu) return setHtml(el, emptyState("search", "", t("This profile is not published", "یہ پروفائل شائع نہیں ہے"),
       t("It may not exist, or it has not been approved. Unapproved profiles are never shown.", "ہو سکتا ہے یہ موجود نہ ہو، یا منظور نہ ہوا ہو۔ غیر منظور شدہ پروفائلز کبھی نہیں دکھائے جاتے۔"),
-      `<a class="btn btn-primary" href="#/search">${t("Find tutors", "استاد تلاش کریں")}</a>`));
+      `<a class="btn btn-primary" href="/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`));
     let reviews = null;
     try { reviews = await api.tutorReviews(tu.id); } catch { reviews = null; }
     api.recordProfileView(tu.id);
@@ -836,7 +836,7 @@
       try { isBlocked = (await api.myBlocks(S.user.id)).some((x) => String(x.blocked_id) === String(tu.id)); } catch { /* optional */ }
     }
     setShareMeta(`${tu.displayName || "Tutor"} (${tu.publicId || ""}) — ${tu.subjects.map((x) => x.name).join(", ")}`,
-      tu.headline || tu.bio || "Tutor profile on Leresta", "#/tutor/" + encodeURIComponent(tu.publicId || tu.id));
+      tu.headline || tu.bio || "Tutor profile on Leresta", "/tutor/" + encodeURIComponent(tu.publicId || tu.id));
     const similar = (await api.publicTutors().catch(() => []))
       .filter((x) => String(x.id) !== String(tu.id) && x.subjects.some((s) => tu.subjects.some((y) => y.name === s.name))).slice(0, 3);
     const days = [t("Sunday","اتوار"),t("Monday","پیر"),t("Tuesday","منگل"),t("Wednesday","بدھ"),t("Thursday","جمعرات"),t("Friday","جمعہ"),t("Saturday","ہفتہ")];
@@ -860,14 +860,14 @@
       ${tu.introVideoPath ? `<p class="fn-meta">${t("Intro video uploaded — sign in as a learner/guardian to watch it in the app.", "تعارفی ویڈیو اپ لوڈ ہے — دیکھنے کے لیے طالب علم/سرپرست کے طور پر لاگ اِن کریں۔")}</p>` : ""}
       <div class="fn-actions">
         ${canBook ? `<button class="btn btn-primary btn-sm" type="button" data-contact>${t("Message", "پیغام بھیجیں")}</button>
-        <a class="btn btn-primary btn-sm" href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}" data-book-jump>${t("Book a lesson", "سبق بک کریں")}</a>`
-        : `<a class="btn btn-primary btn-sm" href="#/login">${t("Log in to message / book", "پیغام / بکنگ کے لیے لاگ اِن کریں")}</a>`}
+        <a class="btn btn-primary btn-sm" href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}" data-book-jump>${t("Book a lesson", "سبق بک کریں")}</a>`
+        : `<a class="btn btn-primary btn-sm" href="/login">${t("Log in to message / book", "پیغام / بکنگ کے لیے لاگ اِن کریں")}</a>`}
         ${S.user && String(S.user.id) !== String(tu.id) ? `
         <button class="btn btn-ghost btn-sm" type="button" data-fav="${isFav ? "0" : "1"}">${isFav ? t("Remove favourite", "پسندیدہ سے ہٹائیں") : t("Favourite", "پسندیدہ")}</button>
         <button class="btn btn-ghost btn-sm" type="button" data-report>${t("Report", "رپورٹ")}</button>
         <button class="btn btn-ghost btn-sm" type="button" data-block="${isBlocked ? "0" : "1"}">${isBlocked ? t("Unblock", "بلاک ہٹائیں") : t("Block", "بلاک کریں")}</button>` : ""}
       </div>
-      ${shareHtml(`${tu.displayName || "Tutor"} (${tu.publicId || ""})`, "#/tutor/" + encodeURIComponent(tu.publicId || tu.id))}
+      ${shareHtml(`${tu.displayName || "Tutor"} (${tu.publicId || ""})`, "/tutor/" + encodeURIComponent(tu.publicId || tu.id))}
       <p class="fn-meta">${t("Phone number and identity documents are never shown on this page. Contact stays within Leresta messages.",
         "فون نمبر اور شناختی دستاویزات اس صفحے پر کبھی نہیں دکھائے جاتے۔ رابطہ Leresta پیغامات کے اندر رہتا ہے۔")}</p>
       <dl class="kv">
@@ -947,14 +947,14 @@
   const instituteCard = (i, teacherCount) => `<div class="card fn-tutor">
     <div class="fn-card-top"><span class="avatar-initials" style="width:72px;height:72px" aria-hidden="true">${icon("building", 30)}</span>
       <div>${publicIdPill(i.public_id)}
-      <h3><a href="#/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}</h3>
+      <h3><a href="/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}</h3>
       <p class="fn-meta">${esc([i.city, i.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(i.description || "")}</p>
     ${(i.subjects || []).length ? `<div class="chips">${i.subjects.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
     <p class="fn-meta">${esc([(i.languages || []).join(", "),
       (i.teaching_modes || []).map(modeLabel).join(" · "), i.timezone,
       teacherCount != null ? teacherCount + " " + t("teachers listed", "اساتذہ درج") : ""].filter(Boolean).join(" · "))}</p>
-    <a class="btn btn-primary btn-sm" href="#/institute/${encodeURIComponent(i.public_id || i.id)}">${t("Open institute ID / page", "ادارہ ID / صفحہ کھولیں")}</a></div>`;
+    <a class="btn btn-primary btn-sm" href="/institute/${encodeURIComponent(i.public_id || i.id)}">${t("Open institute ID / page", "ادارہ ID / صفحہ کھولیں")}</a></div>`;
   async function mountInstitutes(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const rows = await api.institutes();
@@ -970,7 +970,7 @@
         <div class="list-card" style="margin-top:20px"><h3>${t("Are you an institute?", "کیا آپ ادارہ ہیں؟")}</h3>
         <p>${t("Create an institute account, fill your listing (subjects, languages, country/city, online), upload verification documents privately, and submit. After admin approval your institute shows here with its own Institute ID — with a blue Verified badge if documents were checked — and students can message you within Leresta.",
           "ادارے کا اکاؤنٹ بنائیں، لسٹنگ بھریں (مضامین، زبانیں، ملک/شہر، آن لائن)، تصدیقی دستاویزات نجی طور پر اپ لوڈ کریں اور جمع کرائیں۔ ایڈمن کی منظوری کے بعد آپ کا ادارہ اپنی Institute ID کے ساتھ یہاں نظر آئے گا — دستاویزات جانچی گئی ہوں تو نیلے Verified بیج کے ساتھ — اور طلبہ Leresta کے اندر آپ کو پیغام بھیج سکیں گے۔")}</p>
-        <a class="btn btn-primary" href="#/register">${t("Create institute account", "ادارے کا اکاؤنٹ بنائیں")}</a></div>`);
+        <a class="btn btn-primary" href="/register">${t("Create institute account", "ادارے کا اکاؤنٹ بنائیں")}</a></div>`);
     };
     ["#i-q", "#i-country"].forEach((x) => $f(x)?.addEventListener("input", paint));
     paint();
@@ -981,9 +981,9 @@
     if (!i) return setHtml(el, emptyState("building", "", t("This institute is not published", "یہ ادارہ شائع نہیں ہے"),
       t("It may not exist, or it has not been approved. Unapproved institutes are never shown.",
         "ہو سکتا ہے یہ موجود نہ ہو، یا منظور نہ ہوا ہو۔ غیر منظور شدہ ادارے کبھی نہیں دکھائے جاتے۔"),
-      `<a class="btn btn-primary" href="#/institutes">${t("All institutes", "تمام ادارے")}</a>`));
+      `<a class="btn btn-primary" href="/institutes">${t("All institutes", "تمام ادارے")}</a>`));
     setShareMeta(`${i.name} (${i.public_id || ""})`,
-      i.description || "Institute listing on Leresta", "#/institute/" + encodeURIComponent(i.public_id || i.id));
+      i.description || "Institute listing on Leresta", "/institute/" + encodeURIComponent(i.public_id || i.id));
     const teachers = await api.instituteTeachers([i.id]).catch(() => []);
     const canBook = S.user && ["learner", "guardian"].includes(S.profile?.role);
     setHtml(el, `<div class="list-card">
@@ -1005,8 +1005,8 @@
       <div class="fn-actions">
         ${canBook && i.owner_id
           ? `<button class="btn btn-primary btn-sm" type="button" data-msg-inst="${esc(i.owner_id)}">${t("Message institute", "ادارے کو پیغام بھیجیں")}</button>`
-          : `<a class="btn btn-primary btn-sm" href="#/login">${t("Log in to message / book", "پیغام / بکنگ کے لیے لاگ اِن کریں")}</a>`}
-        ${shareHtml(`${i.name} (${i.public_id || ""})`, "#/institute/" + encodeURIComponent(i.public_id || i.id))}
+          : `<a class="btn btn-primary btn-sm" href="/login">${t("Log in to message / book", "پیغام / بکنگ کے لیے لاگ اِن کریں")}</a>`}
+        ${shareHtml(`${i.name} (${i.public_id || ""})`, "/institute/" + encodeURIComponent(i.public_id || i.id))}
         ${/^https?:\/\//.test(i.website || "") ? `<a class="btn btn-ghost btn-sm" href="${esc(i.website)}" target="_blank" rel="noopener noreferrer">${t("Institute website", "ادارے کی ویب سائٹ")}</a>` : ""}
       </div>
       <p class="fn-meta">${t("Contact number and documents are never shown here. Contact stays within Leresta messages.",
@@ -1029,7 +1029,7 @@
         </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Send booking request", "بکنگ درخواست بھیجیں")}</button></div>
         <p class="fn-meta">${t("Request only — the institute confirms. No payment is taken here (opening soon).",
           "صرف درخواست ہے — ادارہ تصدیق کرے گا۔ یہاں کوئی ادائیگی نہیں لی جاتی (opening soon)۔")}</p></form></details>`
-      : `<a class="btn btn-ghost btn-sm" href="#/login">${t("Log in to book", "بکنگ کے لیے لاگ اِن کریں")}</a>`}
+      : `<a class="btn btn-ghost btn-sm" href="/login">${t("Log in to book", "بکنگ کے لیے لاگ اِن کریں")}</a>`}
     </div>`).join("")}</div>`
     : `<p class="lead">${t("This institute has not listed its teachers yet.", "اس ادارے نے ابھی اپنے اساتذہ درج نہیں کیے۔")}</p>`}`);
     $$f("[data-book-teacher]", el).forEach((form) => onSubmit(form, async (f) => {
@@ -1110,9 +1110,9 @@
     if (!gate(el, ["learner", "guardian"])) return;
     const rows = await api.myRequirements(S.user.id);
     setHtml(el, dash("learner/requirements", rows.length ? rows.map((r) => reqCard(r,
-      `<p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="#/learner/offers">${t("Offers received", "موصول پیشکشیں")}</a></p>`)).join("")
+      `<p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="/learner/offers">${t("Offers received", "موصول پیشکشیں")}</a></p>`)).join("")
       : emptyState("inbox", "", t("No requirements yet", "ابھی کوئی ضرورت نہیں"), "",
-          `<a class="btn btn-primary" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`)));
+          `<a class="btn btn-primary" href="/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`)));
   }
   async function mountMyOffers(el) {
     if (!gate(el, ["learner", "guardian"])) return;
@@ -1123,7 +1123,7 @@
       <p>${esc(o.message || "")}</p>
       <p class="fn-meta"><b>${money(o.rate, o.currency)}</b> / ${esc(o.lesson_minutes || 60)} ${t("minutes", "منٹ")}
       ${o.proposed_start ? " · " + t("tutor proposed", "استاد کی تجویز") + " " + esc(when(o.proposed_start)) : ""}</p>
-      <p><a href="#/tutor/${encodeURIComponent(o.tutor_id)}">${t("View tutor profile", "استاد پروفائل دیکھیں")}</a></p>
+      <p><a href="/tutor/${encodeURIComponent(o.tutor_id)}">${t("View tutor profile", "استاد پروفائل دیکھیں")}</a></p>
       ${["accepted", "declined", "rejected", "withdrawn", "expired"].includes(String(o.status || "").toLowerCase()) ? ""
         : `<form data-accept="${esc(o.id)}"><div class="form-grid">
             ${field(t("Lesson start (your local time) *", "سبق کا آغاز (آپ کا مقامی وقت) *"), input("starts", 'type="datetime-local" required'))}
@@ -1155,13 +1155,13 @@
         </dl>
         <p class="fn-meta">${t("Contact details are never shown here. Register as a tutor and get approved to send an offer.", "رابطہ تفصیلات یہاں کبھی نہیں دکھائی جاتیں۔ استاد کے طور پر رجسٹر ہو کر منظوری کے بعد پیشکش بھیجیں۔")}</p>
         <div class="fn-actions"><a class="btn btn-outline btn-sm" href="/jobs/${encodeURIComponent(r.id)}">${t("View job details", "کام کی تفصیل دیکھیں")}</a>
-        <a class="btn btn-primary btn-sm" href="#/register?role=tutor">${t("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں")}</a></div></div>`;
+        <a class="btn btn-primary btn-sm" href="/register?role=tutor">${t("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں")}</a></div></div>`;
       setHtml(el, `<p class="note">${t("Anyone can see open learning requirements here — subject, level, mode, place and budget only. No names, numbers or contact details are shown.", "کھلی تعلیمی ضرورتیں یہاں کوئی بھی دیکھ سکتا ہے — صرف مضمون، درجہ، طریقہ، جگہ اور بجٹ۔ نام، نمبر یا رابطہ تفصیلات نہیں دکھائی جاتیں۔")}</p>`
         + (rows.length ? rows.map(card).join("")
           : emptyState("inbox", "", t("No open requirements right now", "اس وقت کوئی کھلی ضرورت نہیں"),
               t("Nothing is invented to fill this page. When a learner posts a requirement and it is open, it will appear here.", "یہ صفحہ بھرنے کے لیے کچھ فرض نہیں کیا جاتا۔ جب طالب علم ضرورت لکھے گا اور وہ کھلی ہوگی تو یہاں آئے گی۔"),
-              `<a class="btn btn-primary" href="#/register?role=tutor">${t("Register as a tutor", "استاد رجسٹر کریں")}</a>
-               <a class="btn btn-ghost" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`)));
+              `<a class="btn btn-primary" href="/register?role=tutor">${t("Register as a tutor", "استاد رجسٹر کریں")}</a>
+               <a class="btn btn-ghost" href="/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`)));
       return;
     }
     const [allRows, saved, credits] = await Promise.all([
@@ -1180,7 +1180,7 @@
         : String(b.created_at || "").localeCompare(String(a.created_at || "")));
       const list = $f("#job-list", el);
       if (list) list.innerHTML = out.length ? out.map((r) => reqCard(r,
-        `<div class="fn-actions"><a class="btn btn-primary btn-sm" href="#/tutor/make-offer?id=${encodeURIComponent(r.id)}">${pricing && freeOffersLeft(pricing, credits) > 0
+        `<div class="fn-actions"><a class="btn btn-primary btn-sm" href="/tutor/make-offer?id=${encodeURIComponent(r.id)}">${pricing && freeOffersLeft(pricing, credits) > 0
           ? t("Send an offer — FREE", "پیشکش بھیجیں — مفت") + ` (${freeOffersLeft(pricing, credits)} ${t("free left", "مفت باقی")})`
           : t("Send an offer", "پیشکش بھیجیں") + ` (${pricing?.offerCredits ?? 10} ${t("credits", "کریڈٹ")})`}</a>
          <button class="btn btn-ghost btn-sm" type="button" data-save-job="${esc(r.id)}" data-on="${savedIds.has(String(r.id)) ? "0" : "1"}">${savedIds.has(String(r.id)) ? t("Saved ✓ — tap to remove", "محفوظ ✓ — ہٹانے کے لیے دبائیں") : t("Save job", "کام محفوظ کریں")}</button></div>`)).join("")
@@ -1198,7 +1198,7 @@
           : t("Free offers used; each offer now costs", "مفت offers ختم؛ اب ہر offer پر") + " " + esc(pricing?.offerCredits ?? 10) + " " + t("credits.", "کریڈٹ لگیں گے۔")}
         ${t("100 free credits on signup, 10 more free daily from the Credits page. Buying credits opens when payments open.",
         "Signup پر 100 مفت کریڈٹ، کریڈٹ صفحے سے روزانہ 10 مزید مفت۔ ادائیگی بند ہونے تک کریڈٹ خریدنا جلد کھلے گا۔")}
-        <a href="#/pricing">${t("Points value & subscription", "Points کی قیمت اور subscription")} →</a></p>
+        <a href="/pricing">${t("Points value & subscription", "Points کی قیمت اور subscription")} →</a></p>
       <div class="list-card"><div class="form-grid">
         ${field(t("Search jobs", "کام تلاش کریں"), input("jobQ", 'id="job-q" autocomplete="off"'))}
         ${field(t("Mode", "طریقہ"), `<select id="job-mode"><option value="">${t("All modes", "تمام طریقے")}</option><option value="online">${modeLabel("online")}</option><option value="assignment">${modeLabel("assignment")}</option></select>`)}
@@ -1213,7 +1213,7 @@
     const r = await api.requirement(route().q.get("id") || "");
     if (!r) return setHtml(el, dash("jobs", emptyState("inbox", "",
       t("This requirement is not available", "یہ ضرورت دستیاب نہیں ہے"), "",
-      `<a class="btn btn-primary" href="#/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a>`)));
+      `<a class="btn btn-primary" href="/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a>`)));
     const mine = await api.myTutorProfile(S.user.id).catch(() => ({ profile: null }));
     setHtml(el, dash("jobs", reqCard(r) + `<div class="form-card">
       <h2>${t("Your offer", "آپ کی پیشکش")}</h2>
@@ -1232,7 +1232,7 @@
         currency: f.get("currency"), lessonMinutes: f.get("lessonMinutes"),
         proposedStart: f.get("proposed") ? new Date(f.get("proposed")).toISOString() : null });
       S.flash = t("Offer saved.", "پیشکش محفوظ ہو گئی۔");
-      location.hash = "#/tutor/offers";
+      location.hash = "/tutor/offers";
     });
   }
   async function mountTutorOffers(el) {
@@ -1243,7 +1243,7 @@
       <p>${esc(o.message || "")}</p>
       <p class="fn-meta">${o.proposed_start ? esc(when(o.proposed_start)) : ""}</p></div>`).join("")
       : emptyState("doc", "", t("No offers sent yet", "ابھی کوئی پیشکش نہیں بھیجی"), "",
-          `<a class="btn btn-primary" href="#/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a>`)));
+          `<a class="btn btn-primary" href="/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a>`)));
   }
 
   /* ---------- tutor profile ---------- */
@@ -1266,7 +1266,7 @@
         : `<p class="fn-meta">${t("Not promoted right now.", "ابھی پروموٹ نہیں ہے۔")}${listing?.approval_status !== "approved" ? " " + t("Only an approved listing can be promoted.", "صرف منظور شدہ لسٹنگ پروموٹ ہو سکتی ہے۔") : ""}</p>`}
       <div class="fn-actions"><button class="btn btn-primary btn-sm" type="button" data-promote="${kind}">
         ${t(`Promote — ${terms.credits} credits / ${terms.days} days`, `پروموٹ کریں — ${terms.credits} کریڈٹ / ${terms.days} دن`)}</button>
-      <a class="btn btn-ghost btn-sm" href="#/credits">${t("My credits", "میرے کریڈٹ")}</a></div>
+      <a class="btn btn-ghost btn-sm" href="/credits">${t("My credits", "میرے کریڈٹ")}</a></div>
       ${mine.length ? `<h4>${t("Promotion history", "پروموشن کی تاریخ")}</h4>${mine.map((h) =>
         `<p class="fn-meta">${esc(when(h.starts_at))} → ${esc(when(h.ends_at))} · ${esc(h.credits_spent)} ${t("credits", "کریڈٹ")}${h.granted_by ? " · " + t("granted free by admin", "ایڈمن نے مفت دی") : ""}</p>`).join("")}` : ""}
       </div>`;
@@ -1314,12 +1314,12 @@
       <ul class="strength-list">${strengthItems.map(([done, label]) =>
         `<li class="${done ? "done" : "todo"}">${done ? "✓" : "○"} ${esc(label)}</li>`).join("")}</ul>
       <p class="fn-meta">${t("Complete profiles rank better in search. Verified badge needs identity AND qualification checks. Featured is labelled sponsored — paying never buys verification.", "مکمل پروفائل تلاش میں بہتر درجے پر آتا ہے۔ Verified بیج کے لیے شناخت اور قابلیت دونوں جانچیں ضروری ہیں۔ Featured اشتہاری لکھا ہوتا ہے — پیسے سے تصدیق کبھی نہیں ملتی۔")}
-      <a href="#/ranking">${t("How ranking works", "ترتیب کیسے بنتی ہے")}</a></p></div>`;
+      <a href="/ranking">${t("How ranking works", "ترتیب کیسے بنتی ہے")}</a></p></div>`;
     const profileHtml = strengthHtml + `
       <div class="list-card"><h3>${t("Profile status", "پروفائل کی حالت")} ${pill(p.approval_status || "not created")}</h3>
       <p>${t("Only an approved profile appears in search. Upload your photo, intro video and documents below — documents stay private (only you and admin). Never send identity documents by chat or email. Identity and qualification check results are recorded by an admin separately; both checked gives the blue Verified badge.",
         "تلاش میں صرف منظور شدہ پروفائل آئے گا۔ اپنی تصویر، تعارفی ویڈیو اور دستاویزات نیچے اپ لوڈ کریں — دستاویزات نجی رہتی ہیں (صرف آپ اور ایڈمن)۔ شناختی دستاویزات چیٹ یا ای میل سے کبھی نہ بھیجیں۔ شناخت و قابلیت کی جانچ ایڈمن الگ درج کرتا ہے؛ دونوں مکمل ہونے پر نیلا Verified بیج ملتا ہے۔")}</p>
-      ${p.public_id ? `<p>${publicIdPill(p.public_id)} <a href="#/tutor/${encodeURIComponent(p.public_id)}">${t("Open my public teacher page", "میرا عوامی استاد صفحہ کھولیں")}</a></p>` : ""}
+      ${p.public_id ? `<p>${publicIdPill(p.public_id)} <a href="/tutor/${encodeURIComponent(p.public_id)}">${t("Open my public teacher page", "میرا عوامی استاد صفحہ کھولیں")}</a></p>` : ""}
       <p class="fn-meta">${t("Identity check", "شناخت کی جانچ")}: ${esc(String(p.identity_check || "not_checked").replace(/_/g, " "))} · ${t("Qualification check", "قابلیت کی جانچ")}: ${esc(String(p.qualification_check || "not_checked").replace(/_/g, " "))} · ${t("Profile views", "پروفائل دیکھے گئے")}: ${esc(p.profile_views || 0)}</p>
       ${p.review_reason ? `<p class="note amber"><b>${t("Reviewer note:", "جائزہ لینے والے کا نوٹ:")}</b> ${esc(p.review_reason)}</p>` : ""}</div>
       <div class="form-card"><h2>${t("Tutor profile", "استاد پروفائل")}</h2>
@@ -1469,10 +1469,10 @@
       ${mine ? `<div class="fn-actions">
         ${TuvioAPI.bookingTransitions(b.status, isTutor).map((s) =>
           `<button class="btn btn-ghost btn-sm" type="button" data-transition="${esc(s)}" data-booking="${esc(b.id)}">${esc(s.replace(/_/g, " "))}</button>`).join("")}
-        <a class="btn btn-ghost btn-sm" href="#/messages?booking=${encodeURIComponent(b.id)}">${t("Messages", "پیغامات")}</a>
+        <a class="btn btn-ghost btn-sm" href="/messages?booking=${encodeURIComponent(b.id)}">${t("Messages", "پیغامات")}</a>
         ${String(b.status || "").toLowerCase() === "completed" && !isTutor
-          ? `<a class="btn btn-primary btn-sm" href="#/review?booking=${encodeURIComponent(b.id)}">${t("Write a review", "رائے لکھیں")}</a>` : ""}
-        <a class="btn btn-ghost btn-sm" href="#/support?booking=${encodeURIComponent(b.id)}">${t("Support / dispute", "معاونت / تنازع")}</a>
+          ? `<a class="btn btn-primary btn-sm" href="/review?booking=${encodeURIComponent(b.id)}">${t("Write a review", "رائے لکھیں")}</a>` : ""}
+        <a class="btn btn-ghost btn-sm" href="/support?booking=${encodeURIComponent(b.id)}">${t("Support / dispute", "معاونت / تنازع")}</a>
         <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — opening soon", "ادائیگی — ترتیب باقی ہے")}</button>
       </div>
       ${isTutor ? `<form data-attendance="${esc(b.id)}"><div class="form-grid">
@@ -1523,13 +1523,13 @@
       <div class="chat-layout ${active ? "has-active" : ""}">
       <div class="chat-list">
       ${conversations.length ? conversations.map((c, i) =>
-          `<a class="chat-item ${active?.id === c.id ? "on" : ""}" href="#/messages?conversation=${encodeURIComponent(c.id)}">${icon("chat", 20)}<span>${t("Conversation", "گفتگو")} ${i + 1}<small>${esc(when(c.created_at))}</small></span></a>`).join("")
+          `<a class="chat-item ${active?.id === c.id ? "on" : ""}" href="/messages?conversation=${encodeURIComponent(c.id)}">${icon("chat", 20)}<span>${t("Conversation", "گفتگو")} ${i + 1}<small>${esc(when(c.created_at))}</small></span></a>`).join("")
         : emptyState("chat", "", t("No conversations yet", "ابھی کوئی گفتگو نہیں"),
             t("Message a tutor or institute, or open Messages from a booking.", "استاد یا ادارے کو پیغام بھیجیں، یا کسی بکنگ سے پیغامات کھولیں۔"),
-            `<a class="btn btn-primary" href="#/search">${t("Find tutors", "استاد تلاش کریں")}</a>`)}
+            `<a class="btn btn-primary" href="/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`)}
       </div>
       <div class="chat-pane">
-      ${active ? `<a class="btn btn-ghost btn-sm chat-back" href="#/messages">← ${t("All conversations", "ساری گفتگوئیں")}</a><div class="list-card">
+      ${active ? `<a class="btn btn-ghost btn-sm chat-back" href="/messages">← ${t("All conversations", "ساری گفتگوئیں")}</a><div class="list-card">
           ${msgs.length ? msgs.map((m) => `<div class="fn-msg ${m.sender_id === S.user.id ? "mine" : ""}">
               <p>${esc(m.body)}</p><small>${m.sender_id === S.user.id ? t("You", "آپ") : t("Other person", "دوسرا شخص")} · ${esc(when(m.created_at))}</small></div>`).join("")
             : `<p>${t("No messages in this conversation yet.", "اس گفتگو میں ابھی کوئی پیغام نہیں۔")}</p>`}
@@ -1549,7 +1549,7 @@
         t("A review needs a completed booking", "رائے کے لیے مکمل بکنگ چاہیے"),
         t("The database checks this too, so reviews cannot be written for lessons that never happened.",
           "ڈیٹا بیس بھی یہی جانچ کرتا ہے، اس لیے جو سبق ہوا ہی نہیں اس کی رائے نہیں لکھی جا سکتی۔"),
-        `<a class="btn btn-primary" href="#/bookings">${t("Bookings", "بکنگز")}</a>`)));
+        `<a class="btn btn-primary" href="/bookings">${t("Bookings", "بکنگز")}</a>`)));
     setHtml(el, dash("bookings", bookingCard(booking, false) + `<div class="form-card">
       <h2>${t("Your review", "آپ کی رائے")}</h2>
       <form id="fn-review"><div class="form-grid">
@@ -1604,10 +1604,10 @@
       </div>
       <div class="list-card"><h3>${t("Next step", "اگلا مرحلہ")}</h3>
         <p>${t("Search approved tutors, or post a requirement and compare real offers.", "منظور شدہ اساتذہ تلاش کریں، یا ضرورت لکھ کر اصل پیشکشوں کا موازنہ کریں۔")}</p>
-        <div class="fn-actions"><a class="btn btn-primary btn-sm" href="#/search">${t("Find tutors", "استاد تلاش کریں")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/bookings">${t("Bookings", "بکنگز")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/learner/profile">${t("My profile", "میرا پروفائل")}</a></div></div>
+        <div class="fn-actions"><a class="btn btn-primary btn-sm" href="/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>
+        <a class="btn btn-ghost btn-sm" href="/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>
+        <a class="btn btn-ghost btn-sm" href="/bookings">${t("Bookings", "بکنگز")}</a>
+        <a class="btn btn-ghost btn-sm" href="/learner/profile">${t("My profile", "میرا پروفائل")}</a></div></div>
       ${await announcementsCard()}`));
   }
   async function mountLearnerProfile(el) {
@@ -1659,8 +1659,8 @@
           ? t("Your profile is approved. Answer requirements where you genuinely fit.", "آپ کا پروفائل منظور ہے۔ جہاں واقعی مناسب ہوں وہاں ضرورتوں کا جواب دیں۔")
           : t("Complete and submit your profile. It appears in search only after admin approval, and no students or income are promised.",
               "پروفائل مکمل کر کے جمع کرائیں۔ تلاش میں صرف ایڈمن کی منظوری کے بعد آئے گا، اور طالب علم یا آمدنی کا کوئی وعدہ نہیں۔")}</p>
-        <div class="fn-actions"><a class="btn btn-primary btn-sm" href="#/tutor/profile">${t("My tutor profile", "میرا استاد پروفائل")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a></div></div>
+        <div class="fn-actions"><a class="btn btn-primary btn-sm" href="/tutor/profile">${t("My tutor profile", "میرا استاد پروفائل")}</a>
+        <a class="btn btn-ghost btn-sm" href="/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a></div></div>
       ${announce}`));
   }
 
@@ -1755,15 +1755,15 @@
       ${stat(t("Verified badge", "Verified بیج"), inst?.verified && inst?.approval_status === "approved"
         ? "✓ " + t("Verified", "تصدیق شدہ") : t("not yet", "ابھی نہیں"))}</div>
       ${inst?.review_reason ? `<p class="note amber"><b>${t("Admin note:", "ایڈمن نوٹ:")}</b> ${esc(inst.review_reason)}</p>` : ""}
-      ${inst?.public_id ? `<p>${publicIdPill(inst.public_id)} <a href="#/institute/${encodeURIComponent(inst.public_id)}">${t("Open my public institute page", "میرا عوامی ادارہ صفحہ کھولیں")}</a></p>` : ""}
+      ${inst?.public_id ? `<p>${publicIdPill(inst.public_id)} <a href="/institute/${encodeURIComponent(inst.public_id)}">${t("Open my public institute page", "میرا عوامی ادارہ صفحہ کھولیں")}</a></p>` : ""}
       ${instituteHow()}
       <div class="list-card"><h3>${t("Your pages", "آپ کے صفحات")}</h3>
       <div class="fn-actions">
-        <a class="btn btn-primary btn-sm" href="#/institute/listing">${t("Institute listing", "ادارے کی لسٹنگ")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/institute/teachers">${t("Our teachers", "ہمارے اساتذہ")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/institute/documents">${t("Verification documents", "تصدیقی دستاویزات")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/messages">${t("Messages", "پیغامات")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/bookings">${t("Bookings", "بکنگز")}</a>
+        <a class="btn btn-primary btn-sm" href="/institute/listing">${t("Institute listing", "ادارے کی لسٹنگ")}</a>
+        <a class="btn btn-ghost btn-sm" href="/institute/teachers">${t("Our teachers", "ہمارے اساتذہ")}</a>
+        <a class="btn btn-ghost btn-sm" href="/institute/documents">${t("Verification documents", "تصدیقی دستاویزات")}</a>
+        <a class="btn btn-ghost btn-sm" href="/messages">${t("Messages", "پیغامات")}</a>
+        <a class="btn btn-ghost btn-sm" href="/bookings">${t("Bookings", "بکنگز")}</a>
       </div></div>
       ${referralCard()}`;
     const listingHtml = `<div class="form-card"><h3>${t("Your institute listing", "آپ کے ادارے کی لسٹنگ")}</h3>
@@ -1989,15 +1989,15 @@
           <li>${t("Lead refund: credits are returned if a lead is invalid, spam, or unread after 7 days (admin checks).", "لیڈ واپسی: اگر لیڈ غلط، spam ہو یا 7 دن تک نہ پڑھی جائے تو کریڈٹ واپس (ایڈمن جانچ کے بعد)۔")}</li>
           <li>${t("Featured promotion:", "Featured پروموشن:")} ${esc(pricing.promotion.credits)} ${t("credits for", "کریڈٹ، مدت")} ${esc(pricing.promotion.days)} ${t("days, always labelled Featured.", "دن، ہمیشہ Featured لکھا ہوتا ہے۔")}</li></ul></div>
         <div class="card"><h3>${t("Teacher plans (optional)", "استاد plans (اختیاری)")}</h3><ul>
-          <li><b>Starter USD ${esc(pricing.teacherPlansUsd.starter)}/${t("month", "مہینہ")}</b> — ${t("standard listing, free leads + credits as above.", "معیاری لسٹنگ، مفت لیڈز + کریڈٹ اوپر کے مطابق۔")}</li>
-          <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("everything in Starter, higher ranking, half-price lead credits.", "Starter کی سب سہولتیں، بہتر درجہ، آدھی قیمت پر لیڈ کریڈٹ۔")}</li>
-          <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, Premium (paid plan) badge, earliest access to new requirements, Featured discount.", "Pro کی سب سہولتیں، اعلیٰ درجہ گروپ، نئی ضرورتوں تک سب سے پہلے رسائی، Featured رعایت۔")}</li>
+          <li><b>Starter USD ${esc(pricing.teacherPlansUsd.starter)}/${t("month", "مہینہ")}</b> — ${t("25% lead-credit discount, no badge, standard listing (no search-ranking benefit), free leads + credits as above.", "25% لیڈ کریڈٹ رعایت، بیج نہیں، معیاری لسٹنگ (درجہ بندی کا فائدہ نہیں)، مفت لیڈز + کریڈٹ اوپر کے مطابق۔")}</li>
+          <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("25% lead-credit discount at Starter; Pro adds the Premium badge + 50% lead-credit discount. No tier buys search ranking.", "Starter پر 25% لیڈ کریڈٹ رعایت؛ Pro میں Premium بیج + 50% لیڈ رعایت۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
+          <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, Premium badge, 50% lead-credit discount, 50% promotion (Featured) discount and priority support. No tier buys search ranking.", "Pro کی سب سہولتیں، Premium بیج، 50% لیڈ رعایت، 50% پروموشن (Featured) رعایت اور ترجیحی سپورٹ۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
           <li>${t("Free plan stays free. Cancel any time; access continues until the paid period ends. No plan charges while payments are off.", "Free plan مفت رہے گا۔ کبھی بھی منسوخ کریں؛ ادا شدہ مدت کے اختتام تک رسائی رہے گی۔ ادائیگی بند ہونے تک کوئی plan رقم نہیں لیتا۔")}</li></ul></div>
         <div class="card"><h3>${t("Commission (only when payments open)", "کمیشن (صرف ادائیگی کھلنے پر)")}</h3><ul>
           <li>${t("Marketplace lessons paid through Leresta:", "Leresta کے ذریعے ادا شدہ مارکیٹ پلیس اسباق:")} <b>${esc(mComm)}%</b>.</li>
           <li>${t("HAMNA Academy lessons paid through the platform:", "پلیٹ فارم کے ذریعے ادا شدہ HAMNA اکیڈمی اسباق:")} <b>${esc(aComm)}%</b>.</li>
           <li>${t("One commission per payment — never both together. Example: a USD 100 marketplace lesson keeps USD", "فی ادائیگی ایک ہی کمیشن — دونوں کبھی ساتھ نہیں۔ مثال: USD 100 کے مارکیٹ پلیس سبق پر USD")} ${esc((100 - mComm).toFixed(0))} ${t("for the tutor before any provider fees.", "استاد کے لیے، provider فیس سے پہلے۔")}</li></ul>
-          <p><a href="#/ranking">${t("How ranking works →", "ترتیب کیسے بنتی ہے ←")}</a></p></div>
+          <p><a href="/ranking">${t("How ranking works →", "ترتیب کیسے بنتی ہے ←")}</a></p></div>
       </div></div>`;
     const credits = S.user ? await api.myCredits(S.user.id).catch(() => null) : null;
     const mine = credits ? `<div class="stat-grid">
@@ -2069,7 +2069,7 @@
     setHtml(el, dash("learner/favourites", mine.length ? `<div class="grid grid-3">${mine.map(tutorCard).join("")}</div>`
       : emptyState("user", "", t("No favourite tutors yet", "ابھی کوئی پسندیدہ استاد نہیں"),
           t("Open a tutor profile and tap Save as favourite.", "استاد پروفائل کھول کر پسندیدہ میں محفوظ کریں دبائیں۔"),
-          `<a class="btn btn-primary" href="#/search">${t("Find tutors", "استاد تلاش کریں")}</a>`)));
+          `<a class="btn btn-primary" href="/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`)));
   }
   async function mountSettings(el) {
     if (!gate(el)) return;
@@ -2202,7 +2202,7 @@
         `${home.title} — ${t("separate profile, CEO / Super Admin only", "الگ پروفائل، صرف CEO / سپر ایڈمن")}`,
         t("Admin, CEO and Super Admin are three separate profiles. Your account is Admin, so this home does not open for you. The database enforces the same rule.",
           "ایڈمن، CEO اور سپر ایڈمن تین الگ پروفائلز ہیں۔ آپ کا اکاؤنٹ ایڈمن ہے، اس لیے یہ ہوم آپ کے لیے نہیں کھلے گا۔ ڈیٹا بیس بھی یہی اصول نافذ کرتا ہے۔"),
-        `<a class="btn btn-primary" href="#/admin">${t("Go to Admin home", "ایڈمن ہوم پر جائیں")}</a>`)));
+        `<a class="btn btn-primary" href="/admin">${t("Go to Admin home", "ایڈمن ہوم پر جائیں")}</a>`)));
       return;
     }
     const [tutors, institutes, docs, bookings, reports, payouts, tickets, users, posts] = await Promise.all([
@@ -2214,7 +2214,7 @@
     const postedToday = posts.some((x) => x.status === "published" && x.publish_at
       && new Date(x.publish_at).toDateString() === new Date().toDateString());
     const flagged = bookings.filter((b) => b.admin_flag).length;
-    const card = (href, ic, title, n, note) => `<a class="card" href="#/${href}" style="text-decoration:none">
+    const card = (href, ic, title, n, note) => `<a class="card" href="/${href}" style="text-decoration:none">
       <span class="icon-box">${icon(ic, 24)}</span><h3>${title}</h3>
       <p><b style="font-size:1.5rem">${esc(n)}</b> ${note}</p></a>`;
     const profileHeader = `<div class="list-card"><div class="fn-card-top">
@@ -2231,9 +2231,9 @@
         : t("This is the Super Admin profile: users, roles, permissions and system control. It is separate from the Admin home and the CEO home.",
             "یہ سپر ایڈمن پروفائل ہے: صارفین، کردار، اجازتیں اور نظام کا کنٹرول۔ یہ ایڈمن ہوم اور CEO ہوم سے الگ ہے۔")}</p>
       ${isSuperAdmin() ? `<div class="fn-actions">
-        <a class="btn ${kind === "admin" ? "btn-primary" : "btn-outline"} btn-sm" href="#/admin">${t("Admin home", "ایڈمن ہوم")}</a>
-        <a class="btn ${kind === "ceo" ? "btn-primary" : "btn-outline"} btn-sm" href="#/ceo">${t("CEO home", "CEO ہوم")}</a>
-        <a class="btn ${kind === "super" ? "btn-primary" : "btn-outline"} btn-sm" href="#/super-admin">${t("Super Admin home", "سپر ایڈمن ہوم")}</a>
+        <a class="btn ${kind === "admin" ? "btn-primary" : "btn-outline"} btn-sm" href="/admin">${t("Admin home", "ایڈمن ہوم")}</a>
+        <a class="btn ${kind === "ceo" ? "btn-primary" : "btn-outline"} btn-sm" href="/ceo">${t("CEO home", "CEO ہوم")}</a>
+        <a class="btn ${kind === "super" ? "btn-primary" : "btn-outline"} btn-sm" href="/super-admin">${t("Super Admin home", "سپر ایڈمن ہوم")}</a>
       </div>` : ""}</div>`;
     const adminCards = `
         ${card("admin/tutors", "shield", t("Tutor approvals", "استاد منظوریاں"), tutors.length, t("waiting for review", "جائزے کے منتظر"))}
@@ -2264,9 +2264,9 @@
       ${profileHeader}
       ${kind !== "super" && hasPerm("manage_posts") && !postedToday ? `<p class="note amber" role="alert"><b>${t("Daily posting: no blog post published today yet.",
         "روزانہ پوسٹنگ: آج ابھی کوئی بلاگ پوسٹ شائع نہیں ہوئی۔")}</b>
-        <a href="#/admin/posts">${t("Publish today's article", "آج کا مضمون شائع کریں")} →</a></p>` : ""}
+        <a href="/admin/posts">${t("Publish today's article", "آج کا مضمون شائع کریں")} →</a></p>` : ""}
       ${kind === "admin" && flagged ? `<p class="note amber" role="alert"><b>${esc(flagged)} ${t("booking(s) flagged — a participant is suspended.",
-        "بکنگز flagged ہیں — ایک شریک suspend ہے۔")}</b> <a href="#/admin/bookings">${t("Open bookings", "بکنگز کھولیں")} →</a></p>` : ""}
+        "بکنگز flagged ہیں — ایک شریک suspend ہے۔")}</b> <a href="/admin/bookings">${t("Open bookings", "بکنگز کھولیں")} →</a></p>` : ""}
       <div class="grid grid-3">${kind === "admin" ? adminCards : kind === "ceo" ? ceoCards : superCards}</div>
       ${kind === "super" ? "" : await announcementsCard()}`));
   }
@@ -2472,10 +2472,10 @@
       </div>
       <div class="list-card"><h3>${t("Your pages", "آپ کے صفحات")}</h3>
       <div class="fn-actions">
-        <a class="btn btn-ghost btn-sm" href="#/tutor/profile">${t("My tutor profile", "میرا استاد پروفائل")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/jobs">${t("Jobs / requirements", "کام / ضرورتیں")}</a>
-        <a class="btn btn-ghost btn-sm" href="#/tutor/earnings">${t("Earnings & payout", "کمائی اور ادائیگی")}</a>
-        ${bundle.profile?.public_id ? `<a class="btn btn-primary btn-sm" href="#/tutor/${encodeURIComponent(bundle.profile.public_id)}">${t("Open my public teacher page", "میرا عوامی استاد صفحہ کھولیں")}</a>` : ""}
+        <a class="btn btn-ghost btn-sm" href="/tutor/profile">${t("My tutor profile", "میرا استاد پروفائل")}</a>
+        <a class="btn btn-ghost btn-sm" href="/jobs">${t("Jobs / requirements", "کام / ضرورتیں")}</a>
+        <a class="btn btn-ghost btn-sm" href="/tutor/earnings">${t("Earnings & payout", "کمائی اور ادائیگی")}</a>
+        ${bundle.profile?.public_id ? `<a class="btn btn-primary btn-sm" href="/tutor/${encodeURIComponent(bundle.profile.public_id)}">${t("Open my public teacher page", "میرا عوامی استاد صفحہ کھولیں")}</a>` : ""}
       </div></div>`));
   }
 
@@ -2504,7 +2504,7 @@
       <p>${["learner","guardian","tutor","institute","admin","super_admin"].map((r) => pill(roleName(r))).join(" ")}</p>
       <p class="fn-meta">${t("Change a user's built-in role on Users & roles. Custom roles below add staff permissions on top of a normal account.",
         "صارف کا بنیادی کردار Users & roles پر بدلیں۔ نیچے والے اپنے بنائے کردار عام اکاؤنٹ کے اوپر عملے کی اجازتیں دیتے ہیں۔")}</p>
-      <div class="fn-actions"><a class="btn btn-ghost btn-sm" href="#/admin/users">${t("Users & roles", "صارفین اور کردار")}</a></div></div>
+      <div class="fn-actions"><a class="btn btn-ghost btn-sm" href="/admin/users">${t("Users & roles", "صارفین اور کردار")}</a></div></div>
       <div class="form-card"><h3>${t("Create a role", "کردار بنائیں")}</h3>${roleForm()}</div>
       ${roles.length ? roles.map((r) => `<div class="list-card">
         <h3>${esc(r.name)}</h3><p>${esc(r.description || "")}</p>
@@ -2584,10 +2584,10 @@
   const postCard = (post) => `<article class="card">
     ${post.cover_image_url ? `<img src="${esc(post.cover_image_url)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:12px;margin-bottom:12px">` : ""}
     <p class="fn-meta">${esc(post.category || "Leresta")} · ${esc(when(post.publish_at))} · ${esc(post.author_name || "Leresta Team")}</p>
-    <h3><a href="#/blog/${encodeURIComponent(post.slug)}">${esc(post.title)}</a></h3>
+    <h3><a href="/blog/${encodeURIComponent(post.slug)}">${esc(post.title)}</a></h3>
     <p>${esc(post.excerpt || "")}</p>
     ${(post.tags || []).length ? `<div class="chips">${post.tags.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
-    <p style="margin-top:12px"><a class="btn btn-primary btn-sm" href="#/blog/${encodeURIComponent(post.slug)}">${t("Read article", "مضمون پڑھیں")}</a></p>
+    <p style="margin-top:12px"><a class="btn btn-primary btn-sm" href="/blog/${encodeURIComponent(post.slug)}">${t("Read article", "مضمون پڑھیں")}</a></p>
   </article>`;
   async function mountBlog(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
@@ -2603,8 +2603,8 @@
     if (!post) return setHtml(el, emptyState("doc", "", t("This article is not published", "یہ مضمون شائع نہیں ہے"),
       t("It may not exist, or it is still a draft / scheduled for later.",
         "ہو سکتا ہے یہ موجود نہ ہو، یا ابھی draft ہے / بعد کے لیے مقرر ہے۔"),
-      `<a class="btn btn-primary" href="#/blog">${t("All articles", "تمام مضامین")}</a>`));
-    setShareMeta(post.title, post.excerpt || post.title, "#/blog/" + encodeURIComponent(post.slug));
+      `<a class="btn btn-primary" href="/blog">${t("All articles", "تمام مضامین")}</a>`));
+    setShareMeta(post.title, post.excerpt || post.title, "/blog/" + encodeURIComponent(post.slug));
     const ld = document.createElement("script");
     ld.type = "application/ld+json"; ld.id = "article-ld";
     document.getElementById("article-ld")?.remove();
@@ -2612,7 +2612,7 @@
       headline: post.title, description: post.excerpt || "", datePublished: post.publish_at,
       dateModified: post.updated_at, author: { "@type": "Organization", name: post.author_name || "Leresta Team" },
       publisher: { "@type": "Organization", name: "Leresta" },
-      mainEntityOfPage: shareUrl("#/blog/" + encodeURIComponent(post.slug)),
+      mainEntityOfPage: shareUrl("/blog/" + encodeURIComponent(post.slug)),
       image: post.cover_image_url || undefined });
     document.head.appendChild(ld);
     const paras = String(post.body || "").split(/\n\s*\n/).map((x) =>
@@ -2624,9 +2624,9 @@
       ${post.cover_image_url ? `<img src="${esc(post.cover_image_url)}" alt="" style="width:100%;max-height:380px;object-fit:cover;border-radius:14px;margin:14px 0">` : ""}
       ${paras}
       ${(post.tags || []).length ? `<div class="chips" style="margin-top:16px">${post.tags.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
-      ${shareHtml(post.title, "#/blog/" + encodeURIComponent(post.slug))}
-      <p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="#/blog">← ${t("All articles", "تمام مضامین")}</a>
-      <a class="btn btn-primary btn-sm" href="#/search">${t("Find a tutor", "استاد تلاش کریں")}</a></p>
+      ${shareHtml(post.title, "/blog/" + encodeURIComponent(post.slug))}
+      <p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="/blog">← ${t("All articles", "تمام مضامین")}</a>
+      <a class="btn btn-primary btn-sm" href="/tutors">${t("Find a tutor", "استاد تلاش کریں")}</a></p>
     </article>`);
     wireShare(el);
   }
@@ -2668,9 +2668,9 @@
       <div class="form-card"><h3>${t("New blog post", "نئی بلاگ پوسٹ")}</h3>${formHtml(null)}</div>
       ${posts.length ? posts.map((post) => `<div class="list-card">
         <h3>${esc(post.title)} ${pill(post.status)} ${post.publish_at && new Date(post.publish_at) > new Date() ? pill("scheduled") : ""}</h3>
-        <p class="fn-meta" dir="ltr">#/blog/${esc(post.slug)} · ${esc(when(post.publish_at || post.created_at))} · ${esc(post.category || "")}</p>
+        <p class="fn-meta" dir="ltr">/blog/${esc(post.slug)} · ${esc(when(post.publish_at || post.created_at))} · ${esc(post.category || "")}</p>
         <p>${esc(post.excerpt || "")}</p>
-        ${shareHtml(post.title, "#/blog/" + encodeURIComponent(post.slug))}
+        ${shareHtml(post.title, "/blog/" + encodeURIComponent(post.slug))}
         <details><summary class="btn btn-ghost btn-sm">${t("Edit post", "پوسٹ تبدیل کریں")}</summary>${formHtml(post)}</details>
       </div>`).join("") : `<p class="lead">${t("No posts yet.", "ابھی کوئی پوسٹ نہیں۔")}</p>`}`));
     wireShare(el);

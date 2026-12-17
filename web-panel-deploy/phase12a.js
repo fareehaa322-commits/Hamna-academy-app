@@ -95,7 +95,7 @@
         <div data-quote-slot="${esc(r.id)}">
           <button type="button" class="btn btn-primary" data-quote="${esc(r.id)}">${esc(tt("See exact lead cost (locks the price)", "اصل lead قیمت دیکھیں (قیمت مقفل ہوگی)"))}</button>
         </div>
-        <p><a class="btn" href="#/tutor/make-offer?id=${encodeURIComponent(r.id)}">${esc(tt("Send an offer", "پیشکش بھیجیں"))}</a></p>`)).join("")
+        <p><a class="btn" href="/tutor/make-offer?id=${encodeURIComponent(r.id)}">${esc(tt("Send an offer", "پیشکش بھیجیں"))}</a></p>`)).join("")
       : `<p class="note">${esc(tt("No open requirements right now. Nothing is invented to fill this page.", "ابھی کوئی کھلی ضرورت نہیں۔"))}</p>`);
     el.querySelectorAll("[data-quote]").forEach((b) =>
       b.addEventListener("click", async () => {
@@ -206,7 +206,7 @@
         if (q.already_applied) return;
         if (!q.sufficient) {
           box.insertAdjacentHTML("beforeend",
-            `<p class="note amber" role="alert">${esc(tt("Not enough credits — offer not sent and no credits were taken. Claim daily free credits from the Credits page.", "کریڈٹ کافی نہیں — offer نہیں بھیجا گیا اور کوئی کریڈٹ نہیں کٹا۔"))} <a href="#/credits">${esc(tt("Credits", "کریڈٹ"))}</a></p>`);
+            `<p class="note amber" role="alert">${esc(tt("Not enough credits — offer not sent and no credits were taken. Claim daily free credits from the Credits page.", "کریڈٹ کافی نہیں — offer نہیں بھیجا گیا اور کوئی کریڈٹ نہیں کٹا۔"))} <a href="/credits">${esc(tt("Credits", "کریڈٹ"))}</a></p>`);
           return;
         }
         const btn = document.createElement("button");

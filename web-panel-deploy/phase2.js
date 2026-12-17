@@ -378,9 +378,9 @@
         `صرف منظور شدہ اساتذہ Leresta کے اندر پیشکش بھیج کر درخواست دے سکتے ہیں۔ پہلی ${job.free_leads} پیشکشیں مفت ہیں؛ اس کے بعد ایک پیشکش پر ${job.lead_credits} کریڈٹ لگتے ہیں۔ غلط، spam یا 7 دن نہ پڑھی لیڈ واپس ہوتی ہے۔ رابطہ تفصیلات یہاں کبھی نہیں دکھائی جاتیں اور پلیٹ فارم کے اندر رہنا ضروری ہے۔`))}</p>
       <div class="fn-actions">
         ${isTutor
-          ? `<a class="btn btn-primary" href="#/tutor/make-offer?id=${encodeURIComponent(job.id)}">${esc(tt("Send an offer", "پیشکش بھیجیں"))}</a>`
-          : `<a class="btn btn-primary" href="#/register?role=tutor">${esc(tt("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں"))}</a>
-             <a class="btn btn-ghost" href="#/login">${esc(tt("Log in", "لاگ اِن"))}</a>`}
+          ? `<a class="btn btn-primary" href="/tutor/make-offer?id=${encodeURIComponent(job.id)}">${esc(tt("Send an offer", "پیشکش بھیجیں"))}</a>`
+          : `<a class="btn btn-primary" href="/register?role=tutor">${esc(tt("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں"))}</a>
+             <a class="btn btn-ghost" href="/login">${esc(tt("Log in", "لاگ اِن"))}</a>`}
         <a class="btn btn-ghost" href="/jobs">${esc(tt("Back to jobs", "کاموں پر واپس"))}</a>
       </div>
       <p class="fn-meta">${esc(tt("Something wrong with this job? Report it from Support after logging in — never send money or documents outside Leresta.",
@@ -448,7 +448,7 @@
           <div class="fn-actions">
             <button class="btn btn-outline btn-sm" type="button" data-shortlist="${esc(o.id)}" data-on="${o.shortlisted_at ? "0" : "1"}">
               ${esc(o.shortlisted_at ? tt("Remove from shortlist", "منتخب فہرست سے ہٹائیں") : tt("Shortlist", "منتخب کریں"))}</button>
-            <a class="btn btn-ghost btn-sm" href="#/learner/offers">${esc(tt("Compare offers", "پیشکشوں کا موازنہ"))}</a>
+            <a class="btn btn-ghost btn-sm" href="/learner/offers">${esc(tt("Compare offers", "پیشکشوں کا موازنہ"))}</a>
           </div></div>`).join("")
         : `<p class="fn-meta">${esc(tt("No applicants yet.", "ابھی کوئی درخواست گزار نہیں۔"))}</p>`}
       </div>`).join("")
@@ -501,7 +501,7 @@
         <div class="fn-actions">${state().user
           ? `<button class="btn btn-primary btn-sm" type="button" data-claim="${esc(r.id)}" ${owned.has(String(r.id)) ? "disabled" : ""}>
                ${esc(owned.has(String(r.id)) ? tt("In your library", "آپ کی لائبریری میں") : Number(r.price_usd) === 0 ? tt("Download", "ڈاؤن لوڈ") : tt("Claim (record only)", "حاصل کریں (صرف ریکارڈ)"))}</button>`
-          : `<a class="btn btn-primary btn-sm" href="#/login">${esc(tt("Log in", "لاگ اِن"))}</a>`}</div>
+          : `<a class="btn btn-primary btn-sm" href="/login">${esc(tt("Log in", "لاگ اِن"))}</a>`}</div>
         <p class="fn-meta" data-claim-msg="${esc(r.id)}" role="status"></p></div>`).join("")}</div>`
       : `<div class="empty"><h3>${esc(tt("No resources yet", "ابھی کوئی وسائل نہیں"))}</h3>
          <p>${esc(tt("Nothing is invented to fill this store. When a tutor or institute resource is approved, it will appear here.",
@@ -651,9 +651,9 @@
     const nav = document.querySelector(".side nav");
     if (nav && role) {
       const add = (href, label) => {
-        if (nav.querySelector(`a[href="#/${href}"]`)) return;
+        if (nav.querySelector(`a[href="/${href}"]`)) return;
         const a = document.createElement("a");
-        a.href = "#/" + href; a.textContent = label; nav.appendChild(a);
+        a.href = "/" + href; a.textContent = label; nav.appendChild(a);
       };
       if (role === "institute") add("institute/jobs", tt("Employer jobs", "آجر کے کام"));
       if (["tutor", "institute"].includes(role)) add("resources/mine", tt("My resources", "میرے وسائل"));
