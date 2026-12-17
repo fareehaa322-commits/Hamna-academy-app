@@ -75,22 +75,60 @@ const protoShort = () => `<p class="note amber" style="margin-bottom:24px"><b>${
 const localZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || t("your local time zone","آپ کا مقامی ٹائم زون"); } catch { return t("your local time zone","آپ کا مقامی ٹائم زون"); } };
 const bookingTimeline = () => `<div class="list-card"><span class="icon-box">${icon("calendar",23)}</span><h3>${t("Booking status timeline (preview)","بکنگ کی حالت کا سلسلہ (جھلک)")}</h3><p>${t("No booking exists yet. A real booking would move through these states, with times stored in UTC and shown in your local time zone","ابھی کوئی بکنگ موجود نہیں۔ اصل بکنگ ان حالتوں سے گزرے گی، اوقات UTC میں محفوظ اور آپ کے مقامی ٹائم زون میں ظاہر ہوں گے")} (${esc(localZone())}).</p><div class="timeline">${[t("Requested","درخواست"),t("Accepted","قبول"),t("Scheduled","مقرر"),t("Completed","مکمل"),t("Cancelled","منسوخ"),t("Disputed","متنازع"),t("Refunded","رقم واپس")].map(x=>`<span>${x}</span>`).join("")}</div></div>`;
 
-/* ---------- routing ---------- */
+/* ---------- routing: every section is its own page with its own route ----------
+   e.g. #/search, #/messages, #/tutor/LER-T-000001, #/institute/LER-I-000001,
+   #/tutor/profile, #/tutor/documents, #/institute/teachers, #/admin/tutors,
+   #/admin/users. Old single-word routes still work as aliases, so saved
+   links and the back button keep working. Each page shows only its own
+   content — nothing is stacked under another page. */
+const ROUTE_ALIASES = {
+  "": "home", "search": "tutors", "find-tutors": "tutors",
+  "signup": "register", "sign-up": "register",
+  "jobs": "jobs", "open-requirements": "jobs",
+  "dashboard-tutor": "tutor/overview", "tutor-profile": "tutor/profile",
+  "tutor-offers": "tutor/offers", "make-offer": "tutor/make-offer",
+  "dashboard-student": "learner/overview", "my-requirements": "learner/requirements",
+  "my-offers": "learner/offers", "favourites": "learner/favourites",
+  "learner/post": "post",
+  "dashboard-institute": "institute/overview",
+  "dashboard-admin": "admin/overview", "admin": "admin/overview",
+  "super-admin": "admin/overview", "ceo": "admin/overview",
+  "admin-institutes": "admin/institutes", "admin-documents": "admin/documents",
+  "admin-bookings": "admin/bookings", "admin-reports": "admin/reports",
+  "admin-announcements": "admin/announcements", "admin-payouts": "admin/payouts",
+  "admin-tickets": "admin/tickets"
+};
 function route() {
   const raw = location.hash.replace(/^#\/?/, "");
-  const [page, qs] = raw.split("?");
-  return { page: page || "home", q: new URLSearchParams(qs || "") };
+  const [path, qs] = raw.split("?");
+  const segments = (path || "").split("/").filter(Boolean).map((x) => {
+    try { return decodeURIComponent(x); } catch { return x; }
+  });
+  const joined = segments.join("/");
+  let page = ROUTE_ALIASES[joined] || joined || "home";
+  let param = "";
+  if (segments[0] === "tutor" && segments.length === 2 &&
+      !["overview","profile","documents","offers","earnings","analytics","availability","make-offer","jobs"].includes(segments[1])) {
+    page = "tutor-detail"; param = segments[1];
+  } else if (segments[0] === "institute" && segments.length === 2 &&
+      !["overview","listing","teachers","documents"].includes(segments[1])) {
+    page = "institute-detail"; param = segments[1];
+  } else if (joined === "tutor") {
+    page = "tutor-detail";
+  }
+  return { page, segments, param, q: new URLSearchParams(qs || "") };
 }
 const go = (hash) => { location.hash = hash; };
 
 function header(active) {
   const links = [
-    ["tutors", t("Find tutors","استاد تلاش کریں")], ["institutes", t("Institutes","ادارے")],
-    ["how", t("How it works","یہ کیسے کام کرتا ہے")], ["become", t("Become a tutor","استاد بنیں")]
+    ["search", "tutors", t("Find tutors","استاد تلاش کریں")], ["institutes", "institutes", t("Institutes","ادارے")],
+    ["jobs", "jobs", t("Jobs","کام")],
+    ["how", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["become", "become", t("Become a tutor","استاد بنیں")]
   ];
   return protoBanner() + `<div class="wrap header-in">
     <a class="logo" href="#/home" aria-label="tuvio — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
-    <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, l]) => `<a href="#/${p}" class="${active === p ? "active" : ""}" ${active === p ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
+    <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, k, l]) => `<a href="#/${p}" class="${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
     <div class="header-actions">
       <div class="lang-toggle" role="group" aria-label="Language / زبان">
         <button type="button" data-lang="en" aria-pressed="${lang === "en"}">EN</button>
@@ -102,17 +140,17 @@ function header(active) {
     </div>
   </div>
   <div class="mobile-nav" id="mobile-nav"><div class="wrap">
-    ${links.map(([p, l]) => `<a href="#/${p}">${l}</a>`).join("")}
+    ${links.map(([p, k, l]) => `<a href="#/${p}">${l}</a>`).join("")}
     <a href="#/post">${t("Post a requirement","اپنی ضرورت لکھیں")}</a>
     <a href="#/help">${t("Help","مدد")}</a>
     <div class="row" id="auth-actions-mobile"><a class="btn btn-outline auth-btn" href="#/login">${t("Log in","لاگ اِن")}</a>
     <a class="btn btn-primary auth-btn" href="#/register">${t("Sign up","سائن اپ")}</a></div>
   </div></div>
   <nav class="bottom-nav" aria-label="${t("App navigation","ایپ نیویگیشن")}">
-    ${[["home","home",t("Home","ہوم")],["tutors","search",t("Search","تلاش")],
-       ["messages","chat",t("Messages","پیغامات")],["bookings","calendar",t("Bookings","بکنگز")],
-       ["profile","user",t("Profile","پروفائل")]].map(([pg,ic,l]) =>
-      `<a href="#/${pg}" class="${active === pg ? "on" : ""}">${icon(ic,22)}<span>${l}</span></a>`).join("")}
+    ${[["home","home","home",t("Home","ہوم")],["search","tutors","search",t("Search","تلاش")],
+       ["messages","messages","chat",t("Messages","پیغامات")],["bookings","bookings","calendar",t("Bookings","بکنگز")],
+       ["profile","profile","user",t("Profile","پروفائل")]].map(([pg,k,ic,l]) =>
+      `<a href="#/${pg}" class="${active === k ? "on" : ""}">${icon(ic,22)}<span>${l}</span></a>`).join("")}
   </nav>`;
 }
 function footer() {
@@ -122,8 +160,8 @@ function footer() {
       <div><a class="logo" href="#/home">${logoMark}${wordmark}</a>
         <p>${t("Learn without limits. Leresta is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ Leresta اس لیے بنایا جا رہا ہے کہ سیکھنے والے، آزاد اساتذہ اور ادارے آن لائن اسباق کے لیے جُڑ سکیں — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p></div>
       ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how",t("How it works","یہ کیسے کام کرتا ہے")]])}
-      ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["institutes",t("For institutes","اداروں کے لیے")],["dashboard-tutor",t("Tutor dashboard","استاد ڈیش بورڈ")],["dashboard-student",t("Student dashboard","طالب علم ڈیش بورڈ")]])}
-      ${col(t("Trust","اعتماد"), [["safety",t("Trust & safety","اعتماد اور حفاظت")],["help",t("Help centre","مدد مرکز")],["policies",t("Policies (drafts)","پالیسیاں (مسودے)")],["dashboard-admin",t("Admin","ایڈمن")]])}
+      ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["institutes",t("For institutes","اداروں کے لیے")],["tutor/overview",t("Tutor dashboard","استاد ڈیش بورڈ")],["learner/overview",t("Student dashboard","طالب علم ڈیش بورڈ")]])}
+      ${col(t("Trust","اعتماد"), [["safety",t("Trust & safety","اعتماد اور حفاظت")],["help",t("Help centre","مدد مرکز")],["policies",t("Policies (drafts)","پالیسیاں (مسودے)")],["admin/overview",t("Admin / CEO","ایڈمن / CEO")]])}
     </div>
     ${(globalThis.TuvioIsConfigured && TuvioIsConfigured()) ? "" : `<div class="footer-proto" role="note"><p><b>${t("Service not configured yet.","سروس ابھی ترتیب نہیں دی گئی۔")}</b> ${t("Until the separate Leresta database project exists and is connected, nothing typed here is sent or stored. Leresta is a provisional working name; brand, domain and trademark checks are still pending.","جب تک Leresta کا الگ ڈیٹا بیس منصوبہ موجود اور منسلک نہ ہو، یہاں لکھا ہوا کچھ بھیجا یا محفوظ نہیں ہوتا۔ Leresta عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</p></div>`}
     <div class="footer-base">
@@ -193,7 +231,7 @@ function homePage() {
       </div>
       ${searchForm("hero-search")}
       <div class="popular"><span>${t("Popular subjects:","مقبول مضامین:")}</span>
-        ${["Mathematics","English","Coding","Arabic","Exam preparation"].map((s) => `<a class="chip" href="#/tutors?subject=${encodeURIComponent(s)}">${s}</a>`).join("")}</div>
+        ${["Mathematics","English","Coding","Arabic","Exam preparation"].map((s) => `<a class="chip" href="#/search?subject=${encodeURIComponent(s)}">${s}</a>`).join("")}</div>
       <p class="hero-note">${icon("info", 18)}<span>${t("No invented tutors, ratings or prices — a profile appears only after a real person registers and the profile is approved. Payments are not set up yet.","کوئی فرضی استاد، ریٹنگ یا قیمت نہیں — پروفائل تبھی آئے گا جب اصل شخص رجسٹر ہو اور پروفائل منظور ہو۔ ادائیگیاں ابھی ترتیب نہیں دی گئیں۔")}</span></p>
     </div>
     <div class="hero-art" aria-hidden="true">
@@ -213,7 +251,7 @@ function homePage() {
       <h2>${t("One place for every kind of learning","ہر طرح کی تعلیم کے لیے ایک جگہ")}</h2>
       <p class="lead">${t("Open to all backgrounds. Religious education sits here as one equal category — not the identity of the platform.","سب کے لیے کھلا۔ مذہبی تعلیم یہاں باقی شعبوں کے برابر ایک شعبہ ہے — پلیٹ فارم کی پہچان نہیں۔")}</p></div>
     <div class="grid grid-4">${CATEGORIES.map(([ic, en, ur, den, dur, subj], i) => `
-      <a class="card cat-card" href="#/tutors?subject=${encodeURIComponent(subj)}">
+      <a class="card cat-card" href="#/search?subject=${encodeURIComponent(subj)}">
         <span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 25)}</span>
         <h3>${t(en, ur)}</h3><p>${t(den, dur)}</p>
         <span class="go">${t("Browse tutors","اساتذہ دیکھیں")} <span class="flip">${icon("arrow", 16)}</span></span></a>`).join("")}</div>
@@ -746,7 +784,7 @@ function bindTutorResults() {
     else TF[k] = "";
     render(false);
   });
-  $$("[data-reset-tutors]").forEach((b) => b.onclick = () => { TF = { subject: "", subjects: [], level: "", language: "", languages: [], countries: [], budget: "", currency: "USD", availability: "", checks: [] }; history.replaceState(null, "", "#/tutors"); render(false); });
+  $$("[data-reset-tutors]").forEach((b) => b.onclick = () => { TF = { subject: "", subjects: [], level: "", language: "", languages: [], countries: [], budget: "", currency: "USD", availability: "", checks: [] }; history.replaceState(null, "", "#/search"); render(false); });
 }
 function refreshInst() { const el = $("#inst-results"); if (el) { el.innerHTML = instituteResults(); bindInstResults(); } }
 function bindInstResults() {
@@ -774,7 +812,7 @@ function bind() {
     const f = new FormData(search); const p = new URLSearchParams();
     ["subject", "level", "language"].forEach((k) => { if (f.get(k)) p.set(k, f.get(k)); });
     TF = { subject: "", subjects: f.get("subject") ? [f.get("subject")] : [], level: f.get("level") || "", language: "", languages: f.get("language") ? [f.get("language")] : [], countries: [], budget: "", currency: "USD", availability: "", checks: [] };
-    go("#/tutors" + (p.toString() ? "?" + p : ""));
+    go("#/search" + (p.toString() ? "?" + p : ""));
     if (current === "tutors") render();
   };
   $$("[data-faq]").forEach((b) => b.onclick = () => {

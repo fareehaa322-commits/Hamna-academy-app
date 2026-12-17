@@ -61,6 +61,7 @@
     }).filter((l) => l.code || l.name);
     return {
       id: r.user_id || r.tutor_id || r.id,
+      publicId: r.public_id || "",
       slug: r.slug || "",
       displayName: r.display_name || r.name || "",
       country: r.country || "",
@@ -122,6 +123,12 @@
   function filterTutors(tutors, f) {
     const q = f || {};
     return (tutors || []).filter((tu) => {
+      if (q.q) {
+        const needle = lower(q.q).replace(/\s+/g, "");
+        const hay = [tu.publicId, tu.displayName, tu.headline, tu.city, tu.country,
+          ...tu.subjects.map((x) => x.name)].map((x) => lower(x).replace(/\s+/g, ""));
+        if (!hay.some((h) => h && h.includes(needle))) return false;
+      }
       const wantedSubjects = [...asArray(q.subjects), ...(q.subject ? [q.subject] : [])].map(lower).filter(Boolean);
       if (wantedSubjects.length) {
         const hay = [...tu.subjects.map((s) => s.name), tu.headline].map(lower);
@@ -158,7 +165,9 @@
   function filterInstitutes(rows, f) {
     const q = f || {};
     return (rows || []).filter((i) => {
-      if (q.q && !lower(i.name + " " + (i.description || "")).includes(lower(q.q))) return false;
+      if (q.q && !lower((i.public_id || "") + " " + i.name + " " + (i.description || "") + " " +
+          (i.city || "") + " " + (i.country || "")).replace(/\s+/g, "")
+          .includes(lower(q.q).replace(/\s+/g, ""))) return false;
       if (q.country && !lower(i.country).includes(lower(q.country))) return false;
       return true;
     });
@@ -298,7 +307,9 @@
       },
       async publicTutor(key) {
         const all = await api.publicTutors();
-        return all.find((tu) => String(tu.id) === String(key) || (tu.slug && tu.slug === key)) || null;
+        const k = String(key || "").trim();
+        return all.find((tu) => String(tu.id) === k || (tu.slug && tu.slug === k) ||
+          (tu.publicId && tu.publicId.toLowerCase() === k.toLowerCase())) || null;
       },
       async tutorReviews(tutorId) {
         return unwrap(await db().from("tuvio_reviews").select("*").eq("tutor_id", tutorId)) || [];
@@ -668,6 +679,25 @@
       async adminTickets() { return unwrap(await db().from("tuvio_support_tickets").select("*")) || []; },
       async adminBookings() {
         return unwrap(await db().from("tuvio_bookings").select("*").order("starts_at")) || [];
+      },
+      /* User management: profiles hold no email/phone, so none can leak here.
+         Role changes go through the super-admin-only RPC; a regular admin
+         calling it is refused by the database, not only hidden in the UI. */
+      async adminUsers() {
+        return unwrap(await db().from("tuvio_profiles").select("*").order("created_at")) || [];
+      },
+      async superAdminSetRole(userId, role) {
+        return unwrap(await db().rpc("tuvio_super_admin_set_role",
+          { p_user_id: userId, p_role: role }));
+      },
+      async adminSettings() {
+        return unwrap(await db().from("tuvio_settings").select("*").order("key")) || [];
+      },
+      async instituteDetail(key) {
+        const rows = await api.institutes();
+        const k = String(key || "").trim();
+        return rows.find((i) => String(i.id) === k || (i.slug && i.slug === k) ||
+          (i.public_id && i.public_id.toLowerCase() === k.toLowerCase())) || null;
       }
     };
     return api;
