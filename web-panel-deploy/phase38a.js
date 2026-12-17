@@ -79,7 +79,7 @@
     get durationMinutes() { return (this.#end - this.#start) / 60000; }
     overlaps(o) { return this.#start < o.#end && o.#start < this.#end; } /* half-open: back-to-back lessons OK */
     contains(instant) { const t = new Date(instant); return t >= this.#start && t < this.#end; }
-    startsWithinHours(now, hours) { const t = new Date(now); return this.#start - t <= hours * 3600000; }
+    startsWithinHours(now, hours) { const t = new Date(now); return this.#start - t < hours * 3600000; }
   }
 
   class CreditAmount {
@@ -423,7 +423,7 @@
     constructor() { this.#done = new Set(["checked","completed","complete","approved","passed","pass","verified"]);
       Object.freeze(this); }
     static default() { return new VerificationPolicy(); }
-    isChecked(v) { return v === true || this.#done.has(String(v || "").toLowerCase()); }
+    isChecked(v) { return v === true || this.#done.has(String(v || "").trim().toLowerCase()); }
     isVerified(tutor) { return this.isChecked(tutor.identityCheck) && this.isChecked(tutor.qualificationCheck); }
   }
 

@@ -407,7 +407,8 @@
       </aside>
     </form>`;
   }
-  function cardHtml(r) {
+  function cardHtml(r) { return window.LerestaTutorCard ? window.LerestaTutorCard.searchCard(r) : legacyCardHtml(r); }
+  function legacyCardHtml(r) {
     const href = "/tutor/" + encodeURIComponent(r.public_id || r.slug || r.id || "");
     const subjects = (r.subjects_detail?.length ? r.subjects_detail
       : (r.subjects || []).map((name) => ({ name })))

@@ -633,7 +633,7 @@
     : `<span class="avatar-initials" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(initials(name))}</span>`;
   const publicIdPill = (id) => id
     ? `<span class="public-id" dir="ltr" title="${t("Leresta ID number — search by this number", "Leresta ID نمبر — اس نمبر سے تلاش کریں")}">${icon("card", 15)} ${esc(id)}</span>` : "";
-  const tutorCard = (tu) => `<div class="card fn-tutor">
+  const legacyTutorCard = (tu) => `<div class="card fn-tutor">
     <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath)}
       <div>${publicIdPill(tu.publicId)}
       <h3><a href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
@@ -652,6 +652,7 @@
       : t("No reviews yet", "ابھی کوئی رائے نہیں")}</p>
     <p class="fn-price"><b>${money(tu.hourlyRate, tu.currency)}</b> <small>/ ${esc(tu.feePeriod || "hour")}${tu.feePeriod === "hour" || !tu.feePeriod ? " · " + esc(tu.lessonMinutes) + " " + t("minutes", "منٹ") : ""}</small></p>
     <a class="btn btn-primary btn-sm" href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${t("Open teacher ID / profile", "استاد ID / پروفائل کھولیں")}</a></div>`;
+  const tutorCard = (tu) => window.LerestaTutorCard ? window.LerestaTutorCard.directoryCard(tu) : legacyTutorCard(tu);
   const noTutors = () => emptyState("search", "", t("No approved tutor profiles match", "کوئی منظور شدہ استاد پروفائل میل نہیں کھاتا"),
     t("Only real profiles that passed review are listed, so this list can honestly be empty. Post a requirement instead and tutors can respond with offers.",
       "صرف جائزے سے گزرے اصل پروفائلز درج ہوتے ہیں، اس لیے یہ فہرست سچائی سے خالی ہو سکتی ہے۔ اس کے بجائے ضرورت لکھیں اور اساتذہ پیشکش بھیج سکیں گے۔"),
@@ -1453,6 +1454,7 @@
   const bookingCard = (b, mine) => {
     const isTutor = b.tutor_id === S.user?.id;
     return `<div class="list-card">
+      <div data-p39c-booking-cancel data-status="${esc(b.status)}" data-starts-at="${esc(b.starts_at)}" data-ends-at="${esc(b.ends_at)}" data-teacher-missed="${b.status==="no_show_tutor"?1:0}"></div>
       <h3>${esc(b.subject_text || t("Lesson", "سبق"))} ${pill(b.status)} ${pill(b.kind)}</h3>
       <dl class="kv">
         <div><dt>${t("When (your local time)", "کب (آپ کا مقامی وقت)")}</dt><dd>${esc(when(b.starts_at))} – ${esc(when(b.ends_at))}</dd></div>
@@ -2020,6 +2022,7 @@
     const byCurrency = {};
     completed.forEach((b) => { if (b.rate != null) byCurrency[b.currency || "USD"] = (byCurrency[b.currency || "USD"] || 0) + Number(b.rate); });
     const creditsHtml = `
+      <div data-p39c-wallet data-balance="${credits.balance}" data-purchased="${credits.purchasedCredits ?? 0}" data-promo="${credits.promoCredits ?? credits.balance}" data-earnings-usd="${credits.earningsUsd ?? 0}" data-free-offers-used="${credits.freeOffersUsed ?? ""}"></div>
       <div class="stat-grid">${stat(t("Credit balance", "کریڈٹ بیلنس"), credits.balance)}
       ${stat(t("Purchased credits", "خریدے گئے کریڈٹ"), credits.purchasedCredits ?? 0)}
       ${stat(t("Free / promo credits", "مفت / پرومو کریڈٹ"), credits.promoCredits ?? credits.balance)}
