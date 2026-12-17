@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HAMNA International Quran Academy — Web Panel</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://js.stripe.com/v3"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/mfa.js?v=20261217i"></script><script src="https://js.stripe.com/v3"></script>
 <style>
 :root{--green:#04301f;--green2:#065f3c;--green3:#0a8a55;--emerald:#10a366;--gold:#c9a227;--gold2:#e8c96a;--gold3:#f5e3a8;--cream:#f7f3e8;--bg:#f4f1e6;--card:#fff;--ink:#142e24;--muted:#68796f;--line:#e8e1cd;--shadow:0 10px 30px rgba(4,48,31,.08),0 2px 8px rgba(4,48,31,.05);--shadow-lg:0 24px 60px rgba(4,48,31,.20);--r:18px;--sb:272px;--sb-mini:78px}
 *{box-sizing:border-box}
@@ -176,6 +176,13 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fbf8ee}
 const SUPABASE_URL='https://ibwmivrnruzjcarxyhop.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlid21pdnJucnV6amNhcnh5aG9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTkzODksImV4cCI6MjExMjI5NTM4OX0.6umM53LsAD_NRKL3fucBosTcWofmc0_BtGpRMWdWbGE';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+/* Google Authenticator MFA (shared /mfa.js) on this HAMNA Supabase client.
+   An authenticator already enrolled on this HAMNA account stays valid here;
+   Leresta is a separate project/account and enrolls separately — TOTP
+   secrets are never copied or moved. */
+const hamnaMfa=window.SiteMFA?window.SiteMFA.create({client:sb,brand:'HAMNA',
+ classes:{primary:'btn small',ghost:'btn small alt',muted:'muted',note:'err ok',error:'err',ok:'err ok',actions:'actions',pill:'badge'},
+ separateNote:'This HAMNA panel account keeps any authenticator already set up on it — it stays valid here. Leresta is a separate account: set up its authenticator separately there. An authenticator secret can never be copied or moved between accounts.'}):null;
 let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null,personId=null,personDetail=null,editAnnouncementId=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=n=>String(n||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
@@ -397,7 +404,7 @@ async function boot(){
  try{const r=await sb.rpc('list_class_recordings');if(Array.isArray(r.data))recordings=r.data;}catch(e){}
  try{const r=await sb.rpc('list_activity_flags');if(Array.isArray(r.data))flags=r.data;}catch(e){}
  if(['ceo','super_admin','finance'].includes(data.role)){try{const r=await sb.rpc('ceo_finance_summary');if(!r.error)financeSummary=r.data;}catch(e){}}
- if(['ceo','super_admin','admin','hr','finance'].includes(data.role)){try{const {data:f}=await sb.auth.mfa.listFactors();if(!(f?.all||[]).some(x=>x.factor_type==='totp'&&x.status==='verified'))mfaWarning='Authenticator (MFA) is OFF for this staff account. Turn it on in Settings.';}catch(e){}}
+ if(['ceo','super_admin','admin','hr','finance','support_manager','support_agent'].includes(data.role)){try{const {data:f}=await sb.auth.mfa.listFactors();if(!(f?.all||[]).some(x=>x.factor_type==='totp'&&x.status==='verified'))mfaWarning='Authenticator (MFA) is OFF for this staff account. Turn it on in Settings.';}catch(e){}}
  D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks,announcements};
  render();startLive();
 }
@@ -940,11 +947,9 @@ async function load(){
   <button class="btn small" onclick="changePassword()">Change Password</button>
   <button class="btn ghost" onclick="resetMine()">Send password reset email</button>
   <div class="err ok" id="setmsg"></div></div></div>
-  ${['teacher','hr','admin','ceo','super_admin'].includes(role())?`<div class="panel" style="max-width:640px;margin-top:16px"><h3>Security — Authenticator (MFA)</h3>
-  <p class="muted">Step 1: Tap Set up Authenticator. Step 2: Scan the QR code with Google Authenticator / Microsoft Authenticator (or type the secret key). Step 3: Enter the 6-digit code from the app to confirm. After that, login will ask for the code.</p>
-  <div id="mfabox"><div class="empty">Checking authenticator status…</div></div>
-  <div class="err ok" id="mfamsg"></div></div>`:''}`;
-  if(['teacher','hr','admin','ceo','super_admin'].includes(role()))loadMfa();
+  ${['teacher','hr','admin','ceo','super_admin','finance','support_manager','support_agent'].includes(role())?`<div class="panel" style="max-width:640px;margin-top:16px"><h3>Security — Google Authenticator (MFA)</h3>
+  <div id="mfabox"><div class="empty">Checking authenticator status…</div></div></div>`:''}`;
+  if(['teacher','hr','admin','ceo','super_admin','finance','support_manager','support_agent'].includes(role()))loadMfa();
  }
 }
 
@@ -1264,72 +1269,26 @@ async function sendResetAdmin(){
 async function setChatStatus(id,status){
  const {error}=await sb.rpc('admin_set_chat_status',{p_conversation_id:id,p_status:status,p_reason:'panel_monitoring'});
  actMsg(error?error.message:'Chat '+status+'.','chatmsg');if(!error)setTimeout(refreshSoft,800);}
-/* Authenticator (TOTP MFA) — user sets it up themselves; no code is stored here */
-let pendingFactor=null;
+/* Authenticator (TOTP MFA) — shared /mfa.js controller on the HAMNA
+   Supabase client. Gate runs before any dashboard data loads and only for
+   users with a verified factor (aal1 -> aal2); nobody else is locked out.
+   Change/remove verifies a current code first; lost-phone recovery is the
+   documented admin reset (Supabase dashboard / service-role Admin API). */
 async function mfaGate(){
- try{const {data:{session}}=await sb.auth.getSession();if(!session)return false;
-  const {data}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if(data&&data.currentLevel==='aal1'&&data.nextLevel==='aal2'){mfaLoginView();return true;}
- }catch(e){}
+ if(!hamnaMfa)return false;
+ if(await hamnaMfa.needsChallenge()){mfaLoginView();return true;}
  return false;}
-function mfaLoginView(msg=''){
+function mfaLoginView(){
  document.getElementById('app').innerHTML=authShell(`
-  <h1>Authenticator Code</h1><p class="sub">Enter the 6-digit code from your authenticator app</p>
-  <label class="flabel" for="mfalogincode">Code</label>
-  <div class="field"><input id="mfalogincode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"
-    onkeydown="if(event.key==='Enter')verifyMfaLogin()"></div>
-  <div class="err">${esc(msg)}</div>
-  <button class="btn" onclick="verifyMfaLogin()">Verify →</button>
-  <p class="center-note"><a href="#" onclick="sb.auth.signOut().then(()=>login());return false"><b>Sign out</b></a></p>`);}
-async function verifyMfaLogin(){
- const code=mfalogincode.value.trim();
- if(!/^\d{6}$/.test(code))return mfaLoginView('Enter the 6-digit code.');
- const {data:factors,error}=await sb.auth.mfa.listFactors();
- const f=factors?.totp?.find(x=>x.status==='verified')||factors?.all?.find(x=>x.factor_type==='totp'&&x.status==='verified');
- if(error||!f)return mfaLoginView('Authenticator factor not found. Contact support.');
- const {data:ch,error:ce}=await sb.auth.mfa.challenge({factorId:f.id});
- if(ce)return mfaLoginView(ce.message);
- const {error:ve}=await sb.auth.mfa.verify({factorId:f.id,challengeId:ch.id,code});
- if(ve)return mfaLoginView(ve.message);
- boot();}
-async function loadMfa(){
+  <h1>Authenticator Code</h1><p class="sub">Enter the 6-digit code from Google Authenticator</p>
+  <div id="mfachallenge"><div class="empty">Checking authenticator\u2026</div></div>`);
+ if(hamnaMfa)hamnaMfa.mountChallenge(document.getElementById('mfachallenge'),{
+  onSuccess:()=>boot(),
+  onSignOut:()=>sb.auth.signOut().then(()=>login())});}
+function loadMfa(){
  const box=document.getElementById('mfabox');if(!box)return;
- const {data,error}=await sb.auth.mfa.listFactors();
- if(error){box.innerHTML='<div class="empty">Authenticator status could not be checked.</div>';return;}
- const verified=(data?.all||[]).filter(f=>f.factor_type==='totp'&&f.status==='verified');
- if(verified.length){
-  box.innerHTML=`<p><b>Authenticator is ON</b> (${verified.length} device${verified.length>1?'s':''}). Login asks for a 6-digit code.</p>
-  <div class="actions"><button class="btn small" onclick="setupMfa()">Change / Add Authenticator</button>
-  ${verified.map(f=>`<button class="btn small alt" onclick="removeMfa('${f.id}')">Remove / Reset (${esc(f.friendly_name||'Authenticator')})</button>`).join('')}</div>
-  <p class="muted">Reset: remove the old authenticator, then set up a new one and scan the new QR code.</p>`;
- }else{
-  box.innerHTML=`<p><b>Authenticator is OFF.</b></p>
-  <div class="actions"><button class="btn small" onclick="setupMfa()">Set up Authenticator</button></div>`;
- }}
-async function setupMfa(){
- const msg=document.getElementById('mfamsg');const box=document.getElementById('mfabox');
- const {data,error}=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'HAMNA Authenticator'});
- if(error){msg.textContent=error.message;return;}
- pendingFactor=data.id;
- box.innerHTML=`<p><b>Scan this QR code</b> with your authenticator app:</p>
- <img src="${data.totp.qr_code}" alt="Authenticator QR code" style="width:220px;height:220px;background:#fff;border-radius:12px">
- <p class="muted">Cannot scan? Type this secret key in the app:<br><b style="word-break:break-all">${esc(data.totp.secret)}</b></p>
- <div class="formgrid"><input id="mfacode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from app">
- <button class="btn small" onclick="confirmMfa()">Confirm & Turn ON</button></div>`;
- msg.textContent='';}
-async function confirmMfa(){
- const msg=document.getElementById('mfamsg');const code=mfacode.value.trim();
- if(!pendingFactor||!/^\d{6}$/.test(code)){msg.textContent='Enter the 6-digit code from the app.';return;}
- const {data:ch,error:ce}=await sb.auth.mfa.challenge({factorId:pendingFactor});
- if(ce){msg.textContent=ce.message;return;}
- const {error}=await sb.auth.mfa.verify({factorId:pendingFactor,challengeId:ch.id,code});
- if(error){msg.textContent=error.message;return;}
- pendingFactor=null;msg.textContent='Authenticator is ON. Next login will ask for the code.';loadMfa();}
-async function removeMfa(id){
- if(!confirm('Remove this authenticator? You can set up a new one after.'))return;
- const {error}=await sb.auth.mfa.unenroll({factorId:id});
- document.getElementById('mfamsg').textContent=error?error.message:'Authenticator removed. Set up a new one below.';
- if(!error)loadMfa();}
+ if(!hamnaMfa){box.innerHTML='<p><span class="badge">setup_required</span></p><p class="muted">Authenticator module did not load. Refresh the page; if it keeps happening, contact admin. MFA state was not changed.</p>';return;}
+ hamnaMfa.mountSettings(box,{eligible:true});}
 
 
 async function downloadRecording(path){

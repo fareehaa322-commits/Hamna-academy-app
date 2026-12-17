@@ -9,7 +9,18 @@
  * ever shown. Payments are setup_required only — there are no card fields in
  * this site and no charge is attempted. Each route shows only its own page. */
 (function () {
-  const api = TuvioAPI.createApi(TuvioAPI.browserClient());
+  const client = TuvioAPI.browserClient();
+  const api = TuvioAPI.createApi(client);
+  /* Google Authenticator MFA (mfa.js) on the SAME Supabase client/session.
+     Leresta accounts enroll fresh here; a HAMNA panel authenticator belongs
+     to the separate HAMNA project and its secret can never be copied over. */
+  const mfa = window.SiteMFA ? window.SiteMFA.create({ client, brand: "Leresta",
+    t: (en, ur) => t(en, ur),
+    separateNote: () => t(
+      "Leresta and the HAMNA panel are separate accounts: set up an authenticator for each one separately. An existing authenticator secret can never be copied or moved between them.",
+      "Leresta اور HAMNA panel الگ اکاؤنٹس ہیں: ہر ایک کے لیے authenticator الگ لگائیں۔ موجودہ authenticator کا secret کبھی نقل یا منتقل نہیں ہو سکتا۔") }) : null;
+  const mfaEligible = () => ["tutor", "institute", "admin", "super_admin"].includes(S.profile?.role)
+    || (S.permissions || []).length > 0;
   const S = { user: null, profile: null, permissions: [], flash: "", ready: null };
   const $f = (s, r = document) => r.querySelector(s);
   const $$f = (s, r = document) => [...r.querySelectorAll(s)];
@@ -519,6 +530,20 @@
       location.hash = "#/" + dashRoute(); render(false);
     });
   }
+  /* Login MFA challenge: only ever shown when Supabase reports aal1 with
+     nextLevel aal2 (a verified factor exists), for tutor/institute/staff
+     roles. Users without a factor are never gated. */
+  function mountMfaChallenge(el, onSuccess) {
+    setHtml(el, `<div class="form-card" style="max-width:520px;margin:0 auto">
+      <h2>${t("Authenticator check", "Authenticator جانچ")}</h2><div id="fn-mfa-challenge"></div></div>`);
+    mfa.mountChallenge($f("#fn-mfa-challenge", el), {
+      onSuccess,
+      onSignOut: async () => {
+        try { await api.logout(); } catch { /* drop local state either way */ }
+        S.user = null; S.profile = null; S.permissions = [];
+        location.hash = "#/login"; render(false);
+      } });
+  }
   async function mountLogin(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     if (S.user && S.profile) return setHtml(el, emptyState("user", "", t("You are already logged in", "آپ پہلے سے لاگ اِن ہیں"), "",
@@ -549,7 +574,10 @@
     onSubmit($f("#fn-login", el), async (f) => {
       const out = await api.login(f.get("email"), f.get("password"));
       S.user = out.user; S.profile = out.profile;
+      S.permissions = await api.myPermissions().then((x) => Array.isArray(x) ? x : []).catch(() => []);
       if (!S.profile) return mountProfileSetup(el);
+      if (mfa && mfaEligible() && await mfa.needsChallenge())
+        return mountMfaChallenge(el, () => { location.hash = "#/" + dashRoute(); render(false); });
       location.hash = "#/" + dashRoute(); render(false);
     });
   }
@@ -1922,6 +1950,8 @@
       <form id="fn-password"><div class="form-grid">
         ${field(t("New password *", "نیا پاس ورڈ *"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save new password", "نیا پاس ورڈ محفوظ کریں")}</button></div></form></div>
+      <div class="form-card" id="fn-mfa"><h3>${t("Security — Google Authenticator (MFA)", "سیکیورٹی — Google Authenticator (MFA)")}</h3>
+      <p class="fn-meta">${t("Checking authenticator status…", "authenticator کی حالت جانچی جا رہی ہے…")}</p></div>
       <div class="form-card"><h3>${t("Notification preferences", "اطلاعات کی ترجیحات")}</h3>
       <form id="fn-prefs">
         <label class="check"><input type="checkbox" name="inApp" ${prefs.in_app !== false ? "checked" : ""}> <span>${t("In-app notifications", "ایپ کے اندر اطلاعات")}</span></label>
@@ -1932,6 +1962,7 @@
         <button class="btn ${lang === "ur" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="ur">اردو</button></div>
       <p class="fn-meta">${t("More interface languages are setup_required.", "مزید انٹرفیس زبانیں setup_required ہیں۔")}</p></div>
       `));
+    if (mfa) mfa.mountSettings($f("#fn-mfa", el), { heading: true, eligible: mfaEligible() });
     $$f("[data-lang]", el).forEach((b) => b.onclick = () => {
       lang = b.dataset.lang; localStorage.setItem("tuvio-lang", lang); render(false); });
     onSubmit($f("#fn-password", el), async (f) => {
@@ -2657,6 +2688,24 @@
     paintAuth();
     await S.ready;
     paintAuth();
+    /* MFA gate: private/dashboard pages (and the login page when already
+       signed in at aal1) wait for the authenticator code first. Public
+       pages stay open; users without a verified factor are never gated. */
+    const MFA_PUBLIC = ["home", "tutors", "tutor-detail", "institutes", "institute-detail",
+      "blog", "blog-detail", "register", "how", "help", "safety", "policies", "become",
+      "pricing", "payments", "hamna"];
+    if (mfa && S.user && S.profile && mfaEligible() && !MFA_PUBLIC.includes(page)
+        && await mfa.needsChallenge()) {
+      const el = $f("#fn-main") || $f("#main");
+      if (el) {
+        mountMfaChallenge(el, async () => {
+          S.ready = refreshSession().catch(() => {}); await S.ready;
+          if (page === "login") location.hash = "#/" + dashRoute();
+          render(false);
+        });
+        return;
+      }
+    }
     if (isSuspended() && !["support", "help"].includes(page)) {
       const main = $f("#main");
       if (main && !$f("#suspended-banner")) {

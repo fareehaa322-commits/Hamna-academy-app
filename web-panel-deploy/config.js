@@ -23,3 +23,21 @@ globalThis.TuvioIsConfigured = function (config) {
     typeof c.supabaseAnonKey === "string" && c.supabaseAnonKey.trim().length >= 20
   );
 };
+
+/* HAMNA payments (website checkout, payments.js). Public values only:
+ * the HAMNA project URL + anon key (RLS-protected) and the Stripe
+ * PUBLISHABLE key — the same public values the HAMNA app and /panel/
+ * already ship. Secret keys / webhook secrets NEVER belong here.
+ * paymentsEnabled stays false until the owner approves live charges
+ * after testing; payments.js also checks the database gates. */
+globalThis.HAMNA_PAYMENTS_CONFIG = {
+  supabaseUrl: "https://ibwmivrnruzjcarxyhop.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlid21pdnJucnV6amNhcnh5aG9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTkzODksImV4cCI6MjExMjI5NTM4OX0.6umM53LsAD_NRKL3fucBosTcWofmc0_BtGpRMWdWbGE",
+  stripePublishableKey: "pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL",
+  paymentsEnabled: false,
+  /* Backend product contracts that do not exist yet (setup_required):
+   * set these only when the HAMNA Edge Function defines the
+   * payment_type and the webhook credits the benefit. */
+  premiumPaymentType: "",
+  lerestaCreditsPaymentType: ""
+};
