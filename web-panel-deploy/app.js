@@ -98,7 +98,12 @@ const ROUTE_ALIASES = {
   "admin-institutes": "admin/institutes", "admin-documents": "admin/documents",
   "admin-bookings": "admin/bookings", "admin-reports": "admin/reports",
   "admin-announcements": "admin/announcements", "admin-payouts": "admin/payouts",
-  "admin-tickets": "admin/tickets"
+  "admin-tickets": "admin/tickets",
+  "request-tutor": "post", "executive": "ceo",
+  "dashboard/learner": "learner/overview", "dashboard/student": "learner/overview",
+  "dashboard/guardian": "learner/overview", "dashboard/tutor": "tutor/overview",
+  "dashboard/institute": "institute/overview", "dashboard/admin": "admin",
+  "dashboard/ceo": "ceo", "dashboard/super-admin": "super-admin"
 };
 function route() {
   /* Clean URLs are canonical (/hamna, /tutors, ...). The pathname wins;
@@ -138,7 +143,9 @@ function route() {
 }
 /* Canonical clean path for a route name (aliases collapse to one URL). */
 const CANONICAL = { home: "/", tutors: "/tutors", how: "/how-it-works",
-  safety: "/trust", become: "/become" };
+  safety: "/trust", become: "/become", post: "/post", ceo: "/ceo",
+  "learner/overview": "/learner/overview", "tutor/overview": "/tutor/overview",
+  "institute/overview": "/institute/overview", admin: "/admin", "super-admin": "/super-admin" };
 const canonicalPath = (joined, qs) => {
   const page = ROUTE_ALIASES[joined] || joined || "home";
   const base = CANONICAL[page] || ("/" + joined);
@@ -177,7 +184,7 @@ window.addEventListener("popstate", () => render());
    flips this one flag at launch; private/dashboard routes stay noindex always. */
 const PRELAUNCH_NOINDEX = true;
 const SITE_ORIGIN = "https://app.hamnainternationalquranacademy.com";
-const PRIVATE_PAGES = /^(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|dashboard-)/;
+const PRIVATE_PAGES = /^(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|dashboard[-/]|executive)/;
 const ROUTE_META = {
   home: ["Leresta — Learn without limits | Find tutors and institutes worldwide",
     "Find the right tutor for the way you learn: Quran and Islamic studies, school and college subjects, IT and software, languages and skills — online, in your language and time zone."],

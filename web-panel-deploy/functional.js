@@ -630,7 +630,7 @@
   const tutorCard = (tu) => `<div class="card fn-tutor">
     <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath)}
       <div>${publicIdPill(tu.publicId)}
-      <h3><a href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
+      <h3><a href="#/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
       <p class="fn-meta">${esc([tu.city, tu.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(tu.headline || "")}</p>
     <div class="chips">${tu.subjects.map((x) => `<span class="chip">${esc(x.name)}${x.level ? " · " + esc(labelOf(LEVELS, x.level)) : ""}</span>`).join("")}</div>
@@ -666,7 +666,7 @@
     setHtml(el, `<p class="lead">${L.loading()}</p>`);
     try {
       const rows = await api.publicTutors();
-      setHtml(el, rows.length ? `<div class="grid grid-4">${[...rows].sort((a,b)=>Number(b.isPromoted)-Number(a.isPromoted)).slice(0, 4).map(tutorCard).join("")}</div>
+      setHtml(el, rows.length ? `<div class="grid grid-4">${[...rows].slice(0, 4).map(tutorCard).join("")}</div>
         <p style="margin-top:24px"><a class="btn btn-ghost" href="#/search">${t("All tutors", "تمام اساتذہ")}</a></p>` : noTutors());
     } catch (e) { setHtml(el, L.error(e)); }
   }
@@ -676,7 +676,7 @@
     const pubPricing = await api.publicPricing().catch(() => ({}));
     const homeOpen = pubPricing.home_tuition_enabled === true;
     const wantMode = route().q.get("mode") || "";
-    const extra = { q: route().q.get("q") || "", mode: (wantMode === "home" && !homeOpen) ? "online" : wantMode, city: "", gender: "", minExperience: "", minRating: "", verifiedOnly: false, trialOnly: false, sort: "premium" };
+    const extra = { q: route().q.get("q") || "", mode: (wantMode === "home" && !homeOpen) ? "online" : wantMode, city: "", gender: "", minExperience: "", minRating: "", verifiedOnly: false, trialOnly: false, sort: "relevance" };
     const bar = document.createElement("div");
     bar.className = "fn-extra-filters";
     bar.innerHTML = `<div class="form-grid">
@@ -685,7 +685,7 @@
       ${field(t("Tutor gender", "استاد کی جنس"), sel("x-gender", [["", t("Any", "کوئی بھی")], ["female", t("Female", "خاتون")], ["male", t("Male", "مرد")]]))}
       ${field(t("Min. experience (years)", "کم از کم تجربہ (سال)"), input("x-exp", 'type="number" min="0"'))}
       ${field(t("Min. rating", "کم از کم ریٹنگ"), sel("x-rating", [["", t("Any", "کوئی بھی")], ["3", "3+"], ["4", "4+"], ["4.5", "4.5+"]]))}
-      ${field(t("Sort by", "ترتیب"), sel("x-sort", [["premium", t("Premium first", "Premium پہلے")], ["rating", t("Highest rating", "سب سے زیادہ ریٹنگ")], ["price-low", t("Fee low to high", "فیس کم سے زیادہ")], ["experience", t("Most experience", "سب سے زیادہ تجربہ")], ["newest", t("Newest tutors", "نئے اساتذہ")]]))}
+      ${field(t("Sort by", "ترتیب"), sel("x-sort", [["relevance", t("Best match", "بہترین مطابقت")], ["premium", t("Premium first (paid plan)", "Premium پہلے (ادائیگی والا پلان)")], ["rating", t("Highest rating", "سب سے زیادہ ریٹنگ")], ["price-low", t("Fee low to high", "فیس کم سے زیادہ")], ["experience", t("Most experience", "سب سے زیادہ تجربہ")], ["newest", t("Newest tutors", "نئے اساتذہ")]]))}
       <label class="check"><input type="checkbox" name="x-verified"> <span>${t("Verified badge only", "صرف تصدیق شدہ بیج")}</span></label>
       <label class="check"><input type="checkbox" name="x-trial"> <span>${t("Trial lesson offered", "آزمائشی سبق دستیاب")}</span></label>
     </div>`;
@@ -729,14 +729,19 @@
       extra.minRating = bar.querySelector('[name="x-rating"]')?.value || "";
       extra.verifiedOnly = Boolean(bar.querySelector('[name="x-verified"]')?.checked);
       extra.trialOnly = Boolean(bar.querySelector('[name="x-trial"]')?.checked);
-      extra.sort = bar.querySelector('[name="x-sort"]')?.value || "premium";
+      extra.sort = bar.querySelector('[name="x-sort"]')?.value || "relevance";
       let out = TuvioAPI.filterTutors(rows, { ...TF, ...extra });
-      out = [...out].sort((a, b) => (Number(b.isPromoted) - Number(a.isPromoted)) || (
+      /* Paid status never buys rank: relevance = verified, rating, experience.
+         Premium weight applies only when the user explicitly picks that sort. */
+      out = [...out].sort((a, b) => (
         extra.sort === "rating" ? (Number(b.averageRating || 0) - Number(a.averageRating || 0))
         : extra.sort === "price-low" ? ((a.hourlyRate ?? 1e9) - (b.hourlyRate ?? 1e9))
         : extra.sort === "experience" ? ((b.experienceYears || 0) - (a.experienceYears || 0))
         : extra.sort === "newest" ? String(b.raw?.created_at || "").localeCompare(String(a.raw?.created_at || ""))
-        : (Number(b.isPremium) - Number(a.isPremium)) || (Number(b.averageRating || 0) - Number(a.averageRating || 0))));
+        : extra.sort === "premium" ? (Number(b.isPremium) - Number(a.isPremium)) || (Number(b.averageRating || 0) - Number(a.averageRating || 0))
+        : (Number(Boolean(b.verifiedBadge)) - Number(Boolean(a.verifiedBadge)))
+          || (Number(b.averageRating || 0) - Number(a.averageRating || 0))
+          || ((b.experienceYears || 0) - (a.experienceYears || 0))));
       const chipRows = [
         ...(extra.q ? [["q", extra.q]] : []),
         ...(extra.mode ? [["mode", modeLabel(extra.mode)]] : []),
@@ -834,7 +839,7 @@
       <div class="list-card">
       <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath, 112)}
         <div>${publicIdPill(tu.publicId)}
-        <h3 style="font-size:1.6rem">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill">Premium</span>` : ""}</h3>
+        <h3 style="font-size:1.6rem">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
         <p class="fn-meta"><b>${t("From", "کہاں سے ہیں")}:</b> ${esc([tu.city, tu.country].filter(Boolean).join(", ") || "—")}${tu.timezone ? " · " + esc(tu.timezone) : ""}</p>
         <p class="fn-meta">${tu.reviewCount > 0 && tu.averageRating != null
           ? `${t("Rating", "ریٹنگ")} ${esc(Number(tu.averageRating).toFixed(1))} · ${esc(tu.reviewCount)} ${t("reviews", "رائے")}`
@@ -936,7 +941,7 @@
   const instituteCard = (i, teacherCount) => `<div class="card fn-tutor">
     <div class="fn-card-top"><span class="avatar-initials" style="width:72px;height:72px" aria-hidden="true">${icon("building", 30)}</span>
       <div>${publicIdPill(i.public_id)}
-      <h3><a href="#/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}</h3>
+      <h3><a href="#/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}</h3>
       <p class="fn-meta">${esc([i.city, i.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(i.description || "")}</p>
     ${(i.subjects || []).length ? `<div class="chips">${i.subjects.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
@@ -949,9 +954,7 @@
     const rows = await api.institutes();
     const allTeachers = await api.instituteTeachers(rows.map((i) => i.id)).catch(() => []);
     const paint = () => {
-      const out = TuvioAPI.filterInstitutes(rows, { q: $f("#i-q")?.value || "", country: $f("#i-country")?.value || "" })
-        .sort((a, b) => Number(Boolean(b.promoted_until && new Date(b.promoted_until) > new Date()))
-          - Number(Boolean(a.promoted_until && new Date(a.promoted_until) > new Date())));
+      const out = TuvioAPI.filterInstitutes(rows, { q: $f("#i-q")?.value || "", country: $f("#i-country")?.value || "" });
       setHtml(el, `<div class="results-bar"><p><b>${out.length}</b> ${t("approved institutes", "منظور شدہ ادارے")}</p></div>
         ${out.length ? `<div class="grid grid-3">${out.map((i) =>
           instituteCard(i, allTeachers.filter((x) => x.institute_id === i.id).length)).join("")}</div>`
@@ -980,7 +983,7 @@
     setHtml(el, `<div class="list-card">
       <div class="fn-card-top"><span class="avatar-initials" style="width:112px;height:112px" aria-hidden="true">${icon("building", 44)}</span>
         <div>${publicIdPill(i.public_id)}
-        <h3 style="font-size:1.6rem">${esc(i.name)}${i.verified ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured / Promoted", "Featured / پروموٹڈ")}</span>` : ""}</h3>
+        <h3 style="font-size:1.6rem">${esc(i.name)}${i.verified ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}</h3>
         <p class="fn-meta"><b>${t("From", "کہاں سے ہے")}:</b> ${esc([i.city, i.country].filter(Boolean).join(", ") || "—")}${i.timezone ? " · " + esc(i.timezone) : ""}</p>
         </div></div>
       <h4>${t("About this institute", "اس ادارے کے بارے میں")}</h4>
@@ -1250,8 +1253,8 @@
     const active = until && new Date(until) > new Date();
     const mine = history.filter((h) => h.kind === kind);
     return `<div class="list-card"><h3>★ ${t("Promote this listing (Featured)", "اس لسٹنگ کو پروموٹ کریں (Featured)")}</h3>
-      <p>${t(`Promoted listings rank first in search with a Featured badge. It costs ${terms.credits} credits for ${terms.days} days. Your credit balance is ${credits.balance}. Credits are free right now (100 on signup + 10 daily); buying credits with money opens when payments open. Promotion ends by itself on the date below — nothing to switch off.`,
-        `پروموٹڈ لسٹنگ تلاش میں سب سے اوپر Featured بیج کے ساتھ آتی ہے۔ اس کی قیمت ${terms.days} دن کے لیے ${terms.credits} کریڈٹ ہے۔ آپ کا کریڈٹ بیلنس ${credits.balance} ہے۔ کریڈٹ ابھی مفت ہیں (سائن اپ پر 100 + روزانہ 10)؛ پیسوں سے کریڈٹ خریدنا ادائیگی بند ہونے تک جلد کھلے گا۔ پروموشن نیچے دی گئی تاریخ پر خود ختم ہو جاتی ہے — بند کرنے کی ضرورت نہیں۔`)}</p>
+      <p>${t(`Promoted listings carry a clearly labelled Featured — sponsored badge; promotion does not change search order. It costs ${terms.credits} credits for ${terms.days} days. Your credit balance is ${credits.balance}. Credits are free right now (100 on signup + 10 daily); buying credits with money opens when payments open. Promotion ends by itself on the date below — nothing to switch off.`,
+        `پروموٹڈ لسٹنگ پر واضح Featured — اشتہاری بیج لگتا ہے؛ پروموشن تلاش کی ترتیب نہیں بدلتی۔ اس کی قیمت ${terms.days} دن کے لیے ${terms.credits} کریڈٹ ہے۔ آپ کا کریڈٹ بیلنس ${credits.balance} ہے۔ کریڈٹ ابھی مفت ہیں (سائن اپ پر 100 + روزانہ 10)؛ پیسوں سے کریڈٹ خریدنا ادائیگی بند ہونے تک جلد کھلے گا۔ پروموشن نیچے دی گئی تاریخ پر خود ختم ہو جاتی ہے — بند کرنے کی ضرورت نہیں۔`)}</p>
       ${active ? `<p><span class="status-pill featured-pill">★ ${t("Featured now", "ابھی Featured ہے")}</span>
         ${t("until", "اس تاریخ تک")} <b>${esc(when(until))}</b></p>`
         : `<p class="fn-meta">${t("Not promoted right now.", "ابھی پروموٹ نہیں ہے۔")}${listing?.approval_status !== "approved" ? " " + t("Only an approved listing can be promoted.", "صرف منظور شدہ لسٹنگ پروموٹ ہو سکتی ہے۔") : ""}</p>`}
@@ -1980,7 +1983,7 @@
         <div class="card"><h3>${t("Teacher plans (optional)", "استاد plans (اختیاری)")}</h3><ul>
           <li><b>Starter USD ${esc(pricing.teacherPlansUsd.starter)}/${t("month", "مہینہ")}</b> — ${t("standard listing, free leads + credits as above.", "معیاری لسٹنگ، مفت لیڈز + کریڈٹ اوپر کے مطابق۔")}</li>
           <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("everything in Starter, higher ranking, half-price lead credits.", "Starter کی سب سہولتیں، بہتر درجہ، آدھی قیمت پر لیڈ کریڈٹ۔")}</li>
-          <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, top ranking group, earliest access to new requirements, Featured discount.", "Pro کی سب سہولتیں، اعلیٰ درجہ گروپ، نئی ضرورتوں تک سب سے پہلے رسائی، Featured رعایت۔")}</li>
+          <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, Premium (paid plan) badge, earliest access to new requirements, Featured discount.", "Pro کی سب سہولتیں، اعلیٰ درجہ گروپ، نئی ضرورتوں تک سب سے پہلے رسائی، Featured رعایت۔")}</li>
           <li>${t("Free plan stays free. Cancel any time; access continues until the paid period ends. No plan charges while payments are off.", "Free plan مفت رہے گا۔ کبھی بھی منسوخ کریں؛ ادا شدہ مدت کے اختتام تک رسائی رہے گی۔ ادائیگی بند ہونے تک کوئی plan رقم نہیں لیتا۔")}</li></ul></div>
         <div class="card"><h3>${t("Commission (only when payments open)", "کمیشن (صرف ادائیگی کھلنے پر)")}</h3><ul>
           <li>${t("Marketplace lessons paid through Leresta:", "Leresta کے ذریعے ادا شدہ مارکیٹ پلیس اسباق:")} <b>${esc(mComm)}%</b>.</li>
@@ -2021,7 +2024,7 @@
       <div class="fn-actions"><button class="btn btn-primary btn-sm" type="button" id="fn-claim">${t("Claim today's 10 free credits", "آج کے 10 مفت کریڈٹ لیں")}</button>
       <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy credits — opening soon", "کریڈٹ خریدیں — ترتیب باقی ہے")}</button>
       <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Premium membership — opening soon", "Premium رکنیت — ترتیب باقی ہے")}</button></div>
-      <p class="fn-meta">${t("Premium (when payments open) will boost search position and give earlier access to new requirements. Admin can already grant Premium manually.",
+      <p class="fn-meta">${t("Premium (when payments open) adds a labelled paid-plan badge and earlier access; it does not change search order to new requirements. Admin can already grant Premium manually.",
         "Premium (جب ادائیگی کھلے گی) تلاش میں اوپر لائے گا اور نئی ضرورتوں تک پہلے رسائی دے گا۔ ایڈمن ابھی بھی دستی طور پر Premium دے سکتا ہے۔")}</p></div>
       <div class="list-card"><h3>${t("Credit history", "کریڈٹ کی تاریخ")}</h3>
       ${credits.transactions.length ? credits.transactions.map((x) => `<p>${x.delta > 0 ? "+" : ""}${esc(x.delta)} · ${esc(String(x.reason).replace(/_/g, " "))} · <small>${esc(when(x.created_at))}</small></p>`).join("")
@@ -2340,7 +2343,7 @@
         : `<p>${t("No settings rows could be loaded.", "ترتیبات لوڈ نہیں ہو سکیں۔")}</p>`}
       </div>
       <div class="form-card"><h3>${t("Promotion (Featured) price", "پروموشن (Featured) قیمت")}</h3>
-      <p class="fn-meta">${t("Tutor and institute listings rank first in search while promoted. Change the credit cost and days here; existing promotions keep their end date. Admin/CEO can also grant promotion free from CEO Roles & Permissions.",
+      <p class="fn-meta">${t("Tutor and institute listings carry a labelled Featured — sponsored badge while promoted; search order is not sold. Change the credit cost and days here; existing promotions keep their end date. Admin/CEO can also grant promotion free from CEO Roles & Permissions.",
         "پروموٹ ہونے پر استاد اور ادارے کی لسٹنگ تلاش میں سب سے اوپر آتی ہے۔ کریڈٹ قیمت اور دن یہاں بدلیں؛ موجودہ پروموشن کی آخری تاریخ وہی رہے گی۔ ایڈمن/CEO، CEO Roles & Permissions سے مفت پروموشن بھی دے سکتا ہے۔")}</p>
       <form id="fn-promo-terms"><div class="form-grid">
         ${field(t("Credits cost", "کریڈٹ قیمت"), input("credits", `type="number" min="0" max="100000" required value="${esc(terms.credits)}"`))}
@@ -2689,6 +2692,7 @@
 
   /* ---------- routes ---------- */
   const MOUNTS = {
+    dashboard: async (el) => { location.hash = "#/" + (S.user ? dashRoute() : "login"); },
     tutors: mountTutors, "tutor-detail": mountTutorDetail,
     institutes: mountInstitutes, "institute-detail": mountInstituteDetail,
     login: mountLogin, register: mountRegister, post: mountPost,

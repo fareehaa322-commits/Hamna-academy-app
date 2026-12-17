@@ -86,12 +86,12 @@
         out.innerHTML = `<p>${esc(tt("Results", "نتائج"))}: <b>${esc(res?.total ?? 0)}</b></p>` +
           (rows.length ? rows.map((r) => card(`
             <h3>${esc(r.display_name)} ${r.verified_badge ? `<span class="badge">✓ ${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
-            ${r.is_promoted || r.is_premium ? `<span class="badge">${esc(tt("Promoted", "نمایاں"))}</span>` : ""}</h3>
+            ${r.is_promoted ? `<span class="badge">${esc(tt("Featured — sponsored", "Featured — اشتہاری"))}</span>` : ""}${r.is_premium ? `<span class="badge">${esc(tt("Premium (paid plan)", "Premium (ادائیگی والا پلان)"))}</span>` : ""}</h3>
             <p>${esc(r.headline || "")}</p>
             <p>${esc((r.subjects || []).join(", "))} · ${esc(r.city || r.country || "")} ·
                ${esc(r.hourly_rate ?? "")} ${esc(r.currency || "")}</p>
             <p>${(r.curricula || []).map((c) => `<span class="chip">${esc(c.code)}${c.level ? " · " + esc(c.level) : ""}</span>`).join(" ")}</p>
-            <p><a class="btn" href="/tutors/${esc(r.slug || r.public_id || "")}">${esc(tt("View profile", "پروفائل دیکھیں"))}</a></p>`)).join("")
+            <p><a class="btn" href="/tutor/${encodeURIComponent(r.slug || r.public_id || "")}">${esc(tt("View profile", "پروفائل دیکھیں"))}</a></p>`)).join("")
           : `<p class="note">${esc(tt("No approved tutor matches yet. Post a requirement and tutors can offer.", "ابھی کوئی منظور استاد نہیں ملا۔ ضرورت پوسٹ کریں۔"))}
              <a href="/post">${esc(tt("Post a requirement", "ضرورت پوسٹ کریں"))}</a></p>`);
       } catch (e) { out.innerHTML = errHtml(e); }
