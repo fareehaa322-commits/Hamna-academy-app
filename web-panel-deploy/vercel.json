@@ -141,7 +141,7 @@
       ]
     },
     {
-      "source": "/(tutor/(overview|profile|documents|offers|earnings|analytics|availability|interviews|make-offer|trust|onboarding|curricula)|institute/(overview|listing|teachers|documents|jobs|hiring)|resources/mine)(/.*)?",
+      "source": "/(tutor/(overview|profile|documents|offers|earnings|analytics|availability|interviews|make-offer|trust)|institute/(overview|listing|teachers|documents|jobs|hiring)|resources/mine)(/.*)?",
       "headers": [
         {
           "key": "X-Robots-Tag",
