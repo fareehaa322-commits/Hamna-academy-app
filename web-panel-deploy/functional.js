@@ -112,10 +112,12 @@
   const profileRoute = () => isSuperAdmin() ? "super-admin" : S.profile?.role === "admin" ? "admin"
     : S.profile?.role === "tutor" ? "tutor/profile"
     : S.profile?.role === "institute" ? "institute/listing" : "learner/profile";
-  const when = (iso) => iso ? new Date(iso).toLocaleString(lang === "ur" ? "ur-PK" : "en-GB",
-    { dateStyle: "medium", timeStyle: "short" }) : "—";
+  const when = (iso) => window.LerestaLocale ? window.LerestaLocale.formatDateTime(iso)
+    : (iso ? new Date(iso).toLocaleString(lang === "ur" ? "ur-PK" : "en-GB",
+      { dateStyle: "medium", timeStyle: "short" }) : "—");
   const money = (rate, currency) => rate == null || rate === "" ? t("Rate not set", "فیس مقرر نہیں")
-    : `${esc(currency || "")} ${esc(rate)}`.trim();
+    : esc(window.LerestaLocale ? window.LerestaLocale.formatCurrency(rate, currency)
+      : `${currency || ""} ${rate}`.trim());
   const pill = (v) => v ? `<span class="status-pill">${esc(String(v).replace(/_/g, " "))}</span>` : "";
   const field = (label, inner, full) => `<div class="field${full ? " full" : ""}"><label>${label}</label>${inner}</div>`;
   const input = (name, attrs = "") => `<input name="${name}" ${attrs}>`;
