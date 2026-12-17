@@ -736,6 +736,41 @@
         return unwrap(await db().from("tuvio_promotions").select("*")
           .eq("user_id", userId).order("created_at", { ascending: false })) || [];
       },
+      /* ---- suspend / unsuspend + blog (0015) ---- */
+      async adminSuspendUser(userId, reason, days) {
+        return unwrap(await db().rpc("tuvio_admin_suspend_user",
+          { p_user_id: userId, p_reason: reason, p_days: days ? Number(days) : null }));
+      },
+      async adminUnsuspendUser(userId) {
+        return unwrap(await db().rpc("tuvio_admin_unsuspend_user", { p_user_id: userId }));
+      },
+      async blogPosts(limit) {
+        return unwrap(await db().from("tuvio_posts").select("*")
+          .eq("status", "published").lte("publish_at", new Date().toISOString())
+          .order("publish_at", { ascending: false }).limit(limit || 50)) || [];
+      },
+      async blogPost(slug) {
+        return unwrap(await db().from("tuvio_posts").select("*")
+          .eq("slug", slug).eq("status", "published")
+          .lte("publish_at", new Date().toISOString()).maybeSingle());
+      },
+      async adminPosts() {
+        return unwrap(await db().from("tuvio_posts").select("*")
+          .order("created_at", { ascending: false })) || [];
+      },
+      async adminSavePost(v) {
+        const row = { slug: v.slug, title: v.title, excerpt: v.excerpt || null,
+          body: v.body, category: v.category || null,
+          tags: asArray(v.tags).map(String), cover_image_url: v.coverImageUrl || null,
+          author_name: v.authorName || "Leresta Team", status: v.status || "draft",
+          publish_at: v.publishAt || null };
+        if (v.id) return unwrap(await db().from("tuvio_posts").update(row)
+          .eq("id", v.id).select().single());
+        return unwrap(await db().from("tuvio_posts").insert(row).select().single());
+      },
+      async adminDeletePost(id) {
+        unwrap(await db().from("tuvio_posts").delete().eq("id", id)); return null;
+      },
       async instituteDetail(key) {
         const rows = await api.institutes();
         const k = String(key || "").trim();

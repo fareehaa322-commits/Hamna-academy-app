@@ -115,6 +115,8 @@ function route() {
     page = "institute-detail"; param = segments[1];
   } else if (joined === "tutor") {
     page = "tutor-detail";
+  } else if (segments[0] === "blog" && segments.length === 2) {
+    page = "blog-detail"; param = segments[1];
   }
   return { page, segments, param, q: new URLSearchParams(qs || "") };
 }
@@ -124,7 +126,8 @@ function header(active) {
   const links = [
     ["search", "tutors", t("Find tutors","استاد تلاش کریں")], ["institutes", "institutes", t("Institutes","ادارے")],
     ["jobs", "jobs", t("Jobs","کام")],
-    ["how", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["become", "become", t("Become a tutor","استاد بنیں")]
+    ["how", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["blog", "blog", t("Blog","بلاگ")],
+    ["become", "become", t("Become a tutor","استاد بنیں")]
   ];
   return protoBanner() + `<div class="wrap header-in">
     <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="${t("Menu — all pages","مینو — تمام صفحات")}">${icon("menu", 26)}<span class="menu-btn-label">${t("Menu","مینو")}</span></button>
@@ -152,6 +155,7 @@ function drawer(active) {
     ["post","post",t("Post a requirement","اپنی ضرورت لکھیں")],
     ["become","become",t("Become a tutor","استاد بنیں")],
     ["how","how",t("How it works","یہ کیسے کام کرتا ہے")],
+    ["blog","blog",t("Blog / Articles","بلاگ / مضامین")],
     ["safety","safety",t("Trust & safety","اعتماد اور حفاظت")],
     ["help","help",t("Help centre","مدد مرکز")],
     ["policies","policies",t("Policies (drafts)","پالیسیاں (مسودے)")],
@@ -197,7 +201,7 @@ function footer() {
     <div class="footer-in">
       <div><a class="logo" href="#/home">${logoMark}${wordmark}</a>
         <p>${t("Learn without limits. Leresta is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ Leresta اس لیے بنایا جا رہا ہے کہ سیکھنے والے، آزاد اساتذہ اور ادارے آن لائن اسباق کے لیے جُڑ سکیں — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p></div>
-      ${col(t("Learn","سیکھیں"), [["search",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how",t("How it works","یہ کیسے کام کرتا ہے")]])}
+      ${col(t("Learn","سیکھیں"), [["search",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how",t("How it works","یہ کیسے کام کرتا ہے")],["blog",t("Blog / Articles","بلاگ / مضامین")]])}
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["institutes",t("For institutes","اداروں کے لیے")],["tutor/overview",t("Tutor dashboard","استاد ڈیش بورڈ")],["learner/overview",t("Student dashboard","طالب علم ڈیش بورڈ")]])}
       ${col(t("Trust","اعتماد"), [["safety",t("Trust & safety","اعتماد اور حفاظت")],["help",t("Help centre","مدد مرکز")],["policies",t("Policies (drafts)","پالیسیاں (مسودے)")],["admin/overview",t("Admin / CEO","ایڈمن / CEO")]])}
     </div>
@@ -300,6 +304,14 @@ function homePage() {
       <h2>${t("Approved tutor profiles","منظور شدہ استاد پروفائلز")}</h2>
       <p class="lead">${t("Each approved profile is planned to show subjects, levels, languages, time zone, the tutor's own rate, and exactly which checks were completed.","ہر منظور شدہ پروفائل میں مضامین، درجات، زبانیں، ٹائم زون، استاد کی اپنی فیس، اور یہ دکھانے کا منصوبہ ہے کہ کون سی جانچ مکمل ہوئی ہے۔")}</p></div>
     <div id="home-tutors"></div>
+  </div></section>
+
+  <section class="section"><div class="wrap">
+    <div class="head"><span class="eyebrow">${t("Blog","بلاگ")}</span>
+      <h2>${t("Latest articles","تازہ مضامین")}</h2>
+      <p class="lead">${t("Guides about learning Quran, school subjects, IT and skills with a tutor. New articles are posted daily — read and share them.",
+        "استاد سے قرآن، اسکول مضامین، IT اور skills سیکھنے کی رہنمائی۔ نئے مضامین روزانہ شائع ہوتے ہیں — پڑھیں اور share کریں۔")}</p></div>
+    <div id="home-posts"></div>
   </div></section>
 
   <section class="section"><div class="wrap"><div class="band">
@@ -444,9 +456,26 @@ function tutorResults() {
 function tutorsPage() {
   return pageHead(t("Find tutors","استاد تلاش کریں"), t("Find a tutor","استاد تلاش کریں"),
     t("Browse without an account. Filter by subject, level, language, budget, availability and completed checks.","اکاؤنٹ کے بغیر دیکھیں۔ مضمون، درجہ، زبان، بجٹ، اوقات اور مکمل جانچوں سے چھانٹی کریں۔")) + `
-  <div class="wrap layout">
-    <aside class="filters" aria-label="${t("Filters","فلٹرز")}">
-      <h3>${t("Filters","فلٹرز")} <button type="button" data-reset-tutors>${t("Reset","ری سیٹ")}</button></h3>
+  <div class="wrap">
+    <div class="filter-bar" aria-label="${t("Filters","فلٹرز")}">
+      <div class="filter-bar-row">
+        <input id="x-q" type="search" autocomplete="off"
+          placeholder="${t("Search subject, teacher name or ID (LER-T-…)","مضمون، استاد کا نام یا ID تلاش کریں (LER-T-…)")}"
+          aria-label="${t("Search tutors","استاد تلاش کریں")}">
+        <button type="button" class="btn btn-ghost btn-sm" id="more-filters-btn" aria-expanded="false" aria-controls="more-filters">
+          ${t("More filters","مزید فلٹرز")} ▾</button>
+      </div>
+      <div class="filter-bar-row mode-chips" role="group" aria-label="${t("Teaching mode","پڑھانے کا طریقہ")}">
+        <button type="button" class="mode-chip on" data-mode-chip="">${t("All","سب")}</button>
+        <button type="button" class="mode-chip" data-mode-chip="online">${t("Online","آن لائن")}</button>
+        <button type="button" class="mode-chip" data-mode-chip="home">${t("Home","گھر پر")}</button>
+        <button type="button" class="mode-chip" data-mode-chip="assignment">${t("Assignment help","Assignment مدد")}</button>
+      </div>
+      <div class="filter-chips-row" id="filter-chips" aria-live="polite"></div>
+    </div>
+    <aside class="filters more-filters" id="more-filters" hidden aria-label="${t("More filters","مزید فلٹرز")}">
+      <h3>${t("More filters","مزید فلٹرز")} <button type="button" data-reset-tutors>${t("Clear all","سب صاف کریں")}</button></h3>
+      <div id="more-filters-extra"></div>
       <div class="field"><label>${t("Subjects — select as many as you want","مضامین — جتنے چاہیں منتخب کریں")}</label>
         ${filterMulti("subjects", SUBJECTS, TF.subjects)}</div>
       <div class="field"><label for="f-level">${t("Level","درجہ")}</label>

@@ -50,8 +50,47 @@
     ["payout_requests", t("Payout requests", "ادائیگی درخواستیں")],
     ["platform_settings", t("Platform settings", "پلیٹ فارم ترتیبات")],
     ["support_tickets", t("Support tickets", "معاونت ٹکٹس")],
-    ["credits_grant", t("Grant credits / promotion", "کریڈٹ / پروموشن دیں")]
+    ["credits_grant", t("Grant credits / promotion", "کریڈٹ / پروموشن دیں")],
+    ["suspend_users", t("Suspend / unsuspend users", "صارفین suspend / بحال کریں")],
+    ["manage_posts", t("Blog posts (daily posting)", "بلاگ پوسٹس (روزانہ پوسٹنگ)")]
   ];
+  const isSuspended = () => S.profile?.status === "suspended"
+    && (!S.profile.suspended_until || new Date(S.profile.suspended_until) > new Date());
+  const suspendedNotice = () => emptyState("shield", t("Suspended", "Suspend شدہ"),
+    t("Your Leresta account is suspended", "آپ کا Leresta اکاؤنٹ suspend ہے"),
+    `${esc(S.profile?.suspended_reason || "")} ${S.profile?.suspended_until
+      ? t("Until", "تک") + " " + esc(when(S.profile.suspended_until)) + "."
+      : t("This suspension is permanent unless admin lifts it.", "یہ suspension مستقل ہے جب تک ایڈمن ختم نہ کرے۔")}
+     ${t("You cannot send offers, messages or bookings, and your listing is hidden from search. If you think this is a mistake, contact support.",
+        "آپ پیشکش، پیغام یا بکنگ نہیں بھیج سکتے، اور آپ کی لسٹنگ تلاش سے چھپی ہے۔ اگر یہ غلطی لگے تو support سے رابطہ کریں۔")}`,
+    `<a class="btn btn-primary" href="#/support">${t("Contact support", "Support سے رابطہ کریں")}</a>
+     <a class="btn btn-ghost" href="#/help">${t("Help centre", "مدد مرکز")}</a>`);
+  /* Share buttons: WhatsApp, Facebook, X, copy link, native share on mobile.
+     The link always opens that exact post/profile page. */
+  const shareUrl = (hash) => location.origin + location.pathname + hash;
+  const shareHtml = (title, hash) => {
+    const url = shareUrl(hash), text = `${title} — Leresta`;
+    return `<div class="share-row" aria-label="${t("Share", "Share کریں")}">
+      <span class="fn-meta"><b>${t("Share:", "Share کریں:")}</b></span>
+      <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer"
+        href="https://wa.me/?text=${encodeURIComponent(text + " " + url)}">WhatsApp</a>
+      <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer"
+        href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">Facebook</a>
+      <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer"
+        href="https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}">X</a>
+      <button class="btn btn-ghost btn-sm" type="button" data-copy-link="${esc(url)}">${t("Copy link", "لنک نقل کریں")}</button>
+      ${typeof navigator !== "undefined" && navigator.share ? `<button class="btn btn-primary btn-sm" type="button" data-native-share data-share-title="${esc(text)}" data-share-url="${esc(url)}">${t("Share…", "Share…")}</button>` : ""}
+    </div>`;
+  };
+  function wireShare(root) {
+    $$f("[data-copy-link]", root).forEach((b) => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copyLink);
+        b.textContent = t("Link copied", "لنک نقل ہو گیا"); }
+      catch { b.textContent = b.dataset.copyLink; } });
+    $$f("[data-native-share]", root).forEach((b) => b.onclick = async () => {
+      try { await navigator.share({ title: b.dataset.shareTitle, text: b.dataset.shareTitle, url: b.dataset.shareUrl }); }
+      catch { /* user cancelled the share sheet */ } });
+  }
   const dashRoute = () => isAdminRole() ? "admin/overview"
     : S.profile?.role === "tutor" ? "tutor/overview"
     : S.profile?.role === "institute" ? "institute/overview" : "learner/overview";
@@ -261,6 +300,7 @@
       ["institutes", "building", t("Institutes", "ادارے")],
       ["jobs", "inbox", t("Jobs", "کام")],
       ["how", "info", t("How it works", "یہ کیسے کام کرتا ہے")],
+      ["blog", "doc", t("Blog / Articles", "بلاگ / مضامین")],
       ["help", "flag", t("Help centre", "مدد مرکز")]];
     const mine = navRows().filter(([pg]) => !pub.some(([x]) => x === pg));
     return [...pub, ...mine,
@@ -271,6 +311,7 @@
     if (!api.isConfigured()) { setHtml(el, L.notConfigured()); return false; }
     if (!S.user) { setHtml(el, L.loginFirst()); return false; }
     if (!S.profile) { mountProfileSetup(el); return false; }
+    if (isSuspended()) { setHtml(el, suspendedNotice()); return false; }
     if (roles && !roles.includes(S.profile.role)
         && !(permission && (hasPerm(permission)
              || (permission === "verify_teacher" && hasPerm("verify_institute"))
@@ -295,6 +336,7 @@
          ["admin/bookings", "calendar", t("Bookings", "بکنگز")],
          ["admin/reports", "flag", t("Reports", "رپورٹس")],
          ["admin/announcements", "flag", t("Announcements", "اعلانات")],
+         ["admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)")],
          ["admin/users", "users", t("Users & roles", "صارفین اور کردار")],
          ...(isSuperAdmin() ? [["admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں")]] : []),
          ["admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں")],
@@ -355,7 +397,9 @@
         bookings: ["admin/bookings", "calendar", t("All bookings", "تمام بکنگز")],
         payout_requests: ["admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں")],
         platform_settings: ["admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات")],
-        support_tickets: ["admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس")] };
+        support_tickets: ["admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس")],
+        suspend_users: ["admin/users", "users", t("Users — suspend", "صارفین — suspend")],
+        manage_posts: ["admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)")] };
       const seen = new Set(rows.map(([pg]) => pg));
       (S.permissions || []).forEach((perm) => {
         const row = permPage[perm];
@@ -526,7 +570,17 @@
     t("Only real profiles that passed review are listed, so this list can honestly be empty. Post a requirement instead and tutors can respond with offers.",
       "صرف جائزے سے گزرے اصل پروفائلز درج ہوتے ہیں، اس لیے یہ فہرست سچائی سے خالی ہو سکتی ہے۔ اس کے بجائے ضرورت لکھیں اور اساتذہ پیشکش بھیج سکیں گے۔"),
     `<a class="btn btn-primary" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`);
+  async function mountHomePosts() {
+    const el = $f("#home-posts"); if (!el || !api.isConfigured()) return;
+    try {
+      const posts = await api.blogPosts(3);
+      setHtml(el, posts.length ? `<div class="grid grid-3">${posts.map(postCard).join("")}</div>
+        <p style="margin-top:24px"><a class="btn btn-ghost" href="#/blog">${t("All articles", "تمام مضامین")}</a></p>`
+        : `<p class="lead">${t("Articles are coming soon.", "مضامین جلد آ رہے ہیں۔")}</p>`);
+    } catch { setHtml(el, ""); }
+  }
   async function mountHomeTutors() {
+    mountHomePosts();
     const el = $f("#home-tutors"); if (!el) return;
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     setHtml(el, `<p class="lead">${L.loading()}</p>`);
@@ -541,7 +595,7 @@
     const rows = await api.publicTutors();
     const extra = { q: route().q.get("q") || "", mode: "", city: "", gender: "", minExperience: "", minRating: "", verifiedOnly: false, trialOnly: false, sort: "premium" };
     const bar = document.createElement("div");
-    bar.className = "list-card";
+    bar.className = "fn-extra-filters";
     bar.innerHTML = `<div class="form-grid">
       ${field(t("Teaching mode", "پڑھانے کا طریقہ"), sel("x-mode", [["", t("All modes", "تمام طریقے")], ["online", modeLabel("online")], ["home", modeLabel("home")], ["assignment", modeLabel("assignment")]]))}
       ${field(t("City", "شہر"), input("x-city", 'autocomplete="off"'))}
@@ -552,9 +606,26 @@
       <label class="check"><input type="checkbox" name="x-verified"> <span>${t("Verified badge only", "صرف تصدیق شدہ بیج")}</span></label>
       <label class="check"><input type="checkbox" name="x-trial"> <span>${t("Trial lesson offered", "آزمائشی سبق دستیاب")}</span></label>
     </div>`;
-    el.parentElement?.insertBefore(bar, el);
+    ($f("#more-filters-extra") || el.parentElement)?.appendChild(bar);
+    const moreBtn = $f("#more-filters-btn"), morePanel = $f("#more-filters");
+    if (moreBtn && morePanel) moreBtn.onclick = () => {
+      const open = morePanel.hidden;
+      morePanel.hidden = !open;
+      moreBtn.setAttribute("aria-expanded", String(open));
+      moreBtn.textContent = open ? t("Hide filters", "فلٹرز چھپائیں") + " ▴"
+        : t("More filters", "مزید فلٹرز") + " ▾";
+    };
+    $$f("[data-mode-chip]").forEach((chip) => chip.onclick = () => {
+      const selEl = bar.querySelector('[name="x-mode"]');
+      if (selEl) selEl.value = chip.dataset.modeChip;
+      $$f("[data-mode-chip]").forEach((c) =>
+        c.classList.toggle("on", c === chip));
+      paint();
+    });
+    const qInput = $f("#x-q");
+    if (qInput) { qInput.value = extra.q; qInput.addEventListener("input", paint); }
     const paint = () => {
-      extra.q = bar.querySelector('[name="x-q"]')?.value || "";
+      extra.q = $f("#x-q")?.value ?? extra.q;
       extra.mode = bar.querySelector('[name="x-mode"]')?.value || "";
       extra.city = bar.querySelector('[name="x-city"]')?.value || "";
       extra.gender = bar.querySelector('[name="x-gender"]')?.value || "";
@@ -570,6 +641,51 @@
         : extra.sort === "experience" ? ((b.experienceYears || 0) - (a.experienceYears || 0))
         : extra.sort === "newest" ? String(b.raw?.created_at || "").localeCompare(String(a.raw?.created_at || ""))
         : (Number(b.isPremium) - Number(a.isPremium)) || (Number(b.averageRating || 0) - Number(a.averageRating || 0))));
+      const chipRows = [
+        ...(extra.q ? [["q", extra.q]] : []),
+        ...(extra.mode ? [["mode", modeLabel(extra.mode)]] : []),
+        ...(TF.subjects || []).map((x) => ["subject:" + x, x]),
+        ...(TF.languages || []).map((x) => ["language:" + x, x]),
+        ...(TF.countries || []).map((x) => ["country:" + x, x]),
+        ...(extra.city ? [["city", extra.city]] : []),
+        ...(extra.gender ? [["gender", extra.gender]] : []),
+        ...(extra.minExperience ? [["exp", extra.minExperience + "+ " + t("years", "سال")]] : []),
+        ...(extra.minRating ? [["rating", extra.minRating + "★+"]] : []),
+        ...(extra.verifiedOnly ? [["verified", t("Verified only", "صرف Verified")]] : []),
+        ...(extra.trialOnly ? [["trial", t("Trial offered", "آزمائشی سبق")]] : []),
+        ...(TF.budget ? [["budget", "≤ " + TF.budget + " " + (TF.currency || "")]] : [])
+      ];
+      const chipsEl = $f("#filter-chips");
+      if (chipsEl) {
+        chipsEl.innerHTML = chipRows.length
+          ? chipRows.map(([k, l]) => `<span class="chip">${esc(l)}<button type="button" data-clear-chip="${esc(k)}" aria-label="${t("Remove filter", "فلٹر ہٹائیں")}: ${esc(l)}">×</button></span>`).join("")
+            + `<button type="button" class="chip chip-clear" data-clear-all>${t("Clear all", "سب صاف کریں")}</button>`
+          : "";
+        const clearOne = (k) => {
+          if (k === "q" && qInput) qInput.value = "";
+          else if (k === "mode") { const s2 = bar.querySelector('[name="x-mode"]'); if (s2) s2.value = "";
+            $$f("[data-mode-chip]").forEach((c) => c.classList.toggle("on", !c.dataset.modeChip)); }
+          else if (k.startsWith("subject:")) TF.subjects = TF.subjects.filter((x) => x !== k.slice(8));
+          else if (k.startsWith("language:")) TF.languages = TF.languages.filter((x) => x !== k.slice(9));
+          else if (k.startsWith("country:")) TF.countries = TF.countries.filter((x) => x !== k.slice(8));
+          else if (k === "city") { const n = bar.querySelector('[name="x-city"]'); if (n) n.value = ""; }
+          else if (k === "gender") { const n = bar.querySelector('[name="x-gender"]'); if (n) n.value = ""; }
+          else if (k === "exp") { const n = bar.querySelector('[name="x-exp"]'); if (n) n.value = ""; }
+          else if (k === "rating") { const n = bar.querySelector('[name="x-rating"]'); if (n) n.value = ""; }
+          else if (k === "verified") { const n = bar.querySelector('[name="x-verified"]'); if (n) n.checked = false; }
+          else if (k === "trial") { const n = bar.querySelector('[name="x-trial"]'); if (n) n.checked = false; }
+          else if (k === "budget") { TF.budget = ""; const n = $f("#f-budget"); if (n) n.value = ""; }
+          $$f("[data-filter-check]").forEach((c) => {
+            const list = c.dataset.filterCheck === "subjects" ? TF.subjects
+              : c.dataset.filterCheck === "languages" ? TF.languages : TF.countries;
+            c.checked = (list || []).includes(c.value);
+          });
+          paint();
+        };
+        $$f("[data-clear-chip]", chipsEl).forEach((b) => b.onclick = () => clearOne(b.dataset.clearChip));
+        const clearAllBtn = $f("[data-clear-all]", chipsEl);
+        if (clearAllBtn) clearAllBtn.onclick = () => { const r = $f("[data-reset-tutors]"); if (r) r.click(); else render(false); };
+      }
       setHtml(el, `<div class="results-bar"><p><b>${out.length}</b> ${t("approved tutor profiles", "منظور شدہ استاد پروفائلز")}</p></div>
         ${out.length ? `<div class="grid grid-3">${out.map(tutorCard).join("")}</div>` : noTutors()}
         <p class="note" style="margin-top:20px">${t("A budget only compares rates already priced in that same currency; no exchange rate is invented. Identity and qualification checks are labelled separately, and ratings appear only where completed lessons produced them.",
@@ -643,8 +759,8 @@
         <button class="btn btn-ghost btn-sm" type="button" data-fav="${isFav ? "0" : "1"}">${isFav ? t("Remove favourite", "پسندیدہ سے ہٹائیں") : t("Favourite", "پسندیدہ")}</button>
         <button class="btn btn-ghost btn-sm" type="button" data-report>${t("Report", "رپورٹ")}</button>
         <button class="btn btn-ghost btn-sm" type="button" data-block="${isBlocked ? "0" : "1"}">${isBlocked ? t("Unblock", "بلاک ہٹائیں") : t("Block", "بلاک کریں")}</button>` : ""}
-        <button class="btn btn-ghost btn-sm" type="button" data-share>${t("Share / copy link", "Share / لنک نقل کریں")}</button>
       </div>
+      ${shareHtml(`${tu.displayName || "Tutor"} (${tu.publicId || ""})`, "#/tutor/" + encodeURIComponent(tu.publicId || tu.id))}
       <p class="fn-meta">${t("Phone number and identity documents are never shown on this page. Contact stays inside Leresta messages.",
         "فون نمبر اور شناختی دستاویزات اس صفحے پر کبھی نہیں دکھائے جاتے۔ رابطہ Leresta پیغامات کے اندر رہتا ہے۔")}</p>
       <dl class="kv">
@@ -690,10 +806,7 @@
     if (favBtn) favBtn.onclick = async () => { favBtn.disabled = true;
       try { await api.toggleFavourite(S.user.id, tu.id, favBtn.dataset.fav === "1"); render(false); }
       catch (e) { favBtn.insertAdjacentHTML("afterend", L.error(e)); favBtn.disabled = false; } };
-    const shareBtn = $f("[data-share]", el);
-    if (shareBtn) shareBtn.onclick = async () => {
-      const link = location.origin + location.pathname + "#/tutor/" + encodeURIComponent(tu.publicId || tu.id);
-      try { await navigator.clipboard.writeText(link); shareBtn.textContent = t("Link copied", "لنک نقل ہو گیا"); } catch { shareBtn.textContent = link; } };
+    wireShare(el);
     const reportBtn = $f("[data-report]", el);
     if (reportBtn) reportBtn.onclick = async () => {
       const reason = prompt(t("Why are you reporting this tutor?", "آپ اس استاد کی رپورٹ کیوں کر رہے ہیں؟"));
@@ -785,7 +898,7 @@
         ${canBook && i.owner_id
           ? `<button class="btn btn-primary btn-sm" type="button" data-msg-inst="${esc(i.owner_id)}">${t("Message institute", "ادارے کو پیغام بھیجیں")}</button>`
           : `<a class="btn btn-primary btn-sm" href="#/login">${t("Log in to message / book", "پیغام / بکنگ کے لیے لاگ اِن کریں")}</a>`}
-        <button class="btn btn-ghost btn-sm" type="button" data-share-inst>${t("Share / copy link", "Share / لنک نقل کریں")}</button>
+        ${shareHtml(`${i.name} (${i.public_id || ""})`, "#/institute/" + encodeURIComponent(i.public_id || i.id))}
         ${/^https?:\/\//.test(i.website || "") ? `<a class="btn btn-ghost btn-sm" href="${esc(i.website)}" target="_blank" rel="noopener noreferrer">${t("Institute website", "ادارے کی ویب سائٹ")}</a>` : ""}
       </div>
       <p class="fn-meta">${t("Contact number and documents are never shown here. Contact stays inside Leresta messages.",
@@ -827,11 +940,7 @@
       try { const c = await api.directConversation(S.user.id, msgBtn.dataset.msgInst);
         location.hash = "#/messages?conversation=" + encodeURIComponent(c.id); }
       catch (e) { msgBtn.insertAdjacentHTML("afterend", L.error(e)); msgBtn.disabled = false; } };
-    const shareBtn = $f("[data-share-inst]", el);
-    if (shareBtn) shareBtn.onclick = async () => {
-      const link = location.origin + location.pathname + "#/institute/" + encodeURIComponent(i.public_id || i.id);
-      try { await navigator.clipboard.writeText(link); shareBtn.textContent = t("Link copied", "لنک نقل ہو گیا"); }
-      catch { shareBtn.textContent = link; } };
+    wireShare(el);
   }
   /* ---------- requirements & offers ---------- */
   const reqCard = (r, actions = "") => `<div class="list-card">
@@ -1813,11 +1922,15 @@
   /* ---------- admin overview / users / settings, tutor analytics ---------- */
   async function mountAdminOverview(el) {
     if (!gate(el, ["admin", "super_admin"], "*")) return;
-    const [tutors, institutes, docs, bookings, reports, payouts, tickets, users] = await Promise.all([
+    const [tutors, institutes, docs, bookings, reports, payouts, tickets, users, posts] = await Promise.all([
       api.submittedTutors().catch(() => []), api.submittedInstitutes().catch(() => []),
       api.adminDocuments().catch(() => []), api.adminBookings().catch(() => []),
       api.adminReports().catch(() => []), api.adminPayoutRequests().catch(() => []),
-      api.adminTickets().catch(() => []), api.adminUsers().catch(() => [])]);
+      api.adminTickets().catch(() => []), api.adminUsers().catch(() => []),
+      api.adminPosts().catch(() => [])]);
+    const postedToday = posts.some((x) => x.status === "published" && x.publish_at
+      && new Date(x.publish_at).toDateString() === new Date().toDateString());
+    const flagged = bookings.filter((b) => b.admin_flag).length;
     const card = (href, ic, title, n, note) => `<a class="card" href="#/${href}" style="text-decoration:none">
       <span class="icon-box">${icon(ic, 24)}</span><h3>${title}</h3>
       <p><b style="font-size:1.5rem">${esc(n)}</b> ${note}</p></a>`;
@@ -1829,6 +1942,11 @@
             "آپ مالک کی سطح پر ہیں: ایڈمن کا ہر کام، اس کے علاوہ صارفین کے کردار اور پلیٹ فارم ترتیبات۔ نیچے ہر حصہ اپنا الگ صفحہ ہے۔")
         : t("You can review tutors, institutes, documents, bookings, reports and announcements. Changing user roles and platform settings is super admin (CEO) only — the database enforces this.",
             "آپ اساتذہ، اداروں، دستاویزات، بکنگز، رپورٹس اور اعلانات کا جائزہ لے سکتے ہیں۔ صارفین کے کردار اور پلیٹ فارم ترتیبات صرف سپر ایڈمن (CEO) کے لیے ہیں — ڈیٹا بیس یہی نافذ کرتا ہے۔")}</p></div>
+      ${hasPerm("manage_posts") && !postedToday ? `<p class="note amber" role="alert"><b>${t("Daily posting: no blog post published today yet.",
+        "روزانہ پوسٹنگ: آج ابھی کوئی بلاگ پوسٹ شائع نہیں ہوئی۔")}</b>
+        <a href="#/admin/posts">${t("Publish today's article", "آج کا مضمون شائع کریں")} →</a></p>` : ""}
+      ${flagged ? `<p class="note amber" role="alert"><b>${esc(flagged)} ${t("booking(s) flagged — a participant is suspended.",
+        "بکنگز flagged ہیں — ایک شریک suspend ہے۔")}</b> <a href="#/admin/bookings">${t("Open bookings", "بکنگز کھولیں")} →</a></p>` : ""}
       <div class="grid grid-3">
         ${card("admin/tutors", "shield", t("Tutor approvals", "استاد منظوریاں"), tutors.length, t("waiting for review", "جائزے کے منتظر"))}
         ${card("admin/institutes", "building", t("Institute approvals", "ادارہ منظوریاں"), institutes.length, t("waiting for review", "جائزے کے منتظر"))}
@@ -1839,33 +1957,61 @@
         ${card("admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس"), tickets.length, t("total", "کل"))}
         ${card("admin/users", "users", t("Users & roles", "صارفین اور کردار"), users.length, t("accounts", "اکاؤنٹس"))}
         ${card("admin/announcements", "flag", t("Announcements", "اعلانات"), "→", t("publish by audience", "سامعین کے حساب سے شائع کریں"))}
+        ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published — daily posting for Google", "شائع شدہ — Google کے لیے روزانہ پوسٹنگ"))}
         ${card("admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات"), "→", t("payments setup_required", "ادائیگی setup_required"))}
         ${isSuperAdmin() ? card("admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), "→", t("create roles, assign permissions", "کردار بنائیں، اجازتیں دیں")) : ""}
       </div>
       ${await announcementsCard()}`));
   }
   async function mountAdminUsers(el) {
-    if (!gate(el, ["admin", "super_admin"], "manage_users")) return;
+    if (!gate(el, ["admin", "super_admin"], hasPerm("suspend_users") ? "suspend_users" : "manage_users")) return;
     const users = await api.adminUsers();
     const roleOptions = ["learner", "guardian", "tutor", "institute", "admin", "super_admin"];
+    const userCard = (u) => {
+      const susp = u.status === "suspended"
+        && (!u.suspended_until || new Date(u.suspended_until) > new Date());
+      const canSuspend = hasPerm("suspend_users") && String(u.id) !== String(S.user.id)
+        && u.role !== "super_admin" && (u.role !== "admin" || isSuperAdmin());
+      return `<div class="list-card">
+        <h3>${esc(u.display_name || "—")} <span class="status-pill">${esc(roleName(u.role))}</span> ${pill(susp ? "suspended" : u.status)}</h3>
+        <p class="fn-meta">${esc([u.city, u.country, u.timezone].filter(Boolean).join(" · "))}
+          · ${t("joined", "شامل ہوئے")} ${esc(when(u.created_at))}</p>
+        ${susp ? `<p class="note amber"><b>${t("Suspended", "Suspend شدہ")}:</b> ${esc(u.suspended_reason || "")}
+          ${u.suspended_until ? "· " + t("until", "تک") + " " + esc(when(u.suspended_until))
+            : "· " + t("permanent", "مستقل")}</p>` : ""}
+        ${isSuperAdmin() && String(u.id) !== String(S.user.id) ? `<form data-set-role="${esc(u.id)}"><div class="form-grid">
+          ${field(t("Role", "کردار"), sel("role", roleOptions.map((r) => [r, roleName(r)]), u.role))}
+        </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save role", "کردار محفوظ کریں")}</button></div></form>` : ""}
+        ${canSuspend && !susp ? `<form data-suspend="${esc(u.id)}"><div class="form-grid">
+          ${field(t("Suspend reason *", "Suspend وجہ *"), input("reason", 'required maxlength="300" placeholder="e.g. spam / fake documents"'), true)}
+          ${field(t("Days (empty = permanent)", "دن (خالی = مستقل)"), input("days", 'type="number" min="1" max="3650" placeholder="7"'))}
+        </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Suspend user", "صارف suspend کریں")}</button></div>
+        <p class="fn-meta">${t("Suspended: listing hidden from search, cannot send offers/messages/bookings. Existing bookings are flagged for admin. Only CEO can suspend an admin; nobody can suspend the CEO.",
+          "Suspend ہونے پر: لسٹنگ تلاش سے چھپ جائے گی، پیشکش/پیغام/بکنگ نہیں بھیج سکے گا۔ موجودہ بکنگز ایڈمن کے لیے flagged ہوں گی۔ ایڈمن کو صرف CEO suspend کر سکتا ہے؛ CEO کو کوئی suspend نہیں کر سکتا۔")}</p></form>` : ""}
+        ${canSuspend && susp ? `<form data-unsuspend="${esc(u.id)}"><div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="submit">${t("Unsuspend / restore user", "Suspend ختم / صارف بحال کریں")}</button></div></form>` : ""}
+      </div>`;
+    };
     setHtml(el, dash("admin/users", `
       <p class="note">${isSuperAdmin()
         ? t("Super Admin / CEO only: you can change any user's role, including making another admin or super admin. You cannot change your own role here, so you cannot lock yourself out.",
             "صرف سپر ایڈمن / CEO: آپ کسی بھی صارف کا کردار بدل سکتے ہیں، دوسرا ایڈمن یا سپر ایڈمن بھی بنا سکتے ہیں۔ اپنا کردار یہاں نہیں بدل سکتے، تاکہ خود باہر نہ ہو جائیں۔")
         : t("Admins can see users here. Changing roles is super admin (CEO) only — a regular admin cannot promote themselves or anyone else, and the database refuses it.",
             "ایڈمن یہاں صارفین دیکھ سکتے ہیں۔ کردار بدلنا صرف سپر ایڈمن (CEO) کا کام ہے — عام ایڈمن خود کو یا کسی اور کو اوپر نہیں کر سکتا، اور ڈیٹا بیس اسے روکتا ہے۔")}</p>
-      ${users.length ? users.map((u) => `<div class="list-card">
-        <h3>${esc(u.display_name || "—")} <span class="status-pill">${esc(roleName(u.role))}</span> ${pill(u.status)}</h3>
-        <p class="fn-meta">${esc([u.city, u.country, u.timezone].filter(Boolean).join(" · "))}
-          · ${t("joined", "شامل ہوئے")} ${esc(when(u.created_at))}</p>
-        ${isSuperAdmin() && String(u.id) !== String(S.user.id) ? `<form data-set-role="${esc(u.id)}"><div class="form-grid">
-          ${field(t("Role", "کردار"), sel("role", roleOptions.map((r) => [r, roleName(r)]), u.role))}
-        </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save role", "کردار محفوظ کریں")}</button></div></form>` : ""}
-      </div>`).join("")
+      ${users.length ? users.map(userCard).join("")
       : emptyState("users", "", t("No users yet", "ابھی کوئی صارف نہیں"), "", "")}`));
     $$f("[data-set-role]", el).forEach((form) => onSubmit(form, async (f) => {
       await api.superAdminSetRole(form.dataset.setRole, f.get("role"));
       S.flash = t("Role saved.", "کردار محفوظ ہو گیا۔"); render(false);
+    }));
+    $$f("[data-suspend]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.adminSuspendUser(form.dataset.suspend, f.get("reason"), f.get("days") || null);
+      S.flash = t("User suspended. Their listing is hidden and existing bookings are flagged.",
+        "صارف suspend ہو گیا۔ اس کی لسٹنگ چھپ گئی اور موجودہ بکنگز flagged ہیں۔"); render(false);
+    }));
+    $$f("[data-unsuspend]", el).forEach((form) => onSubmit(form, async () => {
+      await api.adminUnsuspendUser(form.dataset.unsuspend);
+      S.flash = t("User restored.", "صارف بحال ہو گیا۔"); render(false);
     }));
   }
   async function mountAdminSettings(el) {
@@ -2021,6 +2167,125 @@
     wireStaffTools(el);
   }
 
+
+  /* ---------- blog / articles (daily posting for Google) ---------- */
+  const postCard = (post) => `<article class="card">
+    ${post.cover_image_url ? `<img src="${esc(post.cover_image_url)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:12px;margin-bottom:12px">` : ""}
+    <p class="fn-meta">${esc(post.category || "Leresta")} · ${esc(when(post.publish_at))} · ${esc(post.author_name || "Leresta Team")}</p>
+    <h3><a href="#/blog/${encodeURIComponent(post.slug)}">${esc(post.title)}</a></h3>
+    <p>${esc(post.excerpt || "")}</p>
+    ${(post.tags || []).length ? `<div class="chips">${post.tags.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
+    <p style="margin-top:12px"><a class="btn btn-primary btn-sm" href="#/blog/${encodeURIComponent(post.slug)}">${t("Read article", "مضمون پڑھیں")}</a></p>
+  </article>`;
+  async function mountBlog(el) {
+    if (!api.isConfigured()) return setHtml(el, L.notConfigured());
+    const posts = await api.blogPosts(50);
+    setHtml(el, posts.length ? `<div class="grid grid-3">${posts.map(postCard).join("")}</div>`
+      : emptyState("doc", "", t("No articles yet", "ابھی کوئی مضمون نہیں"),
+          t("New articles will appear here. Admin publishes from Blog posts (daily).",
+            "نئے مضامین یہاں آئیں گے۔ ایڈمن Blog posts (daily) سے شائع کرتا ہے۔"), ""));
+  }
+  async function mountBlogPost(el) {
+    if (!api.isConfigured()) return setHtml(el, L.notConfigured());
+    const post = await api.blogPost(route().param || "");
+    if (!post) return setHtml(el, emptyState("doc", "", t("This article is not published", "یہ مضمون شائع نہیں ہے"),
+      t("It may not exist, or it is still a draft / scheduled for later.",
+        "ہو سکتا ہے یہ موجود نہ ہو، یا ابھی draft ہے / بعد کے لیے مقرر ہے۔"),
+      `<a class="btn btn-primary" href="#/blog">${t("All articles", "تمام مضامین")}</a>`));
+    setShareMeta(post.title, post.excerpt || post.title, "#/blog/" + encodeURIComponent(post.slug));
+    const ld = document.createElement("script");
+    ld.type = "application/ld+json"; ld.id = "article-ld";
+    document.getElementById("article-ld")?.remove();
+    ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Article",
+      headline: post.title, description: post.excerpt || "", datePublished: post.publish_at,
+      dateModified: post.updated_at, author: { "@type": "Organization", name: post.author_name || "Leresta Team" },
+      publisher: { "@type": "Organization", name: "Leresta" },
+      mainEntityOfPage: shareUrl("#/blog/" + encodeURIComponent(post.slug)),
+      image: post.cover_image_url || undefined });
+    document.head.appendChild(ld);
+    const paras = String(post.body || "").split(/\n\s*\n/).map((x) =>
+      `<p>${esc(x).replace(/\n/g, "<br>")}</p>`).join("");
+    setHtml(el, `<article class="list-card" style="max-width:820px;margin:0 auto">
+      <p class="fn-meta">${esc(post.category || "Leresta")} · ${esc(when(post.publish_at))} · ${esc(post.author_name || "Leresta Team")}</p>
+      <h2 style="font-size:1.8rem;line-height:1.3">${esc(post.title)}</h2>
+      ${post.excerpt ? `<p class="lead">${esc(post.excerpt)}</p>` : ""}
+      ${post.cover_image_url ? `<img src="${esc(post.cover_image_url)}" alt="" style="width:100%;max-height:380px;object-fit:cover;border-radius:14px;margin:14px 0">` : ""}
+      ${paras}
+      ${(post.tags || []).length ? `<div class="chips" style="margin-top:16px">${post.tags.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${shareHtml(post.title, "#/blog/" + encodeURIComponent(post.slug))}
+      <p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="#/blog">← ${t("All articles", "تمام مضامین")}</a>
+      <a class="btn btn-primary btn-sm" href="#/search">${t("Find a tutor", "استاد تلاش کریں")}</a></p>
+    </article>`);
+    wireShare(el);
+  }
+  async function mountAdminPosts(el) {
+    if (!gate(el, ["admin", "super_admin"], "manage_posts")) return;
+    const posts = await api.adminPosts().catch(() => []);
+    const today = new Date().toDateString();
+    const postedToday = posts.some((x) => x.status === "published" && x.publish_at
+      && new Date(x.publish_at).toDateString() === today);
+    const slugifyLocal = (x) => String(x || "").toLowerCase().trim()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 110);
+    const formHtml = (post) => `<form data-post-form="${esc(post?.id || "")}"><div class="form-grid">
+      ${field(t("Title *", "عنوان *"), input("title", `required maxlength="200" value="${esc(post?.title || "")}"`), true)}
+      ${field(t("Slug (link) — empty = from title", "Slug (لنک) — خالی = عنوان سے"), input("slug", `maxlength="120" dir="ltr" value="${esc(post?.slug || "")}" placeholder="find-a-tutor"`))}
+      ${field(t("Category", "زمرہ"), input("category", `maxlength="80" value="${esc(post?.category || "")}" placeholder="Quran / IT / School"`))}
+      ${field(t("Excerpt (Google description)", "خلاصہ (Google تفصیل)"), input("excerpt", `maxlength="500" value="${esc(post?.excerpt || "")}"`), true)}
+      ${field(t("Body * (blank line = new paragraph)", "متن * (خالی لائن = نیا پیراگراف)"),
+        `<textarea name="body" required rows="10">${esc(post?.body || "")}</textarea>`, true)}
+      ${field(t("Tags (comma separated)", "Tags (کوما سے الگ)"), input("tags", `value="${esc((post?.tags || []).join(", "))}" placeholder="quran, tajweed, online"`))}
+      ${field(t("Author name", "مصنف کا نام"), input("authorName", `maxlength="80" value="${esc(post?.author_name || "Leresta Team")}"`))}
+      ${field(t("Cover image URL (optional)", "Cover تصویر URL (اختیاری)"), input("coverImageUrl", `type="url" dir="ltr" value="${esc(post?.cover_image_url || "")}" placeholder="https://…"`), true)}
+      ${field(t("Or upload cover image", "یا cover تصویر upload کریں"), input("coverFile", 'type="file" accept="image/jpeg,image/png,image/webp"'))}
+      ${field(t("Status", "حالت"), sel("status", [["draft", t("Draft (hidden)", "Draft (چھپا ہوا)")],
+        ["published", t("Published (public)", "شائع شدہ (عوامی)")]], post?.status || "draft"))}
+      ${field(t("Publish date/time (empty = now; future = scheduled)", "شائع تاریخ/وقت (خالی = ابھی؛ آئندہ = مقرر)"),
+        input("publishAt", `type="datetime-local" value="${post?.publish_at ? esc(new Date(post.publish_at).toISOString().slice(0, 16)) : ""}"`))}
+    </div><div class="form-actions">
+      <button class="btn btn-primary btn-sm" type="submit">${post ? t("Save post", "پوسٹ محفوظ کریں") : t("Create post", "پوسٹ بنائیں")}</button>
+      ${post ? `<button class="btn btn-ghost btn-sm" type="submit" name="act" value="toggle">${post.status === "published"
+        ? t("Unpublish", "شائع ختم کریں") : t("Publish now", "ابھی شائع کریں")}</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="act" value="delete">${t("Delete", "حذف کریں")}</button>` : ""}
+    </div></form>`;
+    setHtml(el, dash("admin/posts", `
+      ${postedToday ? `<p class="note"><b>${t("Today's post is published. Well done — daily posting helps Google find Leresta.",
+          "آج کی پوسٹ شائع ہو گئی ہے۔ شاباش — روزانہ پوسٹنگ سے Google کو Leresta ملنے میں مدد ملتی ہے۔")}</b></p>`
+        : `<p class="note amber" role="alert"><b>${t("No post published today yet.",
+          "آج ابھی کوئی پوسٹ شائع نہیں ہوئی۔")}</b> ${t("Daily posting helps Google ranking over time — publish one useful article today. Ranking first is never guaranteed; content quality and backlinks also matter, and the sitemap should be submitted in Google Search Console.",
+          "روزانہ پوسٹنگ سے وقت کے ساتھ Google ranking میں مدد ملتی ہے — آج ایک مفید مضمون شائع کریں۔ پہلے نمبر کی guarantee کبھی نہیں ہوتی؛ مواد کا معیار اور backlinks بھی اہم ہیں، اور sitemap Google Search Console میں submit کرنا چاہیے۔")}</p>`}
+      <div class="form-card"><h3>${t("New blog post", "نئی بلاگ پوسٹ")}</h3>${formHtml(null)}</div>
+      ${posts.length ? posts.map((post) => `<div class="list-card">
+        <h3>${esc(post.title)} ${pill(post.status)} ${post.publish_at && new Date(post.publish_at) > new Date() ? pill("scheduled") : ""}</h3>
+        <p class="fn-meta" dir="ltr">#/blog/${esc(post.slug)} · ${esc(when(post.publish_at || post.created_at))} · ${esc(post.category || "")}</p>
+        <p>${esc(post.excerpt || "")}</p>
+        ${shareHtml(post.title, "#/blog/" + encodeURIComponent(post.slug))}
+        <details><summary class="btn btn-ghost btn-sm">${t("Edit post", "پوسٹ تبدیل کریں")}</summary>${formHtml(post)}</details>
+      </div>`).join("") : `<p class="lead">${t("No posts yet.", "ابھی کوئی پوسٹ نہیں۔")}</p>`}`));
+    wireShare(el);
+    $$f("[data-post-form]", el).forEach((form) => onSubmit(form, async (f, act) => {
+      const id = form.dataset.postForm || null;
+      const existing = posts.find((x) => String(x.id) === String(id));
+      if (act === "delete") { await api.adminDeletePost(id);
+        S.flash = t("Post deleted.", "پوسٹ حذف ہو گئی۔"); render(false); return; }
+      let cover = String(f.get("coverImageUrl") || "").trim();
+      const file = f.get("coverFile");
+      if (file && file.size) {
+        const path = await api.uploadFile("tuvio-tutor-photos", S.user.id, file);
+        cover = api.publicFileUrl("tuvio-tutor-photos", path);
+      }
+      const status = act === "toggle"
+        ? (existing?.status === "published" ? "draft" : "published") : f.get("status");
+      const publishAt = act === "toggle" && status === "published" ? new Date().toISOString()
+        : f.get("publishAt") ? new Date(f.get("publishAt")).toISOString() : null;
+      await api.adminSavePost({ id, title: f.get("title"),
+        slug: slugifyLocal(f.get("slug") || f.get("title")),
+        category: f.get("category"), excerpt: f.get("excerpt"), body: f.get("body"),
+        tags: String(f.get("tags") || "").split(",").map((x) => x.trim()).filter(Boolean),
+        authorName: f.get("authorName"), coverImageUrl: cover, status, publishAt });
+      S.flash = t("Post saved.", "پوسٹ محفوظ ہو گئی۔"); render(false);
+    }));
+  }
+
   /* ---------- routes ---------- */
   const MOUNTS = {
     tutors: mountTutors, "tutor-detail": mountTutorDetail,
@@ -2050,7 +2315,8 @@
     "admin/announcements": mountAdminAnnouncements, "admin/users": mountAdminUsers,
     "admin/payouts": mountAdminPayouts, "admin/tickets": mountAdminTickets,
     "admin/settings": mountAdminSettings, "admin/roles": mountAdminRoles,
-    "admin/roles-teacher": mountStaffTeacher,
+    "admin/roles-teacher": mountStaffTeacher, "admin/posts": mountAdminPosts,
+    blog: mountBlog, "blog-detail": mountBlogPost,
     notifications: mountNotifications, credits: mountCredits,
     settings: mountSettings
   };
@@ -2095,6 +2361,13 @@
     "admin/settings": () => [t("Admin", "ایڈمن"), t("Platform settings", "پلیٹ فارم ترتیبات"), ""],
     "admin/roles": () => [t("CEO", "CEO"), t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), t("Create roles, tick permissions, assign them to users. Only the CEO / super admin can do this.", "کردار بنائیں، اجازتیں منتخب کریں، صارفین کو دیں۔ یہ صرف CEO / سپر ایڈمن کر سکتا ہے۔")],
     "admin/roles-teacher": () => [t("Staff", "عملہ"), t("Add / edit teacher", "استاد شامل / تبدیل کریں"), ""],
+    blog: () => [t("Blog", "بلاگ"), t("Blog / Articles", "بلاگ / مضامین"),
+      t("Guides and news about learning with tutors — Quran, school, IT, languages and skills. New articles are posted daily.",
+        "اساتذہ سے سیکھنے کے بارے میں رہنمائی اور خبریں — قرآن، اسکول، IT، زبانیں اور skills۔ نئے مضامین روزانہ شائع ہوتے ہیں۔")],
+    "blog-detail": () => [t("Blog", "بلاگ"), t("Article", "مضمون"), ""],
+    "admin/posts": () => [t("Admin", "ایڈمن"), t("Blog posts (daily posting)", "بلاگ پوسٹس (روزانہ پوسٹنگ)"),
+      t("Create, edit, publish or schedule articles. Daily posting helps Google find Leresta.",
+        "مضامین بنائیں، تبدیل کریں، شائع یا مقرر کریں۔ روزانہ پوسٹنگ سے Google کو Leresta ملنے میں مدد ملتی ہے۔")],
     notifications: () => [t("Notifications", "اطلاعات"), t("Notifications", "اطلاعات"), ""],
     credits: () => [t("Credits", "کریڈٹ"), t("Credits", "کریڈٹ"), ""],
     profile: () => [t("Profile", "پروفائل"), t("My profile", "میرا پروفائل"), ""],
@@ -2128,6 +2401,15 @@
     paintAuth();
     await S.ready;
     paintAuth();
+    if (isSuspended() && !["support", "help"].includes(page)) {
+      const main = $f("#main");
+      if (main && !$f("#suspended-banner")) {
+        const b = document.createElement("div");
+        b.id = "suspended-banner"; b.className = "wrap"; b.style.paddingTop = "18px";
+        b.innerHTML = suspendedNotice();
+        main.prepend(b);
+      }
+    }
     if (page === "home") return mountHomeTutors();
     const mount = MOUNTS[page], el = $f("#fn-main");
     if (!mount || !el) return;
