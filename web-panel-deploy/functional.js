@@ -6,7 +6,7 @@
  *
  * Honest states everywhere: not configured, loading, empty, or the exact
  * error the service returned. Nothing is simulated and no sample record is
- * ever shown. Payments are setup_required only — there are no card fields in
+ * ever shown. Payments are opening soon only — there are no card fields in
  * this site and no charge is attempted. Each route shows only its own page. */
 (function () {
   const client = TuvioAPI.browserClient();
@@ -36,11 +36,11 @@
     loginFirst: () => emptyState("user", "", t("Log in first", "پہلے لاگ اِن کریں"),
       t("This page belongs to your account, so it only opens after log in.", "یہ صفحہ آپ کے اکاؤنٹ کا ہے، اس لیے لاگ اِن کے بعد ہی کھلے گا۔"),
       `<a class="btn btn-primary" href="#/login">${t("Log in", "لاگ اِن")}</a><a class="btn btn-ghost" href="#/register">${t("Create account", "اکاؤنٹ بنائیں")}</a>`),
-    payment: () => `<div class="list-card"><span class="status-pill">setup_required</span>
+    payment: () => `<div class="list-card"><span class="status-pill">opening soon</span>
       <h3>${t("Payments are not set up yet", "ادائیگیاں ابھی ترتیب نہیں دی گئیں")}</h3>
       <p>${t("No payment provider is connected for Leresta, so no money can be taken or paid out here and card details are never asked for. A booking on this site is a request and a schedule only — do not pay anyone outside the platform because of it.",
         "Leresta کے لیے کوئی ادائیگی نظام منسلک نہیں، اس لیے یہاں نہ رقم لی جا سکتی ہے نہ دی جا سکتی ہے اور کارڈ کی تفصیلات کبھی نہیں مانگی جاتیں۔ اس سائٹ پر بکنگ صرف درخواست اور وقت ہے — اس کی وجہ سے پلیٹ فارم سے باہر کسی کو رقم نہ دیں۔")}</p>
-      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — setup required", "ادائیگی — ترتیب باقی ہے")}</button></div>`
+      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — opening soon", "ادائیگی — ترتیب باقی ہے")}</button></div>`
   };
   const roleName = (r) => ({ learner: t("Learner", "طالب علم"), guardian: t("Parent / guardian", "والدین / سرپرست"),
     tutor: t("Tutor", "استاد"), institute: t("Institute", "ادارہ"), admin: t("Admin", "ایڈمن"),
@@ -507,16 +507,47 @@
       <h2>${t("Sign up — create your account", "سائن اپ — اپنا اکاؤنٹ بنائیں")}</h2>
       <p class="sub">${t("First tell us who you are: student, tutor, institute, or guardian/parent. A child's learning is managed by a guardian — never enter a child's private contact details. No identity document or card is asked for here.",
         "پہلے بتائیں آپ کون ہیں: طالب علم، استاد، ادارہ، یا سرپرست/والدین۔ بچے کی تعلیم سرپرست کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔ یہاں کوئی شناختی دستاویز یا کارڈ نہیں مانگا جاتا۔")}</p>
-      <form id="fn-register">${profileFields()}
-        <div class="form-grid" style="margin-top:18px">
-        ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email"'))}
-        ${field(t("Password * (at least 8 characters)", "پاس ورڈ * (کم از کم 8 حروف)"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
+      <form id="fn-register" novalidate>
+        <p class="fn-meta" id="reg-step-label"><b>${t("Step 1 of 2 — who you are + email", "مرحلہ 1 از 2 — آپ کون ہیں + ای میل")}</b></p>
+        <div id="reg-step-1">
+          <div class="form-grid">${roleCards({})}
+          ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email"'))}
+          ${field(t("Password * (at least 8 characters)", "پاس ورڈ * (کم از کم 8 حروف)"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
+          </div>
+          <p class="fn-meta" id="reg-step1-error" role="alert"></p>
+          <div class="form-actions"><a class="btn btn-ghost" href="#/login">${t("Log in", "لاگ اِن")}</a>
+          <button class="btn btn-primary btn-lg" type="button" id="reg-next">${t("Continue", "آگے بڑھیں")} →</button></div>
         </div>
-        <div class="form-actions"><a class="btn btn-ghost" href="#/login">${t("Log in", "لاگ اِن")}</a>
-        <button class="btn btn-primary btn-lg" type="submit">${t("Sign up", "سائن اپ")}</button></div>
+        <div id="reg-step-2" hidden>
+          <div class="form-grid">${locationFields({}, { uid: "profile" })}
+          ${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", 'maxlength="40"'))}
+          </div>
+          <div class="form-actions"><button class="btn btn-ghost" type="button" id="reg-back">← ${t("Back", "واپس")}</button>
+          <button class="btn btn-primary btn-lg" type="submit">${t("Create my account", "میرا اکاؤنٹ بنائیں")}</button></div>
+        </div>
         <p class="fn-meta">${t("Already have an account?", "پہلے سے اکاؤنٹ ہے؟")} <a href="#/login"><b>${t("Log in", "لاگ اِن")}</b></a></p></form></div>`);
+    const regForm = $f("#fn-register", el);
+    const showStep = (n) => {
+      $f("#reg-step-1", el).hidden = n !== 1;
+      $f("#reg-step-2", el).hidden = n !== 2;
+      $f("#reg-step-label", el).innerHTML = "<b>" + (n === 1
+        ? t("Step 1 of 2 — who you are + email", "مرحلہ 1 از 2 — آپ کون ہیں + ای میل")
+        : t("Step 2 of 2 — where you are (contact stays private)", "مرحلہ 2 از 2 — آپ کہاں ہیں (رابطہ نجی رہتا ہے)")) + "</b>";
+    };
+    $f("#reg-next", el).onclick = () => {
+      const email = regForm.elements.email, pw = regForm.elements.password;
+      const err = $f("#reg-step1-error", el);
+      if (!email.value.trim() || !email.checkValidity()) { err.textContent = t("Please write a correct email address.", "براہ کرم درست ای میل لکھیں۔"); email.focus(); return; }
+      if (!pw.value || pw.value.length < 8) { err.textContent = t("Password must be at least 8 characters.", "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔"); pw.focus(); return; }
+      err.textContent = ""; showStep(2);
+    };
+    $f("#reg-back", el).onclick = () => showStep(1);
     wireGeo(el);
     onSubmit($f("#fn-register", el), async (f) => {
+      const missing = ["countryCode", "city", "displayName", "contactNumber"]
+        .filter((k) => !String(f.get(k) || "").trim());
+      if (missing.length) throw new Error(t("Please complete country, city, your name and contact number (step 2).",
+        "براہ کرم ملک، شہر، اپنا نام اور رابطہ نمبر مکمل کریں (مرحلہ 2)۔"));
       const v = { ...Object.fromEntries(f), ...geoFromForm(f) };
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
@@ -642,7 +673,10 @@
   async function mountTutors(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const rows = await api.publicTutors();
-    const extra = { q: route().q.get("q") || "", mode: "", city: "", gender: "", minExperience: "", minRating: "", verifiedOnly: false, trialOnly: false, sort: "premium" };
+    const pubPricing = await api.publicPricing().catch(() => ({}));
+    const homeOpen = pubPricing.home_tuition_enabled === true;
+    const wantMode = route().q.get("mode") || "";
+    const extra = { q: route().q.get("q") || "", mode: (wantMode === "home" && !homeOpen) ? "online" : wantMode, city: "", gender: "", minExperience: "", minRating: "", verifiedOnly: false, trialOnly: false, sort: "premium" };
     const bar = document.createElement("div");
     bar.className = "fn-extra-filters";
     bar.innerHTML = `<div class="form-grid">
@@ -656,6 +690,19 @@
       <label class="check"><input type="checkbox" name="x-trial"> <span>${t("Trial lesson offered", "آزمائشی سبق دستیاب")}</span></label>
     </div>`;
     ($f("#more-filters-extra") || el.parentElement)?.appendChild(bar);
+    if (extra.mode) {
+      const selEl = bar.querySelector('[name="x-mode"]'); if (selEl) selEl.value = extra.mode;
+      $$f("[data-mode-chip]").forEach((c) => c.classList.toggle("on", c.dataset.modeChip === extra.mode));
+    }
+    if (!homeOpen) {
+      $$f('[data-mode-chip="home"]').forEach((chip) => {
+        chip.disabled = true; chip.classList.remove("on");
+        chip.title = t("Home tuition is not open yet", "گھر پر ٹیوشن ابھی کھلی نہیں");
+        if (!/not open|ابھی نہیں/.test(chip.textContent))
+          chip.innerHTML = esc(modeLabel("home")) + ` <small>${t("not open yet", "ابھی نہیں")}</small>`;
+      });
+      const homeOpt = bar.querySelector('option[value="home"]'); if (homeOpt) homeOpt.disabled = true;
+    }
     const moreBtn = $f("#more-filters-btn"), morePanel = $f("#more-filters");
     if (moreBtn && morePanel) moreBtn.onclick = () => {
       const open = morePanel.hidden;
@@ -845,7 +892,7 @@
           ${field(t("Start (your local time) *", "آغاز (آپ کا مقامی وقت) *"), input("starts", 'type="datetime-local" required'), true)}
           ${field(t("Minutes", "منٹ"), input("lessonMinutes", `type="number" min="15" max="240" step="15" value="${esc(tu.lessonMinutes)}"`))}
           ${field(t("Your time zone", "آپ کا ٹائم زون"), input("timezone", `value="${esc(S.profile.timezone || tz())}"`))}
-          ${field(t("Class provider", "کلاس کا ذریعہ"), sel("classProvider", [["zoom","Zoom"],["meet","Google Meet"],["builtin", t("Leresta classroom (setup_required)", "Leresta کلاس روم (setup_required)")]]))}
+          ${field(t("Class provider", "کلاس کا ذریعہ"), sel("classProvider", [["zoom","Zoom"],["meet","Google Meet"],["builtin", t("Leresta classroom (coming soon)", "Leresta کلاس روم (opening soon)")]]))}
           <label class="check"><input type="checkbox" name="recordingConsent" value="1"> <span>${t("I consent to lesson recording (default OFF; recording only with consent)", "میں سبق ریکارڈنگ کی اجازت دیتا ہوں (default بند؛ صرف اجازت سے)")}</span></label>
         </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send booking request", "بکنگ درخواست بھیجیں")}</button></div></form></div>`
       : S.user ? `<p class="note">${t("Booking requests are sent from a learner or guardian account.", "بکنگ درخواستیں طالب علم یا سرپرست اکاؤنٹ سے بھیجی جاتی ہیں۔")}</p>`
@@ -971,8 +1018,8 @@
           ${field(t("Date & time *", "تاریخ اور وقت *"), input("starts", 'type="datetime-local" required'))}
           ${field(t("Lesson minutes", "سبق کے منٹ"), input("lessonMinutes", 'type="number" min="15" max="240" step="15" value="60"'))}
         </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Send booking request", "بکنگ درخواست بھیجیں")}</button></div>
-        <p class="fn-meta">${t("Request only — the institute confirms. No payment is taken here (setup_required).",
-          "صرف درخواست ہے — ادارہ تصدیق کرے گا۔ یہاں کوئی ادائیگی نہیں لی جاتی (setup_required)۔")}</p></form></details>`
+        <p class="fn-meta">${t("Request only — the institute confirms. No payment is taken here (opening soon).",
+          "صرف درخواست ہے — ادارہ تصدیق کرے گا۔ یہاں کوئی ادائیگی نہیں لی جاتی (opening soon)۔")}</p></form></details>`
       : `<a class="btn btn-ghost btn-sm" href="#/login">${t("Log in to book", "بکنگ کے لیے لاگ اِن کریں")}</a>`}
     </div>`).join("")}</div>`
     : `<p class="lead">${t("This institute has not listed its teachers yet.", "اس ادارے نے ابھی اپنے اساتذہ درج نہیں کیے۔")}</p>`}`);
@@ -1085,7 +1132,28 @@
     }));
   }
   async function mountOpenRequirements(el) {
-    if (!gate(el, ["tutor"])) return;
+    if (!S.user || S.profile?.role !== "tutor") {
+      /* Public teaser: open requirements without contact details or goals.
+         Applying (sending an offer) stays tutor-only. */
+      const rows = await api.publicJobs().catch(() => []);
+      const card = (r) => `<div class="list-card">
+        <h3>${esc(r.subject_text || t("Requirement", "ضرورت"))}</h3>
+        <dl class="kv">
+          <div><dt>${t("Level / language", "درجہ / زبان")}</dt><dd>${esc([r.level ? labelOf(LEVELS, r.level) : "", r.language_code].filter(Boolean).join(" · ") || "—")}</dd></div>
+          <div><dt>${t("Mode / place", "طریقہ / جگہ")}</dt><dd>${esc([modeLabel(r.mode || "online"), [r.city, r.country_code].filter(Boolean).join(", ")].filter(Boolean).join(" · "))}</dd></div>
+          <div><dt>${t("Budget", "بجٹ")}</dt><dd>${r.budget_min == null && r.budget_max == null ? "—" : `${esc(r.currency || "")} ${esc(r.budget_min ?? "")}–${esc(r.budget_max ?? "")} / ${esc(r.budget_period || "hour")}`}</dd></div>
+          <div><dt>${t("Posted", "شائع ہوا")}</dt><dd>${esc(when(r.created_at))}</dd></div>
+        </dl>
+        <p class="fn-meta">${t("Contact details are never shown here. Register as a tutor and get approved to send an offer.", "رابطہ تفصیلات یہاں کبھی نہیں دکھائی جاتیں۔ استاد کے طور پر رجسٹر ہو کر منظوری کے بعد پیشکش بھیجیں۔")}</p>
+        <a class="btn btn-primary btn-sm" href="#/register?role=tutor">${t("Register as a tutor to apply", "درخواست کے لیے استاد رجسٹر کریں")}</a></div>`;
+      setHtml(el, `<p class="note">${t("Anyone can see open learning requirements here — subject, level, mode, place and budget only. No names, numbers or contact details are shown.", "کھلی تعلیمی ضرورتیں یہاں کوئی بھی دیکھ سکتا ہے — صرف مضمون، درجہ، طریقہ، جگہ اور بجٹ۔ نام، نمبر یا رابطہ تفصیلات نہیں دکھائی جاتیں۔")}</p>`
+        + (rows.length ? rows.map(card).join("")
+          : emptyState("inbox", "", t("No open requirements right now", "اس وقت کوئی کھلی ضرورت نہیں"),
+              t("Nothing is invented to fill this page. When a learner posts a requirement and it is open, it will appear here.", "یہ صفحہ بھرنے کے لیے کچھ فرض نہیں کیا جاتا۔ جب طالب علم ضرورت لکھے گا اور وہ کھلی ہوگی تو یہاں آئے گی۔"),
+              `<a class="btn btn-primary" href="#/register?role=tutor">${t("Register as a tutor", "استاد رجسٹر کریں")}</a>
+               <a class="btn btn-ghost" href="#/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`)));
+      return;
+    }
     const [allRows, saved, credits] = await Promise.all([
       api.openRequirements(), api.mySavedJobs(S.user.id).catch(() => []),
       api.myCredits(S.user.id).catch(() => ({ balance: 0 }))]);
@@ -1118,8 +1186,8 @@
         ${pricing && freeOffersLeft(pricing, credits) > 0
           ? `<b>${freeOffersLeft(pricing, credits)} ${t("free offers left — no points will be taken.", "مفت offers باقی ہیں — کوئی points نہیں کٹیں گے۔")}</b>`
           : t("Free offers used; each offer now costs", "مفت offers ختم؛ اب ہر offer پر") + " " + esc(pricing?.offerCredits ?? 10) + " " + t("credits.", "کریڈٹ لگیں گے۔")}
-        ${t("100 free credits on signup, 10 more free daily from the Credits page. Buying credits is setup_required while payments are off.",
-        "Signup پر 100 مفت کریڈٹ، کریڈٹ صفحے سے روزانہ 10 مزید مفت۔ ادائیگی بند ہونے تک کریڈٹ خریدنا setup_required ہے۔")}
+        ${t("100 free credits on signup, 10 more free daily from the Credits page. Buying credits opens when payments open.",
+        "Signup پر 100 مفت کریڈٹ، کریڈٹ صفحے سے روزانہ 10 مزید مفت۔ ادائیگی بند ہونے تک کریڈٹ خریدنا جلد کھلے گا۔")}
         <a href="#/pricing">${t("Points value & subscription", "Points کی قیمت اور subscription")} →</a></p>
       <div class="list-card"><div class="form-grid">
         ${field(t("Search jobs", "کام تلاش کریں"), input("jobQ", 'id="job-q" autocomplete="off"'))}
@@ -1181,8 +1249,8 @@
     const active = until && new Date(until) > new Date();
     const mine = history.filter((h) => h.kind === kind);
     return `<div class="list-card"><h3>★ ${t("Promote this listing (Featured)", "اس لسٹنگ کو پروموٹ کریں (Featured)")}</h3>
-      <p>${t(`Promoted listings rank first in search with a Featured badge. It costs ${terms.credits} credits for ${terms.days} days. Your credit balance is ${credits.balance}. Credits are free right now (100 on signup + 10 daily); buying credits with money is setup_required while payments are off. Promotion ends by itself on the date below — nothing to switch off.`,
-        `پروموٹڈ لسٹنگ تلاش میں سب سے اوپر Featured بیج کے ساتھ آتی ہے۔ اس کی قیمت ${terms.days} دن کے لیے ${terms.credits} کریڈٹ ہے۔ آپ کا کریڈٹ بیلنس ${credits.balance} ہے۔ کریڈٹ ابھی مفت ہیں (سائن اپ پر 100 + روزانہ 10)؛ پیسوں سے کریڈٹ خریدنا ادائیگی بند ہونے تک setup_required ہے۔ پروموشن نیچے دی گئی تاریخ پر خود ختم ہو جاتی ہے — بند کرنے کی ضرورت نہیں۔`)}</p>
+      <p>${t(`Promoted listings rank first in search with a Featured badge. It costs ${terms.credits} credits for ${terms.days} days. Your credit balance is ${credits.balance}. Credits are free right now (100 on signup + 10 daily); buying credits with money opens when payments open. Promotion ends by itself on the date below — nothing to switch off.`,
+        `پروموٹڈ لسٹنگ تلاش میں سب سے اوپر Featured بیج کے ساتھ آتی ہے۔ اس کی قیمت ${terms.days} دن کے لیے ${terms.credits} کریڈٹ ہے۔ آپ کا کریڈٹ بیلنس ${credits.balance} ہے۔ کریڈٹ ابھی مفت ہیں (سائن اپ پر 100 + روزانہ 10)؛ پیسوں سے کریڈٹ خریدنا ادائیگی بند ہونے تک جلد کھلے گا۔ پروموشن نیچے دی گئی تاریخ پر خود ختم ہو جاتی ہے — بند کرنے کی ضرورت نہیں۔`)}</p>
       ${active ? `<p><span class="status-pill featured-pill">★ ${t("Featured now", "ابھی Featured ہے")}</span>
         ${t("until", "اس تاریخ تک")} <b>${esc(when(until))}</b></p>`
         : `<p class="fn-meta">${t("Not promoted right now.", "ابھی پروموٹ نہیں ہے۔")}${listing?.approval_status !== "approved" ? " " + t("Only an approved listing can be promoted.", "صرف منظور شدہ لسٹنگ پروموٹ ہو سکتی ہے۔") : ""}</p>`}
@@ -1215,7 +1283,29 @@
     const days = [[0, t("Sunday","اتوار")], [1, t("Monday","پیر")], [2, t("Tuesday","منگل")], [3, t("Wednesday","بدھ")],
       [4, t("Thursday","جمعرات")], [5, t("Friday","جمعہ")], [6, t("Saturday","ہفتہ")]];
     const checks = multiChecks;
-    const profileHtml = `
+    const strengthItems = [
+      [Boolean(S.profile.display_name), t("Your name", "آپ کا نام")],
+      [Boolean(p.photo_path), t("Profile photo", "پروفائل تصویر")],
+      [Boolean(p.headline), t("Headline", "سرخی")],
+      [Boolean(p.bio && p.bio.length >= 80), t("About your teaching (80+ characters)", "اپنی تدریس کے بارے میں (80+ حروف)")],
+      [bundle.subjects.length > 0, t("At least one subject", "کم از کم ایک مضمون")],
+      [bundle.languages.length > 0, t("At least one lesson language", "کم از کم ایک سبق زبان")],
+      [p.hourly_rate != null && p.hourly_rate !== "", t("Your rate", "آپ کی فیس")],
+      [p.experience_years != null && p.experience_years !== "", t("Experience (years)", "تجربہ (سال)")],
+      [Boolean(p.education_text), t("Education", "تعلیم")],
+      [bundle.availability.length > 0, t("Weekly availability", "ہفتہ وار اوقات")],
+      [Boolean(p.intro_video_path), t("Intro video (optional, helps trust)", "تعارفی ویڈیو (اختیاری، اعتماد بڑھاتی ہے)")],
+      [TuvioAPI.checkDone(p.identity_check), t("Identity check completed", "شناخت کی جانچ مکمل")],
+      [TuvioAPI.checkDone(p.qualification_check), t("Qualification check completed", "قابلیت کی جانچ مکمل")]
+    ];
+    const strengthPct = Math.round(100 * strengthItems.filter(([done]) => done).length / strengthItems.length);
+    const strengthHtml = `<div class="list-card"><h3>${t("Profile strength", "پروفائل کی مضبوطی")}: ${strengthPct}%</h3>
+      <div class="strength-bar" role="progressbar" aria-valuenow="${strengthPct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${strengthPct}%"></span></div>
+      <ul class="strength-list">${strengthItems.map(([done, label]) =>
+        `<li class="${done ? "done" : "todo"}">${done ? "✓" : "○"} ${esc(label)}</li>`).join("")}</ul>
+      <p class="fn-meta">${t("Complete profiles rank better in search. Verified badge needs identity AND qualification checks. Featured is labelled sponsored — paying never buys verification.", "مکمل پروفائل تلاش میں بہتر درجے پر آتا ہے۔ Verified بیج کے لیے شناخت اور قابلیت دونوں جانچیں ضروری ہیں۔ Featured اشتہاری لکھا ہوتا ہے — پیسے سے تصدیق کبھی نہیں ملتی۔")}
+      <a href="#/ranking">${t("How ranking works", "ترتیب کیسے بنتی ہے")}</a></p></div>`;
+    const profileHtml = strengthHtml + `
       <div class="list-card"><h3>${t("Profile status", "پروفائل کی حالت")} ${pill(p.approval_status || "not created")}</h3>
       <p>${t("Only an approved profile appears in search. Upload your photo, intro video and documents below — documents stay private (only you and admin). Never send identity documents by chat or email. Identity and qualification check results are recorded by an admin separately; both checked gives the blue Verified badge.",
         "تلاش میں صرف منظور شدہ پروفائل آئے گا۔ اپنی تصویر، تعارفی ویڈیو اور دستاویزات نیچے اپ لوڈ کریں — دستاویزات نجی رہتی ہیں (صرف آپ اور ایڈمن)۔ شناختی دستاویزات چیٹ یا ای میل سے کبھی نہ بھیجیں۔ شناخت و قابلیت کی جانچ ایڈمن الگ درج کرتا ہے؛ دونوں مکمل ہونے پر نیلا Verified بیج ملتا ہے۔")}</p>
@@ -1266,8 +1356,8 @@
         ${field(t("ID card — back", "شناختی کارڈ — پیچھے"), input("idBack", 'type="file" accept="image/*,application/pdf"'))}
         ${field(t("CV / certificate", "CV / سند"), input("cv", 'type="file" accept="image/*,application/pdf"'))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Upload selected files", "منتخب فائلیں اپ لوڈ کریں")}</button></div>
-      <p class="fn-meta">${t("Face/liveness verification is setup_required — admin compares your photo and ID manually for now.",
-        "چہرہ تصدیق setup_required ہے — فی الحال ایڈمن آپ کی تصویر اور شناختی کارڈ دستی طور پر ملاتا ہے۔")}</p></form></div>
+      <p class="fn-meta">${t("Face/liveness verification is opening soon — admin compares your photo and ID manually for now.",
+        "چہرہ تصدیق جلد کھلے گا — فی الحال ایڈمن آپ کی تصویر اور شناختی کارڈ دستی طور پر ملاتا ہے۔")}</p></form></div>
       `;
     const availabilityHtml = `<div class="list-card"><h3>${t("Weekly availability", "ہفتہ وار دستیابی")}</h3>
       ${bundle.availability.length ? bundle.availability.map((a) => `<p>${esc(days[Number(a.weekday)]?.[1] ?? a.weekday)}
@@ -1359,7 +1449,7 @@
         <div><dt>${t("Lesson link", "سبق کا لنک")}</dt><dd>${/^https?:\/\//.test(b.meeting_link || "")
           ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>`
           : t("Not added yet — the tutor adds the private link; students only Join.", "ابھی شامل نہیں — نجی لنک استاد شامل کرے گا؛ طالب علم صرف Join کرے گا۔")}</dd></div>
-        <div><dt>${t("Class provider", "کلاس کا ذریعہ")}</dt><dd>${esc({zoom:"Zoom",meet:"Google Meet",builtin:t("Leresta classroom (setup_required)", "Leresta کلاس روم (setup_required)")}[b.class_provider] || "Zoom")} · ${t("Recording", "ریکارڈنگ")}: ${b.recording_consent ? t("consented", "اجازت ہے") : t("OFF (no consent)", "بند (اجازت نہیں)")}</dd></div>
+        <div><dt>${t("Class provider", "کلاس کا ذریعہ")}</dt><dd>${esc({zoom:"Zoom",meet:"Google Meet",builtin:t("Leresta classroom (coming soon)", "Leresta کلاس روم (opening soon)")}[b.class_provider] || "Zoom")} · ${t("Recording", "ریکارڈنگ")}: ${b.recording_consent ? t("consented", "اجازت ہے") : t("OFF (no consent)", "بند (اجازت نہیں)")}</dd></div>
         ${b.attendance ? `<div><dt>${t("Attendance", "حاضری")}</dt><dd>${pill(b.attendance)} ${esc(b.attendance_note || "")}</dd></div>` : ""}
       </dl>
       ${mine ? `<div class="fn-actions">
@@ -1369,7 +1459,7 @@
         ${String(b.status || "").toLowerCase() === "completed" && !isTutor
           ? `<a class="btn btn-primary btn-sm" href="#/review?booking=${encodeURIComponent(b.id)}">${t("Write a review", "رائے لکھیں")}</a>` : ""}
         <a class="btn btn-ghost btn-sm" href="#/support?booking=${encodeURIComponent(b.id)}">${t("Support / dispute", "معاونت / تنازع")}</a>
-        <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — setup required", "ادائیگی — ترتیب باقی ہے")}</button>
+        <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — opening soon", "ادائیگی — ترتیب باقی ہے")}</button>
       </div>
       ${isTutor ? `<form data-attendance="${esc(b.id)}"><div class="form-grid">
           ${field(t("Attendance", "حاضری"), sel("attendance", [["present", t("Present", "حاضر")], ["late", t("Late", "دیر سے")], ["absent", t("Absent", "غیر حاضر")]], b.attendance || "present"))}
@@ -1547,8 +1637,8 @@
       ${upcoming.length ? `<div class="list-card"><h3>${t("Upcoming classes (reminder list)", "آنے والی کلاسیں (یاد دہانی فہرست)")}</h3>
         ${upcoming.slice(0, 5).map((b) => `<p>${esc(b.subject_text || t("Lesson", "سبق"))} — ${esc(when(b.starts_at))}
           ${/^https?:\/\//.test(b.meeting_link || "") ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>` : ""}</p>`).join("")}
-        <p class="fn-meta">${t("Phone push reminders are setup_required; this list is live in your dashboard and notifications.",
-          "فون Push یاد دہانی setup_required ہے؛ یہ فہرست آپ کے ڈیش بورڈ اور اطلاعات میں لائیو ہے۔")}</p></div>` : ""}
+        <p class="fn-meta">${t("Phone push reminders are opening soon; this list is live in your dashboard and notifications.",
+          "فون Push یاد دہانی جلد کھلے گا؛ یہ فہرست آپ کے ڈیش بورڈ اور اطلاعات میں لائیو ہے۔")}</p></div>` : ""}
       ${bundle.profile?.review_reason ? `<p class="note amber"><b>${t("Reviewer note:", "جائزہ لینے والے کا نوٹ:")}</b> ${esc(bundle.profile.review_reason)}</p>` : ""}
       <div class="list-card"><h3>${t("Next step", "اگلا مرحلہ")}</h3>
         <p>${bundle.profile?.approval_status === "approved"
@@ -1806,8 +1896,8 @@
     const rows = await api.notifications(S.user.id);
     const unread = rows.filter((n) => !n.read_at).length;
     setHtml(el, dash("notifications", `
-      <p class="note">${t("In-app notifications are live. Push notifications (phone alerts when the site is closed) are setup_required, and email notifications start after SMTP is connected.",
-        "ایپ کے اندر اطلاعات لائیو ہیں۔ Push اطلاعات (سائٹ بند ہونے پر فون الرٹ) setup_required ہیں، اور ای میل اطلاعات SMTP منسلک ہونے کے بعد شروع ہوں گی۔")}</p>
+      <p class="note">${t("In-app notifications are live. Push notifications (phone alerts when the site is closed) are opening soon, and email notifications start after SMTP is connected.",
+        "ایپ کے اندر اطلاعات لائیو ہیں۔ Push اطلاعات (سائٹ بند ہونے پر فون الرٹ) جلد آ رہے ہیں، اور ای میل اطلاعات SMTP منسلک ہونے کے بعد شروع ہوں گی۔")}</p>
       ${rows.length ? rows.map((n) => `<div class="list-card">
         <h3>${esc(n.title)} ${n.read_at ? "" : pill(t("unread", "نہ پڑھی"))}</h3>
         <p>${esc(n.body || "")}</p><p class="fn-meta">${esc(when(n.created_at))}</p>
@@ -1823,7 +1913,7 @@
 
   /* Points (credits) value + subscription plans. Prices come from
      tuvio_settings (CEO-editable in platform settings). Buying credits or
-     subscribing is setup_required while payments are off — honest, no
+     subscribing opens when payments open — honest, no
      charge, no card. First offers are free (CEO setting, default 3). */
   const freeOffersLeft = (pricing, credits) =>
     Math.max(0, (pricing?.freeOffers ?? 3) - (credits?.freeOffersUsed ?? 0));
@@ -1840,7 +1930,7 @@
       <p><b style="font-size:1.4rem">${esc(pricing.currency)} ${esc(pk.price)}</b></p>
       <p class="fn-meta">${t("Enough for about", "تقریباً")} ${Math.floor(Number(pk.credits) / Math.max(1, pricing.offerCredits))}
         ${t("offers after your free ones.", "offers کے لیے کافی، مفت offers کے بعد۔")}</p>
-      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy — setup required", "خریدیں — ترتیب باقی ہے")}</button></div>`).join("")}
+      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy — opening soon", "خریدیں — ترتیب باقی ہے")}</button></div>`).join("")}
     </div>
     <p class="fn-meta">${t("Buying points opens when payments are set up. Until then free credits keep everything usable and no card is ever asked.",
       "Points خریدنا ادائیگی ترتیب ہونے پر کھلے گا۔ تب تک مفت کریڈٹ سے سب چلتا رہے گا اور کارڈ کبھی نہیں مانگا جائے گا۔")}</p></div>`;
@@ -1852,7 +1942,7 @@
     ${Number(plan?.yearly || 0) > 0 ? `<br><span class="fn-meta">USD ${esc(plan.yearly)} / ${t("year", "سال")}</span>` : ""}</p>
     <ul>${(plan?.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
     ${Number(plan?.monthly || 0) > 0
-      ? `<button class="btn btn-ghost btn-sm" type="button" disabled>${t("Subscribe — setup required", "Subscribe — ترتیب باقی ہے")}</button>
+      ? `<button class="btn btn-ghost btn-sm" type="button" disabled>${t("Subscribe — opening soon", "Subscribe — ترتیب باقی ہے")}</button>
          <p class="fn-meta">${t("Subscription payment opens later. CEO/admin can grant Premium manually today.",
            "Subscription ادائیگی بعد میں کھلے گی۔ آج CEO/admin دستی طور پر Premium دے سکتا ہے۔")}</p>`
       : `<p class="fn-meta">${t("Every account starts here.", "ہر اکاؤنٹ یہیں سے شروع ہوتا ہے۔")}</p>`}</div>`;
@@ -1865,6 +1955,35 @@
     ${planCard(pricing.plans?.institute?.premium, t("Institute Premium", "ادارہ Premium"))}</div></div>`;
   async function mountPricing(el) {
     const pricing = await api.pricingSettings();
+    const pub = await api.publicPricing().catch(() => ({}));
+    const mComm = Number(pub.marketplace_commission_percent ?? pricing.marketplaceCommission ?? 15);
+    const aComm = Number(pub.academy_commission_percent ?? pricing.academyCommission ?? 20);
+    const leadUsd = (pricing.offerCredits * pricing.creditPriceUsd).toFixed(2);
+    const plainHtml = `<div class="list-card"><h3>${t("What it costs — plain numbers", "قیمت کیا ہے — سادہ اعداد میں")}</h3>
+      <p class="note">${t("Payments are opening soon — today no money is taken, no card is asked for, and free credits keep everything usable. Prices below are the live admin settings and can change before payments open.", "ادائیگیاں جلد کھلیں گی — آج کوئی رقم نہیں لی جاتی، کارڈ نہیں مانگا جاتا، اور مفت کریڈٹ سے سب چلتا ہے۔ نیچے قیمتیں لائیو ایڈمن ترتیبات ہیں اور ادائیگی کھلنے سے پہلے بدل سکتی ہیں۔")}</p>
+      <div class="grid grid-2">
+        <div class="card"><h3>${t("For students & parents", "طلبہ اور والدین کے لیے")}</h3><ul>
+          <li>${t("Searching, posting a requirement and messaging: free.", "تلاش، ضرورت لکھنا اور پیغام: مفت۔")}</li>
+          <li>${t("Lesson fee is set by the tutor and shown on the profile before you book.", "سبق کی فیس استاد مقرر کرتا ہے اور بکنگ سے پہلے پروفائل پر نظر آتی ہے۔")}</li>
+          <li><b>Student Premium: USD ${esc(pricing.studentPremiumUsd)} / ${t("month", "مہینہ")}</b> — ${t("priority matching, featured requirement, Premium badge. Optional; buying opens with payments.", "ترجیحی ملاپ، نمایاں ضرورت، Premium بیج۔ اختیاری ہے؛ خریدنا ادائیگی کے ساتھ کھلے گا۔")}</li>
+          <li>${t("1 free trial per learner + tutor. Teacher misses a class: make-up class or credit. Cancel/reschedule up to 12 hours before.", "ہر طالب علم + استاد کے لیے 1 مفت آزمائشی سبق۔ استاد کلاس چھوڑے تو متبادل کلاس یا کریڈٹ۔ 12 گھنٹے پہلے تک منسوخ/تبدیل۔")}</li></ul></div>
+        <div class="card"><h3>${t("For tutors", "اساتذہ کے لیے")}</h3><ul>
+          <li><b>${esc(pricing.freeOffers)} ${t("free leads", "مفت لیڈز")}</b> ${t("once in your lifetime as an approved tutor — they never reset daily or monthly.", "منظور شدہ استاد کے لیے زندگی میں ایک بار — روزانہ یا ماہانہ دوبارہ نہیں ملتیں۔")}</li>
+          <li>${t("After that, one lead (offer) costs", "اس کے بعد ایک لیڈ (پیشکش) پر")} <b>${esc(pricing.offerCredits)} ${t("credits", "کریڈٹ")}</b> ≈ USD ${leadUsd} ${t("at", "بہ حساب")} USD ${esc(pricing.creditPriceUsd)}/${t("credit", "کریڈٹ")}.</li>
+          <li>${t("100 free credits on signup + 10 free every day. Replies in a conversation are free.", "سائن اپ پر 100 مفت کریڈٹ + روزانہ 10 مفت۔ گفتگو کے اندر جواب مفت ہیں۔")}</li>
+          <li>${t("Lead refund: credits are returned if a lead is invalid, spam, or unread after 7 days (admin checks).", "لیڈ واپسی: اگر لیڈ غلط، spam ہو یا 7 دن تک نہ پڑھی جائے تو کریڈٹ واپس (ایڈمن جانچ کے بعد)۔")}</li>
+          <li>${t("Featured promotion:", "Featured پروموشن:")} ${esc(pricing.promotion.credits)} ${t("credits for", "کریڈٹ، مدت")} ${esc(pricing.promotion.days)} ${t("days, always labelled Featured.", "دن، ہمیشہ Featured لکھا ہوتا ہے۔")}</li></ul></div>
+        <div class="card"><h3>${t("Teacher plans (optional)", "استاد plans (اختیاری)")}</h3><ul>
+          <li><b>Starter USD ${esc(pricing.teacherPlansUsd.starter)}/${t("month", "مہینہ")}</b> — ${t("standard listing, free leads + credits as above.", "معیاری لسٹنگ، مفت لیڈز + کریڈٹ اوپر کے مطابق۔")}</li>
+          <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("everything in Starter, higher ranking, half-price lead credits.", "Starter کی سب سہولتیں، بہتر درجہ، آدھی قیمت پر لیڈ کریڈٹ۔")}</li>
+          <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, top ranking group, earliest access to new requirements, Featured discount.", "Pro کی سب سہولتیں، اعلیٰ درجہ گروپ، نئی ضرورتوں تک سب سے پہلے رسائی، Featured رعایت۔")}</li>
+          <li>${t("Free plan stays free. Cancel any time; access continues until the paid period ends. No plan charges while payments are off.", "Free plan مفت رہے گا۔ کبھی بھی منسوخ کریں؛ ادا شدہ مدت کے اختتام تک رسائی رہے گی۔ ادائیگی بند ہونے تک کوئی plan رقم نہیں لیتا۔")}</li></ul></div>
+        <div class="card"><h3>${t("Commission (only when payments open)", "کمیشن (صرف ادائیگی کھلنے پر)")}</h3><ul>
+          <li>${t("Marketplace lessons paid through Leresta:", "Leresta کے ذریعے ادا شدہ مارکیٹ پلیس اسباق:")} <b>${esc(mComm)}%</b>.</li>
+          <li>${t("HAMNA Academy lessons paid through the platform:", "پلیٹ فارم کے ذریعے ادا شدہ HAMNA اکیڈمی اسباق:")} <b>${esc(aComm)}%</b>.</li>
+          <li>${t("One commission per payment — never both together. Example: a USD 100 marketplace lesson keeps USD", "فی ادائیگی ایک ہی کمیشن — دونوں کبھی ساتھ نہیں۔ مثال: USD 100 کے مارکیٹ پلیس سبق پر USD")} ${esc((100 - mComm).toFixed(0))} ${t("for the tutor before any provider fees.", "استاد کے لیے، provider فیس سے پہلے۔")}</li></ul>
+          <p><a href="#/ranking">${t("How ranking works →", "ترتیب کیسے بنتی ہے ←")}</a></p></div>
+      </div></div>`;
     const credits = S.user ? await api.myCredits(S.user.id).catch(() => null) : null;
     const mine = credits ? `<div class="stat-grid">
       ${stat(t("Your credit balance", "آپ کا کریڈٹ بیلنس"), credits.balance)}
@@ -1874,7 +1993,7 @@
         ? t("Your next offer is FREE — no points will be taken.", "آپ کی اگلی offer مفت ہے — کوئی points نہیں کٹیں گے۔")
         : t("Your free offers are used. Each offer now costs", "آپ کی مفت offers ختم ہو گئیں۔ اب ہر offer پر") + " " + esc(pricing.offerCredits) + " " + t("credits (Premium: half).", "کریڈٹ لگیں گے (Premium: آدھے)۔")}</p>` : "";
     setHtml(el, `<section class="section"><div class="wrap">
-      ${mine}${packsHtml(pricing)}${plansHtml(pricing)}${L.payment()}</div></section>`);
+      ${mine}${plainHtml}${packsHtml(pricing)}${plansHtml(pricing)}${L.payment()}</div></section>`);
   }
   async function mountCredits(el, section = "credits") {
     if (!gate(el, ["learner", "guardian", "tutor"])) return;
@@ -1893,11 +2012,11 @@
       ${pricing ? stat(t("Free offers left", "باقی مفت offers"), freeOffersLeft(pricing, credits) + " / " + pricing.freeOffers) : ""}
       ${stat(t("Completed lessons (as tutor)", "مکمل اسباق (بطور استاد)"), completed.length)}</div>
       <div class="list-card"><h3>${t("How credits work", "کریڈٹ کیسے کام کرتے ہیں")}</h3>
-      <p>${t("Purchased credits, free/promo credits and earnings are separate balances; promo credits are spent first and cannot be cashed out. Your first 3 offers as an approved tutor are free once in your lifetime (they do not reset daily or monthly); a lead that is invalid, spam, or unread after 7 days can be refunded by admin. Every account got 100 free credits. Sending an offer to a student requirement costs 10 credits; replies inside a conversation are free. Claim 10 free credits every day below. Buying credits and Premium membership are setup_required while payments are off — no price is charged and no card is asked.",
-        "ہر اکاؤنٹ کو 100 مفت کریڈٹ ملے۔ طالب علم کی ضرورت پر پیشکش بھیجنے پر 10 کریڈٹ لگتے ہیں؛ گفتگو کے اندر جواب مفت ہیں۔ نیچے روزانہ 10 مفت کریڈٹ لیں۔ ادائیگی بند ہونے تک کریڈٹ خریدنا اور Premium رکنیت setup_required ہے — کوئی قیمت نہیں لی جاتی اور کارڈ نہیں مانگا جاتا۔")}</p>
+      <p>${t("Purchased credits, free/promo credits and earnings are separate balances; promo credits are spent first and cannot be cashed out. Your first 3 offers as an approved tutor are free once in your lifetime (they do not reset daily or monthly); a lead that is invalid, spam, or unread after 7 days can be refunded by admin. Every account got 100 free credits. Sending an offer to a student requirement costs 10 credits; replies inside a conversation are free. Claim 10 free credits every day below. Buying credits and Premium membership open when payments open — no price is charged and no card is asked.",
+        "ہر اکاؤنٹ کو 100 مفت کریڈٹ ملے۔ طالب علم کی ضرورت پر پیشکش بھیجنے پر 10 کریڈٹ لگتے ہیں؛ گفتگو کے اندر جواب مفت ہیں۔ نیچے روزانہ 10 مفت کریڈٹ لیں۔ ادائیگی بند ہونے تک کریڈٹ خریدنا اور Premium رکنیت جلد کھلے گا — کوئی قیمت نہیں لی جاتی اور کارڈ نہیں مانگا جاتا۔")}</p>
       <div class="fn-actions"><button class="btn btn-primary btn-sm" type="button" id="fn-claim">${t("Claim today's 10 free credits", "آج کے 10 مفت کریڈٹ لیں")}</button>
-      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy credits — setup required", "کریڈٹ خریدیں — ترتیب باقی ہے")}</button>
-      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Premium membership — setup required", "Premium رکنیت — ترتیب باقی ہے")}</button></div>
+      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy credits — opening soon", "کریڈٹ خریدیں — ترتیب باقی ہے")}</button>
+      <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Premium membership — opening soon", "Premium رکنیت — ترتیب باقی ہے")}</button></div>
       <p class="fn-meta">${t("Premium (when payments open) will boost search position and give earlier access to new requirements. Admin can already grant Premium manually.",
         "Premium (جب ادائیگی کھلے گی) تلاش میں اوپر لائے گا اور نئی ضرورتوں تک پہلے رسائی دے گا۔ ایڈمن ابھی بھی دستی طور پر Premium دے سکتا ہے۔")}</p></div>
       <div class="list-card"><h3>${t("Credit history", "کریڈٹ کی تاریخ")}</h3>
@@ -1905,8 +2024,8 @@
         : `<p>${t("No credit movements yet.", "ابھی کریڈٹ کی کوئی حرکت نہیں۔")}</p>`}</div>
       ${pricing ? packsHtml(pricing) + plansHtml(pricing) : ""}${referralCard()}${L.payment()}`;
     const earningsHtml = S.profile.role === "tutor" ? `<div class="list-card"><h3>${t("Earnings (agreed rates, not paid here)", "کمائی (طے شدہ فیس، یہاں ادا نہیں ہوئی)")}</h3>
-      ${Object.keys(byCurrency).length ? Object.entries(byCurrency).map(([c, v]) => `<p><b>${esc(c)} ${esc(v.toFixed(2))}</b> — ${t("from completed lessons at agreed rates. This is not money held by Leresta; payments/escrow are setup_required.",
-        "مکمل اسباق کی طے شدہ فیس سے۔ یہ Leresta کے پاس موجود رقم نہیں؛ ادائیگی/ایسکرو setup_required ہے۔")}</p>`).join("")
+      ${Object.keys(byCurrency).length ? Object.entries(byCurrency).map(([c, v]) => `<p><b>${esc(c)} ${esc(v.toFixed(2))}</b> — ${t("from completed lessons at agreed rates. This is not money held by Leresta; payments open soon.",
+        "مکمل اسباق کی طے شدہ فیس سے۔ یہ Leresta کے پاس موجود رقم نہیں؛ ادائیگی/ایسکرو جلد کھلے گا۔")}</p>`).join("")
         : `<p>${t("No completed lessons yet, so no earnings to show. Nothing is invented.", "ابھی کوئی مکمل سبق نہیں، اس لیے دکھانے کے لیے کمائی نہیں۔ کچھ فرض نہیں کیا جاتا۔")}</p>`}
       <form id="fn-payout"><div class="form-grid">
         ${field(t("Payout request amount", "ادائیگی درخواست کی رقم"), input("amount", 'type="number" min="0" step="any" required'))}
@@ -1960,7 +2079,7 @@
       <div class="fn-actions"><span><b>${t("Language", "زبان")}:</b></span>
         <button class="btn ${lang === "en" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="en">English</button>
         <button class="btn ${lang === "ur" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="ur">اردو</button></div>
-      <p class="fn-meta">${t("More interface languages are setup_required.", "مزید انٹرفیس زبانیں setup_required ہیں۔")}</p></div>
+      <p class="fn-meta">${t("More interface languages are opening soon.", "مزید انٹرفیس زبانیں جلد آ رہے ہیں۔")}</p></div>
       `));
     if (mfa) mfa.mountSettings($f("#fn-mfa", el), { heading: true, eligible: mfaEligible() });
     $$f("[data-lang]", el).forEach((b) => b.onclick = () => {
@@ -2030,8 +2149,8 @@
   async function mountAdminPayouts(el) {
     if (!gate(el, ["admin", "super_admin"], "payout_requests")) return;
     const rows = await api.adminPayoutRequests();
-    setHtml(el, dash("admin/payouts", `<p class="note">${t("Payments are setup_required: approving here records the decision only, no money moves.",
-      "ادائیگی setup_required ہے: یہاں منظوری صرف فیصلہ درج کرتی ہے، رقم نہیں جاتی۔")}</p>` +
+    setHtml(el, dash("admin/payouts", `<p class="note">${t("Payments are opening soon: approving here records the decision only, no money moves.",
+      "ادائیگی جلد کھلے گا: یہاں منظوری صرف فیصلہ درج کرتی ہے، رقم نہیں جاتی۔")}</p>` +
       (rows.length ? rows.map((x) => `<div class="list-card">
       <h3>${money(x.amount, x.currency)} ${pill(x.status)}</h3>
       <p class="fn-meta">${t("Tutor", "استاد")} ${esc(x.tutor_id)} · ${esc(x.method || "")} · ${esc(when(x.created_at))}</p>
@@ -2112,7 +2231,7 @@
         ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published — daily posting for Google", "شائع شدہ — Google کے لیے روزانہ پوسٹنگ"))}`;
     const ceoCards = `
         ${card("admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), "→", t("create roles, assign permissions", "کردار بنائیں، اجازتیں دیں"))}
-        ${card("admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات"), "→", t("payments setup_required", "ادائیگی setup_required"))}
+        ${card("admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات"), "→", t("payments opening soon", "ادائیگی opening soon"))}
         ${card("admin/reports", "flag", t("Reports", "رپورٹس"), reports.filter((r) => r.status === "open").length, t("open", "کھلی"))}
         ${card("admin/bookings", "calendar", t("Bookings overview", "بکنگز جائزہ"), bookings.length, t("total", "کل"))}
         ${card("admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں"), payouts.filter((x) => x.status === "requested").length, t("requested (record only)", "درخواست شدہ (صرف ریکارڈ)"))}
@@ -2122,7 +2241,7 @@
     const superCards = `
         ${card("admin/users", "users", t("Users & roles", "صارفین اور کردار"), users.length, t("accounts — change roles, suspend", "اکاؤنٹس — کردار بدلیں، suspend کریں"))}
         ${card("admin/roles", "shield", t("Roles & Permissions", "کردار اور اجازتیں"), "→", t("who can do what", "کون کیا کر سکتا ہے"))}
-        ${card("admin/settings", "settings", t("System / platform settings", "نظام / پلیٹ فارم ترتیبات"), "→", t("payments setup_required", "ادائیگی setup_required"))}
+        ${card("admin/settings", "settings", t("System / platform settings", "نظام / پلیٹ فارم ترتیبات"), "→", t("payments opening soon", "ادائیگی opening soon"))}
         ${card("admin/documents", "doc", t("Documents", "دستاویزات"), docs.filter((d) => d.status === "submitted").length, t("submitted", "جمع شدہ"))}
         ${card("admin/reports", "flag", t("Reports", "رپورٹس"), reports.filter((r) => r.status === "open").length, t("open", "کھلی"))}
         ${card("admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس"), tickets.length, t("total", "کل"))}`;
@@ -2210,8 +2329,8 @@
     const featText = (kind, tier) => (plan(kind, tier).features || []).join("\n");
     setHtml(el, dash("admin/settings", `
       <div class="list-card"><h3>${t("Platform settings", "پلیٹ فارم ترتیبات")}</h3>
-      <p>${t("These are the real stored settings. Payments stay setup_required/OFF. Commission and prices below are owner-approved defaults, admin-editable; no live charge without owner approval.",
-        "یہ اصل محفوظ ترتیبات ہیں۔ ادائیگی setup_required رہے گی اور کمیشن اس وقت تک مقرر نہیں جب تک مالک لکھ کر فیصلہ نہ کرے — یہ صفحہ رقم کی کوئی قدر فرض یا تبدیل نہیں کرتا۔")}</p>
+      <p>${t("These are the real stored settings. Payments stay opening soon/OFF. Commission and prices below are owner-approved defaults, admin-editable; no live charge without owner approval.",
+        "یہ اصل محفوظ ترتیبات ہیں۔ ادائیگی جلد کھلے گی اور کمیشن اس وقت تک مقرر نہیں جب تک مالک لکھ کر فیصلہ نہ کرے — یہ صفحہ رقم کی کوئی قدر فرض یا تبدیل نہیں کرتا۔")}</p>
       ${rows.length ? `<dl class="kv">${rows.map((r) => `<div><dt dir="ltr">${esc(r.key)}</dt>
         <dd dir="ltr">${esc(JSON.stringify(r.value))}</dd></div>`).join("")}</dl>`
         : `<p>${t("No settings rows could be loaded.", "ترتیبات لوڈ نہیں ہو سکیں۔")}</p>`}
@@ -2225,8 +2344,8 @@
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save promotion price", "پروموشن قیمت محفوظ کریں")}</button></div></form></div>
       ${pricing ? `
       <div class="form-card"><h3>${t("Points (credits) value — CEO editable", "Points (کریڈٹ) کی قیمت — CEO بدل سکتا ہے")}</h3>
-      <p class="fn-meta">${t("These prices show on the Pricing page. Buying is setup_required until payments open; changing a price here charges nobody.",
-        "یہ قیمتیں Pricing صفحے پر نظر آتی ہیں۔ ادائیگی کھلنے تک خریدنا setup_required ہے؛ یہاں قیمت بدلنے سے کسی سے رقم نہیں لی جاتی۔")}</p>
+      <p class="fn-meta">${t("These prices show on the Pricing page. Buying is opening soon, when payments open; changing a price here charges nobody.",
+        "یہ قیمتیں Pricing صفحے پر نظر آتی ہیں۔ ادائیگی کھلنے تک خریدنا جلد کھلے گا؛ یہاں قیمت بدلنے سے کسی سے رقم نہیں لی جاتی۔")}</p>
       <form id="fn-credit-packs"><div class="form-grid">
         ${pricing.packs.map((pk, i) => `
           ${field(t("Pack", "Pack") + " " + (i + 1) + " — " + t("credits", "کریڈٹ"), input("credits" + i, `type="number" min="1" max="1000000" required value="${esc(pk.credits)}"`))}
@@ -2238,8 +2357,8 @@
         ${field(t("Credits per offer after that", "اس کے بعد فی offer کریڈٹ"), input("offerCredits", `type="number" min="0" max="1000" required value="${esc(pricing.offerCredits)}"`))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save offer terms", "Offer شرائط محفوظ کریں")}</button></div></form></div>
       <div class="form-card"><h3>${t("Subscription plans — CEO editable", "Subscription plans — CEO بدل سکتا ہے")}</h3>
-      <p class="fn-meta">${t("Free plan stays free. Premium subscribe is setup_required until payments open; grant Premium manually from Users & roles.",
-        "Free plan مفت رہے گا۔ Premium subscribe ادائیگی کھلنے تک setup_required ہے؛ Premium دستی طور پر Users & roles سے دیں۔")}</p>
+      <p class="fn-meta">${t("Free plan stays free. Premium subscribe is opening soon, when payments open; grant Premium manually from Users & roles.",
+        "Free plan مفت رہے گا۔ Premium subscribe ادائیگی کھلنے تک جلد کھلے گا؛ Premium دستی طور پر Users & roles سے دیں۔")}</p>
       <form id="fn-sub-plans"><div class="form-grid">
         ${field(t("Premium Tutor — monthly USD", "Premium Tutor — ماہانہ USD"), input("tutorMonthly", `type="number" min="0" step="any" required value="${esc(plan("tutor","premium").monthly ?? 9.99)}"`))}
         ${field(t("Premium Tutor — yearly USD", "Premium Tutor — سالانہ USD"), input("tutorYearly", `type="number" min="0" step="any" required value="${esc(plan("tutor","premium").yearly ?? 99)}"`))}
@@ -2270,7 +2389,7 @@
         ${field(t("Teacher Starter USD/month", "Teacher Starter USD/ماہ"), input("teacher_starter_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_starter_usd)}"`))}
         ${field(t("Teacher Pro USD/month", "Teacher Pro USD/ماہ"), input("teacher_pro_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_pro_usd)}"`))}
         ${field(t("Teacher Premium USD/month", "Teacher Premium USD/ماہ"), input("teacher_premium_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_premium_usd)}"`))}
-        ${field(t("Live payments", "Live ادائیگیاں"), sel("payments_enabled", [["false", t("OFF — setup_required", "بند — setup_required")]], "false"))}
+        ${field(t("Live payments", "Live ادائیگیاں"), sel("payments_enabled", [["false", t("OFF — payments opening soon", "بند — opening soon")]], "false"))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save business settings", "کاروباری ترتیبات محفوظ کریں")}</button></div></form></div>
       ${L.payment()}`));
     onSubmit($f("#fn-business-settings", el), async (f) => {
@@ -2693,7 +2812,7 @@
        pages stay open; users without a verified factor are never gated. */
     const MFA_PUBLIC = ["home", "tutors", "tutor-detail", "institutes", "institute-detail",
       "blog", "blog-detail", "register", "how", "help", "safety", "policies", "become",
-      "pricing", "payments", "hamna"];
+      "pricing", "payments", "hamna", "jobs", "ranking"];
     if (mfa && S.user && S.profile && mfaEligible() && !MFA_PUBLIC.includes(page)
         && await mfa.needsChallenge()) {
       const el = $f("#fn-main") || $f("#main");

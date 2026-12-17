@@ -1,6 +1,70 @@
 {
   "rewrites": [
     {
+      "source": "/hamna",
+      "destination": "/seo/hamna.html"
+    },
+    {
+      "source": "/payments",
+      "destination": "/seo/payments.html"
+    },
+    {
+      "source": "/tutors",
+      "destination": "/seo/tutors.html"
+    },
+    {
+      "source": "/jobs",
+      "destination": "/seo/jobs.html"
+    },
+    {
+      "source": "/pricing",
+      "destination": "/seo/pricing.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/seo/register.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/seo/login.html"
+    },
+    {
+      "source": "/institutes",
+      "destination": "/seo/institutes.html"
+    },
+    {
+      "source": "/post",
+      "destination": "/seo/post.html"
+    },
+    {
+      "source": "/become",
+      "destination": "/seo/become.html"
+    },
+    {
+      "source": "/how-it-works",
+      "destination": "/seo/how-it-works.html"
+    },
+    {
+      "source": "/blog",
+      "destination": "/seo/blog.html"
+    },
+    {
+      "source": "/trust",
+      "destination": "/seo/trust.html"
+    },
+    {
+      "source": "/help",
+      "destination": "/seo/help.html"
+    },
+    {
+      "source": "/policies",
+      "destination": "/seo/policies.html"
+    },
+    {
+      "source": "/ranking",
+      "destination": "/seo/ranking.html"
+    },
+    {
       "source": "/((?!panel(?:/|$)|[^/]+\\.[^/]+$).*)",
       "destination": "/index.html"
     }

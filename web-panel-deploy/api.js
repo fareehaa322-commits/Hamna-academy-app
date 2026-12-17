@@ -365,6 +365,13 @@
         const rows = unwrap(await db().from("tuvio_requirements").select("*")) || [];
         return rows.filter((r) => OPEN_REQUIREMENT.includes(lower(r.status)));
       },
+      /* Public jobs teaser: safe projection only (no owner, goals or contact). */
+      async publicJobs() {
+        return unwrap(await db().rpc("tuvio_public_jobs")) || [];
+      },
+      async publicPricing() {
+        return unwrap(await db().rpc("tuvio_public_pricing")) || {};
+      },
       async requirement(id) {
         return unwrap(await db().from("tuvio_requirements").select("*").eq("id", id).maybeSingle());
       },
@@ -795,6 +802,14 @@
           promotion: { credits: Number(by.promotion?.credits ?? 50), days: Number(by.promotion?.days ?? 7) },
           business: by.business_settings || {},
           paymentsEnabled: by.business_settings?.payments_enabled === true,
+          homeTuitionEnabled: by.business_settings?.home_tuition_enabled === true,
+          marketplaceCommission: Number(by.business_settings?.commission_percent ?? 15),
+          academyCommission: Number(by.business_settings?.academy_commission_percent ?? 20),
+          studentPremiumUsd: Number(by.business_settings?.student_premium_usd ?? 49),
+          teacherPlansUsd: { starter: Number(by.business_settings?.teacher_starter_usd ?? 4.99),
+            pro: Number(by.business_settings?.teacher_pro_usd ?? 9.99),
+            premium: Number(by.business_settings?.teacher_premium_usd ?? 19.99) },
+          creditPriceUsd: Number(by.business_settings?.credit_price_usd ?? 0.1),
           freeLeadsPeriod: by.offer_terms?.free_leads_period || "lifetime_welcome_per_approved_tutor"
         };
       },

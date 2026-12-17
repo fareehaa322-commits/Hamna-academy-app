@@ -15,7 +15,7 @@
  * - Change/remove requires a current 6-digit code first, then unenroll,
  *   then (for change) a fresh enrollment.
  * - If TOTP MFA is disabled in the Supabase project, the UI says
- *   setup_required honestly instead of pretending MFA is on.
+ *   opening soon honestly instead of pretending MFA is on.
  * - Lost authenticator recovery is an admin reset (documented in the UI):
  *   an admin removes the factor in the Supabase dashboard
  *   (Authentication -> Users -> user -> MFA factors) or via the service-role
@@ -104,7 +104,7 @@
       autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr"
       placeholder="123456" aria-label="${mfaEsc(tr("6-digit authenticator code", "6 ہندسوں کا authenticator کوڈ"))}"
       style="letter-spacing:.35em;text-align:center;font-size:1.25rem;max-width:220px;padding:11px 12px">`;
-    const setupRequiredHtml = () => `<span class="${cls.pill}">setup_required</span>
+    const setupRequiredHtml = () => `<span class="${cls.pill}">opening soon</span>
       <p><b>${mfaEsc(tr("Authenticator (MFA) is not enabled for this service yet.",
         "اس سروس کے لیے Authenticator (MFA) ابھی فعال نہیں ہے۔"))}</b></p>
       <p class="${cls.muted}">${mfaEsc(tr(

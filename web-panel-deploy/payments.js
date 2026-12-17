@@ -117,8 +117,8 @@
     const gate = await paymentsGate(true);
     if (!gate.enabled) {
       const e = new Error(tt(
-        "Payments are currently OFF (setup_required). No charge was made and no card was asked for.",
-        "ادائیگیاں فی الحال بند ہیں (setup_required)۔ کوئی رقم نہیں لی گئی اور کارڈ نہیں مانگا گیا۔"));
+        "Payments are currently OFF (opening soon). No charge was made and no card was asked for.",
+        "ادائیگیاں فی الحال بند ہیں (opening soon)۔ کوئی رقم نہیں لی گئی اور کارڈ نہیں مانگا گیا۔"));
       e.code = "payments_disabled";
       throw e;
     }
@@ -139,7 +139,7 @@
      by the function, so it is never sent there. */
   async function callHamnaFunction(name, body) {
     const hc = hamnaClient();
-    if (!hc) throw new Error("HAMNA payment backend is not configured (setup_required).");
+    if (!hc) throw new Error("HAMNA payment backend is not configured (opening soon).");
     const session = await hamnaSession();
     if (!session) {
       const e = new Error(tt(
@@ -162,7 +162,7 @@
   function stripeModal(title, clientSecret, mode) {
     return new Promise((resolve) => {
       if (!globalThis.Stripe || !CFG.stripePublishableKey) {
-        resolve({ ok: false, error: "Stripe.js is not loaded (setup_required)." });
+        resolve({ ok: false, error: "Stripe.js is not loaded (opening soon)." });
         return;
       }
       const stripe = globalThis.Stripe(CFG.stripePublishableKey);
@@ -290,7 +290,7 @@
   }
 
   /* ---------- UI ---------- */
-  const offPill = `<span class="status-pill">setup_required · OFF</span>`;
+  const offPill = `<span class="status-pill">Payments opening soon</span>`;
   function gateBanner(gate) {
     return gate.enabled
       ? `<div class="list-card"><span class="status-pill">${tt("Payments ON", "ادائیگیاں آن ہیں")}</span>
@@ -331,7 +331,7 @@
         ? `<p class="fn-meta">${tt("HAMNA teacher sign-in required.", "HAMNA استاد لاگ اِن ضروری ہے۔")}</p>`
         : row ? payBtn(gate, `data-pay-teacher-sub="${escP(row.id)}" data-plan-name="${escP(p.name)}"`,
             tt("Subscribe", "Subscribe کریں") + " — " + p.name)
-        : `<button class="btn btn-ghost btn-sm" type="button" disabled>${tt("Plan not available yet — setup_required", "Plan ابھی دستیاب نہیں — setup_required")}</button>`;
+        : `<button class="btn btn-ghost btn-sm" type="button" disabled>${tt("Plan not available yet — opening soon", "Plan ابھی دستیاب نہیں — opening soon")}</button>`;
       return `<div class="card plan-card"><h3>${escP(p.name)}</h3>
         <p><span class="price">${escP(price)}</span> / ${tt("month", "مہینہ")}</p>${btn}</div>`;
     }).join("");
@@ -356,11 +356,11 @@
        fee only). The code path is prepared behind
        CFG.premiumPaymentType; until the backend defines that
        payment_type and credits Premium on webhook, this stays
-       setup_required even if payments are switched on. */
+       opening soon even if payments are switched on. */
     const ready = Boolean(CFG.premiumPaymentType);
     const btn = ready
       ? payBtn(gate, `data-pay-premium="1"`, tt("Buy Student Premium — USD 49/month", "Student Premium خریدیں — USD 49/مہینہ"))
-      : `<button class="btn btn-ghost btn-sm" type="button" disabled>${tt("Buy Premium — setup_required", "Premium خریدیں — setup_required")}</button>`;
+      : `<button class="btn btn-ghost btn-sm" type="button" disabled>${tt("Buy Premium — opening soon", "Premium خریدیں — opening soon")}</button>`;
     return `<div class="list-card" id="checkout-premium"><h3>${tt("Student Premium", "Student Premium")}</h3>
       <p><span class="price">USD 49</span> / ${tt("month", "مہینہ")}</p>
       <p class="fn-meta">${tt("Priority tutor matching, featured requirement and Premium badge. Admin can grant Premium manually today; buying it opens once the payment backend defines this product.",
@@ -381,8 +381,8 @@
       ? `${chat ? `<h4>${tt("Chat points", "Chat points")}</h4><div class="grid grid-3">${chat}</div>` : ""}
          ${req ? `<h4>${tt("Request points", "Request points")}</h4><div class="grid grid-3">${req}</div>` : ""}`
       : `<p class="fn-meta">${signedIn
-          ? tt("Credit packages are not readable from the backend yet (setup_required). Free credits keep everything usable meanwhile.",
-              "کریڈٹ پیکجز ابھی نظام سے نہیں پڑھے جا سکے (setup_required)۔ اس دوران مفت کریڈٹ سے سب چلتا رہے گا۔")
+          ? tt("Credit packages are not readable from the backend yet (opening soon). Free credits keep everything usable meanwhile.",
+              "کریڈٹ پیکجز ابھی نظام سے نہیں پڑھے جا سکے (opening soon)۔ اس دوران مفت کریڈٹ سے سب چلتا رہے گا۔")
           : tt("Sign in with your HAMNA account to see credit packages. Leresta free credits (100 on signup + 10 daily) need no payment.",
               "کریڈٹ پیکجز دیکھنے کے لیے HAMNA اکاؤنٹ سے لاگ اِن کریں۔ Leresta مفت کریڈٹ (signup پر 100 + روزانہ 10) کے لیے ادائیگی نہیں چاہیے۔")}</p>`;
     return `<div class="list-card" id="checkout-credits"><h3>${tt("Buy credits (points)", "کریڈٹ خریدیں (points)")}</h3>
@@ -484,8 +484,8 @@
       }
     };
     el.querySelectorAll("[data-pay-off]").forEach((b) => b.onclick = () =>
-      msg(tt("Payments are currently OFF (setup_required). No charge was made and no card was asked for.",
-        "ادائیگیاں فی الحال بند ہیں (setup_required)۔ کوئی رقم نہیں لی گئی اور کارڈ نہیں مانگا گیا۔"), true));
+      msg(tt("Payments are currently OFF (opening soon). No charge was made and no card was asked for.",
+        "ادائیگیاں فی الحال بند ہیں (opening soon)۔ کوئی رقم نہیں لی گئی اور کارڈ نہیں مانگا گیا۔"), true));
     el.querySelectorAll("[data-pay-student-fee]").forEach((b) => b.onclick = () => run(b, () => {
       const saved = (data.cards || []).find((c) => c.is_default) || (data.cards || [])[0];
       return checkout({
@@ -538,7 +538,7 @@
       const f = new FormData(login);
       const hc = hamnaClient();
       const errBox = el.querySelector("#hamna-pay-login-err");
-      if (!hc) { errBox.textContent = "HAMNA backend not configured (setup_required)."; return; }
+      if (!hc) { errBox.textContent = "HAMNA backend not configured (opening soon)."; return; }
       const { error } = await hc.auth.signInWithPassword({
         email: String(f.get("email") || "").trim(), password: String(f.get("password") || "") });
       if (error) { errBox.textContent = error.message; return; }
@@ -563,7 +563,7 @@
       wrapped.__hamnaCheckout = true;
       PAGES.payments = wrapped;
     }
-    /* Pricing / credits pages still render disabled setup_required buy
+    /* Pricing / credits pages still render disabled opening soon buy
        buttons; point them at the real checkout (which itself refuses
        while payments are OFF) instead of leaving dead buttons. */
     const linkifyBuyButtons = () => {
@@ -576,7 +576,7 @@
         b.dataset.payLinked = "1";
         const a = document.createElement("a");
         a.className = b.className; a.href = "/payments?item=" + item;
-        a.textContent = label.replace(/setup required|ترتیب باقی ہے/gi, "").replace(/[—-]\s*$/, "").trim()
+        a.textContent = label.replace(/opening soon|ترتیب باقی ہے/gi, "").replace(/[—-]\s*$/, "").trim()
           + " — " + tt("checkout (payments OFF)", "چیک آؤٹ (ادائیگیاں بند)");
         b.replaceWith(a);
       });

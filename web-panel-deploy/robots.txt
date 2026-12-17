@@ -24,4 +24,8 @@ Disallow: /profile
 Disallow: /settings
 Disallow: /support
 
+Disallow: /seo/
+
+Disallow: /review
+
 Sitemap: https://app.hamnainternationalquranacademy.com/sitemap.xml

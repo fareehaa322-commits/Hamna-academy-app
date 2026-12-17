@@ -1287,7 +1287,7 @@ function mfaLoginView(){
   onSignOut:()=>sb.auth.signOut().then(()=>login())});}
 function loadMfa(){
  const box=document.getElementById('mfabox');if(!box)return;
- if(!hamnaMfa){box.innerHTML='<p><span class="badge">setup_required</span></p><p class="muted">Authenticator module did not load. Refresh the page; if it keeps happening, contact admin. MFA state was not changed.</p>';return;}
+ if(!hamnaMfa){box.innerHTML='<p><span class="badge">opening soon</span></p><p class="muted">Authenticator module did not load. Refresh the page; if it keeps happening, contact admin. MFA state was not changed.</p>';return;}
  hamnaMfa.mountSettings(box,{eligible:true});}
 
 

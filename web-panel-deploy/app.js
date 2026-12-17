@@ -85,7 +85,7 @@ const bookingTimeline = () => `<div class="list-card"><span class="icon-box">${i
 const ROUTE_ALIASES = {
   "": "home", "search": "tutors", "find-tutors": "tutors", "tutors": "tutors",
   "how-it-works": "how", "trust": "safety", "trust-and-safety": "safety",
-  "become-a-tutor": "become", "home": "home",
+  "become-a-tutor": "become", "home": "home", "ranking": "ranking", "how-ranking-works": "ranking",
   "signup": "register", "sign-up": "register",
   "jobs": "jobs", "open-requirements": "jobs",
   "dashboard-tutor": "tutor/overview", "tutor-profile": "tutor/profile",
@@ -183,11 +183,12 @@ const ROUTE_META = {
   blog: ["Blog — Leresta", "Guides and news about learning with tutors: Quran, school, IT, languages and skills."],
   hamna: ["HAMNA International Quran Academy — inside Leresta",
     "Live 1-on-1 Quran classes: Noorani Qaida, Nazra, Tajweed, Hifz and Islamic Studies. One free trial class. A separate academy inside Leresta with its own teachers, plans and panel."],
-  payments: ["Payments — Leresta", "Payment providers, credits, commission and subscription plans. All payments are currently OFF (setup_required); no money is taken."],
+  payments: ["Payments — Leresta", "Payment providers, credits, commission and subscription plans. All payments are currently OFF (opening soon); no money is taken."],
   help: ["Help centre — Leresta", "Answers and support routes for Leresta learners, tutors and institutes."],
   safety: ["Trust & safety — Leresta", "Verification, child safety, blocking, reporting and moderation on Leresta."],
   policies: ["Policies — Leresta", "Draft Leresta policies: terms, privacy, refunds, cancellation and safeguarding."],
   login: ["Log in — Leresta", "Log in to your Leresta account."],
+  ranking: ["How ranking works — Leresta", "How tutors are ordered in Leresta search: relevance and verified checks first, Featured placements always labelled. No pure pay-to-rank."],
   register: ["Sign up — Leresta", "Create a Leresta account as a student, teacher, parent/guardian, academy or company."]
 };
 function applySeo(page, joined) {
@@ -205,11 +206,17 @@ function applySeo(page, joined) {
     (PRELAUNCH_NOINDEX || priv) ? "noindex,nofollow" : "index,follow");
 }
 
+const UI_LANGS = [["en","English"],["ur","اردو"],["ar","العربية"],["zh","中文"],["ms","Bahasa Melayu"]];
+const langSelect = () => {
+  const cur = localStorage.getItem("leresta-ui-lang") || lang;
+  return `<select class="ui-lang-select" data-ui-lang aria-label="Language / زبان">${UI_LANGS.map(([c, n]) =>
+    `<option value="${c}" ${c === cur ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+};
 function header(active) {
   const links = [
-    ["tutors", "tutors", t("Find tutors","استاد تلاش کریں")], ["institutes", "institutes", t("Institutes","ادارے")],
+    ["tutors", "tutors", t("Find tutors","استاد تلاش کریں")],
     ["jobs", "jobs", t("Jobs","کام")],
-    ["how-it-works", "how", t("How it works","یہ کیسے کام کرتا ہے")], ["pricing", "pricing", t("Pricing","قیمتیں")], ["blog", "blog", t("Blog","بلاگ")],
+    ["institutes", "institutes", t("Institutes","ادارے")],
     ["become", "become", t("Become a tutor","استاد بنیں")]
   ];
   return protoBanner() + `<div class="wrap header-in">
@@ -217,12 +224,9 @@ function header(active) {
     <a class="logo" href="/" aria-label="Leresta — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
     <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, k, l]) => `<a href="/${p}" class="${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}<a href="/hamna" class="nav-hamna ${active === "hamna" ? "active" : ""}" ${active === "hamna" ? 'aria-current="page"' : ""}>${hamnaMark}<span>HAMNA Academy</span></a></nav>
     <div class="header-actions">
-      <div class="lang-toggle" role="group" aria-label="Language / زبان">
-        <button type="button" data-lang="en" aria-pressed="${lang === "en"}">EN</button>
-        <button type="button" data-lang="ur" aria-pressed="${lang === "ur"}">اردو</button>
-      </div>
-      <span id="auth-actions" style="display:contents"><a class="btn btn-outline btn-sm auth-btn" href="/login">${t("Log in","لاگ اِن")}</a>
-      <a class="btn btn-primary btn-sm auth-btn" href="/register">${t("Sign up","سائن اپ")}</a></span>
+      ${langSelect()}
+      <span id="auth-actions" style="display:contents"><a class="btn btn-ghost btn-sm auth-btn" href="/login">${t("Log in","لاگ اِن")}</a>
+      <a class="btn btn-primary btn-sm auth-btn" href="/register">${t("Sign up free","مفت سائن اپ")}</a></span>
     </div>
   </div>`;
 }
@@ -239,7 +243,7 @@ function drawer(active) {
     ["hamna","hamna",t("HAMNA Academy","HAMNA اکیڈمی")],
     ["become","become",t("Become a tutor","استاد بنیں")],
     ["how-it-works","how",t("How it works","یہ کیسے کام کرتا ہے")],
-    ["pricing","pricing",t("Points & subscription","Points اور subscription")],
+    ["pricing","pricing",t("Pricing","قیمتیں")],["ranking","ranking",t("How ranking works","ترتیب کیسے بنتی ہے")],
     ["payments","payments",t("Payments","ادائیگیاں")],
     ["blog","blog",t("Blog / Articles","بلاگ / مضامین")],
     ["trust","safety",t("Trust & safety","اعتماد اور حفاظت")],
@@ -257,10 +261,7 @@ function drawer(active) {
     <nav class="drawer-nav" id="drawer-links">${guest.map(([pg,k,l]) =>
       `<a href="/${pg}" data-drawer-page="${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("")}<a href="/panel/" data-drawer-page="panel">HAMNA Panel</a></nav>
     <div class="drawer-foot">
-      <div class="lang-toggle" role="group" aria-label="Language / زبان">
-        <button type="button" data-lang="en" aria-pressed="${lang === "en"}">EN</button>
-        <button type="button" data-lang="ur" aria-pressed="${lang === "ur"}">اردو</button>
-      </div>
+      ${langSelect()}
       <span id="drawer-auth" style="display:contents"></span>
     </div>
   </aside>`;
@@ -287,7 +288,7 @@ function footer() {
     <div class="footer-in">
       <div><a class="logo" href="/">${logoMark}${wordmark}</a>
         <p>${t("Learn without limits. Leresta is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ Leresta اس لیے بنایا جا رہا ہے کہ سیکھنے والے، آزاد اساتذہ اور ادارے آن لائن اسباق کے لیے جُڑ سکیں — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p></div>
-      ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how-it-works",t("How it works","یہ کیسے کام کرتا ہے")],["blog",t("Blog / Articles","بلاگ / مضامین")]])}
+      ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how-it-works",t("How it works","یہ کیسے کام کرتا ہے")],["pricing",t("Pricing","قیمتیں")],["ranking",t("How ranking works","ترتیب کیسے بنتی ہے")],["blog",t("Blog / Articles","بلاگ / مضامین")]])}
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["register?role=institute",t("For institutes","اداروں کے لیے")],["pricing",t("Pricing","قیمتیں")],["payments",t("Payments","ادائیگیاں")]])}
       <div><h4>HAMNA</h4><ul>
         <li><a href="/hamna">${t("HAMNA Academy","HAMNA اکیڈمی")}</a></li>
@@ -333,15 +334,17 @@ const faqHtml = () => `<div class="faq">${FAQS().map(([q, a], i) => `
   <div class="faq-item"><button type="button" aria-expanded="false" data-faq="${i}"><span>${q}</span><span class="chev">${icon("chev", 20)}</span></button>
   <div class="faq-a"><p>${a}</p></div></div>`).join("")}</div>`;
 
-const searchForm = (id) => `<form class="search-card" id="${id}">
-  <div class="field"><label for="${id}-subject">${t("Subject","مضمون")}</label>
-    <input id="${id}-subject" name="subject" list="subject-list" placeholder="${t("e.g. Mathematics","مثلاً ریاضی")}" autocomplete="off">
+const searchForm = (id) => `<form class="search-card search-card-simple" id="${id}">
+  <div class="mode-tabs" role="group" aria-label="${t("Lesson type","سبق کی قسم")}">
+    <button type="button" class="mode-tab on" data-hero-mode="online" aria-pressed="true">${t("Online","آن لائن")}</button>
+    <button type="button" class="mode-tab" data-hero-mode="home" aria-pressed="false" disabled
+      title="${t("Home tuition is not open yet","گھر پر ٹیوشن ابھی کھلی نہیں")}">${t("Home","گھر پر")} <small>${t("not open yet","ابھی نہیں")}</small></button>
+  </div>
+  <div class="field"><label for="${id}-subject">${t("What do you want to learn?","آپ کیا سیکھنا چاہتے ہیں؟")}</label>
+    <input id="${id}-subject" name="subject" list="subject-list" placeholder="${t("e.g. Mathematics, Quran, English","مثلاً ریاضی، قرآن، انگریزی")}" autocomplete="off">
     <datalist id="subject-list">${SUBJECTS.map((s) => `<option value="${s}">`).join("")}</datalist></div>
-  <div class="field"><label for="${id}-level">${t("Level","درجہ")}</label>
-    <select id="${id}-level" name="level">${opts(LEVELS, "", "Any level", "کوئی بھی درجہ")}</select></div>
-  <div class="field"><label for="${id}-language">${t("Lesson language","سبق کی زبان")}</label>
-    <select id="${id}-language" name="language">${langOpts("")}</select></div>
-  <button class="btn btn-primary" type="submit">${icon("search", 19)} ${t("Search","تلاش")}</button>
+  <button class="btn btn-primary" type="submit">${icon("search", 19)} ${t("Search tutors","استاد تلاش کریں")}</button>
+  <p class="fn-meta search-simple-note">${t("Level, language, budget and more filters are on the results page.","درجہ، زبان، بجٹ اور مزید فلٹرز نتائج کے صفحے پر ہیں۔")}</p>
 </form>`;
 
 function homePage() {
@@ -936,10 +939,28 @@ function dashboard(kind) {
   </div>`;
 }
 
+function rankingPage() {
+  const rows = [
+    [t("1. Match to your search","۱۔ آپ کی تلاش سے مطابقت"), t("Subject, level, lesson language, mode (online/home), country/city, budget and availability decide who is relevant to you first.","مضمون، درجہ، سبق کی زبان، طریقہ (آن لائن/گھر)، ملک/شہر، بجٹ اور اوقات پہلے طے کرتے ہیں کہ کون آپ کے لیے موزوں ہے۔")],
+    [t("2. Verified checks","۲۔ تصدیق شدہ جانچیں"), t("A blue Verified badge means identity AND qualification were both checked by admin. Each check is labelled separately — we never claim a check that was not done.","نیلا Verified بیج مطلب شناخت اور قابلیت دونوں ایڈمن نے جانچیں۔ ہر جانچ الگ ظاہر ہوتی ہے — جو جانچ نہ ہوئی ہو اس کا دعویٰ کبھی نہیں۔")],
+    [t("3. Profile strength","۳۔ پروفائل کی مضبوطی"), t("Complete profiles rank better: photo, clear headline and bio, subjects, languages, rate, experience and availability. Tutors see their own checklist and percentage in their dashboard.","مکمل پروفائل بہتر درجے پر آتا ہے: تصویر، واضح سرخی اور تعارف، مضامین، زبانیں، فیس، تجربہ اور اوقات۔ استاد اپنا چیک لسٹ اور فیصد ڈیش بورڈ میں دیکھ سکتا ہے۔")],
+    [t("4. Real reviews","۴۔ اصل آراء"), t("Ratings come only from completed lessons on Leresta. New tutors show “No reviews yet” honestly.","ریٹنگ صرف Leresta پر مکمل اسباق سے آتی ہے۔ نئے استاد کے پاس سچائی سے ”ابھی کوئی رائے نہیں“ لکھا آتا ہے۔")],
+    [t("5. Featured (sponsored) — always labelled","۵۔ Featured (اشتہاری) — ہمیشہ ظاہر"), t("A tutor can spend credits to be Featured for a few days. Featured listings are labelled “Featured / Promoted” and still must be approved and relevant. Paying never buys the Verified badge, reviews, or a guaranteed top place for every search — there is no pure pay-to-rank.","استاد کریڈٹ خرچ کر کے چند دن Featured ہو سکتا ہے۔ Featured لسٹنگ پر ”Featured / پروموٹڈ“ واضح لکھا ہوتا ہے اور منظور شدہ و موزوں ہونا پھر بھی ضروری ہے۔ پیسے سے Verified بیج، آراء یا ہر تلاش میں پہلی جگہ کی ضمانت کبھی نہیں ملتی — خالص پیسے سے درجہ نہیں بنتا۔")]
+  ];
+  return pageHead(t("How ranking works","ترتیب کیسے بنتی ہے"), t("How ranking works","ترتیب کیسے بنتی ہے"),
+    t("Plain rules, published before launch. The same order applies to everyone.","سادہ اصول، آغاز سے پہلے شائع شدہ۔ یہی ترتیب سب پر لاگو ہوتی ہے۔")) + `
+  <section class="section"><div class="wrap">
+    <div class="grid grid-2">${rows.map(([h, p]) => `<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join("")}</div>
+    <p class="note" style="margin-top:22px">${t("Unapproved, suspended or incomplete profiles never appear in search. Contact numbers stay private — you message inside Leresta.","غیر منظور شدہ، معطل یا نامکمل پروفائل تلاش میں کبھی نہیں آتے۔ رابطہ نمبر نجی رہتے ہیں — پیغام Leresta کے اندر ہوتا ہے۔")}</p>
+    <p style="margin-top:18px"><a class="btn btn-primary" href="/tutors">${t("Find tutors","استاد تلاش کریں")}</a>
+    <a class="btn btn-ghost" href="/become">${t("Become a tutor","استاد بنیں")}</a></p>
+  </div></section>`;
+}
+
 /* ---------- render & events ---------- */
 const PAGES = {
   home: homePage, tutors: tutorsPage, institutes: institutesPage, post: postPage,
-  become: becomePage, how: howPage, help: helpPage, safety: safetyPage, policies: policiesPage,
+  become: becomePage, how: howPage, ranking: rankingPage, help: helpPage, safety: safetyPage, policies: policiesPage,
   login: () => authPage("login"), register: () => authPage("register"),
   "dashboard-student": () => dashboard("student"), "dashboard-tutor": () => dashboard("tutor"),
   "dashboard-admin": () => dashboard("admin")
@@ -994,9 +1015,14 @@ function readWizard() {
   Object.entries(map).forEach(([k, s]) => { const el = $(s); if (el) W[k] = el.value.trim ? el.value.trim() : el.value; });
 }
 function bind() {
-  $$("[data-lang]").forEach((b) => b.onclick = () => {
-    if (current === "post") readWizard();
-    lang = b.dataset.lang; localStorage.setItem("tuvio-lang", lang); render(false);
+  $$("[data-ui-lang]").forEach((sel) => sel.onchange = () => {
+    localStorage.setItem("leresta-ui-lang", sel.value);
+    if (sel.value === "en" || sel.value === "ur") localStorage.setItem("tuvio-lang", sel.value);
+    location.reload();
+  });
+  $$("[data-hero-mode]").forEach((b) => b.onclick = () => {
+    if (b.disabled) return;
+    $$("[data-hero-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
   });
   const menu = $("#menu-btn");
   if (menu) menu.onclick = () => {
@@ -1018,8 +1044,9 @@ function bind() {
   if (search) search.onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(search); const p = new URLSearchParams();
-    ["subject", "level", "language"].forEach((k) => { if (f.get(k)) p.set(k, f.get(k)); });
-    TF = { subject: "", subjects: f.get("subject") ? [f.get("subject")] : [], level: f.get("level") || "", language: "", languages: f.get("language") ? [f.get("language")] : [], countries: [], budget: "", currency: "USD", availability: "", checks: [] };
+    if (f.get("subject")) p.set("subject", f.get("subject"));
+    p.set("mode", search.querySelector("[data-hero-mode].on")?.dataset.heroMode || "online");
+    TF = { subject: "", subjects: f.get("subject") ? [f.get("subject")] : [], level: "", language: "", languages: [], countries: [], budget: "", currency: "USD", availability: "", checks: [] };
     go("#/tutors" + (p.toString() ? "?" + p : ""));
     if (current === "tutors") render();
   };
