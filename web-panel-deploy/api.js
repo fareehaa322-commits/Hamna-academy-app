@@ -430,7 +430,9 @@
           learner_id: learnerId, tutor_id: tutor.id, requirement_id: null, offer_id: null,
           subject_text: v.subjectText, kind: "lesson", starts_at: v.startsAt,
           ends_at: bookingEnd(v.startsAt, minutes), timezone: v.timezone,
-          rate: tutor.hourlyRate, currency: tutor.currency || "USD"
+          rate: tutor.hourlyRate, currency: tutor.currency || "USD",
+          class_provider: ["zoom","meet","builtin"].includes(v.classProvider) ? v.classProvider : "zoom",
+          recording_consent: v.recordingConsent === true
         }).select().single());   /* status + meeting_link: database defaults */
       },
       async myBookings(userId) {
@@ -691,6 +693,14 @@
       async superAdminSetRole(userId, role) {
         return unwrap(await db().rpc("tuvio_super_admin_set_role",
           { p_user_id: userId, p_role: role }));
+      },
+      async businessSettings() {
+        const row = unwrap(await db().from("tuvio_settings").select("*").eq("key", "business_settings").maybeSingle());
+        return row?.value || {};
+      },
+      async saveBusinessSettings(value) {
+        return unwrap(await db().from("tuvio_settings").upsert(
+          { key: "business_settings", value }, { onConflict: "key" }).select().single());
       },
       async adminSettings() {
         return unwrap(await db().from("tuvio_settings").select("*").order("key")) || [];

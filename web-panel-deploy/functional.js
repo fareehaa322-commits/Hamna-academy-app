@@ -817,6 +817,8 @@
           ${field(t("Start (your local time) *", "آغاز (آپ کا مقامی وقت) *"), input("starts", 'type="datetime-local" required'), true)}
           ${field(t("Minutes", "منٹ"), input("lessonMinutes", `type="number" min="15" max="240" step="15" value="${esc(tu.lessonMinutes)}"`))}
           ${field(t("Your time zone", "آپ کا ٹائم زون"), input("timezone", `value="${esc(S.profile.timezone || tz())}"`))}
+          ${field(t("Class provider", "کلاس کا ذریعہ"), sel("classProvider", [["zoom","Zoom"],["meet","Google Meet"],["builtin", t("Leresta classroom (setup_required)", "Leresta کلاس روم (setup_required)")]]))}
+          <label class="check"><input type="checkbox" name="recordingConsent" value="1"> <span>${t("I consent to lesson recording (default OFF; recording only with consent)", "میں سبق ریکارڈنگ کی اجازت دیتا ہوں (default بند؛ صرف اجازت سے)")}</span></label>
         </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send booking request", "بکنگ درخواست بھیجیں")}</button></div></form></div>`
       : S.user ? `<p class="note">${t("Booking requests are sent from a learner or guardian account.", "بکنگ درخواستیں طالب علم یا سرپرست اکاؤنٹ سے بھیجی جاتی ہیں۔")}</p>`
       : L.loginFirst()}
@@ -849,7 +851,8 @@
     onSubmit($f("#fn-book", el), async (f) => {
       await api.directBooking(S.user.id, tu, { subjectText: f.get("subjectText"),
         startsAt: new Date(f.get("starts")).toISOString(), lessonMinutes: f.get("lessonMinutes"),
-        timezone: f.get("timezone") });
+        timezone: f.get("timezone"), classProvider: f.get("classProvider"),
+        recordingConsent: f.get("recordingConsent") === "1" });
       S.flash = t("Booking request saved. The tutor still has to accept it; no payment was taken.",
         "بکنگ درخواست محفوظ ہو گئی۔ استاد نے ابھی قبول کرنا ہے؛ کوئی ادائیگی نہیں لی گئی۔");
       location.hash = "#/bookings";
@@ -1059,6 +1062,13 @@
       api.openRequirements(), api.mySavedJobs(S.user.id).catch(() => []),
       api.myCredits(S.user.id).catch(() => ({ balance: 0 }))]);
     const pricing = await api.pricingSettings().catch(() => null);
+    const biz = { commission_percent:15, academy_commission_percent:20, credit_price_usd:0.10,
+      free_leads:3, lead_credits:10, lead_refund_rule:"invalid_or_spam_or_unread_7d",
+      home_tuition_enabled:false, verification_fee_enabled:false, verification_fee_usd:5,
+      free_trial_classes:1, cancellation_hours:12, teacher_missed_rule:"makeup_or_credit",
+      recording_default_off:true, student_premium_usd:49, teacher_starter_usd:4.99,
+      teacher_pro_usd:9.99, teacher_premium_usd:19.99, payments_enabled:false,
+      ...(await api.businessSettings().catch(() => ({}))) };
     const rows = allRows.filter((r) => r.owner_id !== S.user.id);
     const savedIds = new Set(saved.map((x) => String(x.requirement_id)));
     const paint = () => {
@@ -1328,6 +1338,7 @@
         <div><dt>${t("Lesson link", "سبق کا لنک")}</dt><dd>${/^https?:\/\//.test(b.meeting_link || "")
           ? `<a class="btn btn-primary btn-sm" href="${esc(b.meeting_link)}" target="_blank" rel="noopener noreferrer">${t("Join lesson", "سبق میں شامل ہوں")}</a>`
           : t("Not added yet — the tutor adds the private link; students only Join.", "ابھی شامل نہیں — نجی لنک استاد شامل کرے گا؛ طالب علم صرف Join کرے گا۔")}</dd></div>
+        <div><dt>${t("Class provider", "کلاس کا ذریعہ")}</dt><dd>${esc({zoom:"Zoom",meet:"Google Meet",builtin:t("Leresta classroom (setup_required)", "Leresta کلاس روم (setup_required)")}[b.class_provider] || "Zoom")} · ${t("Recording", "ریکارڈنگ")}: ${b.recording_consent ? t("consented", "اجازت ہے") : t("OFF (no consent)", "بند (اجازت نہیں)")}</dd></div>
         ${b.attendance ? `<div><dt>${t("Attendance", "حاضری")}</dt><dd>${pill(b.attendance)} ${esc(b.attendance_note || "")}</dd></div>` : ""}
       </dl>
       ${mine ? `<div class="fn-actions">
@@ -2165,7 +2176,7 @@
     const featText = (kind, tier) => (plan(kind, tier).features || []).join("\n");
     setHtml(el, dash("admin/settings", `
       <div class="list-card"><h3>${t("Platform settings", "پلیٹ فارم ترتیبات")}</h3>
-      <p>${t("These are the real stored settings. Payments stay setup_required and commission stays unset until the owner decides in writing — this page does not invent or change money values.",
+      <p>${t("These are the real stored settings. Payments stay setup_required/OFF. Commission and prices below are owner-approved defaults, admin-editable; no live charge without owner approval.",
         "یہ اصل محفوظ ترتیبات ہیں۔ ادائیگی setup_required رہے گی اور کمیشن اس وقت تک مقرر نہیں جب تک مالک لکھ کر فیصلہ نہ کرے — یہ صفحہ رقم کی کوئی قدر فرض یا تبدیل نہیں کرتا۔")}</p>
       ${rows.length ? `<dl class="kv">${rows.map((r) => `<div><dt dir="ltr">${esc(r.key)}</dt>
         <dd dir="ltr">${esc(JSON.stringify(r.value))}</dd></div>`).join("")}</dl>`
@@ -2203,7 +2214,46 @@
         ${field(t("Premium Institute — yearly USD", "Premium Institute — سالانہ USD"), input("instYearly", `type="number" min="0" step="any" required value="${esc(plan("institute","premium").yearly ?? 199)}"`))}
         ${field(t("Premium Institute features (one per line)", "Premium Institute خصوصیات (ہر سطر ایک)"), `<textarea name="instFeatures" rows="4">${esc(featText("institute","premium"))}</textarea>`, true)}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save subscription plans", "Subscription plans محفوظ کریں")}</button></div></form></div>` : ""}
+
+      <div class="form-card"><h3>${t("Business settings — commission, credits, toggles", "کاروباری ترتیبات — کمیشن، کریڈٹ، آن/آف")}</h3>
+      <p class="fn-meta">${t("Owner-approved defaults (2026-12-17). Payments stay OFF until testing and owner approval; changing a value here charges nobody.",
+        "مالک کے منظور شدہ defaults۔ ادائیگی جانچ اور منظوری تک بند رہے گی؛ یہاں قدر بدلنے سے کسی سے رقم نہیں لی جاتی۔")}</p>
+      <form id="fn-business-settings"><div class="form-grid">
+        ${field(t("Marketplace commission %", "Marketplace کمیشن %"), input("commission_percent", `type="number" min="0" max="100" step="any" required value="${esc(biz.commission_percent)}"`))}
+        ${field(t("HAMNA academy commission %", "HAMNA academy کمیشن %"), input("academy_commission_percent", `type="number" min="0" max="100" step="any" required value="${esc(biz.academy_commission_percent)}"`))}
+        ${field(t("Credit price USD (each)", "کریڈٹ قیمت USD (فی)"), input("credit_price_usd", `type="number" min="0" step="any" required value="${esc(biz.credit_price_usd)}"`))}
+        ${field(t("Free leads at start", "شروع میں مفت leads"), input("free_leads", `type="number" min="0" max="1000" required value="${esc(biz.free_leads)}"`))}
+        ${field(t("Credits per lead after free", "مفت کے بعد فی lead کریڈٹ"), input("lead_credits", `type="number" min="0" max="1000" required value="${esc(biz.lead_credits)}"`))}
+        ${field(t("Lead refund rule", "Lead refund اصول"), sel("lead_refund_rule", [["invalid_or_spam_or_unread_7d", t("Refund invalid/spam or unread after 7 days", "غلط/spam یا 7 دن نہ پڑھی lead واپس")],["invalid_only", t("Refund invalid/spam only", "صرف غلط/spam واپس")],["none", t("No lead refund", "کوئی lead refund نہیں")]], biz.lead_refund_rule))}
+        ${field(t("Home tuition", "گھر پر ٹیوشن"), sel("home_tuition_enabled", [["false", t("OFF (online only)", "بند (صرف آن لائن)")],["true", t("ON", "آن")]], String(!!biz.home_tuition_enabled)))}
+        ${field(t("Teacher verification fee", "استاد verification فیس"), sel("verification_fee_enabled", [["false", t("OFF (optional)", "بند (اختیاری)")],["true", t("ON", "آن")]], String(!!biz.verification_fee_enabled)))}
+        ${field(t("Verification fee USD", "Verification فیس USD"), input("verification_fee_usd", `type="number" min="0" step="any" required value="${esc(biz.verification_fee_usd)}"`))}
+        ${field(t("Free trial classes", "مفت آزمائشی کلاسز"), input("free_trial_classes", `type="number" min="0" max="10" required value="${esc(biz.free_trial_classes)}"`))}
+        ${field(t("Cancellation notice (hours)", "منسوخی اطلاع (گھنٹے)"), input("cancellation_hours", `type="number" min="0" max="720" required value="${esc(biz.cancellation_hours)}"`))}
+        ${field(t("Teacher-missed class rule", "استاد کی چھوٹی کلاس اصول"), sel("teacher_missed_rule", [["makeup_or_credit", t("Make-up class or refund/credit", "Make-up کلاس یا refund/credit")],["makeup_only", t("Make-up only", "صرف make-up")],["credit_only", t("Refund/credit only", "صرف refund/credit")]], biz.teacher_missed_rule))}
+        ${field(t("Recording default", "ریکارڈنگ default"), sel("recording_default_off", [["true", t("OFF — consent only", "بند — صرف اجازت سے")],["false", t("ON", "آن")]], String(biz.recording_default_off !== false)))}
+        ${field(t("Student Premium USD/month", "Student Premium USD/ماہ"), input("student_premium_usd", `type="number" min="0" step="any" required value="${esc(biz.student_premium_usd)}"`))}
+        ${field(t("Teacher Starter USD/month", "Teacher Starter USD/ماہ"), input("teacher_starter_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_starter_usd)}"`))}
+        ${field(t("Teacher Pro USD/month", "Teacher Pro USD/ماہ"), input("teacher_pro_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_pro_usd)}"`))}
+        ${field(t("Teacher Premium USD/month", "Teacher Premium USD/ماہ"), input("teacher_premium_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_premium_usd)}"`))}
+        ${field(t("Live payments", "Live ادائیگیاں"), sel("payments_enabled", [["false", t("OFF — setup_required", "بند — setup_required")]], "false"))}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save business settings", "کاروباری ترتیبات محفوظ کریں")}</button></div></form></div>
       ${L.payment()}`));
+    onSubmit($f("#fn-business-settings", el), async (f) => {
+      const num = (k) => Number(f.get(k));
+      await api.saveBusinessSettings({
+        commission_percent: num("commission_percent"), academy_commission_percent: num("academy_commission_percent"),
+        credit_price_usd: num("credit_price_usd"), free_leads: num("free_leads"), lead_credits: num("lead_credits"),
+        lead_refund_rule: f.get("lead_refund_rule"), home_tuition_enabled: f.get("home_tuition_enabled") === "true",
+        verification_fee_enabled: f.get("verification_fee_enabled") === "true",
+        verification_fee_usd: num("verification_fee_usd"), free_trial_classes: num("free_trial_classes"),
+        cancellation_hours: num("cancellation_hours"), teacher_missed_rule: f.get("teacher_missed_rule"),
+        recording_default_off: f.get("recording_default_off") === "true",
+        student_premium_usd: num("student_premium_usd"), teacher_starter_usd: num("teacher_starter_usd"),
+        teacher_pro_usd: num("teacher_pro_usd"), teacher_premium_usd: num("teacher_premium_usd"),
+        payments_enabled: false });
+      S.flash = t("Business settings saved. Payments remain OFF.", "کاروباری ترتیبات محفوظ ہو گئیں۔ ادائیگیاں بند رہیں گی۔"); render(false);
+    });
     onSubmit($f("#fn-credit-packs", el), async (f) => {
       const packs = pricing.packs.map((_, i) => ({
         credits: Number(f.get("credits" + i)), price: Number(f.get("price" + i)) }));
