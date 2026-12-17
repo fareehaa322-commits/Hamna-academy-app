@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>404 — Page not found | Leresta</title>
+  <meta name="description" content="This page does not exist or has moved on Leresta. Find tutors, browse subjects, or get help.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#171B35">
+  <!-- Phase 28B: real 404. Vercel serves this file with HTTP 404 for any
+       path that matches no static file and no rewrite. The SPA catch-all
+       rewrite must be replaced by the route allowlist (see
+       hidden_files/phase28b/README-patch.md) or this page never fires.
+       Standalone on purpose: no app scripts, no account data, payments OFF
+       unaffected, HAMNA untouched. -->
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+      color:#1E2238;background:#F5F6FC;line-height:1.6}
+    main{width:min(720px,100% - 40px);margin-inline:auto;padding:72px 0}
+    .eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.12em;
+      text-transform:uppercase;color:#08695F;margin:0 0 14px}
+    h1{font-size:clamp(2rem,6vw,3rem);line-height:1.15;color:#171B35;margin:0 0 16px}
+    p{color:#565D78;margin:0 0 28px;max-width:560px}
+    nav{display:flex;flex-wrap:wrap;gap:12px}
+    a.btn{display:inline-flex;align-items:center;justify-content:center;
+      border-radius:999px;padding:12px 24px;font-weight:600;text-decoration:none;
+      border:1px solid transparent}
+    a.primary{background:#5046E5;color:#fff}
+    a.ghost{background:#fff;color:#3D35C4;border-color:#DFE2F0}
+    a:focus-visible{outline:3px solid #087F75;outline-offset:2px}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">404 — Page not found</p>
+    <h1>We could not find that page</h1>
+    <p>This page does not exist or has moved. Nothing is broken in your
+       account. Check the address, or start again from a page below.</p>
+    <nav aria-label="Helpful pages">
+      <a class="btn primary" href="/">Home</a>
+      <a class="btn ghost" href="/tutors">Find tutors</a>
+      <a class="btn ghost" href="/subjects">Subjects</a>
+      <a class="btn ghost" href="/help">Help centre</a>
+    </nav>
+  </main>
+</body>
+</html>

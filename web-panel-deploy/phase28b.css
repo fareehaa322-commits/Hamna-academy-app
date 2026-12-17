@@ -1,0 +1,38 @@
+/* Phase 28B (2026-12-17): contrast fixes measured programmatically
+   (WCAG 2.x relative luminance; full table in
+   hidden_files/phase28b/README-patch.md). Load AFTER styles.css.
+   Only failing pairs are overridden; passing palette is untouched.
+
+   Measured failures in styles.css:
+   - --amber #9A6700 on --amber-bg #FFF3D6 = 4.41:1 (small bold text in
+     .status-pill .82rem / .draft .78rem needs 4.5:1)
+   - --teal #087F75 on --teal-soft #E2F2F0 = 4.23:1 (.art-lang .globe)
+   - #D99A00 on white = 2.45:1 (status dot / amber note border, non-text
+     UI needs 3:1)
+   - --teal eyebrow on --lavender #F5F6FC = 4.52:1 (passes, no margin;
+     darkened one step for tinted sections)
+   Fixes reuse darker steps already in the palette (#6E4D00 = 6.99:1 on
+   amber-bg, #065A52 = 7.02:1 on teal-soft, #9A6700 = 4.87:1 on white,
+   #08695F = 6.57:1 on white). */
+
+.status-pill{color:#6E4D00}
+.draft{color:#6E4D00}
+.status-pill::before{background:#9A6700}
+.note.amber{border-inline-start-color:#9A6700}
+.art-lang .globe{color:#065A52}
+.eyebrow{color:#08695F}
+
+/* Keyboard focus: keep the existing 3px teal outline (4.88:1 on white,
+   passes non-text 3:1) and make sure it is never suppressed on the
+   controls phase28b.js touches. */
+a:focus-visible,button:focus-visible,input:focus-visible,
+select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:3px solid #087F75;outline-offset:2px}
+
+/* Skip link must stay visible above the sticky header when focused. */
+.skip:focus{z-index:200}
+
+/* Closed drawer: phase28b.js syncs `inert`; this keeps it out of the
+   visual/tab order even before JS runs on slow loads. */
+.drawer:not(.open){visibility:hidden}
+.drawer.open{visibility:visible}
