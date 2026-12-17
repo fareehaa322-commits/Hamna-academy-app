@@ -145,8 +145,10 @@ function header(active) {
     <a href="#/help">${t("Help","مدد")}</a>
     <div class="row" id="auth-actions-mobile"><a class="btn btn-outline auth-btn" href="#/login">${t("Log in","لاگ اِن")}</a>
     <a class="btn btn-primary auth-btn" href="#/register">${t("Sign up","سائن اپ")}</a></div>
-  </div></div>
-  <nav class="bottom-nav" aria-label="${t("App navigation","ایپ نیویگیشن")}">
+  </div></div>`;
+}
+function bottomNav(active) {
+  return `<nav class="bottom-nav" aria-label="${t("App navigation","ایپ نیویگیشن")}">
     ${[["home","home","home",t("Home","ہوم")],["search","tutors","search",t("Search","تلاش")],
        ["messages","messages","chat",t("Messages","پیغامات")],["bookings","bookings","calendar",t("Bookings","بکنگز")],
        ["profile","profile","user",t("Profile","پروفائل")]].map(([pg,k,ic,l]) =>
@@ -765,6 +767,7 @@ function render(scroll = true) {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
   document.getElementById("site-header").innerHTML = header(current);
+  document.getElementById("bottom-nav-root").innerHTML = bottomNav(current);
   document.getElementById("main").innerHTML = PAGES[current]();
   document.getElementById("site-footer").innerHTML = footer();
   document.title = "Leresta — " + t("Learn without limits","سیکھنے کی کوئی حد نہیں");

@@ -428,3 +428,21 @@ img,svg,video{max-width:100%}
 .public-id{display:inline-flex;align-items:center;gap:6px;background:var(--midnight);color:#fff;
   border-radius:999px;padding:4px 12px;font-weight:700;font-size:.86rem;letter-spacing:.04em}
 .verified-pill{background:#1D6FF2!important;color:#fff!important}
+
+/* bottom-nav-outside-header fix (2026-12-17): bottom nav now lives in
+   #bottom-nav-root under <body>, NOT inside #site-header. The header's
+   backdrop-filter made it the containing block for position:fixed, so
+   bottom:0 meant bottom of the header (top of screen, overlapping logo). */
+@media(max-width:767px){
+  #site-header{backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff}
+  .bottom-nav{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:80}
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .wrap{width:calc(100% - 24px)}
+  .header-in{min-height:58px;gap:6px}
+  .logo{gap:6px}.logo-mark{width:30px;height:30px}.wordmark{font-size:1.12rem}
+  .header-actions{gap:5px}
+  .lang-toggle{padding:2px}
+  .lang-toggle button{padding:4px 7px;font-size:.78rem}
+  .header-actions .auth-btn{padding:8px 10px;min-height:40px;font-size:.82rem}
+  .menu-btn{display:none}
+}
