@@ -141,7 +141,16 @@
       ]
     },
     {
-      "source": "/(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|schedule|resources/mine|my-requirements|offer-tools|my-reviews|attendance)(/.*)?",
+      "source": "/(tutor/(overview|profile|documents|offers|earnings|analytics|availability|interviews|make-offer|trust|onboarding|curricula)|institute/(overview|listing|teachers|documents|jobs|hiring)|resources/mine)(/.*)?",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(learner|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|schedule|my-requirements|my-reviews|my-offers|offer-tools|attendance)(/.*)?",
       "headers": [
         {
           "key": "X-Robots-Tag",
