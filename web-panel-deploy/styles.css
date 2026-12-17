@@ -529,3 +529,56 @@ body.drawer-open{overflow:hidden}
   .hero-auth{flex-direction:column}
   .hero-auth .btn{width:100%}
 }
+
+/* ===== Phase 1 audit: branding, role entries, plans, responsive ===== */
+.hamna-mark{width:22px;height:22px;flex:none;border-radius:7px}
+.main-nav a.nav-hamna{display:inline-flex;align-items:center;gap:7px;color:#08695F;font-weight:700;
+  background:#E2F2F0;border:1px solid #BFE3DD}
+.main-nav a.nav-hamna:hover,.main-nav a.nav-hamna.active{background:#CFEAE5;color:#06544C}
+.role-entries{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 20px;font-weight:600;color:var(--muted)}
+.role-entries a{padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;
+  color:var(--midnight);text-decoration:none;font-size:.92rem;min-height:40px;display:inline-flex;align-items:center}
+.role-entries a:hover{border-color:var(--indigo);color:var(--indigo-dark)}
+.hamna-hero{background:linear-gradient(135deg,#08695F,#172C38);color:#fff}
+.hamna-hero h1{color:#fff}.hamna-hero .lead{color:#E7F2EF}.hamna-hero .crumbs{color:#CFE8E2}
+.hamna-hero .crumbs a{color:#fff}
+.hamna-brand{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.hamna-brand .hamna-mark{width:52px;height:52px;border-radius:15px}
+.hamna-brand b{font-family:"Plus Jakarta Sans",sans-serif;font-size:1.05rem;letter-spacing:.02em}
+.hamna-brand small{display:block;color:#CFE8E2;font-weight:600}
+.plan-card{display:flex;flex-direction:column;gap:8px}
+.plan-card .price{font-size:1.7rem;font-weight:800;color:var(--midnight)}
+.plan-card ul{margin:6px 0;padding-inline-start:20px;color:var(--muted)}
+.plan-card .btn{margin-top:auto}
+.subject-directory{display:flex;flex-wrap:wrap;gap:8px}
+.subject-directory a{padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:#fff;
+  color:var(--ink);text-decoration:none;font-weight:600;font-size:.93rem;min-height:42px;display:inline-flex;align-items:center}
+.subject-directory a:hover{border-color:var(--teal);color:var(--teal)}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table-scroll table{min-width:560px}
+html[dir="rtl"] .flip{transform:scaleX(-1);display:inline-block}
+html[lang="ar"] body{line-height:1.9}
+.ui-lang-select{border:1px solid var(--line);border-radius:999px;padding:7px 10px;background:#fff;
+  font-weight:600;font-size:.86rem;min-height:40px;max-width:132px}
+/* 1024-1280: nav + HAMNA pill + auth must not crowd/overlap */
+@media(max-width:1280px){.main-nav a{padding:8px 9px;font-size:.92rem}.header-in{gap:14px}}
+@media(max-width:1100px){.main-nav{display:none}}
+/* 360/390 phones: no horizontal scroll, no cropped buttons/forms */
+@media(max-width:430px){
+  .wrap{width:calc(100% - 24px)}
+  .btn{white-space:normal;text-align:center}
+  .hero h1{font-size:1.95rem}
+  .header-actions .auth-btn{padding:8px 9px;font-size:.8rem}
+  .ui-lang-select{max-width:104px;padding:6px 7px;font-size:.8rem}
+  .lang-toggle button{padding:4px 6px}
+  .stat-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .role-entries a{flex:1 1 42%;justify-content:center}
+  .page-head h1{font-size:1.8rem;overflow-wrap:anywhere}
+  .card,.form-card,.list-card{padding:18px 14px}
+  input,select,textarea{max-width:100%}
+}
+@media(max-width:360px){
+  .wordmark{font-size:1.05rem}.logo-mark{width:28px;height:28px}
+  .header-actions .auth-btn:first-child{display:none} /* Log in stays in drawer/bottom flow */
+  .bottom-nav a{font-size:.66rem}
+}

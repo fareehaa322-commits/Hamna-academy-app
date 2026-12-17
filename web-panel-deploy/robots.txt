@@ -1,4 +1,27 @@
+# Leresta pre-launch: crawling allowed so structure can be checked, but every
+# page serves noindex (meta + X-Robots-Tag on private routes) until owner launch.
 User-agent: *
 Allow: /
+Disallow: /panel/
+Disallow: /admin
+Disallow: /ceo
+Disallow: /super-admin
+Disallow: /learner/
+Disallow: /tutor/overview
+Disallow: /tutor/profile
+Disallow: /tutor/documents
+Disallow: /tutor/offers
+Disallow: /tutor/earnings
+Disallow: /institute/overview
+Disallow: /institute/listing
+Disallow: /institute/teachers
+Disallow: /institute/documents
+Disallow: /messages
+Disallow: /bookings
+Disallow: /notifications
+Disallow: /credits
+Disallow: /profile
+Disallow: /settings
+Disallow: /support
 
 Sitemap: https://app.hamnainternationalquranacademy.com/sitemap.xml

@@ -181,10 +181,26 @@
   function bookingTransitions(status, isTutor) {
     const s = lower(status);
     if (s === "requested") return isTutor ? ["accepted", "cancelled"] : ["cancelled"];
-    if (s === "accepted") return isTutor ? ["scheduled", "cancelled"] : ["cancelled"];
-    if (s === "scheduled") return isTutor ? ["completed", "cancelled", "disputed"] : ["cancelled", "disputed"];
-    if (s === "completed") return ["disputed"];
+    if (s === "accepted") return isTutor ? ["scheduled", "reschedule_requested", "cancelled"] : ["reschedule_requested", "cancelled"];
+    if (s === "scheduled" || s === "makeup_scheduled")
+      return isTutor ? ["completed", "no_show_learner", "no_show_tutor", "reschedule_requested", "cancelled", "disputed"]
+                     : ["no_show_tutor", "reschedule_requested", "cancelled", "disputed"];
+    if (s === "reschedule_requested") return ["cancelled"];
+    if (s === "completed") return ["disputed", "refund_requested"];
+    if (s === "no_show_tutor") return isTutor ? ["makeup_scheduled", "disputed"] : ["disputed", "refund_requested"];
+    if (s === "disputed") return isTutor ? ["makeup_scheduled", "refund_requested"] : ["refund_requested"];
     return [];
+  }
+  /* Bookings are stored in UTC (timestamptz); display in the booking's own
+     IANA timezone, falling back to the viewer's zone. */
+  function formatInTimezone(iso, timeZone, locale) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    try {
+      return new Intl.DateTimeFormat(locale || undefined, {
+        dateStyle: "medium", timeStyle: "short",
+        timeZone: timeZone || undefined }).format(d);
+    } catch { return d.toISOString(); }
   }
   const slugify = (name, id) => (lower(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tutor") +
     "-" + String(id || "").replace(/-/g, "").slice(0, 8);
@@ -398,6 +414,8 @@
           trial_offered: Boolean(v.trialOffered), gender: v.gender || null,
           fee_period: v.feePeriod || "hour",
           photo_path: v.photoPath || null, intro_video_path: v.introVideoPath || null,
+          ...(v.hamnaConsent === undefined ? {} : { hamna_consent: Boolean(v.hamnaConsent) }),
+          ...(v.profileSource === undefined ? {} : { profile_source: v.profileSource }),
           approval_status: v.currentStatus === "approved" ? "approved" : submit ? "submitted" : "draft"
         };
         const saved = unwrap(await db().from("tuvio_tutor_profiles")
@@ -428,7 +446,8 @@
         const minutes = Number(v.lessonMinutes || tutor.lessonMinutes || 60);
         return unwrap(await db().from("tuvio_bookings").insert({
           learner_id: learnerId, tutor_id: tutor.id, requirement_id: null, offer_id: null,
-          subject_text: v.subjectText, kind: "lesson", starts_at: v.startsAt,
+          subject_text: v.subjectText, kind: v.kind === "trial_request" ? "trial_request" : "lesson",
+          guardian_id: v.guardianId || null, starts_at: v.startsAt,
           ends_at: bookingEnd(v.startsAt, minutes), timezone: v.timezone,
           rate: tutor.hourlyRate, currency: tutor.currency || "USD",
           class_provider: ["zoom","meet","builtin"].includes(v.classProvider) ? v.classProvider : "zoom",
@@ -441,6 +460,36 @@
       },
       async transitionBooking(bookingId, status) {
         return unwrap(await db().rpc("tuvio_transition_booking", { p_booking_id: bookingId, p_status: status }));
+      },
+      async rescheduleBooking(bookingId, startsAt, lessonMinutes) {
+        return unwrap(await db().rpc("tuvio_reschedule_booking", {
+          p_booking_id: bookingId, p_starts_at: startsAt,
+          p_lesson_minutes: lessonMinutes ? Number(lessonMinutes) : null }));
+      },
+      async createMakeupBooking(originalBookingId, startsAt, lessonMinutes) {
+        return unwrap(await db().rpc("tuvio_create_makeup_booking", {
+          p_original_booking_id: originalBookingId, p_starts_at: startsAt,
+          p_lesson_minutes: Number(lessonMinutes || 60) }));
+      },
+      /* Payments hard gate (DB-enforced): while payments_enabled=false this
+         always refuses with payments_disabled; it never fakes a charge. */
+      async startCheckout(purpose, amount, currency, channel, bookingId, idempotencyKey) {
+        return unwrap(await db().rpc("tuvio_start_checkout", {
+          p_purpose: purpose, p_amount: Number(amount), p_currency: currency || "USD",
+          p_channel: channel || "marketplace", p_booking_id: bookingId || null,
+          p_idempotency_key: idempotencyKey || null }));
+      },
+      async quoteCommission(channel, amount) {
+        return unwrap(await db().rpc("tuvio_quote_commission", {
+          p_channel: channel, p_amount: Number(amount) }));
+      },
+      async refundLeadCredits(offerId, reason) {
+        return unwrap(await db().rpc("tuvio_refund_lead_credits", {
+          p_offer_id: offerId, p_reason: reason }));
+      },
+      async moderateReport(reportId, action, note) {
+        return unwrap(await db().rpc("tuvio_moderate_report", {
+          p_report_id: reportId, p_action: action, p_note: note || null }));
       },
       async setMeetingLink(bookingId, link) {
         return unwrap(await db().from("tuvio_bookings").update({ meeting_link: link })
@@ -590,7 +639,12 @@
         const row = unwrap(await db().from("tuvio_credits").select("*").eq("user_id", userId).maybeSingle());
         const tx = unwrap(await db().from("tuvio_credit_transactions").select("*").eq("user_id", userId)
           .order("created_at", { ascending: false }).limit(30)) || [];
-        return { balance: row?.balance ?? 0, freeOffersUsed: row?.free_offers_used ?? 0, lastDailyClaim: row?.last_daily_claim || null, transactions: tx };
+        return { balance: row?.balance ?? 0,
+          purchasedCredits: row?.purchased_credits ?? 0,
+          promoCredits: row?.promo_credits ?? row?.balance ?? 0,
+          earningsUsd: Number(row?.earnings_usd ?? 0),
+          freeOffersUsed: row?.free_offers_used ?? 0,
+          lastDailyClaim: row?.last_daily_claim || null, transactions: tx };
       },
       async claimDailyCredits() { return unwrap(await db().rpc("tuvio_claim_daily_credits")); },
       async myFavourites(userId) {
@@ -731,14 +785,17 @@
          CEO-editable; purchase/subscribe stays setup_required. */
       async pricingSettings() {
         const rows = unwrap(await db().from("tuvio_settings").select("*")
-          .in("key", ["credit_packs", "offer_terms", "subscription_plans", "promotion"])) || [];
+          .in("key", ["credit_packs", "offer_terms", "subscription_plans", "promotion", "business_settings"])) || [];
         const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
         return {
           packs: by.credit_packs?.packs || [], currency: by.credit_packs?.currency || "USD",
           freeOffers: Number(by.offer_terms?.free_offers ?? 3),
           offerCredits: Number(by.offer_terms?.offer_credits ?? 10),
           plans: by.subscription_plans || {},
-          promotion: { credits: Number(by.promotion?.credits ?? 50), days: Number(by.promotion?.days ?? 7) }
+          promotion: { credits: Number(by.promotion?.credits ?? 50), days: Number(by.promotion?.days ?? 7) },
+          business: by.business_settings || {},
+          paymentsEnabled: by.business_settings?.payments_enabled === true,
+          freeLeadsPeriod: by.offer_terms?.free_leads_period || "lifetime_welcome_per_approved_tutor"
         };
       },
       async savePricingSetting(key, value) {
@@ -822,6 +879,6 @@
     return globalThis.supabase.createClient(c.supabaseUrl.trim(), c.supabaseAnonKey.trim());
   }
   globalThis.TuvioAPI = { createApi, browserClient, normalizeTutor, filterTutors, filterInstitutes,
-    bookingEnd, bookingTransitions, checkDone, slugify, TuvioError, ROLES,
+    bookingEnd, bookingTransitions, formatInTimezone, checkDone, slugify, TuvioError, ROLES,
     countryInfo, primaryTimezone, dialCode, normalizeContact };
 })();

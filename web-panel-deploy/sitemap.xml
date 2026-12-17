@@ -1,14 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Public clean routes only. Pre-launch noindex still applies site-wide until owner launch. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://app.hamnainternationalquranacademy.com/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/search</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/institutes</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/jobs</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/how</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/become</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/help</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/safety</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/register</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/blog</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
-  <url><loc>https://app.hamnainternationalquranacademy.com/#/blog/find-a-tutor-on-leresta</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/tutors</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/hamna</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/institutes</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/jobs</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/post</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/become</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/how-it-works</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/pricing</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/payments</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/blog</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/trust</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/help</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/policies</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/register</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.hamnainternationalquranacademy.com/login</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>

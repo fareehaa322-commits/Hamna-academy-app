@@ -344,7 +344,7 @@ async function submitNewPassword(){
 
 /* ================= DATA (live Supabase, RLS) ================= */
 async function safe(table,cols='*',limit=500){try{const {data,error}=await sb.from(table).select(cols).limit(limit);
- return error?[]:(data||[]);}catch(e){return[];}}
+ if(error){loadErrors.push(table);return[];}return data||[];}catch(e){loadErrors.push(table);return[];}}
 async function boot(){
  if(recoveryMode)return setPasswordView();
  if(await mfaGate())return;
@@ -352,7 +352,8 @@ async function boot(){
  const {data,error}=await sb.from('profiles').select('id,public_id,role,full_name,country,timezone,preferred_language,account_status,profile_picture_path,created_at')
   .eq('id',session.user.id).maybeSingle();
  if(error||!data)return login('Profile not found for this account. Complete registration in the app first.');
- profile=data;page='dashboard';
+ profile=data;page='dashboard';loadErrors=[];mfaWarning='';financeSummary=null;
+ document.getElementById('app').innerHTML='<div class="login-wrap"><div class="panel" role="status">Loading HAMNA panel\u2026</div></div>';
  const [profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks,announcements]=await Promise.all([
   safe('profiles','id,public_id,role,full_name,email,country,timezone,preferred_language,account_status,profile_picture_path,created_at'),
   safe('courses','id,name,slug,is_active'),
@@ -371,20 +372,20 @@ async function boot(){
   safe('teacher_request_wallets','teacher_id,balance,updated_at'),
   safe('request_points_transactions','id,teacher_id,transaction_type,points_delta,balance_after,reason,created_at'),
   safe('teacher_subscription_plans','id,slug,name,description,amount_cents,currency,billing_period,monthly_chat_points,monthly_student_requests,blue_tick_eligible,features,is_active,sort_order'),
-  safe('teacher_subscriptions','id,teacher_id,plan_id,status,starts_at,expires_at,auto_renew,created_at'),
+  (['finance','teacher'].includes(data.role)?safe('teacher_subscriptions','id,teacher_id,plan_id,status,starts_at,expires_at,auto_renew,created_at'):Promise.resolve([])),
   safe('blue_tick_applications','id,teacher_id,status,is_free,review_reason,created_at,reviewed_at'),
   safe('teacher_documents','id,teacher_id,document_type,storage_bucket,storage_path,verification_status,rejection_reason,created_at,verified_at'),
   safe('teacher_student_requests','id,teacher_id,student_id,status,allowance_source,plan_slug,created_at'),
   safe('student_profiles','user_id,age_years,preferred_course_id,preferred_teacher_gender,preferred_timing,preferred_language,country,timezone'),
-  safe('payments','id,payment_type,payer_id,teacher_id,amount_cents,currency,status,provider,receipt_number,description,paid_at,created_at'),
-  safe('saved_cards','id,user_id,brand,last4,exp_month,exp_year,cardholder_name,country,is_default,created_at'),
-  safe('refunds','id,payment_id,amount_cents,currency,status,reason,requested_by,created_at'),
-  safe('earnings_ledger','id,teacher_id,student_id,entry_type,gross_cents,academy_cutting_cents,net_cents,currency,status,available_at,created_at'),
-  safe('withdrawals','id,teacher_id,amount_cents,currency,status,requested_at,completed_at,rejection_reason'),
-  safe('bank_accounts','id,teacher_id,bank_name,account_holder_name,bank_country,swift_bic,account_last4,account_masked,verification_status,is_default'),
+  (['finance','teacher','student'].includes(data.role)?safe('payments','id,payment_type,payer_id,teacher_id,amount_cents,currency,status,provider,receipt_number,description,paid_at,created_at'):Promise.resolve([])),
+  (['finance','teacher','student'].includes(data.role)?safe('saved_cards','id,user_id,brand,last4,exp_month,exp_year,cardholder_name,country,is_default,created_at'):Promise.resolve([])),
+  (['finance','teacher','student'].includes(data.role)?safe('refunds','id,payment_id,amount_cents,currency,status,reason,requested_by,created_at'):Promise.resolve([])),
+  (['finance','teacher','student'].includes(data.role)?safe('earnings_ledger','id,teacher_id,student_id,entry_type,gross_cents,academy_cutting_cents,net_cents,currency,status,available_at,created_at'):Promise.resolve([])),
+  (['finance','teacher','student'].includes(data.role)?safe('withdrawals','id,teacher_id,amount_cents,currency,status,requested_at,completed_at,rejection_reason'):Promise.resolve([])),
+  (['finance','teacher','student'].includes(data.role)?safe('bank_accounts','id,teacher_id,bank_name,account_holder_name,bank_country,swift_bic,account_last4,account_masked,verification_status,is_default'):Promise.resolve([])),
   safe('complaints','id,ticket_number,reporter_id,category,subject,description,priority,status,assigned_to,resolution_notes,created_at'),
   safe('tasks','id,title,description,created_by,assigned_to,department,priority,deadline_at,status,progress_percent,created_at'),
-  safe('audit_logs','id,actor_id,action,entity_table,entity_id,created_at'),
+  (['finance','ceo','super_admin'].includes(data.role)?safe('audit_logs','id,actor_id,action,entity_table,entity_id,created_at'):Promise.resolve([])),
   safe('permissions','key,description'),
   safe('role_permissions','role,permission_key'),
   safe('app_settings','key,value,is_public,updated_at'),
@@ -395,13 +396,18 @@ async function boot(){
  let recordings=[],flags=[];
  try{const r=await sb.rpc('list_class_recordings');if(Array.isArray(r.data))recordings=r.data;}catch(e){}
  try{const r=await sb.rpc('list_activity_flags');if(Array.isArray(r.data))flags=r.data;}catch(e){}
+ if(['ceo','super_admin','finance'].includes(data.role)){try{const r=await sb.rpc('ceo_finance_summary');if(!r.error)financeSummary=r.data;}catch(e){}}
+ if(['ceo','super_admin','admin','hr','finance'].includes(data.role)){try{const {data:f}=await sb.auth.mfa.listFactors();if(!(f?.all||[]).some(x=>x.factor_type==='totp'&&x.status==='verified'))mfaWarning='Authenticator (MFA) is OFF for this staff account. Turn it on in Settings.';}catch(e){}}
  D={recordings,flags,profiles,courses,assignments,sessions,trials,notifications,tickets,attendance,teacherProfiles,leave,conversations,messages,pointsWallets,pointsTx,requestWallets,requestTx,plans,subscriptions,blueTicks,documents,requests,studentProfiles,payments,savedCards,refunds,earnings,withdrawals,bankAccounts,complaints,tasks,auditLogs,permissions,rolePermissions,appSettings,teacherCourses,reviews,employeeProfiles,zoomConnections,pointsPackages,requestPackages,dailyFaceChecks,announcements};
  render();startLive();
 }
 const byId=id=>(D.profiles.find(p=>p.id===id)||{});
 const courseName=id=>(D.courses.find(c=>c.id===id)||{}).name||'Quran Class';
 const role=()=>profile.role;
-const isMgmt=()=>['admin','ceo','hr','super_admin','finance'].includes(role());
+const isMgmt=()=>['admin','ceo','hr','super_admin'].includes(role());
+const isFinance=()=>role()==='finance';
+const PAYMENTS_ENABLED=false; /* Owner decision 2026-12-17: live payments OFF until testing + approval. Backend app_settings.payments_enabled mirrors this. */
+let loadErrors=[],mfaWarning='',financeSummary=null;
 const planName=id=>(D.plans.find(x=>x.id===id)||{}).name||'Plan';
 const hasTick=id=>D.blueTicks.some(b=>b.teacher_id===id&&b.status==='approved'&&(b.is_free||D.subscriptions.some(x=>x.teacher_id===id&&x.status==='active'&&(D.plans.find(pl=>pl.id===x.plan_id)||{}).blue_tick_eligible)))||D.profiles.find(p=>p.id===id&&p.role==='student');
 const tick=id=>hasTick(id)?' <span class="tick" title="Verified">✔</span>':'';
@@ -420,10 +426,10 @@ function navItems(){
  if(r==='student')return[['dashboard','Dashboard','home'],['teachers','Browse Teachers','users'],['courses','Courses','book'],['classes','My Classes','book'],['trials','Free Trial','clock'],['requests','My Requests','check'],['chat','Chat','chat'],['payments','My Payments & Cards','card'],['complaints','Complaints','ticket'],['tickets','Support Tickets','ticket'],['reports','Reports','chart'],...common];
  if(r==='teacher')return[['dashboard','Dashboard','home'],['students','My Students','users'],['new','New Students','users'],['classes','My Classes','book'],['attendance','Attendance','check'],['chat','Points Chat','chat'],['points','Points Wallet','wallet'],['subscriptions','Subscription','award'],['documents','My Documents','file'],['earnings','Earnings','money'],['withdrawals','Withdrawals & Bank','wallet'],['trials','Trials','clock'],['complaints','Complaints','ticket'],['tickets','Support Tickets','ticket'],['reports','Reports','chart'],...common];
  if(r==='hr')return[['dashboard','Dashboard','home'],['employees','Employees','users'],['recruitment','Recruitment','users'],['teachers','Teachers','users'],['students','Students','users'],['documents','Document Review','shield'],['attendance','Attendance','check'],['leave','Leave Management','leave'],['tasks','Tasks','check'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
- if(r==='admin')return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['documents','Document Review','shield'],['bluetick','Blue Tick Approvals','award'],['withdrawals','Payout Approvals','wallet'],['chat','Chat Monitoring','chat'],['classes','Classes','book'],['enrollments','Enrollments','book'],['requests','Student Requests','check'],['attendance','Attendance','check'],['complaints','Complaints','ticket'],['tickets','Support','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
- if(r==='super_admin')return[['dashboard','Dashboard','home'],['users','All Users','users'],['students','Student Management','users'],['teachers','Teacher Management','users'],['employees','HR & Admin Management','users'],['roles','Roles & Permissions','shield'],['subscriptions','Subscriptions','award'],['payments','Payments','card'],['withdrawals','Withdrawals','wallet'],['refunds','Refunds','money'],['chat','Chat Monitoring','chat'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['system','System Configuration','layers'],['security','Security Logs','shield'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
- if(r==='finance')return[['dashboard','Dashboard','home'],['payments','Payments','card'],['subscriptions','Subscriptions','award'],['withdrawals','Payout Approvals','wallet'],['refunds','Refunds','money'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
- if(r==='ceo')return[['dashboard','Dashboard','home'],['analytics','Analytics','chart'],['growth','Academy Growth','chart'],['teachers','Teachers','users'],['students','Students','users'],['documents','Document Review','shield'],['bluetick','Blue Tick Approvals','award'],['withdrawals','Payout Approvals','wallet'],['users','Account Management','users'],['country','Country Reports','globe'],['subreport','Subscription Reports','award'],['teacherperf','Teacher Performance','star'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
+ if(r==='admin')return[['dashboard','Dashboard','home'],['students','Students','users'],['teachers','Teachers','users'],['documents','Document Review','shield'],['bluetick','Blue Tick Approvals','award'],['chat','Chat Monitoring','chat'],['classes','Classes','book'],['enrollments','Enrollments','book'],['requests','Student Requests','check'],['attendance','Attendance','check'],['complaints','Complaints','ticket'],['tickets','Support','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
+ if(r==='super_admin')return[['dashboard','Dashboard','home'],['users','All Users','users'],['students','Student Management','users'],['teachers','Teacher Management','users'],['employees','HR & Admin Management','users'],['roles','Roles & Permissions','shield'],['chat','Chat Monitoring','chat'],['complaints','Complaints','ticket'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['system','System Configuration','layers'],['security','Security Logs','shield'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
+ if(r==='finance')return[['dashboard','Dashboard','home'],['payments','Payments','card'],['subscriptions','Subscriptions','award'],['earnings','Earnings Ledger','money'],['withdrawals','Payout Approvals','wallet'],['refunds','Refunds','money'],['security','Security Logs','shield'],['reports','Reports','chart'],['tickets','Support Tickets','ticket'],...common];
+ if(r==='ceo')return[['dashboard','Dashboard','home'],['analytics','Analytics','chart'],['growth','Academy Growth','chart'],['teachers','Teachers','users'],['students','Students','users'],['documents','Document Review','shield'],['bluetick','Blue Tick Approvals','award'],['users','Account Management','users'],['country','Country Reports','globe'],['subreport','Subscription Reports','award'],['teacherperf','Teacher Performance','star'],['recordings','Class Recordings','video'],['flags','Activity Flags','flag'],['reports','Reports','chart'],...common];
  return[['dashboard','Dashboard','home'],['tickets','Support Tickets','ticket'],['complaints','Complaints','ticket'],...common];
 }
 function toggleSidebar(){
@@ -450,6 +456,7 @@ function render(){
  <div class="search">${icon('search')}<input placeholder="Search..." oninput="filterRows(this.value)"></div>
  <button class="bell" onclick="page='notifications';render()" aria-label="Notifications">${icon('bell')}${unread?`<i>${unread}</i>`:''}</button>
  <div class="who"><div class="avatar">${initials(profile.full_name)}</div><div><b>${esc(profile.full_name||'User')}</b><span>${esc(role().replace('_',' '))}</span></div></div></div>
+ ${mfaWarning?`<div class="panel" role="alert" style="border-color:var(--gold)"><b>Security:</b> ${esc(mfaWarning)}</div>`:''}${loadErrors.length?`<div class="panel" role="alert">Some sections could not be loaded (${esc([...new Set(loadErrors)].join(', '))}). Empty lists below may mean no access, not zero records.</div>`:''}${!PAYMENTS_ENABLED?'<div class="panel" role="status"><b>Payments are OFF.</b> No charge, refund execution or payout transfer can be started from this panel until the owner enables payments after testing.</div>':''}
  <div id="content"></div>
  <div class="footer">Hamna International Quran Academy • Web Panel • <a href='/#/hamna'>HAMNA on Leresta</a> • <a href='/'>Leresta</a> • Learn • Recite • Memorize • Implement</div>
  </main></div>`;
@@ -509,7 +516,7 @@ async function load(){
    <div class="panel"><h3>My Students</h3>
    ${listOr(myStudents.slice(0,8).map(id=>{const p=byId(id);return row(p.full_name||'Student',[p.country,p.timezone].filter(Boolean).join(' • '),p.account_status);}).join(''),'No assigned students yet.')}</div>`;
   }else if(r==='hr'){
-   const staff=D.profiles.filter(p=>['admin','ceo','hr','super_admin','support_manager','support_agent'].includes(p.role));
+   const staff=D.profiles.filter(p=>['admin','ceo','hr','super_admin','finance','support_manager','support_agent'].includes(p.role));
    const pendingApps=D.teacherProfiles.filter(t=>t.application_status==='pending');
    const onLeave=D.leave.filter(l=>l.status==='approved'&&new Date(l.start_date)<=new Date()&&new Date(l.end_date)>=new Date());
    const total=Math.max(1,staff.length+teachers.length),tpct=Math.round(teachers.length/total*100);
@@ -526,6 +533,15 @@ async function load(){
    ${listOr(pendingApps.slice(0,6).map(t=>row(byId(t.user_id).full_name||'Teacher applicant','Applied '+fmtDay(t.created_at),'In Review')).join(''),'No pending applications.')}</div>
    <div class="panel"><h3>Recent Applications</h3>
    ${listOr(D.teacherProfiles.slice(0,6).map(t=>row(byId(t.user_id).full_name||'Teacher','Identity: '+(t.identity_status||'—'),t.application_status)).join(''),'No applications yet.')}</div></div>`;
+  }else if(r==='finance'){
+   const money=(c,cur)=>((c||0)/100).toLocaleString(undefined,{style:'currency',currency:cur||'USD'});
+   const succeeded=D.payments.filter(x=>['succeeded','paid','completed'].includes(x.status));
+   el.innerHTML=`<div class="stats">
+   ${stat('card','Payments',D.payments.length,'All payment records',60)}
+   ${stat('check','Successful',succeeded.length,money(succeeded.reduce((a,x)=>a+(x.amount_cents||0),0))+' recorded',50)}
+   ${stat('wallet','Payout Requests',D.withdrawals.filter(x=>x.status==='requested').length,'Awaiting Finance review',40)}
+   ${stat('money','Refund Requests',D.refunds.filter(x=>x.status==='requested').length,'Awaiting Finance review',35)}</div>
+   <div class="panel"><h3>Finance \u2014 recent payments</h3>${listOr([...D.payments].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8).map(x=>row(money(x.amount_cents,x.currency),[x.payment_type,byId(x.payer_id).full_name,fmtDay(x.created_at)].filter(Boolean).join(' \u2022 '),x.status)).join(''),'No payments visible.')}</div>`;
   }else{ /* admin / ceo / super_admin / support */
    const newEnroll=students.filter(s=>Date.now()-new Date(s.created_at)<30*864e5).length;
    const activeStudents=students.filter(s=>s.account_status==='active').length;
@@ -552,7 +568,7 @@ async function load(){
  }
  else if(page==='students'||page==='teachers'||page==='employees'){
   const list=page==='students'?students:page==='teachers'?teachers
-   :D.profiles.filter(p=>['admin','ceo','hr','super_admin','support_manager','support_agent'].includes(p.role));
+   :D.profiles.filter(p=>['admin','ceo','hr','super_admin','finance','support_manager','support_agent'].includes(p.role));
   const canManage=['admin','ceo','super_admin'].includes(role())&&(page==='students'||page==='teachers');
   const kind=page==='teachers'?'teacher':'student';
   const ed=canManage?list.find(x=>x.id===editProfileId):null;
@@ -687,6 +703,7 @@ async function load(){
   <div class="panel"><h3>Buy Request Points (Stripe)</h3><div class="actions">${[...D.requestPackages].sort((a,b)=>a.sort_order-b.sort_order).map(x=>`<button class="btn small" onclick="stripePay({payment_type:'teacher_request_points',request_points_package_id:'${x.id}',description:'${x.points} teacher request points',save_card:true},'${x.points} Request Points — $${(x.amount_cents/100).toFixed(2)}')">${x.points} pts • $${(x.amount_cents/100).toFixed(2)}</button>`).join('')}</div></div></div><p class="muted">Points are credited only after verified Stripe payment (webhook).</p>`:''}`;
  }
  else if(page==='subscriptions'){
+  if(isMgmt()){el.innerHTML='<div class="panel"><h3>Subscriptions</h3><div class="empty">Subscription records are Finance-only. CEO sees aggregate totals in Analytics.</div></div>';return;}
   const subs=[...D.subscriptions].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const plans=[...D.plans].filter(x=>x.is_active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
   el.innerHTML=`<div class="cols3" style="margin-bottom:16px">${plans.map(pl=>`<div class="plan"><h3>${esc(pl.name)} — $${((pl.amount_cents||0)/100).toFixed(2)}/month</h3>
@@ -767,16 +784,18 @@ async function load(){
   ${listOr(apps.map(a=>row(byId(a.user_id).full_name||'Applicant',['Identity: '+(a.identity_status||'—'),'Face: '+(a.face_verification_status||'—'),'Applied '+fmtDay(a.created_at)].join(' • '),a.application_status)).join(''),'No applications visible.')}</div>`;}
  }
  else if(page==='payments'){
+  if(!['student','teacher','finance'].includes(role())){el.innerHTML='<div class="panel"><h3>Payments</h3><div class="empty">Payment records are Finance-only. CEO sees aggregate totals in Analytics.</div></div>';return;}
   const money=(c,cur)=>((c||0)/100).toLocaleString(undefined,{style:'currency',currency:cur||'USD'});
   const myAssign=D.assignments.filter(a=>a.student_id===profile.id&&a.fee_amount_cents);
   el.innerHTML=`${role()==='student'?`<div class="panel"><h3>Pay Class Fee (Stripe)</h3>${listOr(myAssign.map(a=>row('$'+(a.fee_amount_cents/100).toFixed(2),[byId(a.teacher_id).full_name,courseName(a.course_id)].filter(Boolean).join(' • '),a.status)+`<div class="actions"><button class="btn small" onclick="stripePay({payment_type:'student_fee',assignment_id:'${a.id}',description:'Class fee',save_card:true},'Class Fee — $${(a.fee_amount_cents/100).toFixed(2)}')">Pay Fee</button></div>`).join(''),'No decided fee yet. Fee is set after trial/negotiation with your teacher.')}</div>`:''}<div class="panel" style="margin-top:16px"><h3>Payments (${D.payments.length})</h3>
-  ${listOr([...D.payments].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=>row(money(x.amount_cents,x.currency),[x.payment_type,x.description,x.receipt_number,fmtDay(x.paid_at||x.created_at)].filter(Boolean).join(' • '),x.status)+((x.status==='succeeded'||x.status==='paid'||x.status==='completed')?`<div class="actions"><button class="btn small alt" onclick="requestRefund('${x.id}',${x.amount_cents})">Request Refund</button></div>`:'')).join(''),'No payments visible. Payments are completed through the secure app/Stripe flow and credited after backend verification.')}</div>
+  ${listOr([...D.payments].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=>row(money(x.amount_cents,x.currency),[x.payment_type,x.description,x.receipt_number,fmtDay(x.paid_at||x.created_at)].filter(Boolean).join(' • '),x.status)+((['student','teacher'].includes(role())&&x.payer_id===profile.id&&['succeeded','paid','completed'].includes(x.status))?`<div class="actions"><button class="btn small alt" onclick="requestRefund('${x.id}',${x.amount_cents})">Request Refund</button></div>`:'')).join(''),'No payments visible. Payments are completed through the secure app/Stripe flow and credited after backend verification.')}</div>
   <div class="panel" style="margin-top:16px"><h3>Saved Cards (${D.savedCards.length})</h3>
-  ${listOr(D.savedCards.map(c=>row((c.brand||'Card')+' •••• '+(c.last4||''),[c.cardholder_name,c.country,'Expires '+(c.exp_month||'')+'/'+(c.exp_year||'')].filter(Boolean).join(' • '),c.is_default?'default':'saved')).join(''),'No saved cards. Only last 4 digits are ever shown.')}</div><div class="actions"><button class="btn small" onclick="saveCard()">Save New Card (Stripe)</button></div><div class="err ok" id="actmsg"></div>
+  ${listOr(D.savedCards.map(c=>row((c.brand||'Card')+' •••• '+(c.last4||''),[c.cardholder_name,c.country,'Expires '+(c.exp_month||'')+'/'+(c.exp_year||'')].filter(Boolean).join(' • '),c.is_default?'default':'saved')).join(''),'No saved cards. Only last 4 digits are ever shown.')}</div>${['student','teacher'].includes(role())?'<div class="actions"><button class="btn small" onclick="saveCard()">Save New Card (Stripe)</button></div>':''}<div class="err ok" id="actmsg"></div>
   <div class="panel" style="margin-top:16px"><h3>Refund Requests (${D.refunds.length})</h3>
   ${listOr(D.refunds.map(x=>row(money(x.amount_cents,x.currency),[x.reason,fmtDay(x.created_at)].filter(Boolean).join(' • '),x.status)).join(''),'No refund requests visible.')}</div>`;
  }
  else if(page==='earnings'){
+  if(!['teacher','finance'].includes(role())){el.innerHTML='<div class="panel"><h3>Earnings</h3><div class="empty">Earnings records are Finance-only (teachers see their own).</div></div>';return;}
   const money=c=>'$'+((c||0)/100).toFixed(2);
   const net=D.earnings.reduce((a,x)=>a+(x.net_cents||0),0);
   el.innerHTML=`<div class="stats">${stat('chart','Net Earnings',money(net),'After academy commission',60)}${stat('book','Entries',D.earnings.length,'Earnings ledger',40)}${stat('check','Available',D.earnings.filter(x=>x.status==='available').length,'Ready entries',50)}${stat('clock','Pending',D.earnings.filter(x=>x.status==='pending').length,'Pending entries',30)}</div>
@@ -784,11 +803,12 @@ async function load(){
   ${listOr(D.earnings.map(x=>row(money(x.net_cents),['Gross '+money(x.gross_cents),'Commission '+money(x.academy_cutting_cents),byId(x.student_id).full_name,fmtDay(x.created_at)].filter(Boolean).join(' • '),x.status)).join(''),'No earnings yet.')}</div>`;
  }
  else if(page==='withdrawals'||page==='refunds'){
+  if(!['teacher','finance'].includes(role())){el.innerHTML='<div class="panel"><h3>Finance</h3><div class="empty">Payouts and refunds are Finance-only.</div></div>';return;}
   const money=(c,cur)=>((c||0)/100).toLocaleString(undefined,{style:'currency',currency:cur||'USD'});
   if(page==='refunds'){el.innerHTML=`<div class="panel"><h3>Refunds (${D.refunds.length})</h3>
   ${listOr(D.refunds.map(x=>row(money(x.amount_cents,x.currency),[x.reason,byId(x.requested_by).full_name,fmtDay(x.created_at)].filter(Boolean).join(' • '),x.status)).join(''),'No refunds visible.')}</div>`;}
   else el.innerHTML=`<div class="panel"><h3>Withdrawal Requests (${D.withdrawals.length})</h3>
-  ${listOr(D.withdrawals.map(x=>row(money(x.amount_cents,x.currency),[byId(x.teacher_id).full_name,fmtDay(x.requested_at),x.rejection_reason].filter(Boolean).join(' • '),x.status)+((['admin','ceo','super_admin'].includes(role())&&x.status==='requested')?`<div class="actions"><button class="btn small" onclick="reviewWithdrawal('${x.id}',true)">Approve Payout</button><button class="btn small alt" onclick="reviewWithdrawal('${x.id}',false)">Reject</button></div>`:'')).join(''),'No withdrawal requests visible.')}</div><div class="err ok" id="actmsg"></div>
+  ${listOr(D.withdrawals.map(x=>row(money(x.amount_cents,x.currency),[byId(x.teacher_id).full_name,fmtDay(x.requested_at),x.rejection_reason].filter(Boolean).join(' • '),x.status)+((role()==='finance'&&x.status==='requested')?`<div class="actions"><button class="btn small" onclick="reviewWithdrawal('${x.id}',true)">Approve Payout</button><button class="btn small alt" onclick="reviewWithdrawal('${x.id}',false)">Reject</button></div>`:'')).join(''),'No withdrawal requests visible.')}</div><div class="err ok" id="actmsg"></div>
   <div class="panel" style="margin-top:16px"><h3>Bank Account Details</h3>
   ${listOr(D.bankAccounts.map(b=>row(b.bank_name||'Bank',[b.account_holder_name,b.bank_country,b.swift_bic?'SWIFT '+b.swift_bic:'',b.account_masked||('•••• '+(b.account_last4||''))].filter(Boolean).join(' • '),b.verification_status)).join(''),'No bank account visible. Only masked details show here.')}</div>
   ${role()==='teacher'?`<div class="cols" style="margin-top:16px"><div class="panel"><h3>Request Withdrawal</h3><div class="formgrid"><label>Amount (USD)<input id="wdamt" type="number" min="1" step="0.01"></label><label>Verified bank account<select id="wdbank">${D.bankAccounts.filter(b=>b.verification_status==='approved').map(b=>`<option value="${b.id}">${esc(b.bank_name)} ${esc(b.account_masked||'')}</option>`).join('')}</select></label><button class="btn small" onclick="requestWithdrawal()">Submit Withdrawal Request</button><div class="err ok" id="wdmsg"></div><p class="muted">Withdrawal needs an approved bank account and available earnings.</p></div></div>
@@ -836,9 +856,9 @@ async function load(){
   const perf=teachers.map(t=>({t,classes:D.sessions.filter(s=>s.teacher_id===t.id).length,students:new Set(D.assignments.filter(a=>a.teacher_id===t.id&&a.status==='active').map(a=>a.student_id)).size,rating:(D.reviews.filter(r=>r.reviewee_id===t.id).reduce((a,r)=>a+(r.rating||0),0)/Math.max(1,D.reviews.filter(r=>r.reviewee_id===t.id).length)).toFixed(1)})).sort((a,b)=>b.classes-a.classes);
   const shareRows=rows=>{const max=Math.max(1,...rows.map(x=>x[1]));return `<div class="share">${rows.map(x=>`<div class="srow"><span>${esc(x[0])}</span><div class="bar"><i style="width:${x[1]/max*100}%"></i></div><b>${x[1]}</b></div>`).join('')}</div>`;};
   if(page==='country')el.innerHTML=`<div class="panel"><h3>Country-wise Performance</h3>${countryRows.length?shareRows(countryRows):'<div class="empty">No country data yet.</div>'}</div>`;
-  else if(page==='subreport')el.innerHTML=`<div class="panel"><h3>Subscription Reports</h3>${Object.keys(byPlan).length?shareRows(Object.entries(byPlan)):'<div class="empty">No subscriptions visible.</div>'}</div>`;
+  else if(page==='subreport')el.innerHTML=`<div class="panel"><h3>Subscription Reports (aggregate)</h3>${financeSummary?`<div class="legend"><div>Active teacher subscriptions: <b>${financeSummary.active_teacher_subscriptions??0}</b></div><div>Row-level subscription records are Finance-only.</div></div>`:'<div class="empty">Aggregate summary unavailable. Row-level records are Finance-only.</div>'}</div>`;
   else if(page==='teacherperf')el.innerHTML=`<div class="panel"><h3>Teacher Performance</h3>${listOr(perf.map(x=>rowH(esc(x.t.full_name||'Teacher')+tick(x.t.id),x.classes+' classes • '+x.students+' students • rating '+x.rating,x.t.account_status)).join(''),'No teachers visible.')}</div>`;
-  else el.innerHTML=`<div class="stats">${stat('users','Total Students',students.length,'',70)}${stat('users','Total Teachers',teachers.length,'',55)}${stat('book','Classes',D.sessions.length,'Scheduled sessions',60)}${stat('check','Active Subscriptions',D.subscriptions.filter(x=>x.status==='active').length,'Teacher subscriptions',45)}</div>
+  else el.innerHTML=`${financeSummary?`<div class="panel" style="margin-bottom:16px"><h3>Finance Summary (aggregate, read-only)</h3><div class="legend">${(financeSummary.payments_by_status||[]).map(x=>`<div>Payments ${esc(x.status)} (${esc(x.currency)}): <b>${x.count}</b> \u2022 ${(x.amount_cents/100).toFixed(2)}</div>`).join('')||'<div>No payments recorded.</div>'}<div>Active teacher subscriptions: <b>${financeSummary.active_teacher_subscriptions??0}</b></div><div>Payments enabled: <b>${financeSummary.payments_enabled?'Yes':'No \u2014 OFF'}</b></div></div></div>`:''}<div class="stats">${stat('users','Total Students',students.length,'',70)}${stat('users','Total Teachers',teachers.length,'',55)}${stat('book','Classes',D.sessions.length,'Scheduled sessions',60)}${stat('check','Active Subscriptions',financeSummary?(financeSummary.active_teacher_subscriptions??0):D.subscriptions.filter(x=>x.status==='active').length,'Teacher subscriptions (aggregate)',45)}</div>
   <div class="cols"><div class="panel"><h3>Academy Growth (6 months)</h3>${bars(last6Months(D.profiles,'created_at'))}</div>
   <div class="panel"><h3>Top Countries</h3>${countryRows.length?shareRows(countryRows.slice(0,5)):'<div class="empty">No country data yet.</div>'}</div></div>`;
  }
@@ -1007,20 +1027,20 @@ function stripeModal(title,clientSecret,mode){
    if(r.error){wrap.querySelector('#payerr').textContent=r.error.message;btn.disabled=false;btn.textContent='Pay Securely';return;}
    wrap.remove();resolve(true);};}
  );}
-async function stripePay(body,title){
+async function stripePay(body,title){if(!PAYMENTS_ENABLED)return alert('Payments are currently OFF. No charge was made.');
  try{const {data,error}=await sb.functions.invoke('stripe-create-payment-intent',{body});
   if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m;}catch(e){}throw new Error(m);}
   if(!data?.client_secret)throw new Error('Payment could not be started.');
   const ok=await stripeModal(title,data.client_secret,'payment');
   if(ok){alert('Payment submitted. Benefits/points activate after verified Stripe confirmation — refreshing.');setTimeout(refreshSoft,1500);}
  }catch(e){alert('Stripe payment failed: '+(e.message||e));}}
-async function saveCard(){
+async function saveCard(){if(!PAYMENTS_ENABLED)return alert('Payments are currently OFF. Card saving is disabled.');
  try{const {data,error}=await sb.functions.invoke('stripe-save-card',{body:{}});
   if(error)throw error;
   const ok=await stripeModal('Save Card',data.client_secret,'setup');
   if(ok){alert('Card saved with Stripe. Refreshing.');setTimeout(refreshSoft,1500);}
  }catch(e){alert('Card could not be saved: '+(e.message||e));}}
-async function manageSub(action){const {error}=await sb.functions.invoke('stripe-manage-subscription',{body:{action}});
+async function manageSub(action){if(!PAYMENTS_ENABLED)return actMsg('Payments are currently OFF. Subscription changes are disabled.','submsg');const {error}=await sb.functions.invoke('stripe-manage-subscription',{body:{action}});
  actMsg(error?error.message:(action==='cancel'?'Renewal will cancel at period end.':'Renewal resumed.'),'submsg');
  if(!error)setTimeout(refreshSoft,700);}
 async function requestRefund(paymentId,amountCents){
@@ -1031,7 +1051,7 @@ async function requestWithdrawal(){
  const amt=Math.round(parseFloat(wdamt.value)*100);
  if(!amt||amt<=0)return actMsg('Enter a valid amount.','wdmsg');
  if(!wdbank.value)return actMsg('Approved bank account required first.','wdmsg');
- const {error}=await sb.from('withdrawals').insert({teacher_id:profile.id,bank_account_id:wdbank.value,amount_cents:amt,currency:'USD',status:'requested'});
+ const {error}=await sb.rpc('request_withdrawal',{p_bank_account_id:wdbank.value,p_amount_cents:amt,p_currency:'USD',p_idempotency_key:(crypto.randomUUID?crypto.randomUUID():'panel-'+Date.now()+'-'+Math.random().toString(36).slice(2))});
  actMsg(error?error.message:'Withdrawal request submitted.','wdmsg');if(!error)setTimeout(refreshSoft,700);}
 async function saveBank(){
  const {data,error}=await sb.functions.invoke('save-bank-account',{body:{bank_name:bkname.value.trim(),account_holder_name:bkholder.value.trim(),bank_country:bkcountry.value.trim(),swift_bic:bkswift.value.trim()||null,account_number:bkacct.value.trim(),is_default:true}});

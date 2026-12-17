@@ -1859,10 +1859,13 @@
     completed.forEach((b) => { if (b.rate != null) byCurrency[b.currency || "USD"] = (byCurrency[b.currency || "USD"] || 0) + Number(b.rate); });
     const creditsHtml = `
       <div class="stat-grid">${stat(t("Credit balance", "کریڈٹ بیلنس"), credits.balance)}
+      ${stat(t("Purchased credits", "خریدے گئے کریڈٹ"), credits.purchasedCredits ?? 0)}
+      ${stat(t("Free / promo credits", "مفت / پرومو کریڈٹ"), credits.promoCredits ?? credits.balance)}
+      ${stat(t("Earnings balance (USD, paid out only when payments open)", "کمائی بیلنس (USD، ادائیگی کھلنے پر ہی ملے گا)"), credits.earningsUsd ?? 0)}
       ${pricing ? stat(t("Free offers left", "باقی مفت offers"), freeOffersLeft(pricing, credits) + " / " + pricing.freeOffers) : ""}
       ${stat(t("Completed lessons (as tutor)", "مکمل اسباق (بطور استاد)"), completed.length)}</div>
       <div class="list-card"><h3>${t("How credits work", "کریڈٹ کیسے کام کرتے ہیں")}</h3>
-      <p>${t("Every account got 100 free credits. Sending an offer to a student requirement costs 10 credits; replies inside a conversation are free. Claim 10 free credits every day below. Buying credits and Premium membership are setup_required while payments are off — no price is charged and no card is asked.",
+      <p>${t("Purchased credits, free/promo credits and earnings are separate balances; promo credits are spent first and cannot be cashed out. Your first 3 offers as an approved tutor are free once in your lifetime (they do not reset daily or monthly); a lead that is invalid, spam, or unread after 7 days can be refunded by admin. Every account got 100 free credits. Sending an offer to a student requirement costs 10 credits; replies inside a conversation are free. Claim 10 free credits every day below. Buying credits and Premium membership are setup_required while payments are off — no price is charged and no card is asked.",
         "ہر اکاؤنٹ کو 100 مفت کریڈٹ ملے۔ طالب علم کی ضرورت پر پیشکش بھیجنے پر 10 کریڈٹ لگتے ہیں؛ گفتگو کے اندر جواب مفت ہیں۔ نیچے روزانہ 10 مفت کریڈٹ لیں۔ ادائیگی بند ہونے تک کریڈٹ خریدنا اور Premium رکنیت setup_required ہے — کوئی قیمت نہیں لی جاتی اور کارڈ نہیں مانگا جاتا۔")}</p>
       <div class="fn-actions"><button class="btn btn-primary btn-sm" type="button" id="fn-claim">${t("Claim today's 10 free credits", "آج کے 10 مفت کریڈٹ لیں")}</button>
       <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Buy credits — setup required", "کریڈٹ خریدیں — ترتیب باقی ہے")}</button>
