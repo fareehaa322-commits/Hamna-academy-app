@@ -42,18 +42,23 @@
   <div id="drawer-root"></div>
   <script defer src="/config.js?v=20261217u"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="/bundle-core.js?v=20261218p42"></script>
-  <script defer src="/bundle-phases.js?v=20261218p42"></script>
-  <script defer src="/bundle-sync34.js?v=20261218p39"></script>
+  <!-- Phase43A load order: domain + badge seam BEFORE bundles (definitions
+       only; no afterRender wrap yet), wire load of phase38a at its
+       historical position after phase37c. See phase43a INTEGRATION.md. -->
+  <script defer src="/phase38a.js?v=20261218p43a"></script>
+  <script defer src="/phase40c.js?v=20261218p43a"></script>
+  <script defer src="/bundle-core.js?v=20261218p43a"></script>
+  <script defer src="/bundle-phases.js?v=20261218p43a"></script>
+  <script defer src="/bundle-sync34.js?v=20261218p43"></script>
   <script defer src="/bundle-late.js?v=20261218p42"></script>
   <script defer src="/phase37b.js?v=20261218d"></script>
+<script defer src="/phase43e.js?v=20261218p43e"></script>
   <script defer src="/phase37c.js?v=20261218d"></script>
-  <script defer src="/phase38a.js?v=20261218e"></script>
-  <script defer src="/phase38c.js?v=20261218e"></script>
-  <script defer src="/phase39b.js?v=20261218f"></script>
-  <script defer src="/phase39c.js?v=20261218f"></script>
-<script defer src="/phase40a.js?v=20261218g"></script>
+  <script defer src="/phase38a.js?v=20261218p43a"></script>
+  <script defer src="/phase38c.js?v=20261218p43a"></script>
+<script defer src="/phase39b.js?v=20261218f"></script>
+<script defer src="/phase39c.js?v=20261218f"></script>
+<script defer src="/phase40a.js?v=20261218p43"></script>
 <script defer src="/phase40b.js?v=20261218h"></script>
-<script defer src="/phase40c.js?v=20261218g"></script>
 </body>
 </html>

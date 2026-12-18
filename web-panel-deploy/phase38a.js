@@ -10,9 +10,22 @@
    - Payments/home-tuition/verification-fee stay OFF, enforced in code
      (DisabledPaymentProvider refuses every money movement).
    - HAMNA is not referenced; Quran is only a subject string like any other.
-   Loads after phase37c (defer). Exposes window.LerestaDomain.
+   Phase43A load order: loaded TWICE (defer) — once BEFORE the bundles
+   (domain definition only, so bundle segments can resolve
+   LerestaDomain/Role.can from their first call) and once at the
+   historical position after phase37c (afterRender wrap, exactly as
+   before). Second load reuses the first domain object (identity
+   preserved) and only wires the surface. Single load at the old
+   position still works identically (rollback-safe). Exposes
+   window.LerestaDomain.
    Also loadable in Node (module.exports) for unit tests. */
 (function (root) {
+  /* Phase43A: second load = wire-only, never redefine the domain. */
+  if (root.LerestaDomain && root.LerestaDomain.version === "38a"
+      && typeof root.__leresta38aWire === "function") {
+    root.__leresta38aWire();
+    return;
+  }
 
   /* ================= Result / Error ================= */
   class DomainError extends Error {
@@ -140,9 +153,9 @@
     company:    ["org:manage","job:post","candidate:shortlist","message:send"],
     hr:         ["hr:dashboard","hr:notes","interview:schedule"],
     finance:    ["finance:dashboard","finance:make","ledger:view"],
-    admin:      ["admin:dashboard","tutor:approve","institute:approve","moderation:act","settings:edit","finance:check"],
-    super_admin:["admin:dashboard","tutor:approve","institute:approve","moderation:act","settings:edit","finance:check","role:grant","incident:manage"],
-    ceo:        ["ceo:dashboard","metrics:aggregate","decision:approve"], /* aggregate-only: no per-user/finance detail */
+    admin:      ["admin:dashboard","tutor:approve","institute:approve","moderation:act","settings:edit","finance:check","review:oversight"],
+    super_admin:["admin:dashboard","tutor:approve","institute:approve","moderation:act","settings:edit","finance:check","role:grant","incident:manage","review:oversight"],
+    ceo:        ["ceo:dashboard","metrics:aggregate","decision:approve","review:oversight"], /* aggregate-only: no per-user/finance detail; review:oversight = aggregate oversight surfaces shared with admin/super_admin */
   };
   const ROLE_ALIASES = { teacher: "tutor", student: "learner", parent: "guardian",
     academy: "institute", employer: "company", superadmin: "super_admin" };
@@ -520,8 +533,24 @@
      via RankingPolicy and stamped data-ranking-weight="0". No text, layout
      or behaviour change on today's pages; future surfaces opt in by adding
      the data attributes instead of hand-formatting money. */
-  function wireSurface() {
-    if (typeof document === "undefined") return;
+  let __wired43a = false;
+  function wireSurface(forceApply) {
+    if (typeof document === "undefined" || __wired43a) return;
+    const orig0 = root.TuvioFunctional?.afterRender;
+    if (typeof orig0 !== "function" && !forceApply) {
+      /* Early load (before bundles): domain only. The wire load after
+         phase37c wraps afterRender at the historical position; this
+         DOMContentLoaded net only fires if that tag is ever dropped
+         (wrap then lands outermost, still guarded/idempotent). */
+      if (typeof document.addEventListener === "function"
+          && !root.__leresta38aDcl) {
+        root.__leresta38aDcl = true;
+        document.addEventListener("DOMContentLoaded",
+          () => wireSurface(true), { once: true });
+      }
+      return;
+    }
+    __wired43a = true;
     const ranking = LerestaDomain.policies.ranking;
     const apply = () => {
       try {
@@ -546,6 +575,7 @@
   }
 
   root.LerestaDomain = LerestaDomain;
+  root.__leresta38aWire = wireSurface;
   if (typeof module !== "undefined" && module.exports) module.exports = LerestaDomain;
   wireSurface();
 })(typeof window !== "undefined" ? window : globalThis);

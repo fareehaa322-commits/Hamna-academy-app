@@ -232,6 +232,20 @@
     clear() { this.root = new TrieNode(); this.entryKeys.clear(); this.nodes = 1; }
   }
 
+  /* Phase43A: Verified decision for index/ranking via LerestaBadges seam
+     (VerificationPolicy; partial checks suppress, paid never counts).
+     Seam absent -> exact legacy truthiness. Lazy lookup at call time:
+     phase40c loads after phase38c in the old graph, before bundles in
+     the 43A graph; either way calls happen after both. sortKey below
+     is NOT delegated (SQL cursor mirror). */
+  let __badges43a = null, __badgesSrc43a = null;
+  const badgeDecide43a = (row) => {
+    const B = (typeof window !== "undefined" ? window : globalThis).LerestaBadges;
+    if (!B) return !!(row && row.verified_badge);
+    if (__badgesSrc43a !== B) { __badgesSrc43a = B; __badges43a = B.createBadges({}); }
+    return __badges43a.decide(row);
+  };
+
   /* ================= Inverted index =================
      postings: Map<term, Set<id>>; docs: Map<id, Set<term>> so a
      tutor can be removed/updated in O(terms of that tutor).
@@ -253,7 +267,7 @@
       add("country", row.country);
       add("country", row.countries_taught);
       add("city", row.city);
-      if (row.verified_badge) terms.add("verified:yes");
+      if (badgeDecide43a(row)) terms.add("verified:yes");
       if (row.trial_offered) terms.add("trial:yes");
       return terms;
     }
@@ -461,7 +475,7 @@
       } else { /* relevance: bucket, verified, rating, experience */
         d = (relevanceBucket(a, q, synonymToSlugs)
               - relevanceBucket(b, q, synonymToSlugs))
-          || ((b.verified_badge ? 1 : 0) - (a.verified_badge ? 1 : 0))
+          || ((badgeDecide43a(b) ? 1 : 0) - (badgeDecide43a(a) ? 1 : 0))
           || numDescNullsLast(a.avg_rating, b.avg_rating)
           || ((b.experience_years ?? 0) - (a.experience_years ?? 0));
       }

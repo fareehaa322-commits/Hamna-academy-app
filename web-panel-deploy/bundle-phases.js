@@ -689,7 +689,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase11c.js (23419 bytes) ==== */
+/* ==== segment: phase11c.js (23771 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -709,7 +709,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -733,7 +739,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
   const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
-  const isCeo = () => role() === "ceo";
+  const isCeo = () => __lerestaCanCap42c(role(), "ceo:dashboard");
   const when = (iso) => { try { return new Date(iso).toLocaleString(uiLang(), { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const pageHead = (title, lead) => `<section class="page-head"><div class="wrap">
@@ -1052,7 +1058,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase12a.js (24981 bytes) ==== */
+/* ==== segment: phase12a.js (25334 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -1072,7 +1078,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -1111,7 +1123,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   const card = (inner) => `<article class="card">${inner}</article>`;
   const role = () => state().profile?.role;
   const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
-  const isCeo = () => role() === "ceo";
+  const isCeo = () => __lerestaCanCap42c(role(), "ceo:dashboard");
 
   const FREE_LABEL = {
     academy_job_never_paid_lead: () => tt("Academy job — never a paid lead, always free to apply.", "اکیڈمی کا کام — کبھی paid lead نہیں، درخواست ہمیشہ مفت۔"),
@@ -1376,7 +1388,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };
     if (role() === "tutor") add("tutor/lead-costs", tt("Lead costs", "Lead قیمتیں"));
-    if (isAdmin() || isCeo()) add("admin/lead-pricing", tt("Lead pricing", "Lead pricing"));
+    if (isAdmin() || isCeo()) add("admin/lead-pricing", tt("Lead pricing", "Lead قیمت"));
   }
   function tick() { navAdditions(); }
   new MutationObserver(() => { clearTimeout(window.__p12aT); window.__p12aT = setTimeout(tick, 160); })
@@ -2181,7 +2193,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase12d.js (11837 bytes) ==== */
+/* ==== segment: phase12d.js (12263 bytes) ==== */
 try {
 "use strict";
 /* Phase 12D (2026-12-17 owner correction, supersedes Brand Option 3):
@@ -2272,7 +2284,14 @@ try {
     });
     scope.querySelectorAll('input[name="academy_commission_percent"],#academy_commission_percent')
       .forEach((el) => { const f = el.closest("label,.field,div"); kill(f || el); });
-    scope.querySelectorAll('option[value="academy"]').forEach((el) => {
+    /* phase43d: ONLY the retired commission-channel select
+       (select[name="channel"] with a marketplace sibling). The old
+       unscoped selector also disabled the org-type Academy option,
+       so choosing Academy fell through to Company. Org-type and
+       entity-type Academy options stay enabled. */
+    scope.querySelectorAll('select[name="channel"] option[value="academy"]')
+      .forEach((el) => {
+      if (!el.parentElement?.querySelector('option[value="marketplace"]')) return;
       el.disabled = true;
       el.textContent = tt("Academy channel — retired (single marketplace commission)",
         "اکیڈمی چینل — ختم (صرف ایک مارکیٹ پلیس کمیشن)");
@@ -2389,7 +2408,7 @@ try {
 }
 ;
 
-/* ==== segment: phase13.js (58519 bytes) ==== */
+/* ==== segment: phase13.js (58871 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -2409,7 +2428,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -2440,7 +2465,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
   const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
-  const isCeo = () => role() === "ceo";
+  const isCeo = () => __lerestaCanCap42c(role(), "ceo:dashboard");
   const when = (iso) => { try { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""; } catch { return String(iso || ""); } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const okHtml = (m) => `<p class="note" role="status">${esc(m)}</p>`;
@@ -3137,7 +3162,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase14a.js (24197 bytes) ==== */
+/* ==== segment: phase14a.js (24284 bytes) ==== */
 try {
 "use strict";
 /* Phase 14 slice A (2026-12-17): weekly availability windows enforced
@@ -3377,7 +3402,7 @@ try {
           p_starts_at: new Date(fd.get("at")).toISOString(),
           p_minutes: Number(fd.get("minutes") || 60) });
         out.innerHTML = rows?.length ? rows.map((x) => `<div class="list-card">
-          <b>${esc(x.display_name)}</b> ${x.verified_badge ? `<span class="badge">${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
+          <b>${esc(x.display_name)}</b> ${(window.LerestaBadges ? window.LerestaBadges.createBadges({ esc, t: tt }).decide(x) : x.verified_badge) ? `<span class="badge">${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
           <span class="badge">${esc(tt("available at that time", "اس وقت دستیاب"))}</span>
           ${x.windows_defined ? "" : `<span class="badge">${esc(tt("availability not set", "دستیابی درج نہیں"))}</span>`}
           <p class="fn-meta">${esc(x.public_id || "")} · ${esc(x.currency || "")} ${esc(x.hourly_rate ?? "—")}
@@ -3767,7 +3792,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase14c.js (20607 bytes) ==== */
+/* ==== segment: phase14c.js (20998 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -3787,7 +3812,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -3819,7 +3850,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
   const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
-  const isCeo = () => role() === "ceo";
+  const isCeo = () => __lerestaCanCap42c(role(), "ceo:dashboard");
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
 
   /* ================= consent / DNT ================= */
@@ -4014,7 +4045,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           ${rows(a.by_country, [["country", "country_code"], ["actors", "n"]])}
           ${rows(a.by_language, [["language", "language_code"], ["actors", "n"]])}
         </div>
-        <div class="card"><h3>${esc(tt("Funnel", "Funnel"))} (${esc(m.window_days)} ${esc(tt("days", "دن"))})</h3>
+        <div class="card"><h3>${esc(tt("Funnel", "فنل"))} (${esc(m.window_days)} ${esc(tt("days", "دن"))})</h3>
           <div style="overflow-x:auto"><table>
             <thead><tr><th>${esc(tt("Stage", "مرحلہ"))}</th><th>${esc(tt("Count", "تعداد"))}</th>
             <th>${esc(tt("vs previous stage", "پچھلے مرحلے سے"))}</th><th>${esc(tt("Definition", "تعریف"))}</th></tr></thead>
@@ -4046,11 +4077,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 
   /* ================= routes / nav ================= */
   const P14C = {
-    "ceo/analytics": [tt("CEO analytics", "CEO analytics"),
+    "ceo/analytics": [tt("CEO analytics", "CEO اعداد و شمار"),
       tt("DAU/WAU/MAU, funnel and cohorts from real first-party events and records — definitions shown, nothing invented.",
          "اصل first-party events اور ریکارڈ سے DAU/WAU/MAU، funnel اور cohorts — تعریفیں ساتھ، کچھ ایجاد نہیں۔"),
       mountCeoAnalytics],
-    "admin/analytics": [tt("Analytics", "Analytics"),
+    "admin/analytics": [tt("Analytics", "اعداد و شمار"),
       tt("DAU/WAU/MAU, funnel and cohorts from real first-party events and records — definitions shown, nothing invented.",
          "اصل first-party events اور ریکارڈ سے DAU/WAU/MAU، funnel اور cohorts۔"),
       mountCeoAnalytics]
@@ -4084,7 +4115,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     if ((isAdmin() || isCeo()) && !nav.querySelector('a[href="/ceo/analytics"]')) {
       const a = document.createElement("a");
       a.href = "/ceo/analytics";
-      a.textContent = tt("CEO analytics", "CEO analytics");
+      a.textContent = tt("CEO analytics", "CEO اعداد و شمار");
       nav.appendChild(a);
     }
   }
@@ -4386,7 +4417,7 @@ try {
 }
 ;
 
-/* ==== segment: phase15c.js (23512 bytes) ==== */
+/* ==== segment: phase15c.js (23560 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -4484,7 +4515,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const reqRow = (r) => `<div class="list-card">
       <b>${esc(r.subject_text)}</b> · ${esc(r.learner_name)}
       <span class="badge">${esc(r.mode)}</span>${r.language_code ? `<span class="badge">${esc(r.language_code)}</span>` : ""}
-      ${r.pending_assignment_id ? `<span class="badge">${esc(tt("assignment pending", "assignment pending"))}</span>` : ""}
+      ${r.pending_assignment_id ? `<span class="badge">${esc(tt("assignment pending", "تفویض زیرِ التوا"))}</span>` : ""}
       <p class="fn-meta">${esc(r.level || "")} ${esc(r.timezone || "")} ${esc(r.preferred_times || "")}
       · ${esc(tt("posted", "درج"))} ${esc(when(r.created_at))}</p>
       <button class="btn btn-primary btn-sm" type="button" data-p15c-pick-req="${esc(r.requirement_id)}"
@@ -4665,10 +4696,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   }
 
   const P15C = {
-    "admin/coordinator": [tt("Coordinator assignments", "Coordinator assignments"),
+    "admin/coordinator": [tt("Coordinator assignments", "کوآرڈینیٹر تفویضات"),
       tt("Assign eligible tutors to requirements and booking requests.", "اہل استاد assign کریں۔"),
       mountAdmin],
-    "tutor/assignments": [tt("Coordinator assignments", "Coordinator assignments"),
+    "tutor/assignments": [tt("Coordinator assignments", "کوآرڈینیٹر تفویضات"),
       tt("Lessons assigned to you by our coordinator.", "Coordinator کی assign کردہ کلاسز۔"),
       (el) => mountMine(el, true)],
     "my-assignments": [tt("My assigned tutors", "میرے assign کردہ استاد"),
@@ -4701,8 +4732,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       const a = document.createElement("a");
       a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };
-    if (__lerestaCanCap42c(role(), "admin:dashboard")) add("admin/coordinator", tt("Coordinator", "Coordinator"));
-    if (role() === "tutor") add("tutor/assignments", tt("Assignments", "Assignments"));
+    if (__lerestaCanCap42c(role(), "admin:dashboard")) add("admin/coordinator", tt("Coordinator", "کوآرڈینیٹر"));
+    if (role() === "tutor") add("tutor/assignments", tt("Assignments", "تفویضات"));
     if (__lerestaCanCap42c(role(), "requirement:post")) add("my-assignments", tt("Assigned tutors", "Assign کردہ استاد"));
   }
   function tick() { navAdditions(); }
@@ -4724,7 +4755,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase16a.js (28984 bytes) ==== */
+/* ==== segment: phase16a.js (29031 bytes) ==== */
 try {
 "use strict";
 /* Phase 16A (2026-12-17): org team members + ownership transfer
@@ -4787,9 +4818,9 @@ try {
     return true;
   };
   const roleLabel = (r) => esc({
-    owner: tt("Owner", "مالک"), manager: tt("Manager (org admin)", "Manager (org admin)"),
-    hr: "HR", recruiter: tt("Recruiter", "Recruiter"),
-    coordinator: "Coordinator", finance: tt("Finance", "Finance"), admin: "Admin"
+    owner: tt("Owner", "مالک"), manager: tt("Manager (org admin)", "مینیجر (تنظیمی ایڈمن)"),
+    hr: "HR", recruiter: tt("Recruiter", "بھرتی کنندہ"),
+    coordinator: "Coordinator", finance: tt("Finance", "مالیات"), admin: "Admin"
   }[r] || r || "—");
 
   async function loadContexts() {
@@ -5017,7 +5048,7 @@ try {
           <b>${esc(names[o.tutor_id] || tt("Applicant", "درخواست گزار"))}</b>
           <span class="badge">${esc(o.status)}</span>
           <span class="badge">${esc(o.hiring_stage || "applied")}</span>
-          ${o.shortlisted_at ? `<span class="badge">${esc(tt("shortlisted", "shortlisted"))}</span>` : ""}
+          ${o.shortlisted_at ? `<span class="badge">${esc(tt("shortlisted", "شارٹ لسٹ شدہ"))}</span>` : ""}
           <p class="fn-meta">${esc(r.subject_text || "")} · ${esc(o.currency || "")} ${esc(o.rate ?? "—")}
           · ${esc(o.lesson_minutes || 60)} ${esc(tt("minutes", "منٹ"))}
           ${o.message ? `· ${esc(o.message)}` : ""}</p>
@@ -5269,7 +5300,7 @@ try {
 }
 ;
 
-/* ==== segment: phase17a.js (18159 bytes) ==== */
+/* ==== segment: phase17a.js (18169 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -5329,7 +5360,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     welcome: tt("Welcome credits", "خوش آمدید کریڈٹ"),
     daily_claim: tt("Daily free credits", "روزانہ مفت کریڈٹ"),
     admin_grant: tt("Granted by admin", "ایڈمن نے دیے"),
-    lead_offer: tt("Lead / offer", "Lead / offer"),
+    lead_offer: tt("Lead / offer", "Lead / پیشکش"),
     lead_refund: tt("Lead refund", "Lead واپسی"),
     promotion: tt("Promotion", "پروموشن"),
     credit_expiry: tt("Expired free credits", "ختم شدہ مفت کریڈٹ"),
@@ -5419,7 +5450,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           ${esc(audit?.cron?.schedule || "")} · ${audit?.cron?.active
             ? esc(tt("active", "فعال")) : esc(tt("not active", "فعال نہیں"))}</small></p>`)}
       ${card(`<h2>${esc(tt("Ledger audit", "Ledger آڈٹ"))}</h2>
-        <p>${esc(tt("Transactions", "Transactions"))}: <b>${esc(tx.total ?? 0)}</b>
+        <p>${esc(tt("Transactions", "لین دین"))}: <b>${esc(tx.total ?? 0)}</b>
           (${esc(tx.legacy_rows ?? 0)} ${esc(tt("legacy rows before full ledger fields", "پرانی rows"))}) ·
           ${esc(tt("missing source/reason", "source/reason غائب"))}: <b>${esc(tx.missing_source ?? 0)}/${esc(tx.missing_reason ?? 0)}</b> ·
           ${esc(tt("missing reference/idempotency/balance-after (new rows)", "reference/idempotency غائب (نئی rows)"))}:
@@ -5434,7 +5465,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           ${esc(tt("expired lots", "ختم شدہ lots"))}: <b>${esc(lots.expired_lots ?? 0)}</b></p>
         ${mism.length ? `<p class="note amber">${esc(JSON.stringify(mism))}</p>` : ""}`)}
       ${card(`<h2>${esc(tt("Grant free credits", "مفت کریڈٹ دیں"))}</h2>
-        <label>${esc(tt("User ID", "User ID"))} <input id="p17-grant-user" autocomplete="off"></label>
+        <label>${esc(tt("User ID", "صارف ID"))} <input id="p17-grant-user" autocomplete="off"></label>
         <label>${esc(tt("Amount", "مقدار"))} <input type="number" id="p17-grant-amount" min="1" max="100000"></label>
         <label>${esc(tt("Reason", "وجہ"))} <input id="p17-grant-reason" value="admin_grant"></label>
         <label>${esc(tt("Expires after days (blank = policy)", "ختم ہونے کے دن (خالی = پالیسی)"))}
@@ -5944,7 +5975,7 @@ try {
 }
 ;
 
-/* ==== segment: phase18a.js (20790 bytes) ==== */
+/* ==== segment: phase18a.js (20818 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -6035,8 +6066,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const canCheck = !!(access?.check && x.status === "pending" && !mine);
     const canExecute = !!(access?.execute && x.status === "approved" && !mine);
     const people = [
-      `${tt("Maker", "Maker")}: ${esc(x.maker_name || x.maker_id || "—")}`,
-      x.checker_id ? `${tt("Checker", "Checker")}: ${esc(x.checker_name || x.checker_id)}` : "",
+      `${tt("Maker", "بنانے والا")}: ${esc(x.maker_name || x.maker_id || "—")}`,
+      x.checker_id ? `${tt("Checker", "جانچنے والا")}: ${esc(x.checker_name || x.checker_id)}` : "",
       x.executed_by ? `${tt("Executed by", "Execute کرنے والا")}: ${esc(x.executed_by_name || x.executed_by)}` : "",
       x.beneficiary_id ? `${tt("Beneficiary", "وصول کنندہ")}: ${esc(x.beneficiary_name || x.beneficiary_id)}` : ""
     ].filter(Boolean).join(" · ");
@@ -6249,7 +6280,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase18b.js (27414 bytes) ==== */
+/* ==== segment: phase18b.js (27481 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -6320,12 +6351,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     return card(`<h2>${esc(tt("Queue at a glance", "قطار کا خلاصہ"))}</h2>
       <p>${esc(tt("Open reports", "کھلی رپورٹس"))}: <b>${esc(r.open ?? 0)}</b>
         · ${esc(tt("breached", "SLA سے باہر"))}: <b>${esc(r.currently_breached ?? 0)}</b>
-        · ${esc(tt("escalated", "escalated"))}: <b>${esc(r.escalated_open ?? 0)}</b>
+        · ${esc(tt("escalated", "اوپر بھیجا گیا"))}: <b>${esc(r.escalated_open ?? 0)}</b>
         · ${esc(tt("avg first response (min)", "اوسط پہلا جواب (منٹ)"))}: <b>${esc(r.avg_first_response_minutes ?? "—")}</b>
         · ${esc(tt("avg resolution (min)", "اوسط حل (منٹ)"))}: <b>${esc(r.avg_resolution_minutes ?? "—")}</b></p>
       <p>${esc(tt("Open tickets", "کھلے ٹکٹ"))}: <b>${esc(tk.open ?? 0)}</b>
         · ${esc(tt("breached", "SLA سے باہر"))}: <b>${esc(tk.currently_breached ?? 0)}</b>
-        · ${esc(tt("escalated", "escalated"))}: <b>${esc(tk.escalated_open ?? 0)}</b>
+        · ${esc(tt("escalated", "اوپر بھیجا گیا"))}: <b>${esc(tk.escalated_open ?? 0)}</b>
         · ${esc(tt("evidence references", "ثبوت حوالے"))}: <b>${esc(m.evidence_rows ?? 0)}</b>
         · ${esc(tt("policy actions (30d)", "پالیسی کارروائیاں (30 دن)"))}: <b>${esc(m.policy_actions_30d ?? 0)}</b></p>
       <p class="fn-meta">${esc(tt("Automatic breach sweep", "خودکار breach sweep"))}:
@@ -6371,8 +6402,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     return `<div class="list-card" data-p18b-case="${i}">
       <h3>${esc(c.case_kind === "report" ? tt("Report", "رپورٹ") : tt("Ticket", "ٹکٹ"))}
         · ${priorityLabel(c.priority)} · ${statusLabel(c.status)}
-        ${c.escalated_at ? `· <b>${esc(tt("ESCALATED", "ESCALATED"))}</b>` : ""}
-        ${breached ? `· <b>${esc(tt("SLA BREACHED", "SLA BREACHED"))}</b>` : ""}</h3>
+        ${c.escalated_at ? `· <b>${esc(tt("ESCALATED", "اوپر بھیجا گیا"))}</b>` : ""}
+        ${breached ? `· <b>${esc(tt("SLA BREACHED", "SLA ٹوٹ گیا"))}</b>` : ""}</h3>
       <p><b>${esc(c.title || "")}</b></p>
       ${c.body && c.body !== c.title ? `<p>${esc(c.body)}</p>` : ""}
       <p class="fn-meta">${esc(tt("Kind", "قسم"))}: ${esc(String(c.kind || "").replace(/_/g, " "))}
@@ -6386,7 +6417,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${c.resolved_at ? `· ${esc(tt("resolved", "حل"))} ${esc(when(c.resolved_at))}` : ""}
         · ${esc(tt("Assigned", "تفویض"))}: ${esc(c.assigned_name || tt("nobody", "کوئی نہیں"))}
         · ${esc(tt("Evidence", "ثبوت"))}: ${esc(c.evidence_count ?? 0)}</p>
-      ${c.escalation_reason ? `<p class="fn-meta">${esc(tt("Escalation", "Escalation"))}: ${esc(c.escalation_reason)}</p>` : ""}
+      ${c.escalation_reason ? `<p class="fn-meta">${esc(tt("Escalation", "اوپر بھیجنا"))}: ${esc(c.escalation_reason)}</p>` : ""}
       ${c.resolution_reason ? `<p class="fn-meta">${esc(tt("Resolution reason", "حل کی وجہ"))}: ${esc(c.resolution_reason)}</p>` : ""}
       <div class="form-grid">
         <label>${esc(tt("Assign to", "تفویض کریں"))}
@@ -6679,8 +6710,34 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase18c.js (17108 bytes) ==== */
+/* ==== segment: phase18c.js (18573 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 18C (2026-12-17): security signals admin page + login hook
    (migration 0066, checklist rows 132/134/136).
@@ -6704,7 +6761,7 @@ try {
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isReviewer = () => ["admin", "super_admin", "ceo"].includes(role());
+  const isReviewer = () => __lerestaCanCap42c(role(), "review:oversight");
   const when = (iso) => { try { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""; } catch { return String(iso || ""); } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
 
@@ -7413,7 +7470,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase19b.js (25124 bytes) ==== */
+/* ==== segment: phase19b.js (25474 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -7433,7 +7490,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -7634,7 +7697,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       return;
     }
     const role = state().profile?.role;
-    if (role === "ceo") {
+    if (__lerestaCanCap42c(role, "ceo:dashboard")) {
       el.innerHTML = aggregateHtml(await rpc("tuvio_ceo_subscription_aggregate"));
       return;
     }
@@ -7753,7 +7816,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       a.href = href; a.textContent = label; nav.appendChild(a);
     };
     add("/my-subscription", tt("My subscription", "میری سبسکرپشن"));
-    if (["admin", "super_admin", "ceo"].includes(role)
+    if (__lerestaCanCap42c(role, "review:oversight")
         || perms.some((p) => p.startsWith("finance_"))) {
       add("/admin/subscriptions", tt("Subscriptions", "سبسکرپشنز"));
     }
@@ -7787,8 +7850,34 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase19c.js (16759 bytes) ==== */
+/* ==== segment: phase19c.js (18224 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 19C (2026-12-17): API versions admin page + upload-intent
    helper (migration 0069, checklist rows 132/133/135).
@@ -7816,7 +7905,7 @@ try {
   const db = () => window.TuvioAPI?.browserClient?.();
   const API_VERSION = "v1";
   const role = () => state().profile?.role;
-  const isReviewer = () => ["admin", "super_admin", "ceo"].includes(role());
+  const isReviewer = () => __lerestaCanCap42c(role(), "review:oversight");
   const when = (iso) => { try { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—"; } catch { return String(iso || "—"); } };
   const mb = (n) => n == null ? "—" : (n >= 1048576
     ? (Math.round(n / 104857.6) / 10) + " MB" : Math.round(n / 1024) + " KB");
@@ -8447,8 +8536,34 @@ try {
 }
 ;
 
-/* ==== segment: phase20b.js (18066 bytes) ==== */
+/* ==== segment: phase20b.js (19560 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 20B (2026-12-17): subscription renewal scheduler + reminders,
    record-only (migration 0071). Routes: /admin/subscription-scheduler
@@ -8698,7 +8813,7 @@ try {
       a.href = href; a.textContent = label; nav.appendChild(a);
     };
     add("/my-subscription-reminders", tt("Subscription reminders", "سبسکرپشن یاد دہانیاں"));
-    if (role === "admin") {
+    if (__lerestaCanCap42c(role, "admin:dashboard")) {
       add("/admin/subscription-scheduler", tt("Subscription scheduler", "سبسکرپشن شیڈیولر"));
     }
   }
@@ -10901,7 +11016,7 @@ try {
 }
 ;
 
-/* ==== segment: phase22a.js (13973 bytes) ==== */
+/* ==== segment: phase22a.js (14093 bytes) ==== */
 try {
 "use strict";
 /* Phase 22A (2026-12-17): weekly-availability remainder (migration
@@ -10987,7 +11102,7 @@ try {
   function tutorLine(x, badge) {
     return `<div class="list-card">
       <b>${esc(x.display_name)}</b>
-      ${x.verified_badge ? `<span class="badge">${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
+      ${(typeof window !== "undefined" && window.LerestaBadges ? window.LerestaBadges.createBadges({ esc, t: tt }).decide(x) : x.verified_badge) ? `<span class="badge">${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
       ${badge}
       ${x.windows_defined === false
         ? `<span class="badge">${esc(tt("availability not set", "دستیابی درج نہیں"))}</span>` : ""}
@@ -13207,8 +13322,34 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase25c.js (20190 bytes) ==== */
+/* ==== segment: phase25c.js (21655 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 25C (2026-12-17): CEO decision approvals + aggregate export
    (migration 0087), route /ceo/decisions. Rows 96/97/100: an admin /
@@ -13540,7 +13681,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/ceo/decisions"]')) return;
     const a = document.createElement("a");
     a.href = "/ceo/decisions";
@@ -13573,7 +13714,7 @@ try {
 }
 ;
 
-/* ==== segment: phase26.js (6782 bytes) ==== */
+/* ==== segment: phase26.js (7114 bytes) ==== */
 try {
 "use strict";
 /* Phase 26 (2026-12-17, correction slice 2): teacher-tier benefits
@@ -13660,7 +13801,13 @@ try {
     if (!el || el.querySelector("#p26-teacher-tiers")) return;
     const plans = await rpc("tuvio_plan_catalogue_public", {});
     const html = panelHtml(plans);
-    if (html) el.insertAdjacentHTML("beforeend", html);
+    if (!html) return;
+    /* phase43d: exactly one Teacher Tiers panel. phase34a inserts its
+       static fallback synchronously while this catalogue fetch is in
+       flight; replace it with the live table instead of duplicating. */
+    el.querySelector("#p34-teacher-tiers")?.remove();
+    if (!el.querySelector("#p26-teacher-tiers"))
+      el.insertAdjacentHTML("beforeend", html);
   }
 
   const PAGES_WITH_PANEL = ["plans", "pricing"];
@@ -13696,8 +13843,34 @@ try {
 }
 ;
 
-/* ==== segment: phase27a.js (21484 bytes) ==== */
+/* ==== segment: phase27a.js (22949 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 27A (2026-12-17): department oversight (migration 0089),
    route /admin/oversight. Rows 84/95: approval backlog age, support
@@ -13957,7 +14130,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/admin/oversight"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/oversight";
@@ -14351,8 +14524,34 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase27c.js (25205 bytes) ==== */
+/* ==== segment: phase27c.js (26684 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 27C (2026-12-17): Super Admin incident register + backup/log
    oversight + integration status + sensitive-grant re-auth gate
@@ -14458,7 +14657,7 @@ try {
     return `<div class="card"><h3>${esc(tt(
       "Backups (real records only)", "Backups (صرف اصل ریکارڈ)"))}</h3>
       ${staleWarning(backup)}
-      <p class="fn-meta">${esc(tt("Runs", "Runs"))}: ${esc(
+      <p class="fn-meta">${esc(tt("Runs", "رنز"))}: ${esc(
         backup?.total_runs ?? 0)} · ${esc(tt("pass", "کامیاب"))} ${esc(
         backup?.pass_runs ?? 0)} · ${esc(tt("fail", "ناکام"))} ${esc(
         backup?.fail_runs ?? 0)} · ${esc(tt(
@@ -14541,7 +14740,7 @@ try {
         "Resolution", "حل"))}: ${esc(inc.resolution)}</p>` : ""}
       <div class="form-actions">
         <button class="btn" type="button" data-p27c-timeline="${esc(inc.id)}">${esc(
-          tt("Timeline", "Timeline"))}</button>
+          tt("Timeline", "ٹائم لائن"))}</button>
         ${active && viewer?.can_acknowledge && inc.status !== "acknowledged"
           ? `<button class="btn" type="button" data-p27c-ack="${esc(inc.id)}">${esc(
               tt("Acknowledge", "تسلیم کریں"))}</button>` : ""}
@@ -14647,7 +14846,7 @@ try {
             type="submit">${esc(tt("Open incident",
             "Incident کھولیں"))}</button></div>
         </form></div>` : ""}
-      <div class="card"><h3>${esc(tt("Incidents", "Incidents"))}</h3>
+      <div class="card"><h3>${esc(tt("Incidents", "واقعات"))}</h3>
         <form id="p27c-filter"><div class="form-grid">
           <label>${esc(tt("Status", "حالت"))}
             <select name="status"><option value="">${esc(tt(
@@ -14787,7 +14986,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/super-admin/incidents"]')) return;
     const a = document.createElement("a");
     a.href = "/super-admin/incidents";
@@ -14824,8 +15023,34 @@ try {
 }
 ;
 
-/* ==== segment: phase28a.js (16515 bytes) ==== */
+/* ==== segment: phase28a.js (18014 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 28A (2026-12-17): money ledger + signed-webhook inbox +
    reconciliation (migration 0092), route /admin/money-ledger.
@@ -14891,7 +15116,7 @@ try {
         <td>${(a.balances || []).map((b) => esc(fmtMinor(b.net_debit_minor, b.currency))).join(" · ")
           || esc(tt("— (no data)", "— (ڈیٹا نہیں)"))}</td></tr>`).join("")}
       </tbody></table></div></div>`;
-    h += `<div class="card"><h3>${esc(tt("Webhook providers", "Webhook providers"))}</h3>
+    h += `<div class="card"><h3>${esc(tt("Webhook providers", "Webhook فراہم کنندگان"))}</h3>
       ${(o.providers || []).length ? `<ul>${o.providers.map((p) =>
         `<li dir="ltr">${esc(p.provider_key)} — ${esc(p.status)} · enabled: ${p.enabled ? "yes" : "no"}
          · secret in Vault: ${p.secret_present_in_vault ? "yes" : "no"}
@@ -14950,7 +15175,7 @@ try {
           "Two equal lines (debit = credit), posted atomically and immutable afterwards; correct mistakes with a reversal by a different finance checker. Multi-line journals use the same RPC.",
           "دو برابر سطریں، بعد میں تبدیلی نہیں؛ اصلاح reversal سے۔"))}</p></div>`;
       h += `<div class="card"><h3>${esc(tt("Configure webhook provider", "Webhook provider"))}</h3>
-        <label>${esc(tt("Provider key", "Provider key"))} <input id="p28a-prov" dir="ltr"></label>
+        <label>${esc(tt("Provider key", "فراہم کنندہ کلید"))} <input id="p28a-prov" dir="ltr"></label>
         <label>${esc(tt("Display name", "نام"))} <input id="p28a-prov-name"></label>
         <label>${esc(tt("Vault secret reference name (never the secret itself)", "Vault حوالہ نام"))}
           <input id="p28a-secret-ref" dir="ltr" placeholder="leresta_webhook_example_secret"></label>
@@ -15068,7 +15293,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/admin/money-ledger"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/money-ledger";
@@ -15715,8 +15940,34 @@ try {
 }
 ;
 
-/* ==== segment: phase29a.js (17452 bytes) ==== */
+/* ==== segment: phase29a.js (18917 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 29A (2026-12-17): oversight trends + per-staff workload +
    permissioned export (migration 0094), route /admin/oversight-trends.
@@ -15984,7 +16235,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/admin/oversight-trends"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/oversight-trends";
@@ -16018,8 +16269,34 @@ try {
 }
 ;
 
-/* ==== segment: phase29b.js (23172 bytes) ==== */
+/* ==== segment: phase29b.js (24701 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 29B (2026-12-17): backup-staleness scheduler status page
    (migration 0095), route /super-admin/backup-status. Rows 90/140
@@ -16067,9 +16344,9 @@ try {
   const KINDS = ["export_counts", "restore_rehearsal", "manual_snapshot"];
   const SEVERITIES = ["critical", "high", "medium", "low"];
   const kindLabel = (k) => ({
-    export_counts: tt("Export counts", "Export counts"),
-    restore_rehearsal: tt("Restore rehearsal", "Restore rehearsal"),
-    manual_snapshot: tt("Manual snapshot", "Manual snapshot")
+    export_counts: tt("Export counts", "برآمد گنتی"),
+    restore_rehearsal: tt("Restore rehearsal", "بحالی مشق"),
+    manual_snapshot: tt("Manual snapshot", "دستی سنیپ شاٹ")
   }[k] || String(k || ""));
   const stateLabel = (s) => ({
     fresh: tt("Fresh", "تازہ"),
@@ -16137,8 +16414,8 @@ try {
       <th>${esc(tt("Completed", "مکمل ہوا"))}</th>
       <th>${esc(tt("Kind", "قسم"))}</th>
       <th>${esc(tt("Status", "حالت"))}</th>
-      <th>${esc(tt("Verified", "Verified"))}</th>
-      <th>${esc(tt("Evidence reference", "Evidence reference"))}</th>
+      <th>${esc(tt("Verified", "تصدیق شدہ"))}</th>
+      <th>${esc(tt("Evidence reference", "ثبوت حوالہ"))}</th>
       <th>${esc(tt("Checksum", "Checksum"))}</th>
       <th>${esc(tt("Note", "نوٹ"))}</th></tr></thead><tbody>
       ${runs.map((r) => `<tr>
@@ -16178,16 +16455,15 @@ try {
       · ${esc(tt("verified-only basis", "صرف verified بنیاد"))}: ${st?.require_verified_for_freshness ? esc(tt("on", "آن")) : esc(tt("off", "بند"))}</p>
       <p class="fn-meta">${esc(tt("Latest passing", "آخری کامیاب"))}: ${esc(when(st?.latest_pass_at))} (${esc(st?.latest_pass_age_hours ?? "—")}h)
       · ${esc(tt("latest verified", "آخری verified"))}: ${esc(when(st?.latest_verified_at))} (${esc(st?.latest_verified_age_hours ?? "—")}h)</p>
-      <p class="fn-meta">${esc(tt("Runs", "Runs"))}: ${esc(st?.total_runs ?? 0)}
+      <p class="fn-meta">${esc(tt("Runs", "رنز"))}: ${esc(st?.total_runs ?? 0)}
       · ${esc(tt("pass", "کامیاب"))} ${esc(st?.pass_runs ?? 0)}
       · ${esc(tt("fail", "ناکام"))} ${esc(st?.fail_runs ?? 0)}
-      · ${esc(tt("verified", "verified"))} ${esc(st?.verified_runs ?? 0)}</p>
+      · ${esc(tt("verified", "تصدیق شدہ"))} ${esc(st?.verified_runs ?? 0)}</p>
       <p class="fn-meta">${esc(tt(
         "A verified run means: passing status, evidence reference, and a valid checksum. Legacy runs without evidence are shown truthfully as not verified.",
         "Verified run کا مطلب ہے: کامیاب حالت، evidence reference، اور درست checksum۔ پرانے runs بغیر evidence کے سچائی سے not verified دکھائے جاتے ہیں۔"))}</p>
     </div>
-    <div class="card"><h3>${esc(tt("Staleness scheduler",
-      "Staleness scheduler"))}</h3>
+    <div class="card"><h3>${esc(tt("Staleness scheduler", "پرانا پن شیڈولر"))}</h3>
       <p class="fn-meta">${esc(tt("Daily job", "روزانہ job"))}: <span dir="ltr">${esc(sch.jobname || "leresta-backup-staleness-daily")}</span>
       · ${sch.present ? esc(tt("scheduled", "مقرر ہے")) : esc(tt("not scheduled", "مقرر نہیں"))}
       ${sch.schedule ? `· <span dir="ltr">${esc(sch.schedule)} UTC</span>` : ""}
@@ -16206,8 +16482,7 @@ try {
       ${st?.can_check ? `<div class="form-actions"><button class="btn" type="button" id="p29b-check">${esc(tt(
         "Run staleness check now", "ابھی staleness جانچ چلائیں"))}</button></div>` : ""}
     </div>
-    <div class="card"><h3>${esc(tt("Managed incident",
-      "Managed incident"))}</h3>${incidentHtml(st)}</div>
+    <div class="card"><h3>${esc(tt("Managed incident", "زیرِ انتظام واقعہ"))}</h3>${incidentHtml(st)}</div>
     <div class="card"><h3>${esc(tt("Recent backup runs",
       "حالیہ backup runs"))}</h3>${runsHtml(st)}
       <p class="fn-meta">${esc(tt(
@@ -16258,8 +16533,7 @@ try {
 
   function configFormHtml(st) {
     if (!st?.can_configure) {
-      return `<div class="card"><h3>${esc(tt("Staleness settings",
-        "Staleness settings"))}</h3>
+      return `<div class="card"><h3>${esc(tt("Staleness settings", "پرانا پن ترتیبات"))}</h3>
         <p class="fn-meta">${esc(tt(
           "Admin or super admin can change the threshold. This view is read-only.",
           "Admin یا super admin حد بدل سکتا ہے۔ یہ منظر صرف پڑھنے کے لیے ہے۔"))}
@@ -16267,8 +16541,7 @@ try {
     }
     const sevOpts = SEVERITIES.map((s) =>
       `<option value="${s}"${s === st.severity ? " selected" : ""}>${esc(s)}</option>`).join("");
-    return `<div class="card"><h3>${esc(tt("Staleness settings (admin)",
-      "Staleness settings (admin)"))}</h3>
+    return `<div class="card"><h3>${esc(tt("Staleness settings (admin)", "پرانا پن ترتیبات (ایڈمن)"))}</h3>
       <form id="p29b-config">
         <div class="form-grid">
           <label>${esc(tt("Stale after (hours)", "کتنے گھنٹے بعد پرانا"))}
@@ -16399,7 +16672,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/super-admin/backup-status"]')) return;
     const a = document.createElement("a");
     a.href = "/super-admin/backup-status";
@@ -16436,8 +16709,34 @@ try {
 }
 ;
 
-/* ==== segment: phase29c.js (14401 bytes) ==== */
+/* ==== segment: phase29c.js (15879 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 29C (2026-12-17): verified webhook event -> record-only ledger
    posting (migration 0096), route /admin/webhook-posting.
@@ -16501,7 +16800,7 @@ try {
     }
     h += `<div class="card"><h3>${esc(tt("Posting rules (fixed mapping)", "پوسٹنگ قواعد"))}</h3>
       <div style="overflow-x:auto"><table><thead><tr><th>${esc(tt("Event type", "قسم"))}</th>
-      <th>${esc(tt("Debit → Credit", "Debit → Credit"))}</th>
+      <th>${esc(tt("Debit → Credit", "ڈیبٹ ← کریڈٹ"))}</th>
       <th>${esc(tt("Auto-post", "خودکار پوسٹ"))}</th><th>${esc(tt("Active", "فعال"))}</th>
       ${o.can?.admin_toggle ? `<th>${esc(tt("Admin toggle", "Admin ٹوگل"))}</th>` : ""}
       </tr></thead><tbody>
@@ -16519,7 +16818,7 @@ try {
         "Auto-post is service-role only (future Edge receiver) and defaults OFF; there is no browser auto-post button, so nobody can bypass maker/checker here. Receipts land in suspense until an allocation split is separately approved.",
         "خودکار پوسٹ صرف service-role سے، بطورِ اصل بند۔"))}</p></div>`;
     const canPropose = o.can?.prepare || o.can?.execute;
-    h += `<div class="card"><h3>${esc(tt("Webhook events", "Webhook events"))}</h3>
+    h += `<div class="card"><h3>${esc(tt("Webhook events", "Webhook واقعات"))}</h3>
       ${(o.events || []).length ? `<ul>${o.events.map((w) =>
         `<li dir="ltr">${esc(w.provider_key)}/${esc(w.provider_event_id)} ${esc(w.event_type)}
          — <b>${esc(w.status)}</b>${w.amount_minor != null
@@ -16654,7 +16953,7 @@ try {
   function navAdditions() {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user
-        || !["admin", "super_admin", "ceo"].includes(role())) return;
+        || !__lerestaCanCap42c(role(), "review:oversight")) return;
     if (nav.querySelector('a[href="/admin/webhook-posting"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/webhook-posting";
@@ -17469,8 +17768,34 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase30c.js (23801 bytes) ==== */
+/* ==== segment: phase30c.js (25266 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 30C (2026-12-17): affiliate program (migration 0099),
    routes /affiliate + /admin/affiliates. Record-only: program seeded
@@ -17866,7 +18191,7 @@ try {
       a.textContent = tt("Affiliate", "ایفیلیٹ");
       nav.appendChild(a);
     }
-    if (["admin", "super_admin", "ceo"].includes(role())
+    if (__lerestaCanCap42c(role(), "review:oversight")
         && !nav.querySelector('a[href="/admin/affiliates"]')) {
       const a = document.createElement("a");
       a.href = "/admin/affiliates";
@@ -17906,8 +18231,34 @@ try {
 }
 ;
 
-/* ==== segment: phase31a.js (19477 bytes) ==== */
+/* ==== segment: phase31a.js (20942 bytes) ==== */
 try {
+/* phase43c: canonical-only Role.can() bridge (same contract as the
+   phase42c bridge inlined in other segments). Aliases return false,
+   exactly like the legacy includes()/=== checks replaced here.
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves behaviour.
+   RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 31A (2026-12-17): dedicated Leresta HR + Finance staff homes
    (migration 0100), routes /hr + /finance. Platform staff scopes
@@ -18229,7 +18580,7 @@ try {
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user) return;
     refreshScopes();
-    const staff = ["admin", "super_admin", "ceo"].includes(role());
+    const staff = __lerestaCanCap42c(role(), "review:oversight");
     const add = (href, label) => {
       if (!nav.querySelector(`a[href="${href}"]`)) {
         const a = document.createElement("a");
@@ -20376,7 +20727,7 @@ try {
 }
 ;
 
-/* ==== segment: phase33b.js (21854 bytes) ==== */
+/* ==== segment: phase33b.js (22261 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -20396,7 +20747,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -20681,11 +21038,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     return financeCache;
   }
   const isStaffPicker = () => __lerestaCanCap42c(role(), "admin:dashboard");
-  const isFinancePicker = () => role() !== "ceo"
+  const isFinancePicker = () => !__lerestaCanCap42c(role(), "ceo:dashboard")
     && !isStaffPicker() && financeCache?.read === true;
 
   async function enhanceBilling(el) {
-    if (!state().user || role() === "ceo") return;
+    if (!state().user || __lerestaCanCap42c(role(), "ceo:dashboard")) return;
     await refreshFinance();
     if (el.querySelector("#p33b-picker")) return;
     if (isStaffPicker()) {
@@ -20731,7 +21088,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 
   function navAdditions() {
     const nav = document.querySelector(".side nav");
-    if (!nav || !state().user || role() === "ceo") return;
+    if (!nav || !state().user || __lerestaCanCap42c(role(), "ceo:dashboard")) return;
     refreshFinance();
     if ((isStaffPicker() || isFinancePicker())
         && !nav.querySelector('a[href="/learner/billing"]')) {

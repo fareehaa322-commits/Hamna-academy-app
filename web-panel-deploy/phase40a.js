@@ -48,13 +48,12 @@
      /tutor/<id> and /institute/<slug> profiles, ...) are never
      touched: they are browsable by every role today.
    - Permitted role = zero visual change (only data-* stamps).
-   - Live-truth bridges are expressed as any-of capability lists,
-     not by inventing capabilities: live super_admin IS the CEO
-     (roleName "Super Admin / CEO", dashRoute "ceo"), so /ceo accepts
-     ceo:dashboard OR role:grant (super_admin); the pure ceo role
-     stays aggregate-only (no admin:dashboard, no finance:make /
-     finance:check / ledger:view — maker != checker, CEO sees
-     aggregates). /admin/roles and /super-admin need role:grant.
+   - Owner decision 2026-12-18: CEO is a SEPARATE account; the
+     super_admin bridge into /ceo is removed, so /ceo accepts
+     ceo:dashboard only. The ceo role stays aggregate-only (no
+     admin:dashboard, no finance:make / finance:check / ledger:view
+     — maker != checker, CEO sees aggregates). /admin/roles and
+     /super-admin need role:grant (super_admin only).
    - CEO-assigned permissions: any non-empty S.permissions keeps
      /admin/* links visible (state "permission"), because the exact
      permission->page map (navRows permPage + gate() permission
@@ -101,7 +100,7 @@
   const ROUTE_RULES = Object.freeze({
     "admin/roles": Object.freeze(["role:grant"]),
     "super-admin": Object.freeze(["role:grant"]),
-    "ceo": Object.freeze(["ceo:dashboard", "role:grant"]),
+    "ceo": Object.freeze(["ceo:dashboard"]),
     "post": Object.freeze(["requirement:post"]),
   });
   const ADMIN_RULE = Object.freeze(["admin:dashboard"]);

@@ -9,7 +9,7 @@ globalThis.LERESTA_GEO = {"AF":{"name":"Afghanistan","dial":"+93","zones":["Asia
 
 ;
 
-/* ==== segment: api.js (60653 bytes) ==== */
+/* ==== segment: api.js (62765 bytes) ==== */
 try {
 "use strict";
 /* Leresta data layer: real Supabase Auth / PostgREST / RPC calls only.
@@ -55,6 +55,18 @@ try {
   };
   const lower = (v) => String(v ?? "").trim().toLowerCase();
   const checkDone = (v) => v === true || CHECK_DONE.includes(lower(v));
+  /* Phase43A: badge decision at normalisation (upstream of verifiedOnly
+     filter, relevance sort and every card/profile render). Delegates to
+     LerestaBadges (phase40c -> VerificationPolicy: server flag required;
+     identity AND qualification both checked when check fields present,
+     partial checks suppress; paid/premium never consulted). Seam absent
+     -> exact legacy `verified_badge === true`. Lazy globalThis lookup:
+     phase40c is moved before the bundles by the 43A load-order fix, but
+     this stays correct if it ever loads late or fails. */
+  const badgeDecision43a = (r) => {
+    const B = globalThis.LerestaBadges;
+    return B ? B.createBadges({}).decide(r) : r.verified_badge === true;
+  };
 
   /* The public view is approved-only in the database. Its exact extra columns
      (subjects / languages / availability / rating) are read tolerantly so a
@@ -91,7 +103,7 @@ try {
       photoPath: r.photo_path || "",
       introVideoPath: r.intro_video_path || "",
       feePeriod: r.fee_period || "hour",
-      verifiedBadge: r.verified_badge === true,
+      verifiedBadge: badgeDecision43a(r),
       experienceYears: r.experience_years == null ? null : Number(r.experience_years),
       educationText: r.education_text || "",
       experienceText: r.experience_text || "",
@@ -531,8 +543,37 @@ try {
         }).select().single());   /* status + meeting_link: database defaults */
       },
       async myBookings(userId) {
-        return unwrap(await db().from("tuvio_bookings").select("*")
-          .or(`learner_id.eq.${userId},tutor_id.eq.${userId},guardian_id.eq.${userId}`).order("starts_at")) || [];
+        /* Phase 43B: tuvio_my_bookings() (migration 0117) returns the
+           caller's bookings as learner, tutor or verified guardian
+           (0115 rules: named guardian, own child_id, or guardian of a
+           minor learner profile; contradictory linkage fails closed),
+           ordered by starts_at. The old guardian_id-only .or() query
+           missed child_id-only and minor-profile-only guardians, and
+           resolving learner ids client-side cannot fix the profile
+           link (profiles RLS does not expose the minor's row to the
+           guardian). RLS/helper stay the boundary; no admin widening.
+           userId is kept for call-site compatibility -- the RPC is
+           scoped to auth.uid(), and every caller passes their own id.
+           Fallback: only if the RPC is not deployed yet
+           (PGRST202/42883) use the previous narrower query so this
+           segment can ship before the migration; any other error
+           still fails closed. */
+        let rows;
+        try {
+          rows = unwrap(await db().rpc("tuvio_my_bookings")) || [];
+        } catch (e) {
+          if (e?.code !== "PGRST202" && e?.code !== "42883") throw e;
+          rows = unwrap(await db().from("tuvio_bookings").select("*")
+            .or(`learner_id.eq.${userId},tutor_id.eq.${userId},guardian_id.eq.${userId}`).order("starts_at")) || [];
+        }
+        /* Dedupe by id, preserving the server starts_at order. */
+        const seen = new Set();
+        return rows.filter((b) => {
+          const key = String(b?.id ?? "");
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
       },
       async transitionBooking(bookingId, status) {
         /* Phase 41 repoint: every booking transition button (incl. the
@@ -929,7 +970,6 @@ try {
           paymentsEnabled: by.business_settings?.payments_enabled === true,
           homeTuitionEnabled: by.business_settings?.home_tuition_enabled === true,
           marketplaceCommission: Number(by.business_settings?.commission_percent ?? 15),
-          academyCommission: Number(by.business_settings?.academy_commission_percent ?? 20),
           studentPremiumUsd: Number(by.business_settings?.student_premium_usd ?? 49),
           teacherPlansUsd: { starter: Number(by.business_settings?.teacher_starter_usd ?? 4.99),
             pro: Number(by.business_settings?.teacher_pro_usd ?? 9.99),
@@ -1052,13 +1092,19 @@ try {
 }
 ;
 
-/* ==== segment: app.js (136068 bytes) ==== */
+/* ==== segment: app.js (136642 bytes) ==== */
 "use strict";
 /* Leresta — design pages and shared shell. The functional routes (accounts,
    directory, requirements, offers, bookings, messages, support, admin) are
    mounted by functional.js through api.js; see README. Nothing here claims
    invented tutors, reviews, prices, payments or guarantees. */
-let lang = localStorage.getItem("tuvio-lang") === "ur" ? "ur" : "en";
+/* Phase43E single-language: the selected UI language (leresta-ui-lang,
+   default English) decides the base render. Urdu base only when Urdu
+   is selected; ar/zh/ms render the English base that the corpus
+   dictionaries translate. A stale tuvio-lang can no longer leak
+   Urdu into another language. */
+let lang = (localStorage.getItem("leresta-ui-lang") ||
+  localStorage.getItem("tuvio-lang")) === "ur" ? "ur" : "en";
 const t = (en, ur) => (lang === "ur" ? ur : en);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -1122,7 +1168,7 @@ const CATEGORIES = [
 const opts = (rows, sel, anyEn, anyUr) =>
   `<option value="">${t(anyEn, anyUr)}</option>` + rows.map(([v, en, ur]) => `<option value="${esc(v)}" ${sel === v ? "selected" : ""}>${esc(t(en, ur || en))}</option>`).join("");
 const langOpts = (sel) => `<option value="">${t("Any language","کوئی بھی زبان")}</option>` +
-  LANGUAGES.map(([v, n]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${v} · ${n}</option>`).join("");
+  LANGUAGES.map(([v, n]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${esc(t(v, n))}</option>`).join("");
 const labelOf = (rows, v) => { const r = rows.find((x) => x[0] === v); return r ? t(r[1], r[2] || r[1]) : v; };
 
 /* ---------- prototype notices ---------- */
@@ -1281,7 +1327,7 @@ function applySeo(page, joined) {
 const UI_LANGS = [["en","English"],["ur","اردو"],["ar","العربية"],["zh","中文"],["ms","Bahasa Melayu"]];
 const langSelect = () => {
   const cur = localStorage.getItem("leresta-ui-lang") || lang;
-  return `<select class="ui-lang-select" data-ui-lang aria-label="Language / زبان">${UI_LANGS.map(([c, n]) =>
+  return `<select class="ui-lang-select" data-ui-lang aria-label="${t("Language", "زبان")}">${UI_LANGS.map(([c, n]) =>
     `<option value="${c}" ${c === cur ? "selected" : ""}>${n}</option>`).join("")}</select>`;
 };
 function header(active) {
@@ -1294,7 +1340,7 @@ function header(active) {
   return protoBanner() + `<div class="wrap header-in">
     <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="${t("Menu — all pages","مینو — تمام صفحات")}">${icon("menu", 26)}<span class="menu-btn-label">${t("Menu","مینو")}</span></button>
     <a class="logo" href="/" aria-label="Leresta — ${t("home","ہوم")}">${logoMark}${wordmark}</a>
-    <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, k, l]) => `<a href="/${p}" class="${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}<a href="/hamna" class="nav-hamna ${active === "hamna" ? "active" : ""}" ${active === "hamna" ? 'aria-current="page"' : ""}>${hamnaMark}<span>HAMNA Academy</span></a></nav>
+    <nav class="main-nav" aria-label="${t("Main","مرکزی مینو")}">${links.map(([p, k, l]) => `<a href="/${p}" class="${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}<a href="/hamna" class="nav-hamna ${active === "hamna" ? "active" : ""}" ${active === "hamna" ? 'aria-current="page"' : ""}>${hamnaMark}<span>${t("HAMNA Academy", "HAMNA اکیڈمی")}</span></a></nav>
     <div class="header-actions">
       ${langSelect()}
       <span id="auth-actions" style="display:contents"><a class="btn btn-ghost btn-sm auth-btn" href="/login">${t("Log in","لاگ اِن")}</a>
@@ -1439,8 +1485,8 @@ function homePage() {
         <a href="/register?role=learner">${t("Student","طالب علم")}</a>
         <a href="/register?role=tutor">${t("Teacher","استاد")}</a>
         <a href="/register?role=guardian">${t("Parent","والدین")}</a>
-        <a href="/register?role=institute&org=academy">${t("Academy","اکیڈمی")}</a>
-        <a href="/register?role=institute&org=company">${t("Company","کمپنی")}</a>
+        <a href="/register?role=academy">${t("Academy","اکیڈمی")}</a>
+        <a href="/register?role=company">${t("Company","کمپنی")}</a>
       </nav>
       ${searchForm("hero-search")}
       <div class="popular"><span>${t("Popular subjects:","مقبول مضامین:")}</span>
@@ -1451,9 +1497,9 @@ function homePage() {
       <svg class="orbit" viewBox="0 0 520 440" fill="none"><circle cx="265" cy="215" r="185" stroke="#C6C2F5" stroke-dasharray="3 9" stroke-width="2"/><circle cx="265" cy="215" r="128" stroke="#A9DCD5" stroke-dasharray="3 9" stroke-width="2"/><circle cx="450" cy="215" r="7" fill="#5046E5"/><circle cx="137" cy="215" r="6" fill="#087F75"/><circle cx="265" cy="30" r="5" fill="#087F75"/></svg>
       <span class="art-badge">${t("Online lessons","آن لائن اسباق")} <i>·</i> ${t("your time zone","آپ کا ٹائم زون")}</span>
       <div class="art-card art-search"><div class="bar">${icon("search", 17)} ${t("Mathematics · Secondary","ریاضی · سیکنڈری")}</div>
-        <div class="tags"><span class="tag">English</span><span class="tag teal">اردو</span><span class="tag">${t("Evenings","شام کے اوقات")}</span><span class="tag teal">${t("Budget set by you","بجٹ آپ کا مقرر کردہ")}</span></div></div>
+        <div class="tags"><span class="tag">${t("English", "انگریزی")}</span><span class="tag teal">${t("Urdu", "اردو")}</span><span class="tag">${t("Evenings","شام کے اوقات")}</span><span class="tag teal">${t("Budget set by you","بجٹ آپ کا مقرر کردہ")}</span></div></div>
       <div class="art-card art-lang"><span class="globe">${icon("globe", 22)}</span>
-        <span><b>${t("Many languages","کئی زبانیں")}</b><small>English · اردو · العربية · 中文</small></span></div>
+        <span><b>${t("Many languages","کئی زبانیں")}</b><small>${t("English, Urdu, Arabic, Chinese and Malay","انگریزی، اردو، عربی، چینی اور مالائی")}</small></span></div>
       <div class="art-card art-cal"><h4>${t("Availability","دستیابی")} <span>${t("local time","مقامی وقت")}</span></h4>
         <div class="cal-grid">${Array.from({ length: 28 }, (_, i) => `<i class="${[4, 11, 18].includes(i) ? "on" : [6, 13, 22].includes(i) ? "alt" : ""}"></i>`).join("")}</div></div>
     </div>
@@ -1923,10 +1969,11 @@ function policiesPage() {
 let ROLE = "learn";
 function authPage(mode) {
   const roles = [
-    ["learn", "book", t("I want to learn","میں سیکھنا چاہتا ہوں"), t("Search tutors, post requirements, book lessons.","اساتذہ تلاش کریں، ضرورتیں لکھیں، اسباق بُک کریں۔")],
-    ["teach", "user", t("I want to teach","میں پڑھانا چاہتا ہوں"), t("Profile, documents, availability and offers.","پروفائل، دستاویزات، اوقات اور پیشکشیں۔")],
-    ["guardian", "heart", t("Parent / guardian","والدین / سرپرست"), t("Manage a child's lessons and progress.","بچے کے اسباق اور پیش رفت سنبھالیں۔")],
-    ["institute", "building", t("Institute","ادارہ"), t("Organisation profile, roster and admissions. Manual approval first.","ادارے کا پروفائل، فہرست اور داخلے۔ پہلے دستی منظوری۔")]
+    ["learn", "book", t("Student","طالب علم"), t("Find a tutor and book lessons.","استاد تلاش کریں اور اسباق بُک کریں۔")],
+    ["teach", "user", t("Teacher","استاد"), t("Teach students and receive requests.","طلبہ کو پڑھائیں اور درخواستیں حاصل کریں۔")],
+    ["guardian", "heart", t("Parent","والدین"), t("Manage your child's lessons.","اپنے بچے کے اسباق سنبھالیں۔")],
+    ["academy", "building", t("Academy","اکیڈمی"), t("List your academy and its teachers.","اپنی اکیڈمی اور اس کے اساتذہ درج کریں۔")],
+    ["company", "users", t("Company","کمپنی"), t("Find tutors for your company or team.","اپنی کمپنی یا ٹیم کے لیے استاد تلاش کریں۔")]
   ];
   const isLogin = mode === "login";
   return pageHead(isLogin ? t("Log in","لاگ اِن") : t("Get started","شروع کریں"),
@@ -2088,8 +2135,11 @@ function readWizard() {
 }
 function bind() {
   $$("[data-ui-lang]").forEach((sel) => sel.onchange = () => {
+    /* Phase43E: one selected language everywhere. Both keys always
+       written (never leave a stale tuvio-lang), reload re-renders the
+       whole page/form in that language only. */
     localStorage.setItem("leresta-ui-lang", sel.value);
-    if (sel.value === "en" || sel.value === "ur") localStorage.setItem("tuvio-lang", sel.value);
+    localStorage.setItem("tuvio-lang", sel.value);
     location.reload();
   });
   $$("[data-hero-mode]").forEach((b) => b.onclick = () => {
@@ -2523,7 +2573,7 @@ try {
 }
 ;
 
-/* ==== segment: functional.js (279350 bytes) ==== */
+/* ==== segment: functional.js (282034 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -2543,7 +2593,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "requirement:post": ["learner","guardian"],
     "requirement:offer": ["tutor","institute"],
     "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+    "role:grant": ["super_admin"], "child:manage": ["guardian"],
+    /* phase43c: CEO is a separate account; super_admin no longer
+       bridges into CEO surfaces. review:oversight = the old
+       admin+super_admin+ceo union, set-equal. */
+    "review:oversight": ["admin","super_admin","ceo"],
+    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
+    "decision:approve": ["ceo"] };
   return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
 };
 "use strict";
@@ -2584,7 +2640,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     loginFirst: () => emptyState("user", "", t("Log in first", "پہلے لاگ اِن کریں"),
       t("This page belongs to your account, so it only opens after log in.", "یہ صفحہ آپ کے اکاؤنٹ کا ہے، اس لیے لاگ اِن کے بعد ہی کھلے گا۔"),
       `<a class="btn btn-primary" href="/login">${t("Log in", "لاگ اِن")}</a><a class="btn btn-ghost" href="/register">${t("Create account", "اکاؤنٹ بنائیں")}</a>`),
-    payment: () => `<div class="list-card"><span class="status-pill">opening soon</span>
+    payment: () => `<div class="list-card"><span class="status-pill">${t("Opening soon", "جلد آ رہا ہے")}</span>
       <h3>${t("Payments are not set up yet", "ادائیگیاں ابھی ترتیب نہیں دی گئیں")}</h3>
       <p>${t("No payment provider is connected for Leresta, so no money can be taken or paid out here and card details are never asked for. A booking on this site is a request and a schedule only — do not pay anyone outside the platform because of it.",
         "Leresta کے لیے کوئی ادائیگی نظام منسلک نہیں، اس لیے یہاں نہ رقم لی جا سکتی ہے نہ دی جا سکتی ہے اور کارڈ کی تفصیلات کبھی نہیں مانگی جاتیں۔ اس سائٹ پر بکنگ صرف درخواست اور وقت ہے — اس کی وجہ سے پلیٹ فارم سے باہر کسی کو رقم نہ دیں۔")}</p>
@@ -2592,9 +2648,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   };
   const roleName = (r) => ({ learner: t("Learner", "طالب علم"), guardian: t("Parent / guardian", "والدین / سرپرست"),
     tutor: t("Tutor", "استاد"), institute: t("Institute", "ادارہ"), admin: t("Admin", "ایڈمن"),
-    super_admin: t("Super Admin / CEO", "سپر ایڈمن / CEO") }[r] || r || "");
+    super_admin: t("Super Admin", "سپر ایڈمن"), ceo: t("CEO", "CEO") }[r] || r || "");
   const isAdminRole = () => __lerestaCanCap42c(S.profile?.role, "admin:dashboard");
   const isSuperAdmin = () => __lerestaCanCap42c(S.profile?.role, "role:grant");
+  const isCeo = () => __lerestaCanCap42c(S.profile?.role, "ceo:dashboard");
   const hasPerm = (perm) => isAdminRole() || (S.permissions || []).includes(perm);
   const PERMISSIONS = [
     ["add_edit_teacher", t("Add / edit teacher", "استاد شامل / تبدیل کریں")],
@@ -2654,10 +2711,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       try { await navigator.share({ title: b.dataset.shareTitle, text: b.dataset.shareTitle, url: b.dataset.shareUrl }); }
       catch { /* user cancelled the share sheet */ } });
   }
-  const dashRoute = () => isSuperAdmin() ? "ceo" : S.profile?.role === "admin" ? "admin"
+  const dashRoute = () => isCeo() ? "ceo" : isSuperAdmin() ? "super-admin" : S.profile?.role === "admin" ? "admin"
     : S.profile?.role === "tutor" ? "tutor/overview"
     : S.profile?.role === "institute" ? "institute/overview" : "learner/overview";
-  const profileRoute = () => isSuperAdmin() ? "super-admin" : S.profile?.role === "admin" ? "admin"
+  const profileRoute = () => isCeo() ? "ceo" : isSuperAdmin() ? "super-admin" : S.profile?.role === "admin" ? "admin"
     : S.profile?.role === "tutor" ? "tutor/profile"
     : S.profile?.role === "institute" ? "institute/listing" : "learner/profile";
   const when = (iso) => window.LerestaLocale ? window.LerestaLocale.formatDateTime(iso)
@@ -2823,10 +2880,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     if (!el || !S.user || !S.profile) return;
     const btn = (href, label, primary) =>
       `<a class="btn ${primary ? "btn-primary" : "btn-outline"} btn-lg" href="/${href}">${label}</a>`;
-    el.innerHTML = isSuperAdmin()
+    el.innerHTML = isCeo()
+      ? btn("ceo", t("CEO home", "CEO ہوم"), true)
+        + btn("search", t("Search tutors", "استاد تلاش کریں"), false)
+      : isSuperAdmin()
       ? btn("admin", t("Admin home", "ایڈمن ہوم"), false)
-        + btn("ceo", t("CEO home", "CEO ہوم"), true)
-        + btn("super-admin", t("Super Admin home", "سپر ایڈمن ہوم"), false)
+        + btn("super-admin", t("Super Admin home", "سپر ایڈمن ہوم"), true)
       : S.profile.role === "admin"
       ? btn("admin", t("Go to Admin home", "ایڈمن ہوم پر جائیں"), true)
         + btn("search", t("Search tutors", "استاد تلاش کریں"), false)
@@ -2917,8 +2976,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
        Desktop/iPad: this side sidebar. Mobile: wrapped links + bottom nav. */
     const rows = isAdminRole()
       ? [["admin", "home", t("Admin home", "ایڈمن ہوم")],
-         ...(isSuperAdmin() ? [["ceo", "shield", t("CEO home", "CEO ہوم")],
-           ["super-admin", "settings", t("Super Admin home", "سپر ایڈمن ہوم")]] : []),
+         ...(isSuperAdmin() ? [["super-admin", "settings", t("Super Admin home", "سپر ایڈمن ہوم")]] : []),
          ["admin/tutors", "shield", t("Tutor approvals", "استاد منظوریاں")],
          ["admin/institutes", "building", t("Institute approvals", "ادارہ منظوریاں")],
          ["admin/documents", "doc", t("Documents", "دستاویزات")],
@@ -2933,6 +2991,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
          ["admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات")],
          ["notifications", "inbox", t("Notifications", "اطلاعات")],
          ["settings", "user", t("My settings", "میری ترتیبات")]]
+      : isCeo()
+      ? [["ceo", "home", t("CEO home", "CEO ہوم")],
+         ["ceo/read-only", "target", t("CEO metrics (read-only)", "CEO میٹرکس (صرف پڑھنا)")],
+         ["ceo/decisions", "shield", t("CEO decisions", "CEO فیصلے")],
+         ["notifications", "inbox", t("Notifications", "اطلاعات")],
+         ["settings", "settings", t("Settings", "ترتیبات")],
+         ["support", "flag", t("Support", "معاونت")]]
       : r === "tutor"
       ? [["tutor/overview", "home", t("Overview", "جائزہ")],
          ["tutor/profile", "user", t("My tutor profile", "میرا استاد پروفائل")],
@@ -3011,33 +3076,61 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   function takeFlash() { const f = S.flash; setTimeout(() => { if (S.flash === f) S.flash = ""; }, 0); return f; }
 
   /* ---------- auth pages ---------- */
+  /* Phase43E: five clean short cards, ONLY the selected language.
+     [role, icon, orgType, titleEN, titleUR, descEN, descUR]. Academy and
+     Company both register as role "institute"; orgType keeps them apart
+     (api.register / ensureProfile already store it). */
   const ROLE_CARDS = [
-    ["learner", "user", "Student / Learner", "طالب علم",
-     "I want to learn — find a tutor or institute and book lessons.",
-     "میں سیکھنا چاہتا ہوں — استاد یا ادارہ تلاش کر کے اسباق بک کروں گا۔"],
-    ["tutor", "book", "Tutor / Teacher", "استاد",
-     "I teach — make my tutor profile and receive student requests.",
-     "میں پڑھاتا ہوں — میرا استاد پروفائل بنے گا اور طلبہ کی درخواستیں آئیں گی۔"],
-    ["institute", "building", "Institute", "ادارہ",
-     "We are a school/academy — list our institute after verification.",
-     "ہم اسکول/اکیڈمی ہیں — تصدیق کے بعد ہمارا ادارہ فہرست میں آئے گا۔"],
-    ["guardian", "heart", "Guardian / Parent", "سرپرست / والدین",
-     "I manage lessons for my child.",
-     "میں اپنے بچے کے اسباق سنبھالتا ہوں۔"]];
+    ["learner", "user", "", "Student", "طالب علم",
+     "Find a tutor and book lessons.", "استاد تلاش کریں اور اسباق بُک کریں۔"],
+    ["tutor", "book", "", "Teacher", "استاد",
+     "Teach students and receive requests.", "طلبہ کو پڑھائیں اور درخواستیں حاصل کریں۔"],
+    ["guardian", "heart", "", "Parent", "والدین",
+     "Manage your child's lessons.", "اپنے بچے کے اسباق سنبھالیں۔"],
+    ["institute", "building", "academy", "Academy", "اکیڈمی",
+     "List your academy and its teachers.", "اپنی اکیڈمی اور اس کے اساتذہ درج کریں۔"],
+    ["institute", "users", "company", "Company", "کمپنی",
+     "Find tutors for your company or team.", "اپنی کمپنی یا ٹیم کے لیے استاد تلاش کریں۔"]];
+  /* phase43d: Academy/Company cards share backend role institute;
+     org_type keeps them distinct. Legacy academy/company card values
+     normalise here; card orgType wins over any org-type select. */
+  const normalizeRoleOrg = (v = {}) => {
+    if (v.role === "academy" || v.role === "company")
+      return { ...v, role: "institute", orgType: v.role };
+    return v;
+  };
   function roleCards(v = {}) {
-    const chosen = v.role || "learner";
+    const urlOrg = (() => { try {
+      return new URLSearchParams(location.search).get("org") || "";
+    } catch { return ""; } })();
+    const chosenRole = v.role || "learner";
+    const chosenOrg = v.orgType || urlOrg || "academy";
+    const isChosen = (val, org) => val === chosenRole &&
+      (val !== "institute" || org === chosenOrg);
     return `<div class="field full"><label>${t("Who are you? *", "آپ کون ہیں؟ *")}</label>
       <div class="role-grid role-grid-2" role="radiogroup" aria-label="${t("Who are you?", "آپ کون ہیں؟")}">
-      ${ROLE_CARDS.map(([val, ic, en, ur, den, dur]) => `
+      ${ROLE_CARDS.map(([val, ic, org, en, ur, den, dur]) => `
         <label class="role-card" style="position:relative">
-          <input type="radio" name="role" value="${val}" ${val === chosen ? "checked" : ""} required>
+          <input type="radio" name="role" value="${val}" data-org="${org}" ${isChosen(val, org) ? "checked" : ""} required>
           <span class="icon-box">${icon(ic, 22)}</span>
-          <h3>${en} · ${ur} <span class="role-check">✓ ${t("Selected", "منتخب")}</span></h3>
-          <p>${den}</p><p>${dur}</p>
+          <h3>${t(en, ur)} <span class="role-check">✓ ${t("Selected", "منتخب")}</span></h3>
+          <p>${t(den, dur)}</p>
         </label>`).join("")}
       </div>
+      <input type="hidden" name="orgType" value="${chosenRole === "institute" ? esc(chosenOrg) : ""}">
       <p class="fn-meta">${t("Tap one — you can change it before creating the account.",
         "ایک منتخب کریں — اکاؤنٹ بنانے سے پہلے بدل سکتے ہیں۔")}</p></div>`;
+  }
+  /* Keep the hidden orgType in step with the tapped card (Academy vs
+     Company); other roles clear it. Delegated once, form-agnostic. */
+  if (!window.__lerestaRoleOrg43e) {
+    window.__lerestaRoleOrg43e = true;
+    document.addEventListener("change", (e) => {
+      const r = e.target;
+      if (!r || r.name !== "role" || !r.form) return;
+      const h = r.form.querySelector('input[name="orgType"]');
+      if (h) h.value = r.dataset.org || "";
+    });
   }
   function profileFields(v = {}) {
     return `<div class="form-grid">
@@ -3054,7 +3147,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <div class="form-actions"><button class="btn btn-primary" type="submit">${t("Save profile", "پروفائل محفوظ کریں")}</button></div></form></div>`);
     wireGeo(el);
     onSubmit($f("#fn-profile", el), async (f) => {
-      await api.ensureProfile({ ...Object.fromEntries(f), ...geoFromForm(f) });
+      await api.ensureProfile(normalizeRoleOrg({ ...Object.fromEntries(f), ...geoFromForm(f) }));
       S.profile = await api.myProfile(S.user.id);
       location.hash = "#/" + dashRoute(); render(false);
     });
@@ -3065,8 +3158,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       `<a class="btn btn-primary" href="/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
     setHtml(el, `<div class="form-card" style="max-width:680px;margin:0 auto">
       <h2>${t("Sign up — create your account", "سائن اپ — اپنا اکاؤنٹ بنائیں")}</h2>
-      <p class="sub">${t("First tell us who you are: student, tutor, institute, or guardian/parent. A child's learning is managed by a guardian — never enter a child's private contact details. No identity document or card is asked for here.",
-        "پہلے بتائیں آپ کون ہیں: طالب علم، استاد، ادارہ، یا سرپرست/والدین۔ بچے کی تعلیم سرپرست کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔ یہاں کوئی شناختی دستاویز یا کارڈ نہیں مانگا جاتا۔")}</p>
+      <p class="sub">${t("First tell us who you are: student, teacher, parent, academy or company. A child's learning is managed by a parent — never enter a child's private contact details. No identity document or card is asked for here.",
+        "پہلے بتائیں آپ کون ہیں: طالب علم، استاد، والدین، اکیڈمی یا کمپنی۔ بچے کی تعلیم والدین کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔ یہاں کوئی شناختی دستاویز یا کارڈ نہیں مانگا جاتا۔")}</p>
       <form id="fn-register" novalidate>
         <p class="fn-meta" id="reg-step-label"><b>${t("Step 1 of 2 — who you are + email", "مرحلہ 1 از 2 — آپ کون ہیں + ای میل")}</b></p>
         <div id="reg-step-1">
@@ -3108,7 +3201,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         .filter((k) => !String(f.get(k) || "").trim());
       if (missing.length) throw new Error(t("Please complete country, city, your name and contact number (step 2).",
         "براہ کرم ملک، شہر، اپنا نام اور رابطہ نمبر مکمل کریں (مرحلہ 2)۔"));
-      const v = { ...Object.fromEntries(f), ...geoFromForm(f) };
+      const v = normalizeRoleOrg({ ...Object.fromEntries(f), ...geoFromForm(f) });
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
         setHtml(el, emptyState("chat", "", t("Check your email", "اپنی ای میل دیکھیں"),
@@ -3190,7 +3283,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   const legacyTutorCard = (tu) => `<div class="card fn-tutor">
     <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath)}
       <div>${publicIdPill(tu.publicId)}
-      <h3><a href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
+      <h3><a href="/tutor/${encodeURIComponent(tu.publicId || tu.id)}">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}</a>${tu.verifiedBadge ? ` <span class="status-pill verified-pill" title="${t("Identity and qualification both checked", "شناخت اور قابلیت دونوں جانچی گئیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="${t("Paid plan — does not change search order", "ادا شدہ plan — تلاش کی ترتیب نہیں بدلتا")}">${t("Premium (paid plan)", "Premium (ادا شدہ plan)")}</span>` : ""}</h3>
       <p class="fn-meta">${esc([tu.city, tu.country].filter(Boolean).join(", "))}</p></div></div>
     <p>${esc(tu.headline || "")}</p>
     <div class="chips">${tu.subjects.map((x) => `<span class="chip">${esc(x.name)}${x.level ? " · " + esc(labelOf(LEVELS, x.level)) : ""}</span>`).join("")}</div>
@@ -3293,7 +3386,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       extra.sort = bar.querySelector('[name="x-sort"]')?.value || "relevance";
       let out = TuvioAPI.filterTutors(rows, { ...TF, ...extra });
       /* Paid status never buys rank: relevance = verified, rating, experience.
-         Premium weight applies only when the user explicitly picks that sort. */
+         Premium weight applies only when the user explicitly picks that sort.
+         Phase43A: verifiedBadge here is already the LerestaBadges/
+         VerificationPolicy decision from api.js normalizeTutor (partial
+         checks suppress, paid never counts), so this comparator and the
+         verifiedOnly filter inherit it; no second decision copy here. */
       out = [...out].sort((a, b) => (
         extra.sort === "rating" ? (Number(b.averageRating || 0) - Number(a.averageRating || 0))
         : extra.sort === "price-low" ? ((a.hourlyRate ?? 1e9) - (b.hourlyRate ?? 1e9))
@@ -3400,7 +3497,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <div class="list-card">
       <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath, 112)}
         <div>${publicIdPill(tu.publicId)}
-        <h3 style="font-size:1.6rem">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${tu.verifiedBadge ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="Paid plan — does not change search order">Premium (paid plan)</span>` : ""}</h3>
+        <h3 style="font-size:1.6rem">${esc(tu.displayName || t("Tutor profile", "استاد پروفائل"))}${(window.LerestaBadges ? window.LerestaBadges.createBadges({ esc, t }).decide(tu) : tu.verifiedBadge) ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${tu.isPromoted ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}${tu.isPremium ? ` <span class="status-pill" title="${t("Paid plan — does not change search order", "ادا شدہ plan — تلاش کی ترتیب نہیں بدلتا")}">${t("Premium (paid plan)", "Premium (ادا شدہ plan)")}</span>` : ""}</h3>
         <p class="fn-meta"><b>${t("From", "کہاں سے ہیں")}:</b> ${esc([tu.city, tu.country].filter(Boolean).join(", ") || "—")}${tu.timezone ? " · " + esc(tu.timezone) : ""}</p>
         <p class="fn-meta">${tu.reviewCount > 0 && tu.averageRating != null
           ? `${t("Rating", "ریٹنگ")} ${esc(Number(tu.averageRating).toFixed(1))} · ${esc(tu.reviewCount)} ${t("reviews", "رائے")}`
@@ -4338,7 +4435,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <div class="field"><label>${t("Teaching modes", "پڑھانے کے طریقے")}</label>
           ${["online", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(inst?.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
         ${field(t("Website (https://…)", "ویب سائٹ"), input("website", `type="url" maxlength="300" value="${esc(inst?.website || "")}"`))}
-        ${field(t("Organisation type *", "ادارے کی قسم *"), sel("orgType", [["academy", t("Academy", "اکیڈمی")], ["company", t("Company / employer", "کمپنی / آجر")], ["school", t("School", "اسکول")], ["other", t("Other", "دیگر")]], inst?.org_type || S.profile.org_type || "academy"))}
+        ${field(t("Organisation type *", "ادارے کی قسم *"), sel("orgType", [["", t("Choose organisation type", "ادارے کی قسم منتخب کریں")], ["academy", t("Academy", "اکیڈمی")], ["company", t("Company / employer", "کمپنی / آجر")], ["school", t("School", "اسکول")], ["other", t("Other", "دیگر")]], inst?.org_type || S.profile.org_type || ""))}
         ${field(t("Description", "تفصیل"), `<textarea name="description" maxlength="2000">${esc(inst?.description || "")}</textarea>`, true)}
       </div><div class="form-actions">
         <button class="btn btn-ghost" type="submit" value="draft">${t("Save draft", "مسودہ محفوظ کریں")}</button>
@@ -4528,7 +4625,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const pricing = await api.pricingSettings();
     const pub = await api.publicPricing().catch(() => ({}));
     const mComm = Number(pub.marketplace_commission_percent ?? pricing.marketplaceCommission ?? 15);
-    const aComm = Number(pub.academy_commission_percent ?? pricing.academyCommission ?? 20);
     const leadUsd = (pricing.offerCredits * pricing.creditPriceUsd).toFixed(2);
     const plainHtml = `<div class="list-card"><h3>${t("What it costs — plain numbers", "قیمت کیا ہے — سادہ اعداد میں")}</h3>
       <p class="note">${t("Payments are opening soon — today no money is taken, no card is asked for, and free credits keep everything usable. Prices below are the live admin settings and can change before payments open.", "ادائیگیاں جلد کھلیں گی — آج کوئی رقم نہیں لی جاتی، کارڈ نہیں مانگا جاتا، اور مفت کریڈٹ سے سب چلتا ہے۔ نیچے قیمتیں لائیو ایڈمن ترتیبات ہیں اور ادائیگی کھلنے سے پہلے بدل سکتی ہیں۔")}</p>
@@ -4550,9 +4646,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, Premium badge, 50% lead-credit discount, 50% promotion (Featured) discount and priority support. No tier buys search ranking.", "Pro کی سب سہولتیں، Premium بیج، 50% لیڈ رعایت، 50% پروموشن (Featured) رعایت اور ترجیحی سپورٹ۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
           <li>${t("Free plan stays free. Cancel any time; access continues until the paid period ends. No plan charges while payments are off.", "Free plan مفت رہے گا۔ کبھی بھی منسوخ کریں؛ ادا شدہ مدت کے اختتام تک رسائی رہے گی۔ ادائیگی بند ہونے تک کوئی plan رقم نہیں لیتا۔")}</li></ul></div>
         <div class="card"><h3>${t("Commission (only when payments open)", "کمیشن (صرف ادائیگی کھلنے پر)")}</h3><ul>
-          <li>${t("Marketplace lessons paid through Leresta:", "Leresta کے ذریعے ادا شدہ مارکیٹ پلیس اسباق:")} <b>${esc(mComm)}%</b>.</li>
-          <li>${t("HAMNA Academy lessons paid through the platform:", "پلیٹ فارم کے ذریعے ادا شدہ HAMNA اکیڈمی اسباق:")} <b>${esc(aComm)}%</b>.</li>
-          <li>${t("One commission per payment — never both together. Example: a USD 100 marketplace lesson keeps USD", "فی ادائیگی ایک ہی کمیشن — دونوں کبھی ساتھ نہیں۔ مثال: USD 100 کے مارکیٹ پلیس سبق پر USD")} ${esc((100 - mComm).toFixed(0))} ${t("for the tutor before any provider fees.", "استاد کے لیے، provider فیس سے پہلے۔")}</li></ul>
+          <li>${t("A single marketplace commission on lessons paid through Leresta:", "Leresta کے ذریعے ادا شدہ اسباق پر ایک ہی مارکیٹ پلیس کمیشن:")} <b>${esc(mComm)}%</b>.</li>
+          <li>${t("One commission per payment. Example: a USD 100 marketplace lesson keeps USD", "فی ادائیگی ایک ہی کمیشن۔ مثال: USD 100 کے مارکیٹ پلیس سبق پر USD")} ${esc((100 - mComm).toFixed(0))} ${t("for the tutor before any provider fees.", "استاد کے لیے، provider فیس سے پہلے۔")}</li></ul>
           <p><a href="/ranking">${t("How ranking works →", "ترتیب کیسے بنتی ہے ←")}</a></p></div>
       </div></div>`;
     const credits = S.user ? await api.myCredits(S.user.id).catch(() => null) : null;
@@ -4634,7 +4729,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     setHtml(el, dash("settings", `
       <div class="list-card"><h3>${t("Account", "اکاؤنٹ")}</h3>
       <dl class="kv"><div><dt>${t("Name", "نام")}</dt><dd>${esc(S.profile.display_name || "")}</dd></div>
-      <div><dt>Email</dt><dd dir="ltr">${esc(S.user.email || "")}</dd></div>
+      <div><dt>${t("Email", "ای میل")}</dt><dd dir="ltr">${esc(S.user.email || "")}</dd></div>
       <div><dt>${t("Role", "کردار")}</dt><dd>${esc(roleName(S.profile.role))}</dd></div>
       <div><dt>${t("Country / city / time zone", "ملک / شہر / ٹائم زون")}</dt><dd>${esc([S.profile.country, S.profile.city, S.profile.timezone].filter(Boolean).join(" · "))}</dd></div></dl></div>
       <div class="form-card"><h3>${t("Change password", "پاس ورڈ بدلیں")}</h3>
@@ -4649,13 +4744,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <label class="check"><input type="checkbox" name="email" ${prefs.email !== false ? "checked" : ""}> <span>${t("Email notifications (start after SMTP setup)", "ای میل اطلاعات (SMTP ترتیب کے بعد شروع ہوں گی)")}</span></label>
         <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save preferences", "ترجیحات محفوظ کریں")}</button></div></form>
       <div class="fn-actions"><span><b>${t("Language", "زبان")}:</b></span>
-        <button class="btn ${lang === "en" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="en">English</button>
-        <button class="btn ${lang === "ur" ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="ur">اردو</button></div>
-      <p class="fn-meta">${t("More interface languages are opening soon.", "مزید انٹرفیس زبانیں جلد آ رہے ہیں۔")}</p></div>
+        ${[["en", "English"], ["ur", "اردو"], ["ar", "العربية"], ["zh", "中文"], ["ms", "Bahasa Melayu"]]
+          .map(([c, n]) => `<button class="btn ${(localStorage.getItem("leresta-ui-lang") || lang) === c ? "btn-primary" : "btn-ghost"} btn-sm" type="button" data-lang="${c}">${n}</button>`).join("")}</div>
+      <p class="fn-meta">${t("The whole site shows in the language you choose.", "پوری ویب سائٹ آپ کی منتخب زبان میں نظر آئے گی۔")}</p></div>
       `));
     if (mfa) mfa.mountSettings($f("#fn-mfa", el), { heading: true, eligible: mfaEligible() });
     $$f("[data-lang]", el).forEach((b) => b.onclick = () => {
-      lang = b.dataset.lang; localStorage.setItem("tuvio-lang", lang); render(false); });
+      /* Phase43E: one selected language everywhere — both keys, reload. */
+      localStorage.setItem("leresta-ui-lang", b.dataset.lang);
+      localStorage.setItem("tuvio-lang", b.dataset.lang);
+      location.reload(); });
     onSubmit($f("#fn-password", el), async (f) => {
       await api.updatePassword(f.get("password"));
       S.flash = t("Password changed.", "پاس ورڈ بدل گیا۔"); render(false);
@@ -4738,12 +4836,33 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 
 
   /* ---------- admin overview / users / settings, tutor analytics ---------- */
-  /* Three SEPARATE staff homes (user order 2026-12-17): Admin home,
-     CEO home and Super Admin home are three different profiles/pages,
-     each with its own title, profile header and only its own content.
-     A super_admin (CEO account) can open all three; a plain admin can
-     open only Admin home and gets a clear notice on the other two. */
+  /* Three SEPARATE staff homes: Admin, CEO and Super Admin are three
+     different accounts/profiles (owner decision 2026-12-18: "CEO ka
+     alag account banao"). The CEO account is aggregate/decision-only;
+     super_admin is the separate technical/admin role and does NOT open
+     the CEO home. A plain admin opens only Admin home. */
   async function mountAdminHome(el, kind) {
+    if (kind === "ceo") {
+      /* CEO aggregate home: ceo:dashboard only (super_admin denied
+         here too — separate account). No admin lists are fetched. */
+      if (!gateCap(el, "ceo:dashboard")) return;
+      const c = (href, ic, title, note) => `<a class="card" href="/${href}" style="text-decoration:none">
+        <span class="icon-box">${icon(ic, 24)}</span><h3>${title}</h3><p>${note}</p></a>`;
+      setHtml(el, dash("ceo", `
+        <div class="list-card"><div class="fn-card-top">
+          ${avatarHtml(S.profile.display_name, S.profile.photo_path || "", 64)}
+          <div><span class="public-id">CEO</span>
+          <h3>${esc(S.profile.display_name || S.user.email || "")} — ${t("CEO home", "CEO ہوم")}</h3>
+          <p class="fn-meta">${esc(S.user.email || "")}${S.profile.public_id ? " · " + esc(S.profile.public_id) : ""}</p></div></div>
+          <p>${t("This is the CEO profile: aggregate metrics and CEO decisions only. Settings, users and finance changes are refused by the server; Admin and Super Admin are separate accounts with their own homes.",
+            "یہ CEO پروفائل ہے: صرف مجموعی اعداد اور CEO فیصلے۔ ترتیبات، صارفین اور مالی تبدیلیاں سرور رد کرتا ہے؛ ایڈمن اور سپر ایڈمن الگ اکاؤنٹس ہیں۔")}</p></div>
+        <div class="grid grid-3">
+          ${c("ceo/read-only", "target", t("CEO metrics (read-only)", "CEO میٹرکس (صرف پڑھنا)"), t("platform aggregates", "پلیٹ فارم مجموعہ"))}
+          ${c("ceo/decisions", "shield", t("CEO decisions", "CEO فیصلے"), t("approve or reject proposals", "تجاویز منظور یا مسترد کریں"))}
+          ${c("admin/invite-audit", "doc", t("Invite audit", "دعوت آڈٹ"), t("staff and org invites", "اسٹاف اور ادارہ دعوتیں"))}
+        </div>`));
+      return;
+    }
     if (!gateCap(el, "admin:dashboard", "*")) return;
     const homes = {
       admin: { route: "admin", label: t("Admin", "ایڈمن"),
@@ -4754,9 +4873,9 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         title: t("Super Admin home", "سپر ایڈمن ہوم") }
     };
     const home = homes[kind] || homes.admin;
-    if (kind !== "admin" && !isSuperAdmin()) {
+    if (kind === "super" && !isSuperAdmin()) {
       setHtml(el, dash("admin", emptyState("shield", "403",
-        `${home.title} — ${t("separate profile, CEO / Super Admin only", "الگ پروفائل، صرف CEO / سپر ایڈمن")}`,
+        `${home.title} — ${t("separate profile, Super Admin only", "الگ پروفائل، صرف سپر ایڈمن")}`,
         t("Admin, CEO and Super Admin are three separate profiles. Your account is Admin, so this home does not open for you. The database enforces the same rule.",
           "ایڈمن، CEO اور سپر ایڈمن تین الگ پروفائلز ہیں۔ آپ کا اکاؤنٹ ایڈمن ہے، اس لیے یہ ہوم آپ کے لیے نہیں کھلے گا۔ ڈیٹا بیس بھی یہی اصول نافذ کرتا ہے۔"),
         `<a class="btn btn-primary" href="/admin">${t("Go to Admin home", "ایڈمن ہوم پر جائیں")}</a>`)));
@@ -4782,14 +4901,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <p>${kind === "admin"
         ? t("This is the Admin profile: day-to-day admin tasks — tutor and institute approvals, documents, bookings, reports and support. CEO and Super Admin are separate profiles with their own homes.",
             "یہ ایڈمن پروفائل ہے: روزمرہ ایڈمن کام — استاد اور ادارہ منظوریاں، دستاویزات، بکنگز، رپورٹس اور معاونت۔ CEO اور سپر ایڈمن الگ پروفائلز ہیں، ان کے اپنے ہوم ہیں۔")
-        : kind === "ceo"
-        ? t("This is the CEO profile: business overview, roles and permissions, platform settings and reports. It is separate from the Admin home and the Super Admin home.",
-            "یہ CEO پروفائل ہے: کاروباری جائزہ، کردار اور اجازتیں، پلیٹ فارم ترتیبات اور رپورٹس۔ یہ ایڈمن ہوم اور سپر ایڈمن ہوم سے الگ ہے۔")
         : t("This is the Super Admin profile: users, roles, permissions and system control. It is separate from the Admin home and the CEO home.",
             "یہ سپر ایڈمن پروفائل ہے: صارفین، کردار، اجازتیں اور نظام کا کنٹرول۔ یہ ایڈمن ہوم اور CEO ہوم سے الگ ہے۔")}</p>
       ${isSuperAdmin() ? `<div class="fn-actions">
         <a class="btn ${kind === "admin" ? "btn-primary" : "btn-outline"} btn-sm" href="/admin">${t("Admin home", "ایڈمن ہوم")}</a>
-        <a class="btn ${kind === "ceo" ? "btn-primary" : "btn-outline"} btn-sm" href="/ceo">${t("CEO home", "CEO ہوم")}</a>
         <a class="btn ${kind === "super" ? "btn-primary" : "btn-outline"} btn-sm" href="/super-admin">${t("Super Admin home", "سپر ایڈمن ہوم")}</a>
       </div>` : ""}</div>`;
     const adminCards = `
@@ -4801,15 +4916,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${card("admin/tickets", "inbox", t("Support tickets", "معاونت ٹکٹس"), tickets.length, t("total", "کل"))}
         ${card("admin/announcements", "flag", t("Announcements", "اعلانات"), "→", t("publish by audience", "سامعین کے حساب سے شائع کریں"))}
         ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published — daily posting for Google", "شائع شدہ — Google کے لیے روزانہ پوسٹنگ"))}`;
-    const ceoCards = `
-        ${card("admin/roles", "shield", t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), "→", t("create roles, assign permissions", "کردار بنائیں، اجازتیں دیں"))}
-        ${card("admin/settings", "settings", t("Platform settings", "پلیٹ فارم ترتیبات"), "→", t("payments opening soon", "ادائیگی opening soon"))}
-        ${card("admin/reports", "flag", t("Reports", "رپورٹس"), reports.filter((r) => r.status === "open").length, t("open", "کھلی"))}
-        ${card("admin/bookings", "calendar", t("Bookings overview", "بکنگز جائزہ"), bookings.length, t("total", "کل"))}
-        ${card("admin/payouts", "wallet", t("Payout requests", "ادائیگی درخواستیں"), payouts.filter((x) => x.status === "requested").length, t("requested (record only)", "درخواست شدہ (صرف ریکارڈ)"))}
-        ${card("admin/announcements", "flag", t("Announcements", "اعلانات"), "→", t("publish by audience", "سامعین کے حساب سے شائع کریں"))}
-        ${card("admin/posts", "doc", t("Blog posts (daily)", "بلاگ پوسٹس (روزانہ)"), posts.filter((x) => x.status === "published").length, t("published", "شائع شدہ"))}
-        ${card("admin/users", "users", t("Users overview", "صارفین جائزہ"), users.length, t("accounts", "اکاؤنٹس"))}`;
     const superCards = `
         ${card("admin/users", "users", t("Users & roles", "صارفین اور کردار"), users.length, t("accounts — change roles, suspend", "اکاؤنٹس — کردار بدلیں، suspend کریں"))}
         ${card("admin/roles", "shield", t("Roles & Permissions", "کردار اور اجازتیں"), "→", t("who can do what", "کون کیا کر سکتا ہے"))}
@@ -4824,13 +4930,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <a href="/admin/posts">${t("Publish today's article", "آج کا مضمون شائع کریں")} →</a></p>` : ""}
       ${kind === "admin" && flagged ? `<p class="note amber" role="alert"><b>${esc(flagged)} ${t("booking(s) flagged — a participant is suspended.",
         "بکنگز flagged ہیں — ایک شریک suspend ہے۔")}</b> <a href="/admin/bookings">${t("Open bookings", "بکنگز کھولیں")} →</a></p>` : ""}
-      <div class="grid grid-3">${kind === "admin" ? adminCards : kind === "ceo" ? ceoCards : superCards}</div>
+      <div class="grid grid-3">${kind === "admin" ? adminCards : superCards}</div>
       ${kind === "super" ? "" : await announcementsCard()}`));
   }
   async function mountAdminUsers(el) {
     if (!gateCap(el, "admin:dashboard", hasPerm("suspend_users") ? "suspend_users" : "manage_users")) return;
     const users = await api.adminUsers();
-    const roleOptions = ["learner", "guardian", "tutor", "institute", "admin", "super_admin"];
+    const roleOptions = ["learner", "guardian", "tutor", "institute", "admin", "super_admin", "ceo"];
     const userCard = (u) => {
       const susp = u.status === "suspended"
         && (!u.suspended_until || new Date(u.suspended_until) > new Date());
@@ -4861,10 +4967,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     };
     setHtml(el, dash("admin/users", `
       <p class="note">${isSuperAdmin()
-        ? t("Super Admin / CEO only: you can change any user's role, including making another admin or super admin. You cannot change your own role here, so you cannot lock yourself out.",
-            "صرف سپر ایڈمن / CEO: آپ کسی بھی صارف کا کردار بدل سکتے ہیں، دوسرا ایڈمن یا سپر ایڈمن بھی بنا سکتے ہیں۔ اپنا کردار یہاں نہیں بدل سکتے، تاکہ خود باہر نہ ہو جائیں۔")
-        : t("Admins can see users here. Changing roles is super admin (CEO) only — a regular admin cannot promote themselves or anyone else, and the database refuses it.",
-            "ایڈمن یہاں صارفین دیکھ سکتے ہیں۔ کردار بدلنا صرف سپر ایڈمن (CEO) کا کام ہے — عام ایڈمن خود کو یا کسی اور کو اوپر نہیں کر سکتا، اور ڈیٹا بیس اسے روکتا ہے۔")}</p>
+        ? t("Super Admin only: you can change any user's role, including making another admin, super admin or the separate CEO account. You cannot change your own role here, so you cannot lock yourself out.",
+            "صرف سپر ایڈمن: آپ کسی بھی صارف کا کردار بدل سکتے ہیں، دوسرا ایڈمن، سپر ایڈمن یا الگ CEO اکاؤنٹ بھی بنا سکتے ہیں۔ اپنا کردار یہاں نہیں بدل سکتے، تاکہ خود باہر نہ ہو جائیں۔")
+        : t("Admins can see users here. Changing roles is Super Admin only — a regular admin cannot promote themselves or anyone else, and the database refuses it.",
+            "ایڈمن یہاں صارفین دیکھ سکتے ہیں۔ کردار بدلنا صرف سپر ایڈمن کا کام ہے — عام ایڈمن خود کو یا کسی اور کو اوپر نہیں کر سکتا، اور ڈیٹا بیس اسے روکتا ہے۔")}</p>
       ${users.length ? users.map(userCard).join("")
       : emptyState("users", "", t("No users yet", "ابھی کوئی صارف نہیں"), "", "")}`));
     $$f("[data-set-role]", el).forEach((form) => onSubmit(form, async (f) => {
@@ -4890,7 +4996,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const rows = await api.adminSettings().catch(() => []);
     const terms = await api.promotionTerms().catch(() => ({ credits: 50, days: 7 }));
     const pricing = await api.pricingSettings().catch(() => null);
-    const biz = { commission_percent:15, academy_commission_percent:20, credit_price_usd:0.10,
+    const biz = { commission_percent:15, credit_price_usd:0.10,
       free_leads:3, lead_credits:10, lead_refund_rule:"invalid_or_spam_or_unread_7d",
       home_tuition_enabled:false, verification_fee_enabled:false, verification_fee_usd:5,
       free_trial_classes:1, cancellation_hours:12, teacher_missed_rule:"makeup_or_credit",
@@ -4945,7 +5051,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         "مالک کے منظور شدہ defaults۔ ادائیگی جانچ اور منظوری تک بند رہے گی؛ یہاں قدر بدلنے سے کسی سے رقم نہیں لی جاتی۔")}</p>
       <form id="fn-business-settings"><div class="form-grid">
         ${field(t("Marketplace commission %", "Marketplace کمیشن %"), input("commission_percent", `type="number" min="0" max="100" step="any" required value="${esc(biz.commission_percent)}"`))}
-        ${field(t("HAMNA academy commission %", "HAMNA academy کمیشن %"), input("academy_commission_percent", `type="number" min="0" max="100" step="any" required value="${esc(biz.academy_commission_percent)}"`))}
         ${field(t("Credit price USD (each)", "کریڈٹ قیمت USD (فی)"), input("credit_price_usd", `type="number" min="0" step="any" required value="${esc(biz.credit_price_usd)}"`))}
         ${field(t("Free leads at start", "شروع میں مفت leads"), input("free_leads", `type="number" min="0" max="1000" required value="${esc(biz.free_leads)}"`))}
         ${field(t("Credits per lead after free", "مفت کے بعد فی lead کریڈٹ"), input("lead_credits", `type="number" min="0" max="1000" required value="${esc(biz.lead_credits)}"`))}
@@ -4967,7 +5072,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     onSubmit($f("#fn-business-settings", el), async (f) => {
       const num = (k) => Number(f.get(k));
       await api.saveBusinessSettings({
-        commission_percent: num("commission_percent"), academy_commission_percent: num("academy_commission_percent"),
+        commission_percent: num("commission_percent"),
         credit_price_usd: num("credit_price_usd"), free_leads: num("free_leads"), lead_credits: num("lead_credits"),
         lead_refund_rule: f.get("lead_refund_rule"), home_tuition_enabled: f.get("home_tuition_enabled") === "true",
         verification_fee_enabled: f.get("verification_fee_enabled") === "true",
@@ -5040,7 +5145,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   /* ---------- CEO roles & permissions + staff tools ---------- */
   const permLabel = (perm) => (PERMISSIONS.find(([k]) => k === perm) || [perm, perm])[1];
   async function mountAdminRoles(el) {
-    if (!gate(el, ["super_admin"])) return;
+    if (!gateCap(el, "role:grant")) return;
     const [roles, assignments, users] = await Promise.all([
       api.customRoles(), api.userCustomRoles(), api.adminUsers()]);
     const userName = (id) => { const u = users.find((x) => String(x.id) === String(id));
@@ -5224,7 +5329,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           "روزانہ پوسٹنگ سے وقت کے ساتھ Google ranking میں مدد ملتی ہے — آج ایک مفید مضمون شائع کریں۔ پہلے نمبر کی guarantee کبھی نہیں ہوتی؛ مواد کا معیار اور backlinks بھی اہم ہیں، اور sitemap Google Search Console میں submit کرنا چاہیے۔")}</p>`}
       <div class="form-card"><h3>${t("New blog post", "نئی بلاگ پوسٹ")}</h3>${formHtml(null)}</div>
       ${posts.length ? posts.map((post) => `<div class="list-card">
-        <h3>${esc(post.title)} ${pill(post.status)} ${post.publish_at && new Date(post.publish_at) > new Date() ? pill("scheduled") : ""}</h3>
+        <h3>${esc(post.title)} ${pill(post.status)} ${post.publish_at && new Date(post.publish_at) > new Date() ? pill(t("Scheduled", "طے شدہ")) : ""}</h3>
         <p class="fn-meta" dir="ltr">/blog/${esc(post.slug)} · ${esc(when(post.publish_at || post.created_at))} · ${esc(post.category || "")}</p>
         <p>${esc(post.excerpt || "")}</p>
         ${shareHtml(post.title, "/blog/" + encodeURIComponent(post.slug))}
@@ -5322,7 +5427,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     review: () => [t("Review", "رائے"), t("Write a review", "رائے لکھیں"), ""],
     support: () => [t("Support", "معاونت"), t("Support or dispute", "معاونت یا تنازع"), ""],
     admin: () => [t("Admin home", "ایڈمن ہوم"), t("Admin home", "ایڈمن ہوم"), t("Admin profile and day-to-day admin tasks only. CEO and Super Admin have their own separate homes.", "ایڈمن پروفائل اور روزمرہ ایڈمن کام۔ CEO اور سپر ایڈمن کے اپنے الگ ہوم ہیں۔")],
-    ceo: () => [t("CEO home", "CEO ہوم"), t("CEO home", "CEO ہوم"), t("CEO profile: overview, roles, platform settings and reports. Separate from Admin and Super Admin homes.", "CEO پروفائل: جائزہ، کردار، پلیٹ فارم ترتیبات اور رپورٹس۔ ایڈمن اور سپر ایڈمن ہوم سے الگ۔")],
+    ceo: () => [t("CEO home", "CEO ہوم"), t("CEO home", "CEO ہوم"), t("CEO profile: aggregate metrics and CEO decisions only. Separate from Admin and Super Admin homes.", "CEO پروفائل: صرف مجموعی اعداد اور CEO فیصلے۔ ایڈمن اور سپر ایڈمن ہوم سے الگ۔")],
     "super-admin": () => [t("Super Admin home", "سپر ایڈمن ہوم"), t("Super Admin home", "سپر ایڈمن ہوم"), t("Super Admin profile: users, roles, permissions and system control. Separate from Admin and CEO homes.", "سپر ایڈمن پروفائل: صارفین، کردار، اجازتیں اور نظام۔ ایڈمن اور CEO ہوم سے الگ۔")],
     "admin/overview": () => [t("Admin home", "ایڈمن ہوم"), t("Admin home", "ایڈمن ہوم"), ""],
     "admin/tutors": () => [t("Admin", "ایڈمن"), t("Tutor approvals", "استاد منظوریاں"), ""],
@@ -5335,7 +5440,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     "admin/payouts": () => [t("Admin", "ایڈمن"), t("Payout requests", "ادائیگی درخواستیں"), ""],
     "admin/tickets": () => [t("Admin", "ایڈمن"), t("Support tickets", "معاونت ٹکٹس"), ""],
     "admin/settings": () => [t("Admin", "ایڈمن"), t("Platform settings", "پلیٹ فارم ترتیبات"), ""],
-    "admin/roles": () => [t("CEO", "CEO"), t("CEO Roles & Permissions", "CEO کردار اور اجازتیں"), t("Create roles, tick permissions, assign them to users. Only the CEO / super admin can do this.", "کردار بنائیں، اجازتیں منتخب کریں، صارفین کو دیں۔ یہ صرف CEO / سپر ایڈمن کر سکتا ہے۔")],
+    "admin/roles": () => [t("Super Admin", "سپر ایڈمن"), t("Roles & Permissions", "کردار اور اجازتیں"), t("Create roles, tick permissions, assign them to users. Only the Super Admin can do this.", "کردار بنائیں، اجازتیں منتخب کریں، صارفین کو دیں۔ یہ صرف سپر ایڈمن کر سکتا ہے۔")],
     "admin/roles-teacher": () => [t("Staff", "عملہ"), t("Add / edit teacher", "استاد شامل / تبدیل کریں"), ""],
     blog: () => [t("Blog", "بلاگ"), t("Blog / Articles", "بلاگ / مضامین"),
       t("Guides and news about learning with tutors — Quran, school, IT, languages and skills. New articles are posted daily.",
@@ -5430,7 +5535,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase1.js (22809 bytes) ==== */
+/* ==== segment: phase1.js (22952 bytes) ==== */
 try {
 "use strict";
 /* Phase 1 (2026-12-17 owner decisions; HAMNA detached same day by owner
@@ -5494,7 +5599,7 @@ try {
       document.querySelectorAll('option[value="home"]').forEach((el) => { el.disabled = true; });
       document.querySelectorAll('[data-mode-chip="home"],[data-hero-mode="home"]').forEach((el) => {
         el.disabled = true; el.classList.remove("on"); el.setAttribute("aria-pressed", "false");
-        el.title = "Home tuition is not open yet";
+        el.title = "Home tuition is not open yet"; /* Phase43E: phase43e.js rows translate */
         if (!/not open/i.test(el.textContent)) el.innerHTML = el.textContent.trim() + ' <small>not open yet</small>';
       });
       document.querySelectorAll('input[name="teachingModes"][value="home"]').forEach((el) => {
@@ -5530,19 +5635,22 @@ try {
       sel.innerHTML = LANGS.map(([c,n]) => `<option value="${c}" ${c===uiLang?"selected":""}>${n}</option>`).join("");
       sel.onchange = () => {
         uiLang = sel.value; localStorage.setItem("leresta-ui-lang", uiLang);
-        if (uiLang === "en" || uiLang === "ur") localStorage.setItem("tuvio-lang", uiLang);
+        localStorage.setItem("tuvio-lang", uiLang); /* Phase43E: never stale */
         location.reload();
       };
       box.appendChild(sel);
     });
     applyGating(); translateChrome(); preselectRole();
   }
-  /* /register?role=tutor|learner|guardian|institute preselects the existing
-     functional.js role card. Academy/Company both map to institute today;
-     org= is preserved in the URL for the backend agent to store separately. */
+  /* /register?role=tutor|learner|guardian|academy|company preselects the
+     functional.js role card (phase43d: Academy and Company are distinct
+     cards). Legacy role=institute&org=academy|company maps to that card. */
   function preselectRole() {
     if (currentPage() !== "register") return;
-    const role = new URLSearchParams(location.search).get("role");
+    const q = new URLSearchParams(location.search);
+    let role = q.get("role");
+    if (role === "institute" && ["academy","company"].includes(q.get("org")))
+      role = q.get("org");
     if (!role) return;
     const radio = document.querySelector(`input[name="role"][value="${CSS.escape(role)}"]`);
     if (radio && !radio.checked) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -5746,7 +5854,7 @@ try {
 }
 ;
 
-/* ==== segment: nextphase.js (36198 bytes) ==== */
+/* ==== segment: nextphase.js (36517 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -5965,7 +6073,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         p_starts_at: new Date(f.get("at")).toISOString(),
         p_minutes: Number(f.get("minutes")) });
       el.querySelector("[data-np-match]").innerHTML = out.length ? out.map((x) => `<div class="list-card">
-        <b>${esc(x.display_name)}</b> ${x.verified_badge ? pill("Verified") : ""}
+        <b>${esc(x.display_name)}</b> ${(window.LerestaBadges ? window.LerestaBadges.createBadges({ esc, t: tt }).decide(x) : x.verified_badge) ? pill("Verified") : ""}
         ${pill(x.free_at_requested_time ? tt("free at that time", "اس وقت فارغ") : tt("busy at that time", "اس وقت مصروف"))}
         <p class="fn-meta">${esc(x.public_id || "")} · ${esc(x.currency || "")} ${esc(x.hourly_rate ?? "—")}</p></div>`).join("")
         : `<p class="lead">${tt("No approved tutors match yet — the marketplace is still filling. Post a requirement instead.",
@@ -5988,7 +6096,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <p>${tt("Profile approval", "پروفائل منظوری")}: ${pill(tp.approval_status)}
         ${tt("Identity", "شناخت")}: ${pill(tp.identity_check)}
         ${tt("Qualification", "قابلیت")}: ${pill(tp.qualification_check)}
-        ${tp.identity_check === "checked" && tp.qualification_check === "checked" ? pill("✓ Verified") : ""}</p>
+        ${(window.LerestaDomain?.policies?.verification
+          ? window.LerestaDomain.policies.verification.isVerified(
+              { identityCheck: tp.identity_check, qualificationCheck: tp.qualification_check })
+          : tp.identity_check === "checked" && tp.qualification_check === "checked")
+          ? pill("✓ Verified") : ""}</p>
         ${tp.review_reason ? `<p class="fn-meta">${esc(tp.review_reason)}</p>` : ""}
         ${tp.critical_edit_pending ? `<p class="note amber">${tt("A critical edit (headline, bio, rate, education, photo/video) sent your profile back for re-review. Safe edits do not do this.",
           "اہم تبدیلی (سرخی، تعارف، فیس، تعلیم، تصویر/ویڈیو) نے آپ کا پروفائل دوبارہ جائزے کے لیے بھیج دیا۔ عام تبدیلیاں ایسا نہیں کرتیں۔")}</p>` : ""}
@@ -6199,7 +6311,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase2.js (74124 bytes) ==== */
+/* ==== segment: phase2.js (74644 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -6535,7 +6647,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const role = form.querySelector("input[name='role']:checked")?.value;
     const wrap = document.createElement("div");
     wrap.className = "field full"; wrap.id = "org-type-wrap";
-    const preset = new URLSearchParams(location.search).get("org") || "academy";
+    const orgParam = new URLSearchParams(location.search).get("org");
+    const preset = ["academy","company","school","other"].includes(orgParam) ? orgParam : "academy";
     wrap.innerHTML = `<label for="org-type">${esc(tt("Organisation type", "ادارے کی قسم"))} *</label>
       <select id="org-type" name="orgType">
         ${[["academy", tt("Academy", "اکیڈمی")], ["company", tt("Company / employer", "کمپنی / آجر")],
@@ -6548,11 +6661,18 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     if (grid) grid.appendChild(wrap);
     const sync = () => {
       const r = form.querySelector("input[name='role']:checked")?.value;
-      wrap.style.display = r === "institute" ? "" : "none";
+      const isOrg = ["institute","academy","company"].includes(r);
+      wrap.style.display = isOrg ? "" : "none";
+      const selEl = wrap.querySelector("select[name='orgType']");
+      if (selEl && (r === "academy" || r === "company")) {
+        /* Card wins: Academy shows Academy, Company shows Company;
+           locked so the two can never cross-select. */
+        selEl.value = r; selEl.disabled = true;
+      } else if (selEl) selEl.disabled = false;
     };
     form.querySelectorAll("input[name='role']").forEach((r) => r.addEventListener("change", sync));
     sync();
-    if (role === "institute") sync();
+    if (["institute","academy","company"].includes(role)) sync();
   }
 
   const pageHead = (crumb, h1, lead) => `<section class="page-head"><div class="wrap">
@@ -6628,7 +6748,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       const offers = offersBundle.offers || [];
       const byReq = {};
       offers.forEach((o) => { (byReq[o.requirement_id] = byReq[o.requirement_id] || []).push(o); });
-      const orgType = st.profile.org_type || "academy";
+      const orgType = st.profile.org_type || "institute";
       el.innerHTML = `
       <p class="note">${esc(tt(`You are posting as a ${orgType}. Jobs appear on the public Jobs board (subject, level, mode, place and budget only — never your contact details). Approved tutors apply with offers; shortlist the applicants you like, then accept one to create a booking.`,
         `آپ ${orgType} کے طور پر شائع کر رہے ہیں۔ کام عوامی Jobs بورڈ پر آتے ہیں (صرف مضمون، درجہ، طریقہ، جگہ اور بجٹ — رابطہ تفصیلات کبھی نہیں)۔ منظور شدہ اساتذہ پیشکشوں سے درخواست دیتے ہیں؛ پسندیدہ درخواست گزار منتخب کریں، پھر ایک کو قبول کر کے بکنگ بنائیں۔`))}</p>
@@ -8377,7 +8497,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase5.js (95587 bytes) ==== */
+/* ==== segment: phase5.js (95453 bytes) ==== */
 try {
 /* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
    teacher/superadmin/academy/employer) return false, exactly like the
@@ -9999,12 +10119,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   "معلم Premium — سنوي بالدولار",
   "Premium 导师——每年美元",
   "Tutor Premium — tahunan USD"
- ],
- [
-  "HAMNA academy commission %",
-  "عمولة أكاديمية HAMNA %",
-  "HAMNA 学院佣金 %",
-  "Komisen akademi HAMNA %"
  ],
  [
   "Cover image URL (optional)",
