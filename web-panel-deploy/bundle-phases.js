@@ -370,15 +370,16 @@ try {
 }
 ;
 
-/* ==== segment: phase11b.js (22186 bytes) ==== */
+/* ==== segment: phase11b.js (21878 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -386,12 +387,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 11B (2026-12-17): scheduling depth — tutor buffer minutes +
@@ -689,15 +685,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase11c.js (23771 bytes) ==== */
+/* ==== segment: phase11c.js (23138 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -705,18 +702,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 11C (2026-12-17): support SLA queue/escalation/metrics,
@@ -1058,15 +1044,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase12a.js (25334 bytes) ==== */
+/* ==== segment: phase12a.js (24701 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -1074,18 +1061,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 12A (2026-12-17) increment D: dynamic lead pricing +
@@ -1408,15 +1384,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase12b.js (26394 bytes) ==== */
+/* ==== segment: phase12b.js (26086 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -1424,12 +1401,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 12B (2026-12-17, increment E): generic subscription packages +
@@ -1774,15 +1746,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase12c.js (28176 bytes) ==== */
+/* ==== segment: phase12c.js (27868 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -1790,12 +1763,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 12C (2026-12-17): built-in 1-on-1 WebRTC classroom (row124).
@@ -2408,15 +2376,16 @@ try {
 }
 ;
 
-/* ==== segment: phase13.js (58871 bytes) ==== */
+/* ==== segment: phase13.js (58238 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -2424,18 +2393,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 13 (2026-12-17): frontend integration for three live backends.
@@ -3488,15 +3446,16 @@ try {
 }
 ;
 
-/* ==== segment: phase14b.js (19335 bytes) ==== */
+/* ==== segment: phase14b.js (19027 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -3504,12 +3463,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 14 slice B (2026-12-17): advertising campaigns (0053).
@@ -3792,15 +3746,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase14c.js (20998 bytes) ==== */
+/* ==== segment: phase14c.js (20365 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -3808,18 +3763,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 14 slice C (2026-12-17): privacy-safe first-party analytics +
@@ -4417,15 +4361,16 @@ try {
 }
 ;
 
-/* ==== segment: phase15c.js (23560 bytes) ==== */
+/* ==== segment: phase15c.js (23252 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -4433,12 +4378,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 15C (2026-12-17): coordinator assignment (migration 0057).
@@ -5300,15 +5240,16 @@ try {
 }
 ;
 
-/* ==== segment: phase17a.js (18169 bytes) ==== */
+/* ==== segment: phase17a.js (17861 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -5316,12 +5257,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 17A (2026-12-17): credit expiry policy + ledger audit UI
@@ -5975,15 +5911,16 @@ try {
 }
 ;
 
-/* ==== segment: phase18a.js (20818 bytes) ==== */
+/* ==== segment: phase18a.js (20510 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -5991,12 +5928,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 18A (2026-12-17): finance maker/checker (migration 0064,
@@ -6280,15 +6212,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase18b.js (27481 bytes) ==== */
+/* ==== segment: phase18b.js (27173 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -6296,12 +6229,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 18B (2026-12-17): moderation/support SLA queue
@@ -6710,14 +6638,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase18c.js (18573 bytes) ==== */
+/* ==== segment: phase18c.js (18042 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -6725,18 +6655,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 18C (2026-12-17): security signals admin page + login hook
@@ -7016,15 +6935,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase19a.js (31247 bytes) ==== */
+/* ==== segment: phase19a.js (30939 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -7032,12 +6952,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 19A (2026-12-17): generic institute group classes +
@@ -7470,15 +7385,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase19b.js (25474 bytes) ==== */
+/* ==== segment: phase19b.js (24841 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -7486,18 +7402,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 19B (2026-12-17): subscription entitlement lifecycle, record-only
@@ -7850,14 +7755,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase19c.js (18224 bytes) ==== */
+/* ==== segment: phase19c.js (17693 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -7865,18 +7772,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 19C (2026-12-17): API versions admin page + upload-intent
@@ -8536,14 +8432,16 @@ try {
 }
 ;
 
-/* ==== segment: phase20b.js (19560 bytes) ==== */
+/* ==== segment: phase20b.js (19029 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -8551,18 +8449,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 20B (2026-12-17): subscription renewal scheduler + reminders,
@@ -9510,15 +9397,16 @@ try {
 }
 ;
 
-/* ==== segment: phase21b.js (34899 bytes) ==== */
+/* ==== segment: phase21b.js (34591 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -9526,12 +9414,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 21B (2026-12-17): requirement edit-in-place, admin moderation
@@ -10436,15 +10319,16 @@ try {
 }
 ;
 
-/* ==== segment: phase22b.js (24569 bytes) ==== */
+/* ==== segment: phase22b.js (24261 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -10452,12 +10336,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 22B (2026-12-17): requirement age-band field, edit-form
@@ -11563,15 +11442,16 @@ try {
 }
 ;
 
-/* ==== segment: phase24a.js (20240 bytes) ==== */
+/* ==== segment: phase24a.js (19932 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -11579,12 +11459,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 24A (2026-12-17): async admin export jobs (migration 0082),
@@ -12631,15 +12506,16 @@ try {
 }
 ;
 
-/* ==== segment: phase25a.js (14910 bytes) ==== */
+/* ==== segment: phase25a.js (14602 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -12647,12 +12523,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 25A (2026-12-17): employer listings market/safety switch
@@ -12890,15 +12761,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase25b.js (22639 bytes) ==== */
+/* ==== segment: phase25b.js (22331 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -12906,12 +12778,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 25B (2026-12-17): content/taxonomy management (migration 0086),
@@ -13322,14 +13189,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase25c.js (21655 bytes) ==== */
+/* ==== segment: phase25c.js (21124 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -13337,18 +13206,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 25C (2026-12-17): CEO decision approvals + aggregate export
@@ -13843,14 +13701,16 @@ try {
 }
 ;
 
-/* ==== segment: phase27a.js (22949 bytes) ==== */
+/* ==== segment: phase27a.js (22418 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -13858,18 +13718,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 27A (2026-12-17): department oversight (migration 0089),
@@ -14162,15 +14011,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase27b.js (23803 bytes) ==== */
+/* ==== segment: phase27b.js (23495 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -14178,12 +14028,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 27B (2026-12-17): resource store P2 remainder (migration 0090,
@@ -14524,14 +14369,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase27c.js (26684 bytes) ==== */
+/* ==== segment: phase27c.js (26153 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -14539,18 +14386,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 27C (2026-12-17): Super Admin incident register + backup/log
@@ -15023,14 +14859,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase28a.js (18014 bytes) ==== */
+/* ==== segment: phase28a.js (17483 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -15038,18 +14876,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 28A (2026-12-17): money ledger + signed-webhook inbox +
@@ -15326,15 +15153,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase28c.js (23460 bytes) ==== */
+/* ==== segment: phase28c.js (23152 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -15342,12 +15170,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 28C (2026-12-17): resource counter-notice + repeat-infringer
@@ -15940,14 +15763,16 @@ try {
 }
 ;
 
-/* ==== segment: phase29a.js (18917 bytes) ==== */
+/* ==== segment: phase29a.js (18386 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -15955,18 +15780,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 29A (2026-12-17): oversight trends + per-staff workload +
@@ -16269,14 +16083,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase29b.js (24701 bytes) ==== */
+/* ==== segment: phase29b.js (24170 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -16284,18 +16100,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 29B (2026-12-17): backup-staleness scheduler status page
@@ -16709,14 +16514,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase29c.js (15879 bytes) ==== */
+/* ==== segment: phase29c.js (15348 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -16724,18 +16531,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 29C (2026-12-17): verified webhook event -> record-only ledger
@@ -17216,15 +17012,16 @@ try {
 }
 ;
 
-/* ==== segment: phase30b.js (33367 bytes) ==== */
+/* ==== segment: phase30b.js (33059 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -17232,12 +17029,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 30B (2026-12-17): institute/company course catalogue
@@ -17768,14 +17560,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase30c.js (25266 bytes) ==== */
+/* ==== segment: phase30c.js (24735 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -17783,18 +17577,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 30C (2026-12-17): affiliate program (migration 0099),
@@ -18231,14 +18014,16 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 }
 ;
 
-/* ==== segment: phase31a.js (20942 bytes) ==== */
+/* ==== segment: phase31a.js (20411 bytes) ==== */
 try {
-/* phase43c: canonical-only Role.can() bridge (same contract as the
-   phase42c bridge inlined in other segments). Aliases return false,
-   exactly like the legacy includes()/=== checks replaced here.
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves behaviour.
-   RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -18246,18 +18031,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 31A (2026-12-17): dedicated Leresta HR + Finance staff homes
@@ -19210,15 +18984,16 @@ try {
 }
 ;
 
-/* ==== segment: phase31c.js (25620 bytes) ==== */
+/* ==== segment: phase31c.js (25312 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -19226,12 +19001,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 31C (2026-12-17): learner billing overview (migration
@@ -19851,15 +19621,16 @@ try {
 }
 ;
 
-/* ==== segment: phase32b.js (20296 bytes) ==== */
+/* ==== segment: phase32b.js (19988 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -19867,12 +19638,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 32B (2026-12-17): course <-> group-class linking
@@ -20727,15 +20493,16 @@ try {
 }
 ;
 
-/* ==== segment: phase33b.js (22261 bytes) ==== */
+/* ==== segment: phase33b.js (21628 bytes) ==== */
 try {
-/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
-   teacher/superadmin/academy/employer) return false, exactly like the
-   legacy includes()/=== checks they replace. Call-time resolution:
-   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
-   an early call; the exact-set fallback then preserves legacy behaviour
-   bit-for-bit (transitional: delete fallback once load order is fixed
-   and verified). RLS/RPCs remain the security boundary. */
+/* phase42c: canonical-only Role.can() bridge, phase43a revision
+   (fallback table deleted).
+   Aliases (student/parent/teacher/superadmin/academy/employer) return
+   false, exactly like the legacy includes()/=== checks they replace.
+   phase38a (LerestaDomain) now loads BEFORE the bundles (43A load-order
+   fix, live-verified before this strip), so the domain is present at
+   every call; if it ever fails to load this fails CLOSED (false), never
+   grants. RLS/RPCs remain the security boundary. */
 var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
   if (CANON.indexOf(roleStr) === -1) return false;
@@ -20743,18 +20510,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
     if (D && D.Role) return D.Role.of(roleStr).can(cap);
   } catch (e) { return false; }
-  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
-    "requirement:post": ["learner","guardian"],
-    "requirement:offer": ["tutor","institute"],
-    "profile:edit": ["tutor"], "org:tutors": ["institute"],
-    "role:grant": ["super_admin"], "child:manage": ["guardian"],
-    /* phase43c: CEO is a separate account; super_admin no longer
-       bridges into CEO surfaces. review:oversight = the old
-       admin+super_admin+ceo union, set-equal. */
-    "review:oversight": ["admin","super_admin","ceo"],
-    "ceo:dashboard": ["ceo"], "metrics:aggregate": ["ceo"],
-    "decision:approve": ["ceo"] };
-  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+  return false;
 };
 "use strict";
 /* Phase 33B (2026-12-17): learner overview billing widgets +
