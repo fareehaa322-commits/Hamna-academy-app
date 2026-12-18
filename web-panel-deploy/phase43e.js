@@ -49,6 +49,13 @@
 
   /* ---- exact rows [EN, UR, AR, ZH, MS] ---- */
   const ROWS43E = [
+[/* Phase 44 placeholder row — add to ROWS43E in phase43e.js
+   (exact-match [EN, UR, AR, ZH, MS]; placeholder attributes are
+   translated by the same mechanism as existing rows).
+   UR must equal the tt() Urdu in patched phase34a.js/app.js so
+   the Urdu render is a no-op replacement. Not native-reviewed. */
+["Subject, name or ID…", "مضمون، نام یا ID…", "مادة، اسم أو رقم…",
+ "科目、姓名或编号…", "Subjek, nama atau ID…"],],
   ["Super Admin only: you can change any user's role, including making another admin, super admin or the separate CEO account. You cannot change your own role here, so you cannot lock yourself out.","صرف سپر ایڈمن: آپ کسی بھی صارف کا کردار بدل سکتے ہیں، دوسرا ایڈمن، سپر ایڈمن یا الگ CEO اکاؤنٹ بھی بنا سکتے ہیں۔ اپنا کردار یہاں نہیں بدل سکتے، تاکہ خود باہر نہ ہو جائیں۔","المشرف العام فقط: يمكنك تغيير دور أي مستخدم، بما فيه جعل آخر مشرفًا أو مشرفًا عامًا أو حساب CEO المنفصل. لا يمكنك تغيير دورك هنا، لذا لن تحبس نفسك خارجًا.","仅超级管理员：您可以更改任何用户的角色，包括让他人成为管理员、超级管理员或独立的 CEO 账户。您不能在此更改自己的角色，因此不会把自己锁在外面。","Super Admin sahaja: anda boleh menukar peranan mana-mana pengguna, termasuk menjadikan orang lain admin, super admin atau akaun CEO berasingan. Anda tidak boleh menukar peranan sendiri di sini, jadi anda tidak boleh mengunci diri keluar."],
   /* new Phase43E strings (role cards, settings, homepage) */
   ["Student","طالب علم","طالب","学生","Pelajar"],

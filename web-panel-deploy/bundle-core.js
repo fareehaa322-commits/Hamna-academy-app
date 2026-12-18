@@ -1092,7 +1092,7 @@ try {
 }
 ;
 
-/* ==== segment: app.js (136642 bytes) ==== */
+/* ==== segment: app.js (136618 bytes) ==== */
 "use strict";
 /* Leresta — design pages and shared shell. The functional routes (accounts,
    directory, requirements, offers, bookings, messages, support, admin) are
@@ -1689,7 +1689,7 @@ function tutorsPage() {
     <div class="filter-bar" aria-label="${t("Filters","فلٹرز")}">
       <div class="filter-bar-row">
         <input id="x-q" type="search" autocomplete="off"
-          placeholder="${t("Search subject, teacher name or ID (LER-T-…)","مضمون، استاد کا نام یا ID تلاش کریں (LER-T-…)")}"
+          placeholder="${t("Subject, name or ID…","مضمون، استاد کا نام یا ID تلاش کریں (LER-T-…)")}"
           aria-label="${t("Search tutors","استاد تلاش کریں")}">
         <button type="button" class="btn btn-ghost btn-sm" id="more-filters-btn" aria-expanded="false" aria-controls="more-filters">
           ${t("More filters","مزید فلٹرز")} ▾</button>
