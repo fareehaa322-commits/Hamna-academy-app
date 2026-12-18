@@ -9,7 +9,7 @@ globalThis.LERESTA_GEO = {"AF":{"name":"Afghanistan","dial":"+93","zones":["Asia
 
 ;
 
-/* ==== segment: api.js (59845 bytes) ==== */
+/* ==== segment: api.js (60653 bytes) ==== */
 try {
 "use strict";
 /* Leresta data layer: real Supabase Auth / PostgREST / RPC calls only.
@@ -2523,8 +2523,29 @@ try {
 }
 ;
 
-/* ==== segment: functional.js (277837 bytes) ==== */
+/* ==== segment: functional.js (279350 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Leresta functional layer. Takes over the account / directory / marketplace
    routes from the design in app.js and wires them to api.js (real Supabase
@@ -2572,8 +2593,8 @@ try {
   const roleName = (r) => ({ learner: t("Learner", "طالب علم"), guardian: t("Parent / guardian", "والدین / سرپرست"),
     tutor: t("Tutor", "استاد"), institute: t("Institute", "ادارہ"), admin: t("Admin", "ایڈمن"),
     super_admin: t("Super Admin / CEO", "سپر ایڈمن / CEO") }[r] || r || "");
-  const isAdminRole = () => ["admin", "super_admin"].includes(S.profile?.role);
-  const isSuperAdmin = () => S.profile?.role === "super_admin";
+  const isAdminRole = () => __lerestaCanCap42c(S.profile?.role, "admin:dashboard");
+  const isSuperAdmin = () => __lerestaCanCap42c(S.profile?.role, "role:grant");
   const hasPerm = (perm) => isAdminRole() || (S.permissions || []).includes(perm);
   const PERMISSIONS = [
     ["add_edit_teacher", t("Add / edit teacher", "استاد شامل / تبدیل کریں")],
@@ -2868,11 +2889,17 @@ try {
   }
   /* Returns true when the page may continue. */
   function gate(el, roles, permission) {
+    return gateCore(el, !roles || roles.includes(S.profile?.role), permission);
+  }
+  function gateCap(el, cap, permission) {
+    return gateCore(el, __lerestaCanCap42c(S.profile?.role, cap), permission);
+  }
+  function gateCore(el, roleOk, permission) {
     if (!api.isConfigured()) { setHtml(el, L.notConfigured()); return false; }
     if (!S.user) { setHtml(el, L.loginFirst()); return false; }
     if (!S.profile) { mountProfileSetup(el); return false; }
     if (isSuspended()) { setHtml(el, suspendedNotice()); return false; }
-    if (roles && !roles.includes(S.profile.role)
+    if (!roleOk
         && !(permission && (hasPerm(permission)
              || (permission === "verify_teacher" && hasPerm("verify_institute"))
              || (permission === "approve_institute" && hasPerm("verify_institute"))))
@@ -3368,7 +3395,7 @@ try {
     const similar = (await api.publicTutors().catch(() => []))
       .filter((x) => String(x.id) !== String(tu.id) && x.subjects.some((s) => tu.subjects.some((y) => y.name === s.name))).slice(0, 3);
     const days = [t("Sunday","اتوار"),t("Monday","پیر"),t("Tuesday","منگل"),t("Wednesday","بدھ"),t("Thursday","جمعرات"),t("Friday","جمعہ"),t("Saturday","ہفتہ")];
-    const canBook = S.user && ["learner", "guardian"].includes(S.profile?.role);
+    const canBook = S.user && __lerestaCanCap42c(S.profile?.role, "requirement:post");
     setHtml(el, `<div class="split" style="align-items:start"><div>
       <div class="list-card">
       <div class="fn-card-top">${avatarHtml(tu.displayName, tu.photoPath, 112)}
@@ -3513,7 +3540,7 @@ try {
     setShareMeta(`${i.name} (${i.public_id || ""})`,
       i.description || "Institute listing on Leresta", "/institute/" + encodeURIComponent(i.public_id || i.id));
     const teachers = await api.instituteTeachers([i.id]).catch(() => []);
-    const canBook = S.user && ["learner", "guardian"].includes(S.profile?.role);
+    const canBook = S.user && __lerestaCanCap42c(S.profile?.role, "requirement:post");
     setHtml(el, `<div class="list-card">
       <div class="fn-card-top"><span class="avatar-initials" style="width:112px;height:112px" aria-hidden="true">${icon("building", 44)}</span>
         <div>${publicIdPill(i.public_id)}
@@ -3594,7 +3621,7 @@ try {
       <div><dt>${t("Start date", "آغاز کی تاریخ")}</dt><dd>${esc(r.start_date || "—")}</dd></div>
     </dl>${actions}</div>`;
   async function mountPost(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const [subjects, languages] = await Promise.all([api.subjects().catch(() => []), api.languages().catch(() => [])]);
     setHtml(el, dash("post", `<div class="form-card"><h2>${t("Post a requirement", "اپنی ضرورت لکھیں")}</h2>
       <p class="sub">${t("Approved tutors can see open requirements and send offers; you choose. Never put a phone number, email, address or a child's private details in this form.",
@@ -3635,7 +3662,7 @@ try {
     });
   }
   async function mountMyRequirements(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const rows = await api.myRequirements(S.user.id);
     setHtml(el, dash("learner/requirements", rows.length ? rows.map((r) => reqCard(r,
       `<p style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="/learner/offers">${t("Offers received", "موصول پیشکشیں")}</a></p>`)).join("")
@@ -3643,7 +3670,7 @@ try {
           `<a class="btn btn-primary" href="/post">${t("Post a requirement", "اپنی ضرورت لکھیں")}</a>`)));
   }
   async function mountMyOffers(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const { requirements, offers } = await api.offersForMyRequirements(S.user.id);
     const byId = Object.fromEntries(requirements.map((r) => [r.id, r]));
     setHtml(el, dash("learner/offers", offers.length ? offers.map((o) => `<div class="list-card">
@@ -3669,7 +3696,7 @@ try {
     }));
   }
   async function mountOpenRequirements(el) {
-    if (!S.user || S.profile?.role !== "tutor") {
+    if (!S.user || !__lerestaCanCap42c(S.profile?.role, "requirement:offer")) {
       /* Public teaser: open requirements without contact details or goals.
          Applying (sending an offer) stays tutor-only. */
       const rows = await api.publicJobs().catch(() => []);
@@ -3737,7 +3764,7 @@ try {
     paint();
   }
   async function mountMakeOffer(el) {
-    if (!gate(el, ["tutor"])) return;
+    if (!gateCap(el, "profile:edit")) return;
     const r = await api.requirement(route().q.get("id") || "");
     if (!r) return setHtml(el, dash("jobs", emptyState("inbox", "",
       t("This requirement is not available", "یہ ضرورت دستیاب نہیں ہے"), "",
@@ -3764,7 +3791,7 @@ try {
     });
   }
   async function mountTutorOffers(el) {
-    if (!gate(el, ["tutor"])) return;
+    if (!gateCap(el, "profile:edit")) return;
     const rows = await api.myOffersAsTutor(S.user.id);
     setHtml(el, dash("tutor/offers", rows.length ? rows.map((o) => `<div class="list-card">
       <h3>${money(o.rate, o.currency)} / ${esc(o.lesson_minutes || 60)} ${t("minutes", "منٹ")} ${pill(o.status)}</h3>
@@ -3810,7 +3837,7 @@ try {
   }
 
   async function mountTutorProfile(el, section = "profile") {
-    if (!gate(el, ["tutor"])) return;
+    if (!gateCap(el, "profile:edit")) return;
     const [bundle, subjects, languages, countries, myContact] = await Promise.all([
       api.myTutorProfile(S.user.id), api.subjects().catch(() => []), api.languages().catch(() => []),
       api.countries().catch(() => []), api.myContact(S.user.id).catch(() => "")]);
@@ -4070,7 +4097,7 @@ try {
     onSubmit($f("#fn-send", el), async (f) => { await api.sendMessage(active.id, S.user.id, f.get("body")); render(false); });
   }
   async function mountReview(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const id = route().q.get("booking") || "";
     const booking = (await api.myBookings(S.user.id)).find((b) => String(b.id) === id);
     if (!booking || String(booking.status || "").toLowerCase() !== "completed")
@@ -4119,7 +4146,7 @@ try {
     <p>${t("Someone can enter it when they register. No referral reward is promised: reward rules and payments are not set up yet.",
       "کوئی شخص رجسٹریشن کے وقت یہ لکھ سکتا ہے۔ حوالے کے انعام کا کوئی وعدہ نہیں: انعام کے اصول اور ادائیگیاں ابھی ترتیب نہیں دی گئیں۔")}</p></div>`;
   async function mountStudentDash(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const [reqs, bookings, offers] = await Promise.all([
       api.myRequirements(S.user.id), api.myBookings(S.user.id),
       api.offersForMyRequirements(S.user.id).then((x) => x.offers).catch(() => [])]);
@@ -4140,7 +4167,7 @@ try {
       ${await announcementsCard()}`));
   }
   async function mountLearnerProfile(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const myContact = await api.myContact(S.user.id).catch(() => "");
     setHtml(el, dash("learner/profile", `
       <div class="form-card"><h3>${t("My profile", "میرا پروفائل")}</h3>
@@ -4158,7 +4185,7 @@ try {
     });
   }
   async function mountTutorDash(el) {
-    if (!gate(el, ["tutor"])) return;
+    if (!gateCap(el, "profile:edit")) return;
     const [bundle, bookings, offers, openReqs, credits, announce] = await Promise.all([
       api.myTutorProfile(S.user.id), api.myBookings(S.user.id), api.myOffersAsTutor(S.user.id),
       api.openRequirements().catch(() => []), api.myCredits(S.user.id).catch(() => ({ balance: 0 })),
@@ -4198,7 +4225,7 @@ try {
     ["checked", t("Check completed", "جانچ مکمل")], ["pending", t("Check pending", "جانچ باقی ہے")], ["rejected", t("Check rejected", "جانچ مسترد")]],
     TuvioAPI.checkDone(v) ? "checked" : String(v || "not_checked"));
   async function mountAdmin(el) {
-    if (!gate(el, ["admin", "super_admin"], "approve_tutor")) return;
+    if (!gateCap(el, "admin:dashboard", "approve_tutor")) return;
     const rows = await api.submittedTutors();
     const contacts = await api.adminContacts(rows.map((r) => r.user_id)).catch(() => ({}));
     setHtml(el, dash("admin/tutors", rows.length ? rows.map((p) => `<div class="list-card">
@@ -4225,7 +4252,7 @@ try {
     }));
   }
   async function mountAdminTickets(el) {
-    if (!gate(el, ["admin", "super_admin"], "support_tickets")) return;
+    if (!gateCap(el, "admin:dashboard", "support_tickets")) return;
     const rows = await api.adminTickets();
     setHtml(el, dash("admin/tickets", rows.length ? rows.map((x) => `<div class="list-card">
       <h3>${esc(x.subject)} ${pill(x.kind)} ${pill(x.status)}</h3><p>${esc(x.body || "")}</p>
@@ -4233,7 +4260,7 @@ try {
       : emptyState("flag", "", t("No support tickets", "کوئی معاونت ٹکٹ نہیں"), "", "")));
   }
   async function mountAdminBookings(el) {
-    if (!gate(el, ["admin", "super_admin"], "bookings")) return;
+    if (!gateCap(el, "admin:dashboard", "bookings")) return;
     const rows = await api.adminBookings();
     setHtml(el, dash("admin/bookings", (rows.length ? rows.map((b) => bookingCard(b, false)).join("")
       : emptyState("calendar", "", t("No bookings", "کوئی بکنگ نہیں"), "", "")) + L.payment()));
@@ -4254,7 +4281,7 @@ try {
     <p class="fn-meta">${t("Unapproved institutes never show publicly. Editing an approved listing sends it back for review.",
       "غیر منظور شدہ ادارہ کبھی عوامی طور پر نظر نہیں آتا۔ منظور شدہ لسٹنگ بدلنے سے وہ دوبارہ جائزے میں جاتی ہے۔")}</p></div>`;
   async function mountInstituteDash(el, section = "overview") {
-    if (!gate(el, ["institute"])) return;
+    if (!gateCap(el, "org:tutors")) return;
     const [inst, myContact, subjects, languages, docs] = await Promise.all([api.myInstitute(S.user.id),
       api.myContact(S.user.id).catch(() => ""), api.subjects().catch(() => []),
       api.languages().catch(() => []), api.myDocuments(S.user.id).catch(() => [])]);
@@ -4392,7 +4419,7 @@ try {
     });
   }
   async function mountAdminInstitutes(el) {
-    if (!gate(el, ["admin", "super_admin"], "approve_institute")) return;
+    if (!gateCap(el, "admin:dashboard", "approve_institute")) return;
     const rows = await api.submittedInstitutes();
     const [contacts, allDocs] = await Promise.all([
       api.adminContacts(rows.map((r) => r.owner_id).filter(Boolean)).catch(() => ({})),
@@ -4593,7 +4620,7 @@ try {
     });
   }
   async function mountFavourites(el) {
-    if (!gate(el, ["learner", "guardian"])) return;
+    if (!gateCap(el, "requirement:post")) return;
     const [favs, tutors] = await Promise.all([api.myFavourites(S.user.id), api.publicTutors().catch(() => [])]);
     const mine = tutors.filter((tu) => favs.some((f) => String(f.tutor_id) === String(tu.id)));
     setHtml(el, dash("learner/favourites", mine.length ? `<div class="grid grid-3">${mine.map(tutorCard).join("")}</div>`
@@ -4642,7 +4669,7 @@ try {
 
   /* ---------- admin: documents, announcements, reports, payouts ---------- */
   async function mountAdminDocuments(el) {
-    if (!gate(el, ["admin", "super_admin"], "verify_teacher")) return;
+    if (!gateCap(el, "admin:dashboard", "verify_teacher")) return;
     const rows = await api.adminDocuments();
     setHtml(el, dash("admin/documents", rows.length ? rows.map((d) => `<div class="list-card">
       <h3>${esc(d.kind.replace(/_/g, " "))} ${pill(d.status)}</h3>
@@ -4662,7 +4689,7 @@ try {
       S.flash = t("Document decision saved.", "دستاویز کا فیصلہ محفوظ ہو گیا۔"); render(false); }));
   }
   async function mountAdminAnnouncements(el) {
-    if (!gate(el, ["admin", "super_admin"], "announcements")) return;
+    if (!gateCap(el, "admin:dashboard", "announcements")) return;
     const rows = await api.announcements().catch(() => []);
     setHtml(el, dash("admin/announcements", `
       <div class="form-card"><h3>${t("New announcement", "نیا اعلان")}</h3>
@@ -4678,7 +4705,7 @@ try {
       S.flash = t("Announcement published.", "اعلان شائع ہو گیا۔"); render(false); });
   }
   async function mountAdminReports(el) {
-    if (!gate(el, ["admin", "super_admin"], "reports")) return;
+    if (!gateCap(el, "admin:dashboard", "reports")) return;
     const rows = await api.adminReports();
     setHtml(el, dash("admin/reports", rows.length ? rows.map((r) => `<div class="list-card">
       <h3>${t("Report", "رپورٹ")} ${pill(r.status)}</h3><p>${esc(r.reason)}</p>
@@ -4692,7 +4719,7 @@ try {
       S.flash = t("Report updated.", "رپورٹ اپ ڈیٹ ہو گئی۔"); render(false); }));
   }
   async function mountAdminPayouts(el) {
-    if (!gate(el, ["admin", "super_admin"], "payout_requests")) return;
+    if (!gateCap(el, "admin:dashboard", "payout_requests")) return;
     const rows = await api.adminPayoutRequests();
     setHtml(el, dash("admin/payouts", `<p class="note">${t("Payments are opening soon: approving here records the decision only, no money moves.",
       "ادائیگی جلد کھلے گا: یہاں منظوری صرف فیصلہ درج کرتی ہے، رقم نہیں جاتی۔")}</p>` +
@@ -4717,7 +4744,7 @@ try {
      A super_admin (CEO account) can open all three; a plain admin can
      open only Admin home and gets a clear notice on the other two. */
   async function mountAdminHome(el, kind) {
-    if (!gate(el, ["admin", "super_admin"], "*")) return;
+    if (!gateCap(el, "admin:dashboard", "*")) return;
     const homes = {
       admin: { route: "admin", label: t("Admin", "ایڈمن"),
         title: t("Admin home", "ایڈمن ہوم") },
@@ -4801,7 +4828,7 @@ try {
       ${kind === "super" ? "" : await announcementsCard()}`));
   }
   async function mountAdminUsers(el) {
-    if (!gate(el, ["admin", "super_admin"], hasPerm("suspend_users") ? "suspend_users" : "manage_users")) return;
+    if (!gateCap(el, "admin:dashboard", hasPerm("suspend_users") ? "suspend_users" : "manage_users")) return;
     const users = await api.adminUsers();
     const roleOptions = ["learner", "guardian", "tutor", "institute", "admin", "super_admin"];
     const userCard = (u) => {
@@ -4825,7 +4852,7 @@ try {
         </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Suspend user", "صارف suspend کریں")}</button></div>
         <p class="fn-meta">${t("Suspended: listing hidden from search, cannot send offers/messages/bookings. Existing bookings are flagged for admin. Only CEO can suspend an admin; nobody can suspend the CEO.",
           "Suspend ہونے پر: لسٹنگ تلاش سے چھپ جائے گی، پیشکش/پیغام/بکنگ نہیں بھیج سکے گا۔ موجودہ بکنگز ایڈمن کے لیے flagged ہوں گی۔ ایڈمن کو صرف CEO suspend کر سکتا ہے؛ CEO کو کوئی suspend نہیں کر سکتا۔")}</p></form>` : ""}
-        ${["tutor","institute"].includes(u.role) && hasPerm("credits_grant") ? `<form data-grant-premium="${esc(u.id)}" data-kind="${esc(u.role)}"><div class="form-grid">
+        ${__lerestaCanCap42c(u.role, "requirement:offer") && hasPerm("credits_grant") ? `<form data-grant-premium="${esc(u.id)}" data-kind="${esc(u.role)}"><div class="form-grid">
           ${field(t("Grant Premium days (manual, no payment)", "Premium دن دیں (دستی، ادائیگی نہیں)"), input("days", 'type="number" min="1" max="3650" value="30" required'))}
         </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Grant Premium", "Premium دیں")}</button></div></form>` : ""}
         ${canSuspend && susp ? `<form data-unsuspend="${esc(u.id)}"><div class="form-actions">
@@ -4859,7 +4886,7 @@ try {
     }));
   }
   async function mountAdminSettings(el) {
-    if (!gate(el, ["admin", "super_admin"], "platform_settings")) return;
+    if (!gateCap(el, "admin:dashboard", "platform_settings")) return;
     const rows = await api.adminSettings().catch(() => []);
     const terms = await api.promotionTerms().catch(() => ({ credits: 50, days: 7 }));
     const pricing = await api.pricingSettings().catch(() => null);
@@ -4982,7 +5009,7 @@ try {
     });
   }
   async function mountTutorAnalytics(el) {
-    if (!gate(el, ["tutor"])) return;
+    if (!gateCap(el, "profile:edit")) return;
     const [bundle, bookings, offers, credits, pub] = await Promise.all([
       api.myTutorProfile(S.user.id), api.myBookings(S.user.id),
       api.myOffersAsTutor(S.user.id), api.myCredits(S.user.id).catch(() => ({ balance: 0 })),
@@ -5104,7 +5131,7 @@ try {
     });
   }
   async function mountStaffTeacher(el) {
-    if (!gate(el, ["admin", "super_admin"], "add_edit_teacher")) return;
+    if (!gateCap(el, "admin:dashboard", "add_edit_teacher")) return;
     setHtml(el, dash("admin/roles-teacher", await staffToolsHtml()));
     wireStaffTools(el);
   }
@@ -5161,7 +5188,7 @@ try {
     wireShare(el);
   }
   async function mountAdminPosts(el) {
-    if (!gate(el, ["admin", "super_admin"], "manage_posts")) return;
+    if (!gateCap(el, "admin:dashboard", "manage_posts")) return;
     const posts = await api.adminPosts().catch(() => []);
     const today = new Date().toDateString();
     const postedToday = posts.some((x) => x.status === "published" && x.publish_at
@@ -5719,8 +5746,29 @@ try {
 }
 ;
 
-/* ==== segment: nextphase.js (34944 bytes) ==== */
+/* ==== segment: nextphase.js (36198 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Next phase (2026-12-17): children/guardian, scheduling depth, tutor
    trust, admin/CEO real metrics + finance maker/checker, home-tuition
@@ -6132,10 +6180,10 @@ try {
       const a = document.createElement("a");
       a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };
-    if (["learner", "guardian"].includes(role)) add("learner/children", tt("My children", "میرے بچے"));
+    if (__lerestaCanCap42c(role, "requirement:post")) add("learner/children", tt("My children", "میرے بچے"));
     add("schedule", tt("Schedule & series", "اوقات اور سیریز"));
     if (role === "tutor") add("tutor/trust", tt("Verification & appeals", "تصدیق اور اپیل"));
-    if (["admin", "super_admin"].includes(role)) add("admin/metrics", tt("CEO metrics & finance", "CEO اعداد اور مالیات"));
+    if (__lerestaCanCap42c(role, "admin:dashboard")) add("admin/metrics", tt("CEO metrics & finance", "CEO اعداد اور مالیات"));
   }
   function tick() { stripHomeLeak(); guestChrome(); navAdditions(); }
   new MutationObserver(() => { clearTimeout(window.__npT); window.__npT = setTimeout(tick, 60); })
@@ -6151,8 +6199,29 @@ try {
 }
 ;
 
-/* ==== segment: phase2.js (72856 bytes) ==== */
+/* ==== segment: phase2.js (74124 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 2 (2026-12-17): AR/ZH/MS translation expansion, public job detail
    /jobs/:id, employer workflow (institute jobs + applicant shortlist),
@@ -6643,7 +6712,7 @@ try {
       const owned = new Set(mine.map((x) => String(x.resource_id)));
       el.innerHTML = `<p class="note">${esc(tt("Approved resources from Leresta tutors and institutes. Free resources download straight away. Paid resources: payments are OFF, so claiming one today only records your interest — no money is taken and the file unlocks when payments open.",
         "Leresta اساتذہ اور اداروں کے منظور شدہ وسائل۔ مفت وسائل فوراً ڈاؤن لوڈ ہوتے ہیں۔ بامعاوضہ وسائل: ادائیگیاں بند ہیں، اس لیے آج حاصل کرنا صرف دلچسپی درج کرتا ہے — کوئی رقم نہیں لی جاتی اور فائل ادائیگی کھلنے پر کھلے گی۔"))}</p>
-      ${state().user && ["tutor", "institute"].includes(state().profile?.role)
+      ${state().user && __lerestaCanCap42c(state().profile?.role, "requirement:offer")
         ? `<p><a class="btn btn-outline btn-sm" href="/resources/mine">${esc(tt("My resources", "میرے وسائل"))}</a></p>` : ""}
       ${rows.length ? `<div class="grid grid-3">${rows.map((r) => `<div class="card">
         <h3>${esc(r.title)}</h3>
@@ -6743,7 +6812,7 @@ try {
 
   async function mountAdminResources(el) {
     const st = state();
-    if (!["admin", "super_admin"].includes(st.profile?.role)) {
+    if (!__lerestaCanCap42c(st.profile?.role, "admin:dashboard")) {
       el.innerHTML = `<p class="note">${esc(tt("This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"))}</p>`; return;
     }
     el.innerHTML = `<p class="lead">${esc(tt("Loading…", "لوڈ ہو رہا ہے…"))}</p>`;
@@ -6811,8 +6880,8 @@ try {
         a.href = "/" + href; a.textContent = label; nav.appendChild(a);
       };
       if (role === "institute") add("institute/jobs", tt("Employer jobs", "آجر کے کام"));
-      if (["tutor", "institute"].includes(role)) add("resources/mine", tt("My resources", "میرے وسائل"));
-      if (["admin", "super_admin"].includes(role)) add("admin/resources", tt("Resource approvals", "وسائل منظوریاں"));
+      if (__lerestaCanCap42c(role, "requirement:offer")) add("resources/mine", tt("My resources", "میرے وسائل"));
+      if (__lerestaCanCap42c(role, "admin:dashboard")) add("admin/resources", tt("Resource approvals", "وسائل منظوریاں"));
     }
   }
   function tick() { orgTypeField(); a11yFixes(); navAdditions(); translateExtra(); }
@@ -6832,8 +6901,29 @@ try {
 }
 ;
 
-/* ==== segment: phase3.js (152984 bytes) ==== */
+/* ==== segment: phase3.js (154236 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 3 (2026-12-17): AR/ZH/MS body-copy translation expansion,
    employer hiring pipeline (interview/hired/recruiters/contact-credits
@@ -7292,7 +7382,7 @@ try {
   /* ---------- admin ops ---------- */
   async function mountOps(el) {
     const st = state();
-    if (!["admin", "super_admin"].includes(st.profile?.role)) {
+    if (!__lerestaCanCap42c(st.profile?.role, "admin:dashboard")) {
       el.innerHTML = `<p class="note">${esc(tt("This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"))}</p>`; return;
     }
     el.innerHTML = `<p class="lead">${esc(tt("Loading…", "لوڈ ہو رہا ہے…"))}</p>`;
@@ -7440,7 +7530,7 @@ try {
       };
       if (role === "institute") add("institute/hiring", tt("Hiring pipeline", "ملازمت سلسلہ"));
       if (role === "tutor") add("tutor/interviews", tt("My interviews", "میرے انٹرویو"));
-      if (["admin", "super_admin"].includes(role)) add("admin/ops", tt("Operations & monitoring", "آپریشنز و نگرانی"));
+      if (__lerestaCanCap42c(role, "admin:dashboard")) add("admin/ops", tt("Operations & monitoring", "آپریشنز و نگرانی"));
     }
   }
   function tick() { offlineBanner(); navAdditions(); translate3(); paginate(); enhanceMessages(); }
@@ -7458,8 +7548,29 @@ try {
 }
 ;
 
-/* ==== segment: phase4.js (119326 bytes) ==== */
+/* ==== segment: phase4.js (121161 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 4 (2026-12-17): AR/ZH/MS translation continuation, recruiter
    members wired into job-action permissions (hiring board + invite
@@ -7780,13 +7891,22 @@ try {
   });
 
   /* ---------- subject / city landing pages (real counts only) ---------- */
-  const tutorCard = (x) => `<div class="card"><h4>${esc(x.display_name || "")}
+  /* Phase42B: badge decision delegated to LerestaBadges (phase40c seam
+     -> LerestaDomain VerificationPolicy: Verified only when identity AND
+     qualification are both checked, server flag required). Legacy
+     template kept verbatim as fallback if the seam script is absent;
+     output is byte-identical (test-phase42b.js). Lazy window lookup:
+     bundle-core executes before phase40c.js (defer order), renders do not. */
+  const legacyTutorCard = (x) => `<div class="card"><h4>${esc(x.display_name || "")}
     ${x.verified_badge ? `<span class="status-pill">${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}</h4>
     <p class="fn-meta">${esc([x.city, x.country_code].filter(Boolean).join(", "))}</p>
     ${x.headline ? `<p>${esc(x.headline)}</p>` : ""}
     <p class="fn-meta">${esc((x.subjects || []).join(", "))}</p>
     ${x.hourly_rate != null ? `<p><b>${esc(x.currency || "USD")} ${esc(x.hourly_rate)}</b></p>` : ""}
     <p><a href="/tutors">${esc(tt("View in tutor search", "استاد تلاش میں دیکھیں"))}</a></p></div>`;
+  const tutorCard = (x) => window.LerestaBadges
+    ? window.LerestaBadges.createBadges({ esc, t: tt }).landingCard(x)
+    : legacyTutorCard(x);
   const countsLine = (d) => `${esc(d.tutor_count ?? d.tutors ?? 0)} ${esc(tt("approved tutors", "منظور شدہ اساتذہ"))} ·
     ${esc(d.institute_count ?? d.institutes ?? 0)} ${esc(tt("approved institutes", "منظور شدہ ادارے"))} ·
     ${esc(d.open_jobs ?? 0)} ${esc(tt("open jobs", "کھلے کام"))}`;
@@ -7991,7 +8111,7 @@ try {
   /* ---------- admin: hiring rules + alert thresholds ---------- */
   async function mountAdminHiring(el) {
     const st = state();
-    if (!["admin", "super_admin"].includes(st.profile?.role)) {
+    if (!__lerestaCanCap42c(st.profile?.role, "admin:dashboard")) {
       el.innerHTML = `<p class="note">${esc(tt("This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"))}</p>`; return;
     }
     el.innerHTML = `<p class="lead">${esc(tt("Loading…", "لوڈ ہو رہا ہے…"))}</p>`;
@@ -8234,7 +8354,7 @@ try {
         const a = document.createElement("a");
         a.href = "/" + href; a.textContent = label; nav.appendChild(a);
       };
-      if (["admin", "super_admin"].includes(role)) add("admin/hiring", tt("Hiring rules & alerts", "ملازمت اصول و الرٹس"));
+      if (__lerestaCanCap42c(role, "admin:dashboard")) add("admin/hiring", tt("Hiring rules & alerts", "ملازمت اصول و الرٹس"));
       if (role !== "institute") add("institute/hiring", tt("Team invitations", "ٹیم دعوتیں"));
     }
   }
@@ -8257,8 +8377,29 @@ try {
 }
 ;
 
-/* ==== segment: phase5.js (94331 bytes) ==== */
+/* ==== segment: phase5.js (95587 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 5 (2026-12-17): AR/ZH/MS translation +300 rows, WCAG/a11y fixes
    (labels, focus, keyboard, contrast, live region), performance (deferred
@@ -10797,7 +10938,7 @@ try {
   async function mountAttendance(el) {
     if (needLogin(el)) return;
     const rows = await rpc("tuvio_my_attendance") || [];
-    const isAdmin = ["admin", "super_admin"].includes(state().profile?.role);
+    const isAdmin = __lerestaCanCap42c(state().profile?.role, "admin:dashboard");
     let disputes = [];
     if (isAdmin) {
       disputes = unwrap(await db().from("tuvio_bookings")
@@ -10851,7 +10992,7 @@ try {
   /* ---------- admin privacy: deletion execution + retention ---------- */
   async function mountAdminPrivacy(el) {
     if (needLogin(el)) return;
-    if (!["admin", "super_admin"].includes(state().profile?.role)) {
+    if (!__lerestaCanCap42c(state().profile?.role, "admin:dashboard")) {
       el.innerHTML = `<p class="note amber" role="alert">${esc(tt("Admin only.", "صرف منتظم۔"))}</p>`;
       return;
     }
@@ -10971,7 +11112,7 @@ try {
     add("my-reviews", tt("My reviews", "میرے جائزے"));
     if (["learner", "guardian", "institute"].includes(role)) add("my-requirements", tt("My requirements", "میری طلبات"));
     if (role === "tutor") add("offer-tools", tt("My offers & versions", "میری پیشکشیں و ورژن"));
-    if (["admin", "super_admin"].includes(role)) add("admin/privacy", tt("Privacy, deletion & retention", "پرائیویسی، حذف و ریٹینشن"));
+    if (__lerestaCanCap42c(role, "admin:dashboard")) add("admin/privacy", tt("Privacy, deletion & retention", "پرائیویسی، حذف و ریٹینشن"));
   }
   function tick() { a11yTick(); navAdditions(); translate5(); lazyStripe(); }
   new MutationObserver(() => { clearTimeout(window.__p5T); window.__p5T = setTimeout(tick, 140); })
@@ -10989,8 +11130,29 @@ try {
 }
 ;
 
-/* ==== segment: phase6.js (76429 bytes) ==== */
+/* ==== segment: phase6.js (78050 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 6 (2026-12-17): expired-quote accept block (backend 0026),
    retention scheduler status + reminder, deletion storage-purge queue,
@@ -11019,7 +11181,7 @@ try {
     el.innerHTML = `<p class="note">${esc(tt("Please sign in first.", "براہ کرم پہلے سائن ان کریں۔"))} <a href="/login">${esc(tt("Sign in", "سائن ان"))}</a></p>`;
     return true;
   };
-  const isAdmin = () => ["admin", "super_admin"].includes(state().profile?.role);
+  const isAdmin = () => __lerestaCanCap42c(state().profile?.role, "admin:dashboard");
 
   /* Extra AR/ZH/MS dictionary, phase 6 batch: [EN, AR, ZH, MS]. */
   const ROWS6 = [
@@ -13141,6 +13303,11 @@ try {
     const tById = Object.fromEntries(tutors.map((x) => [x.id, x]));
     const reqById = Object.fromEntries(reqs.map((r) => [r.id, r]));
     const now = Date.now();
+    /* Phase42B: badge decision via LerestaBadges seam (VerificationPolicy);
+       null -> exact legacy cell below. Created once per mount; lazy
+       window lookup because bundle-core runs before phase40c.js. */
+    const badges = window.LerestaBadges
+      ? window.LerestaBadges.createBadges({ esc, t: tt }) : null;
     el.innerHTML = `<div id="p6-status" aria-live="polite"></div>` + (offers.length
       ? `<div style="overflow-x:auto"><table class="fn-table">
         <thead><tr>
@@ -13152,7 +13319,8 @@ try {
           const tu = tById[o.tutor_id] || {};
           const expired = o.expires_at && new Date(o.expires_at).getTime() <= now;
           return `<tr>
-            <td>${esc(tu.display_name || tt("Tutor", "استاد"))}${tu.verified_badge ? " ✓" : ""}</td>
+            <td>${badges ? badges.offerNameCell(tu)
+              : esc(tu.display_name || tt("Tutor", "استاد")) + (tu.verified_badge ? " ✓" : "")}</td>
             <td>${esc(reqById[o.requirement_id]?.subject_text || "")}</td>
             <td>${esc(o.currency || "")} ${esc(o.rate ?? "")}</td>
             <td>${esc(o.lesson_minutes ?? "")}</td>
@@ -13637,8 +13805,29 @@ try {
 }
 ;
 
-/* ==== segment: phase8.js (26468 bytes) ==== */
+/* ==== segment: phase8.js (28161 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 8 (2026-12-17): synonym/curriculum search (/find), learner
    calendar + billing (record-only invoices, localized templates),
@@ -13658,7 +13847,7 @@ try {
   const db = () => window.TuvioAPI?.browserClient?.();
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
-  const isAdmin = () => ["admin", "super_admin"].includes(state().profile?.role);
+  const isAdmin = () => __lerestaCanCap42c(state().profile?.role, "admin:dashboard");
   const when = (iso) => { try { return new Date(iso).toLocaleString(uiLang(), { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const pageHead = (title, lead) => `<section class="page-head"><div class="wrap">
@@ -13724,10 +13913,16 @@ try {
           p_level: String(fd.get("level") || "").trim() || null,
           p_limit: 24, p_offset: 0 });
         const rows = res?.rows || [];
+        /* Phase42B: Verified/Featured/Premium pills via LerestaBadges seam
+           (VerificationPolicy decides Verified; paid pills are labels
+           only, never imply verified). Null -> exact legacy spans below.
+           Lazy window lookup: bundle-core runs before phase40c.js. */
+        const badges = window.LerestaBadges
+          ? window.LerestaBadges.createBadges({ esc, t: tt }) : null;
         out.innerHTML = `<p>${esc(tt("Results", "نتائج"))}: <b>${esc(res?.total ?? 0)}</b></p>` +
           (rows.length ? rows.map((r) => card(`
-            <h3>${esc(r.display_name)} ${r.verified_badge ? `<span class="badge">✓ ${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
-            ${r.is_promoted ? `<span class="badge">${esc(tt("Featured — sponsored", "Featured — اشتہاری"))}</span>` : ""}${r.is_premium ? `<span class="badge">${esc(tt("Premium (paid plan)", "Premium (ادائیگی والا پلان)"))}</span>` : ""}</h3>
+            <h3>${esc(r.display_name)} ${badges ? badges.searchBadges(r) : `${r.verified_badge ? `<span class="badge">✓ ${esc(tt("Verified", "تصدیق شدہ"))}</span>` : ""}
+            ${r.is_promoted ? `<span class="badge">${esc(tt("Featured — sponsored", "Featured — اشتہاری"))}</span>` : ""}${r.is_premium ? `<span class="badge">${esc(tt("Premium (paid plan)", "Premium (ادائیگی والا پلان)"))}</span>` : ""}`}</h3>
             <p>${esc(r.headline || "")}</p>
             <p>${esc((r.subjects || []).join(", "))} · ${esc(r.city || r.country || "")} ·
                ${esc(r.hourly_rate ?? "")} ${esc(r.currency || "")}</p>

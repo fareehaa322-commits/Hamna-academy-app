@@ -370,8 +370,29 @@ try {
 }
 ;
 
-/* ==== segment: phase11b.js (20938 bytes) ==== */
+/* ==== segment: phase11b.js (22186 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 11B (2026-12-17): scheduling depth — tutor buffer minutes +
    capacity (concurrent + daily), single-occurrence cancel/reschedule
@@ -393,7 +414,7 @@ try {
   const db = () => window.TuvioAPI?.browserClient?.();
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
-  const isAdmin = () => ["admin", "super_admin"].includes(state().profile?.role);
+  const isAdmin = () => __lerestaCanCap42c(state().profile?.role, "admin:dashboard");
   const when = (iso) => { try { return new Date(iso).toLocaleString(uiLang(), { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const pageHead = (title, lead) => `<section class="page-head"><div class="wrap">
@@ -668,8 +689,29 @@ try {
 }
 ;
 
-/* ==== segment: phase11c.js (22155 bytes) ==== */
+/* ==== segment: phase11c.js (23419 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 11C (2026-12-17): support SLA queue/escalation/metrics,
    CEO read-only metrics, invite audit (org + staff).
@@ -690,7 +732,7 @@ try {
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const isCeo = () => role() === "ceo";
   const when = (iso) => { try { return new Date(iso).toLocaleString(uiLang(), { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
@@ -869,7 +911,7 @@ try {
       const res = await rpc("tuvio_invite_audit_page",
         { p_limit: limit, p_offset: offset, p_kind: kind || null });
       el.innerHTML = `
-        ${role() === "super_admin" ? card(`
+        ${__lerestaCanCap42c(role(), "role:grant") ? card(`
           <h3>${esc(tt("Invite staff (Super Admin approval action)", "اسٹاف مدعو کریں"))}</h3>
           <form id="p11c-staff-invite">
             <label>${esc(tt("Email", "ای میل"))}<input name="email" type="email" required></label>
@@ -1010,8 +1052,29 @@ try {
 }
 ;
 
-/* ==== segment: phase12a.js (23673 bytes) ==== */
+/* ==== segment: phase12a.js (24981 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 12A (2026-12-17) increment D: dynamic lead pricing +
    explicit daily free credits (migration 0034, checklist row 66).
@@ -1047,7 +1110,7 @@ try {
   };
   const card = (inner) => `<article class="card">${inner}</article>`;
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const isCeo = () => role() === "ceo";
 
   const FREE_LABEL = {
@@ -1086,7 +1149,7 @@ try {
   /* ---------- /tutor/lead-costs ---------- */
   async function mountLeadCosts(el) {
     if (needLogin(el)) return;
-    if (role() !== "tutor") {
+    if (!__lerestaCanCap42c(role(), "requirement:offer")) {
       el.innerHTML = `<p class="note amber">${esc(tt("Lead costs are for tutor accounts.", "Lead قیمتیں استاد اکاؤنٹس کے لیے ہیں۔"))}</p>`;
       return;
     }
@@ -1199,7 +1262,7 @@ try {
     if (!form || form.dataset.p12aBound) return;
     const id = (typeof route === "function" ? route().q.get("id") : null)
       || new URLSearchParams(location.hash.split("?")[1] || "").get("id");
-    if (!id || role() !== "tutor") return;
+    if (!id || !__lerestaCanCap42c(role(), "requirement:offer")) return;
     form.dataset.p12aBound = "1";
     const box = document.createElement("div");
     box.className = "card"; box.id = "p12a-quote";
@@ -1333,8 +1396,29 @@ try {
 }
 ;
 
-/* ==== segment: phase12b.js (25146 bytes) ==== */
+/* ==== segment: phase12b.js (26394 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 12B (2026-12-17, increment E): generic subscription packages +
    Student Premium benefits. Leresta is an independent marketplace: plans
@@ -1358,7 +1442,7 @@ try {
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const when = (iso) => { try { return new Date(iso).toLocaleDateString(uiLang(), { dateStyle: "medium" }); } catch { return ""; } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const pageHead = (title, lead) => `<section class="page-head"><div class="wrap">
@@ -1678,8 +1762,29 @@ try {
 }
 ;
 
-/* ==== segment: phase12c.js (26928 bytes) ==== */
+/* ==== segment: phase12c.js (28176 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 12C (2026-12-17): built-in 1-on-1 WebRTC classroom (row124).
    Zoom/Meet join is unchanged. Built-in room opens ONLY for bookings with
@@ -1702,7 +1807,7 @@ try {
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const when = (iso) => { try { return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const pageHead = (title, lead) => `<section class="page-head"><div class="wrap">
@@ -2284,8 +2389,29 @@ try {
 }
 ;
 
-/* ==== segment: phase13.js (57271 bytes) ==== */
+/* ==== segment: phase13.js (58519 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 13 (2026-12-17): frontend integration for three live backends.
    - Admin operations (0038): permission-aware server lists with
@@ -2313,7 +2439,7 @@ try {
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const isCeo = () => role() === "ceo";
   const when = (iso) => { try { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""; } catch { return String(iso || ""); } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
@@ -3337,8 +3463,29 @@ try {
 }
 ;
 
-/* ==== segment: phase14b.js (18087 bytes) ==== */
+/* ==== segment: phase14b.js (19335 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 14 slice B (2026-12-17): advertising campaigns (0053).
    Featured/sponsored/promoted tutors, institutes, jobs and banners with
@@ -3357,7 +3504,7 @@ try {
   const db = () => window.TuvioAPI?.browserClient?.();
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
-  const isAdmin = () => ["admin", "super_admin"].includes(state().profile?.role);
+  const isAdmin = () => __lerestaCanCap42c(state().profile?.role, "admin:dashboard");
   const when = (iso) => { try { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""; } catch { return String(iso || ""); } };
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const pageHead = (title, lead) => `<section class="page-head"><div class="wrap">
@@ -3620,8 +3767,29 @@ try {
 }
 ;
 
-/* ==== segment: phase14c.js (19359 bytes) ==== */
+/* ==== segment: phase14c.js (20607 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 14 slice C (2026-12-17): privacy-safe first-party analytics +
    CEO funnel / DAU-WAU-MAU (migration 0054, rows 92/94/130).
@@ -3650,7 +3818,7 @@ try {
   const unwrap = (res) => { if (res?.error) throw new Error(res.error.message || "Request failed"); return res?.data; };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const isCeo = () => role() === "ceo";
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt("That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
 
@@ -4218,8 +4386,29 @@ try {
 }
 ;
 
-/* ==== segment: phase15c.js (22258 bytes) ==== */
+/* ==== segment: phase15c.js (23512 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 15C (2026-12-17): coordinator assignment (migration 0057).
    UI only — eligibility (approved + subject + language + mode +
@@ -4512,9 +4701,9 @@ try {
       const a = document.createElement("a");
       a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };
-    if (["admin", "super_admin"].includes(role())) add("admin/coordinator", tt("Coordinator", "Coordinator"));
+    if (__lerestaCanCap42c(role(), "admin:dashboard")) add("admin/coordinator", tt("Coordinator", "Coordinator"));
     if (role() === "tutor") add("tutor/assignments", tt("Assignments", "Assignments"));
-    if (["learner", "guardian"].includes(role())) add("my-assignments", tt("Assigned tutors", "Assign کردہ استاد"));
+    if (__lerestaCanCap42c(role(), "requirement:post")) add("my-assignments", tt("Assigned tutors", "Assign کردہ استاد"));
   }
   function tick() { navAdditions(); }
   new MutationObserver(() => { clearTimeout(window.__p15cT); window.__p15cT = setTimeout(tick, 160); })
@@ -5080,8 +5269,29 @@ try {
 }
 ;
 
-/* ==== segment: phase17a.js (16907 bytes) ==== */
+/* ==== segment: phase17a.js (18159 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 17A (2026-12-17): credit expiry policy + ledger audit UI
    (migration 0061, checklist rows 110/111).
@@ -5174,7 +5384,7 @@ try {
   async function mountAdmin(el) {
     if (needLogin(el)) return;
     const role = state().profile?.role;
-    if (!["admin", "super_admin"].includes(role)) {
+    if (!__lerestaCanCap42c(role, "admin:dashboard")) {
       el.innerHTML = `<p class="note amber">${esc(tt("Admins only. The server also enforces this.",
         "صرف ایڈمن کے لیے۔"))}</p>`;
       return;
@@ -5310,7 +5520,7 @@ try {
       a.href = "/" + href; a.textContent = label; nav.appendChild(a);
     };
     add("credits/expiry", tt("Credit expiry", "کریڈٹ ختم ہونا"));
-    if (["admin", "super_admin"].includes(state().profile?.role)) {
+    if (__lerestaCanCap42c(state().profile?.role, "admin:dashboard")) {
       add("admin/credit-expiry", tt("Credit policy & ledger", "کریڈٹ پالیسی اور Ledger"));
     }
   }
@@ -5734,8 +5944,29 @@ try {
 }
 ;
 
-/* ==== segment: phase18a.js (19542 bytes) ==== */
+/* ==== segment: phase18a.js (20790 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 18A (2026-12-17): finance maker/checker (migration 0064,
    checklist rows 87/100, dual-approval part of 105/106).
@@ -5987,7 +6218,7 @@ try {
     if (!nav || !state().user) return;
     const role = state().profile?.role;
     const perms = state().permissions || [];
-    const finance = ["admin", "super_admin"].includes(role)
+    const finance = __lerestaCanCap42c(role, "admin:dashboard")
       || perms.some((p) => ["finance_read", "finance_prepare", "finance_check",
         "finance_execute", "payout_requests"].includes(p));
     if (!finance || nav.querySelector('a[href="/admin/finance-approvals"]')) return;
@@ -6018,8 +6249,29 @@ try {
 }
 ;
 
-/* ==== segment: phase18b.js (26166 bytes) ==== */
+/* ==== segment: phase18b.js (27414 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 18B (2026-12-17): moderation/support SLA queue
    (migration 0065, checklist row 88; serves rows 117/121 escalation).
@@ -6389,7 +6641,7 @@ try {
     if (typeof document === "undefined") return;
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user) return;
-    if (!["admin", "super_admin"].includes(state().profile?.role)) return;
+    if (!__lerestaCanCap42c(state().profile?.role, "admin:dashboard")) return;
     if (nav.querySelector('a[href="/admin/moderation-sla"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/moderation-sla";
@@ -6707,8 +6959,29 @@ try {
 }
 ;
 
-/* ==== segment: phase19a.js (29985 bytes) ==== */
+/* ==== segment: phase19a.js (31247 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 19A (2026-12-17): generic institute group classes +
    enrollments (migration 0067, checklist rows 76/78/128/147).
@@ -6831,7 +7104,7 @@ try {
   /* ---------- /group-classes ---------- */
   async function mountGroupClasses(el, query) {
     let kids = [];
-    if (state().user && ["learner", "guardian"].includes(role())) {
+    if (state().user && __lerestaCanCap42c(role(), "requirement:post")) {
       kids = await rpc("tuvio_my_children").catch(() => []);
       if (!Array.isArray(kids)) kids = kids?.children || [];
     }
@@ -6840,7 +7113,7 @@ try {
       data = await rpc("tuvio_institute_classes",
         { p_query: query || null, p_limit: 50 });
     } catch (e) { el.innerHTML = errHtml(e); return; }
-    const canEnroll = state().user && ["learner", "guardian"].includes(role());
+    const canEnroll = state().user && __lerestaCanCap42c(role(), "requirement:post");
     el.innerHTML = `
       <p class="note">${esc(tt("Group classes are run by independent institutes on Leresta. Requesting a seat is free and takes no payment — the institute approves, waitlists (when full) or rejects each request.", "گروپ کلاسیں Leresta پر آزاد ادارے چلاتے ہیں۔ نشست کی درخواست مفت ہے اور کوئی ادائیگی نہیں لی جاتی۔"))}</p>
       <p style="display:flex;gap:8px;flex-wrap:wrap">
@@ -7104,7 +7377,7 @@ try {
         a.href = href; a.textContent = label; nav.appendChild(a);
       };
       add("/group-classes", tt("Group classes", "گروپ کلاسیں"));
-      if (["learner", "guardian"].includes(role()))
+      if (__lerestaCanCap42c(role(), "requirement:post"))
         add("/my-enrollments", tt("My enrollments", "میرے داخلے"));
       if (["institute", "admin", "super_admin"].includes(role()))
         add("/institute/classes", tt("Institute classes", "ادارے کی کلاسیں"));
@@ -7140,8 +7413,29 @@ try {
 }
 ;
 
-/* ==== segment: phase19b.js (23876 bytes) ==== */
+/* ==== segment: phase19b.js (25124 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 19B (2026-12-17): subscription entitlement lifecycle, record-only
    (migration 0068, checklist rows 101/102/113/108).
@@ -7344,7 +7638,7 @@ try {
       el.innerHTML = aggregateHtml(await rpc("tuvio_ceo_subscription_aggregate"));
       return;
     }
-    const isAdmin = ["admin", "super_admin"].includes(role);
+    const isAdmin = __lerestaCanCap42c(role, "admin:dashboard");
     const render = async (filter, msg) => {
       let data;
       try {
@@ -9101,8 +9395,29 @@ try {
 }
 ;
 
-/* ==== segment: phase21b.js (33647 bytes) ==== */
+/* ==== segment: phase21b.js (34899 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 21B (2026-12-17): requirement edit-in-place, admin moderation
    queue, structured preferred times, preview-before-submit post flow
@@ -9498,7 +9813,7 @@ try {
 
   /* ---------- admin moderation queue ------------------------------- */
   async function mountQueue(el) {
-    if (!["admin", "super_admin"].includes(state().profile?.role)) {
+    if (!__lerestaCanCap42c(state().profile?.role, "admin:dashboard")) {
       el.innerHTML = `<p class="lead">${esc(tt("Admin only.", "صرف ایڈمن۔"))}</p>`;
       return;
     }
@@ -9565,7 +9880,7 @@ try {
     if (typeof document === "undefined") return;
     const nav = document.querySelector(".side nav");
     if (!nav || !state().user) return;
-    if (!["admin", "super_admin"].includes(state().profile?.role)) return;
+    if (!__lerestaCanCap42c(state().profile?.role, "admin:dashboard")) return;
     if (nav.querySelector('a[href="/admin/requirement-moderation"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/requirement-moderation";
@@ -10006,8 +10321,29 @@ try {
 }
 ;
 
-/* ==== segment: phase22b.js (23321 bytes) ==== */
+/* ==== segment: phase22b.js (24569 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 22B (2026-12-17): requirement age-band field, edit-form
    subject/language multi-select, rejected edit/resubmit
@@ -10350,7 +10686,7 @@ try {
 
   /* ---------- admin queue: age/subject/language annotation --------- */
   async function mountQueue(el) {
-    if (!["admin", "super_admin"].includes(state().profile?.role)) return;
+    if (!__lerestaCanCap42c(state().profile?.role, "admin:dashboard")) return;
     if (!el.querySelector("[data-p21-queue]")) return;
     let rows;
     try { rows = await rpc("tuvio_requirement_moderation_queue", { p_limit: 50 }); }
@@ -11112,8 +11448,29 @@ try {
 }
 ;
 
-/* ==== segment: phase24a.js (18992 bytes) ==== */
+/* ==== segment: phase24a.js (20240 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 24A (2026-12-17): async admin export jobs (migration 0082),
    route /admin/export-jobs. Row 91 remainder: the synchronous export
@@ -11145,7 +11502,7 @@ try {
   };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const when = (iso) => {
     try {
       return iso ? new Date(iso).toLocaleString(undefined,
@@ -12159,8 +12516,29 @@ try {
 }
 ;
 
-/* ==== segment: phase25a.js (13662 bytes) ==== */
+/* ==== segment: phase25a.js (14910 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 25A (2026-12-17): employer listings market/safety switch
    (migration 0085), route /admin/employer-listings. Checklist rows
@@ -12194,7 +12572,7 @@ try {
   };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const when = (iso) => {
     try {
       return iso ? new Date(iso).toLocaleString(undefined,
@@ -12397,8 +12775,29 @@ try {
 }
 ;
 
-/* ==== segment: phase25b.js (21391 bytes) ==== */
+/* ==== segment: phase25b.js (22639 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 25B (2026-12-17): content/taxonomy management (migration 0086),
    route /admin/taxonomy. Rows 89/130. Subjects (263, 12 categories --
@@ -12429,7 +12828,7 @@ try {
   };
   const rpc = async (name, args) => unwrap(await db().rpc(name, args || {}));
   const role = () => state().profile?.role;
-  const isAdmin = () => ["admin", "super_admin"].includes(role());
+  const isAdmin = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const errHtml = (e) => `<p class="note amber" role="alert"><b>${esc(tt(
     "That did not work.", "یہ کام نہیں ہوا۔"))}</b> ${esc(e?.message || String(e || ""))}</p>`;
   const okHtml = (m) => `<p class="note" role="status">${esc(m)}</p>`;
@@ -13590,8 +13989,29 @@ try {
 }
 ;
 
-/* ==== segment: phase27b.js (22551 bytes) ==== */
+/* ==== segment: phase27b.js (23803 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 27B (2026-12-17): resource store P2 remainder (migration 0090,
    checklist row122 + row105 dispute remainder). Extends /resources with
@@ -13816,7 +14236,7 @@ try {
 
   /* ---------- admin queue ---------- */
   async function mountAdminQueue(el) {
-    if (!["admin", "super_admin"].includes(role())) {
+    if (!__lerestaCanCap42c(role(), "admin:dashboard")) {
       el.innerHTML = `<p class="note">${esc(tt("This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"))}</p>`;
       return;
     }
@@ -13894,7 +14314,7 @@ try {
   }
   function navAdditions() {
     const nav = document.querySelector(".side nav");
-    if (!nav || !myId() || !["admin", "super_admin"].includes(role())) return;
+    if (!nav || !myId() || !__lerestaCanCap42c(role(), "admin:dashboard")) return;
     if (nav.querySelector('a[href="/admin/resource-takedowns"]')) return;
     const a = document.createElement("a");
     a.href = "/admin/resource-takedowns";
@@ -14681,8 +15101,29 @@ try {
 }
 ;
 
-/* ==== segment: phase28c.js (22208 bytes) ==== */
+/* ==== segment: phase28c.js (23460 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 28C (2026-12-17): resource counter-notice + repeat-infringer
    policy (migration 0093, row122 remainder from 27B/0090). Seller page
@@ -14928,7 +15369,7 @@ try {
     </div>`;
   }
   async function mountAdmin(el, append) {
-    if (!["admin", "super_admin"].includes(role())) {
+    if (!__lerestaCanCap42c(role(), "admin:dashboard")) {
       if (!append) el.innerHTML = `<p class="note">${esc(tt(
         "This page is for another role", "یہ صفحہ دوسرے کردار کے لیے ہے"))}</p>`;
       return;
@@ -15004,7 +15445,7 @@ try {
       a.href = href; a.textContent = label; nav.appendChild(a);
     };
     add("/resources/counter-notices", tt("Counter-notices", "جوابی نوٹس"));
-    if (["admin", "super_admin"].includes(role())) {
+    if (__lerestaCanCap42c(role(), "admin:dashboard")) {
       add("/admin/resource-counter-notices",
         tt("Counter-notice queue", "جوابی نوٹس قطار"));
     }
@@ -16476,8 +16917,29 @@ try {
 }
 ;
 
-/* ==== segment: phase30b.js (32098 bytes) ==== */
+/* ==== segment: phase30b.js (33367 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 30B (2026-12-17): institute/company course catalogue
    (migration 0098), routes /courses + /institute/courses.
@@ -16705,7 +17167,7 @@ try {
     }
     const c = data.course;
     let kids = [];
-    if (state().user && role() === "guardian") {
+    if (state().user && __lerestaCanCap42c(role(), "child:manage")) {
       kids = await rpc("tuvio_my_children").catch(() => []);
       if (!Array.isArray(kids)) kids = kids?.children || [];
     }
@@ -16798,7 +17260,7 @@ try {
   }
 
   async function mountAdminQueue(el) {
-    if (!["admin", "super_admin"].includes(role())) { el.innerHTML = ""; return; }
+    if (!__lerestaCanCap42c(role(), "admin:dashboard")) { el.innerHTML = ""; return; }
     el.innerHTML = `<div class="card"><h3>${esc(tt(
       "Admin course review", "ایڈمن کورس جائزہ"))}</h3>
       <label>${esc(tt("Status", "حالت"))} <select id="p30b-admin-status">
@@ -18397,8 +18859,29 @@ try {
 }
 ;
 
-/* ==== segment: phase31c.js (24372 bytes) ==== */
+/* ==== segment: phase31c.js (25620 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 31C (2026-12-17): learner billing overview (migration
    0102), route /learner/billing, audit rows 53/58. Replaces the
@@ -18627,7 +19110,7 @@ try {
     const data = adminView
       ? await rpc("tuvio_admin_learner_billing", { p_user_id: adminUserId })
       : await rpc("tuvio_my_billing_overview", {});
-    const adminBox = !adminView && ["admin", "super_admin"].includes(role())
+    const adminBox = !adminView && __lerestaCanCap42c(role(), "admin:dashboard")
       ? `<div class="card"><h3>${esc(tt("Admin: view one learner's billing (read-only)", "ایڈمن: ایک لرنر کی بلنگ دیکھیں"))}</h3>
          <label>${esc(tt("Learner user ID", "لرنر یوزر آئی ڈی"))}
            <input id="p31c-admin-user" type="text" autocomplete="off"></label>
@@ -18777,7 +19260,7 @@ try {
 }
 ;
 
-/* ==== segment: phase32a.js (10681 bytes) ==== */
+/* ==== segment: phase32a.js (11704 bytes) ==== */
 try {
 "use strict";
 /* Phase 32A (2026-12-17): legacy offer accept/revise forms onto the
@@ -19017,8 +19500,29 @@ try {
 }
 ;
 
-/* ==== segment: phase32b.js (19025 bytes) ==== */
+/* ==== segment: phase32b.js (20296 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 32B (2026-12-17): course <-> group-class linking
    (migration 0104), audit rows 23/27/128 remainder. Loads AFTER
@@ -19184,9 +19688,9 @@ try {
       data = await rpc("tuvio_course_linked_classes", { p_course_id: courseId });
     } catch (e) { box.innerHTML = ""; return; }
     const canEnroll = !!state().user
-      && ["learner", "guardian"].includes(role());
+      && __lerestaCanCap42c(role(), "requirement:post");
     let kids = [];
-    if (canEnroll && role() === "guardian") {
+    if (canEnroll && __lerestaCanCap42c(role(), "child:manage")) {
       kids = await rpc("tuvio_my_children").catch(() => []);
       if (!Array.isArray(kids)) kids = kids?.children || [];
     }
@@ -19872,8 +20376,29 @@ try {
 }
 ;
 
-/* ==== segment: phase33b.js (20600 bytes) ==== */
+/* ==== segment: phase33b.js (21854 bytes) ==== */
 try {
+/* phase42c: canonical-only Role.can() bridge. Aliases (student/parent/
+   teacher/superadmin/academy/employer) return false, exactly like the
+   legacy includes()/=== checks they replace. Call-time resolution:
+   phase38a loads AFTER the bundles, so LerestaDomain may be absent on
+   an early call; the exact-set fallback then preserves legacy behaviour
+   bit-for-bit (transitional: delete fallback once load order is fixed
+   and verified). RLS/RPCs remain the security boundary. */
+var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
+  var CANON = ["tutor","learner","guardian","institute","company","hr","finance","admin","super_admin","ceo"];
+  if (CANON.indexOf(roleStr) === -1) return false;
+  try {
+    var D = (typeof window !== "undefined" ? window : globalThis).LerestaDomain;
+    if (D && D.Role) return D.Role.of(roleStr).can(cap);
+  } catch (e) { return false; }
+  var FALLBACK = { "admin:dashboard": ["admin","super_admin"],
+    "requirement:post": ["learner","guardian"],
+    "requirement:offer": ["tutor","institute"],
+    "profile:edit": ["tutor"], "org:tutors": ["institute"],
+    "role:grant": ["super_admin"], "child:manage": ["guardian"] };
+  return (FALLBACK[cap] || []).indexOf(roleStr) !== -1;
+};
 "use strict";
 /* Phase 33B (2026-12-17): learner overview billing widgets +
    admin/finance learner search picker (migration 0107; Phase 31C
@@ -20155,7 +20680,7 @@ try {
     tick();
     return financeCache;
   }
-  const isStaffPicker = () => ["admin", "super_admin"].includes(role());
+  const isStaffPicker = () => __lerestaCanCap42c(role(), "admin:dashboard");
   const isFinancePicker = () => role() !== "ceo"
     && !isStaffPicker() && financeCache?.read === true;
 
@@ -20183,7 +20708,7 @@ try {
 
   async function enhanceOverview(el) {
     if (!state().user) return;
-    if (!["learner", "guardian"].includes(role())) return;
+    if (!__lerestaCanCap42c(role(), "requirement:post")) return;
     const host = el.querySelector(".dash > section") || el;
     if (host.querySelector("#p33b-widgets")) return;
     try { await mountWidgets(host, null); }
