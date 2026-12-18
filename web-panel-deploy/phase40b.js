@@ -19,8 +19,9 @@
        NOTE: we deliberately do NOT wrap unversioned tuvio_accept_offer —
        naming the reviewed version is the whole point of this slice.
    - tuvio_submit_review(p_booking_id uuid, p_rating int, p_body text)
-       migrations/0002_tuvio_functions_rpcs_view.sql:572 (only definition;
-       no later redefinition). Server: learner/guardian only, booking must
+       migrations/0002_tuvio_functions_rpcs_view.sql:572, redefined by
+       0115_guardian_review.sql. Server: learner or the child's
+       guardian only, booking must
        be 'completed', one review per booking (23505).
        Existing JS caller: api.js submitReview(); surface functional.js
        mountReview() form#fn-review (fields rating/body).
@@ -38,16 +39,22 @@
        cancel() below classifies via CancellationPolicy but never blocks
        an inside-window cancel client-side — the server decides.
 
-   One real surface wired: form#fn-review (functional.js mountReview,
-   route /review?booking=<id>, fields rating + body, legacy handler
-   api.submitReview then location.hash="#/bookings"). Capture-phase
-   interception (phase32a pattern) routes it through ReviewRepository
-   after re-reading the booking row (RLS-scoped) and gating on
-   Review.assertPublishable. Offer-accept and booking-transition
-   surfaces are NOT intercepted in this slice: phase32a already owns
-   form[data-accept] interception, and [data-transition] buttons carry
-   no starts_at/status context for a policy pre-check; their
-   repositories + seam are exposed for the coordinator instead.
+   One real surface wired here: form#fn-review (functional.js
+   mountReview, route /review?booking=<id>, fields rating + body).
+   Capture-phase interception (phase32a pattern) routes it through
+   ReviewRepository after re-reading the booking row (RLS-scoped)
+   and gating on Review.assertPublishable. Migration 0115
+   (2026-12-18) made the server side match: bookings SELECT RLS and
+   tuvio_submit_review now recognise the child's guardian (all
+   linkage must agree; contradictory linkage fails closed), so a
+   guardian who is not the learner account can read the completed
+   booking and submit its one review.
+   Phase 41 repoint (2026-12-18): the phase32a form[data-accept]
+   accept branch and api.transitionBooking (every
+   [data-transition] button incl. the fee-confirm handler) now call
+   OfferRepository.acceptVersioned / BookingWriteRepository.transition
+   via a shared window.__lerestaWriteRepos singleton, with the
+   identical legacy RPC as fallback when this layer is absent.
 
    Loads AFTER phase38a.js (defer). Node: module.exports =
    createPhase40b(domain, opts) factory for unit tests. */

@@ -18914,9 +18914,30 @@ try {
       if (kind === "accept") {
         const starts = form.querySelector('[name="starts"]')?.value;
         const minutes = form.querySelector('[name="lessonMinutes"]')?.value;
-        await rpc("tuvio_accept_offer_version", acceptArgs(
-          form.dataset.accept, version,
-          new Date(starts).toISOString(), minutes));
+        /* Phase 41 repoint: accept through the Phase 40
+           OfferRepository when loaded -- same versioned RPC naming
+           the stamped version, fresh current-version re-read and a
+           shared double-submit guard; a stale refusal still carries
+           offer_version_stale so the restamp path below runs.
+           Identical direct RPC fallback if the domain layer is
+           absent. Server remains authority; no payment taken. */
+        let repos = null;
+        try {
+          repos = (typeof window !== "undefined" &&
+            (window.__lerestaWriteRepos ||=
+              window.LerestaPhase40B?.createWriteRepositories?.())) || null;
+        } catch { repos = null; }
+        if (repos?.offers?.acceptVersioned) {
+          await repos.offers.acceptVersioned({
+            offerId: form.dataset.accept,
+            expectedVersion: Number(version),
+            startsAt: new Date(starts).toISOString(),
+            lessonMinutes: Number(minutes || 60) });
+        } else {
+          await rpc("tuvio_accept_offer_version", acceptArgs(
+            form.dataset.accept, version,
+            new Date(starts).toISOString(), minutes));
+        }
         setNote(form, `<p class="note">${esc(tt(
           "Offer accepted at the current version. The lesson is booked; no payment was taken.",
           "پیشکش موجودہ ورژن پر قبول ہو گئی۔ سبق طے ہو گیا؛ کوئی ادائیگی نہیں لی گئی۔"))}</p>`);

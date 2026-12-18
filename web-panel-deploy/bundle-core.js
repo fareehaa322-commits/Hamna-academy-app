@@ -535,6 +535,21 @@ try {
           .or(`learner_id.eq.${userId},tutor_id.eq.${userId},guardian_id.eq.${userId}`).order("starts_at")) || [];
       },
       async transitionBooking(bookingId, status) {
+        /* Phase 41 repoint: every booking transition button (incl. the
+           fee-confirm handler) goes through the Phase 40
+           BookingWriteRepository when loaded -- same
+           tuvio_transition_booking RPC, plus status validation,
+           payments_disabled refusal for 'refunded' and a shared
+           double-submit guard. Identical legacy RPC fallback if the
+           domain layer is absent. Server guard remains authority. */
+        let repos = null;
+        try {
+          repos = (typeof window !== "undefined" &&
+            (window.__lerestaWriteRepos ||=
+              window.LerestaPhase40B?.createWriteRepositories?.())) || null;
+        } catch { repos = null; }
+        if (repos?.bookings?.transition)
+          return repos.bookings.transition({ bookingId, status });
         return unwrap(await db().rpc("tuvio_transition_booking", { p_booking_id: bookingId, p_status: status }));
       },
       async rescheduleBooking(bookingId, startsAt, lessonMinutes) {
