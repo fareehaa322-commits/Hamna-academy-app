@@ -331,6 +331,10 @@ try {
           tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "",
           tuvio_org_type: role === "institute" && ["academy","company","school","other"].includes(orgType) ? orgType : "",
           tuvio_profile_extra: profileExtra ? JSON.stringify(profileExtra).slice(0, 900) : "" } } }));
+        try { window.cmtTrack && window.cmtTrack("sign_up", { method: "email",
+          role: role === "learner" ? "student" : role === "tutor" ? "teacher"
+            : role === "guardian" ? "parent"
+            : ["academy","company"].includes(orgType) ? orgType : "academy" }); } catch (e) {}
         if (!d?.session) return { needsEmailConfirmation: true, user: d?.user || null, profile: null };
         const profile = await api.ensureProfileFor(d.user);
         return { needsEmailConfirmation: false, user: d.user, profile };
@@ -345,6 +349,7 @@ try {
             throw new TuvioError("Sign-in failed. Check your email and password, and confirm your email if asked.", "sign_in_failed");
           throw e;
         }
+        try { window.cmtTrack && window.cmtTrack("login", { method: "email" }); } catch (e) {}
         return { user: d.user, profile: await api.ensureProfileFor(d.user) };
       },
       async logout() { unwrap(await db().auth.signOut()); },
@@ -406,6 +411,7 @@ try {
           subjectIds.map((id) => ({ requirement_id: row.id, subject_id: id }))));
         if (languageCodes.length) unwrap(await db().from("tuvio_requirement_languages").insert(
           languageCodes.map((code) => ({ requirement_id: row.id, language_code: code }))));
+        try { window.cmtTrack && window.cmtTrack("post_requirement", {}); } catch (e) {}
         return { ...row, subjectIds, languageCodes };
       },
       async myRequirements(ownerId) {
@@ -479,11 +485,13 @@ try {
         return unwrap(await db().from("tuvio_requirements").select("*").eq("id", id).maybeSingle());
       },
       async createOffer(tutorId, requirementId, v) {
-        return unwrap(await db().from("tuvio_offers").insert({
+        const __offer = unwrap(await db().from("tuvio_offers").insert({
           requirement_id: requirementId, tutor_id: tutorId, message: v.message,
           rate: Number(v.rate), currency: v.currency, lesson_minutes: Number(v.lessonMinutes || 60),
           proposed_start: v.proposedStart || null
         }).select().single());
+        try { window.cmtTrack && window.cmtTrack("send_offer", {}); } catch (e) {}
+        return __offer;
       },
       async myOffersAsTutor(tutorId) {
         return unwrap(await db().from("tuvio_offers").select("*").eq("tutor_id", tutorId)) || [];
@@ -496,8 +504,10 @@ try {
         return { requirements: reqs, offers };
       },
       async acceptOffer(offerId, startsAtIso, lessonMinutes) {
-        return unwrap(await db().rpc("tuvio_accept_offer", {
+        const __bk = unwrap(await db().rpc("tuvio_accept_offer", {
           p_offer_id: offerId, p_starts_at: startsAtIso, p_lesson_minutes: Number(lessonMinutes || 60) }));
+        try { window.cmtTrack && window.cmtTrack("booking_created", { source: "offer" }); } catch (e) {}
+        return __bk;
       },
 
       /* ---- tutor profile ---- */
@@ -555,7 +565,7 @@ try {
       /* ---- bookings, messages, reviews, support ---- */
       async directBooking(learnerId, tutor, v) {
         const minutes = Number(v.lessonMinutes || tutor.lessonMinutes || 60);
-        return unwrap(await db().from("tuvio_bookings").insert({
+        const __dbk = unwrap(await db().from("tuvio_bookings").insert({
           learner_id: learnerId, tutor_id: tutor.id, requirement_id: null, offer_id: null,
           subject_text: v.subjectText, kind: v.kind === "trial_request" ? "trial_request" : "lesson",
           guardian_id: v.guardianId || null, starts_at: v.startsAt,
@@ -564,6 +574,8 @@ try {
           class_provider: ["zoom","meet","builtin"].includes(v.classProvider) ? v.classProvider : "zoom",
           recording_consent: v.recordingConsent === true
         }).select().single());   /* status + meeting_link: database defaults */
+        try { window.cmtTrack && window.cmtTrack("booking_created", { source: "direct" }); } catch (e) {}
+        return __dbk;
       },
       async myBookings(userId) {
         /* Phase 43B: tuvio_my_bookings() (migration 0117) returns the
@@ -727,7 +739,7 @@ try {
       },
       async instituteBooking(learnerId, institute, teacher, v) {
         const minutes = Number(v.lessonMinutes || 60);
-        return unwrap(await db().from("tuvio_bookings").insert({
+        const __ibk = unwrap(await db().from("tuvio_bookings").insert({
           learner_id: learnerId, tutor_id: institute.owner_id,
           institute_id: institute.id, institute_teacher_id: teacher?.id || null,
           requirement_id: null, offer_id: null,
@@ -735,6 +747,8 @@ try {
           ends_at: bookingEnd(v.startsAt, minutes), timezone: v.timezone,
           rate: teacher?.fee ?? null, currency: teacher?.currency || "USD"
         }).select().single());
+        try { window.cmtTrack && window.cmtTrack("booking_created", { source: "institute" }); } catch (e) {}
+        return __ibk;
       },
       async submittedInstitutes() {
         return unwrap(await db().from("tuvio_institutes").select("*")

@@ -193,12 +193,14 @@
           if (expiresAt && new Date(expiresAt) <= now)
             fail("offer_expired", "this quote has expired; ask the tutor to send a new offer");
           const startsAt = input.startsAt || input.starts_at || null;
-          return this.rpc("tuvio_accept_offer_version", {
+          const __res = await this.rpc("tuvio_accept_offer_version", {
             p_offer_id: offerId,
             p_expected_version: expected,
             p_starts_at: startsAt ? new Date(startsAt).toISOString() : null,
             p_lesson_minutes: Number(input.lessonMinutes || input.lesson_minutes || 60),
           });
+          try { window.cmtTrack && window.cmtTrack("booking_created", { source: "offer" }); } catch (e) {}
+          return __res;
         });
       }
     }
