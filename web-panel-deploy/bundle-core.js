@@ -324,7 +324,7 @@ try {
       },
       async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode, orgType, profileExtra }) {
         if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
-        const d = unwrap(await db().auth.signUp({ email, password, options: { data: {
+        const d = unwrap(await db().auth.signUp({ email, password, options: { emailRedirectTo: "https://choosemytutor.com/login", data: {
           tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
           tuvio_country_code: countryCode || "", tuvio_city: city || "",
           tuvio_contact_number: contactNumber ? (normalizeContact(countryCode, contactNumber) || "") : "",
@@ -348,9 +348,13 @@ try {
         return { user: d.user, profile: await api.ensureProfileFor(d.user) };
       },
       async logout() { unwrap(await db().auth.signOut()); },
+      async resendConfirmation(email) {
+        return unwrap(await db().auth.resend({ type: "signup", email,
+          options: { emailRedirectTo: "https://choosemytutor.com/login" } }));
+      },
       async resetPassword(email) {
         return unwrap(await db().auth.resetPasswordForEmail(email,
-          { redirectTo: globalThis.location?.origin + globalThis.location?.pathname }));
+          { redirectTo: "https://choosemytutor.com/login" }));
       },
 
       /* ---- public ---- */
@@ -3512,12 +3516,23 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       </div><div class="form-actions"><span></span>
       <button class="btn btn-primary" type="submit">${t("Send reset link", "ری سیٹ لنک بھیجیں")}</button></div>
       <p class="fn-meta">${t("If this email has an account, a reset link is sent. Email delivery for the public is being connected (SMTP) — if nothing arrives, contact support.",
-        "اگر اس ای میل کا اکاؤنٹ ہے تو ری سیٹ لنک بھیجا جائے گا۔ عوام کے لیے ای میل ترسیل منسلک کی جا رہی ہے (SMTP) — کچھ نہ آئے تو معاونت سے رابطہ کریں۔")}</p></form></div>`);
+        "اگر اس ای میل کا اکاؤنٹ ہے تو ری سیٹ لنک بھیجا جائے گا۔ عوام کے لیے ای میل ترسیل منسلک کی جا رہی ہے (SMTP) — کچھ نہ آئے تو معاونت سے رابطہ کریں۔")}</p></form>
+      <form id="fn-resend"><div class="form-grid">
+        ${field(t("Email for verification link *", "تصدیقی لنک کے لیے ای میل *"), input("email", 'type="email" required autocomplete="email"'), true)}
+      </div><div class="form-actions"><span></span>
+      <button class="btn btn-outline" type="submit">${t("Resend verification email", "تصدیقی ای میل دوبارہ بھیجیں")}</button></div>
+      <p class="fn-meta">${t("Your account stays inactive until you confirm from the verification email. Check spam too.", "جب تک آپ تصدیقی ای میل سے تصدیق نہیں کرتے، اکاؤنٹ فعال نہیں ہوگا۔ اسپام بھی دیکھیں۔")}</p></form></div>`);
     const forgotToggle = $f("#fn-forgot-toggle", el); if (forgotToggle) forgotToggle.onclick = () => { const f = $f("#fn-forgot", el); if (f) f.hidden = !f.hidden; };
     onSubmit($f("#fn-forgot", el), async (f) => {
       await api.resetPassword(f.get("email"));
       S.flash = t("If this email has an account, a password reset link is on its way.",
         "اگر اس ای میل کا اکاؤنٹ ہے تو پاس ورڈ ری سیٹ لنک بھیجا جا رہا ہے۔");
+      render(false);
+    });
+    onSubmit($f("#fn-resend", el), async (f) => {
+      await api.resendConfirmation(f.get("email"));
+      S.flash = t("If this email is waiting for confirmation, a new verification link is on its way.",
+        "اگر یہ ای میل تصدیق کی منتظر ہے تو نیا تصدیقی لنک بھیجا جا رہا ہے۔");
       render(false);
     });
     onSubmit($f("#fn-login", el), async (f) => {
