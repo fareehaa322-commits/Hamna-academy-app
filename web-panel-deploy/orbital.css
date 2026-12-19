@@ -522,3 +522,9 @@ svg text{fill:currentColor}
   .side nav{display:none;margin-top:12px}
   .side .side-toggle:checked~nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
 }
+
+/* Owner order 2026-12-19: menu opens ONLY from top three-lines button.
+   No in-page menu button; mobile dashboard sidebar hidden entirely,
+   role links live in the top hamburger drawer. */
+.side-toggle,.side-toggle-btn{display:none!important}
+@media (max-width:1024px){ .dash .side{display:none!important} }

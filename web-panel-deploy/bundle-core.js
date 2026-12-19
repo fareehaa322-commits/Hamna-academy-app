@@ -719,6 +719,7 @@ try {
           subjects: v.subjects || [], languages: v.languages || [],
           teaching_modes: v.teachingModes?.length ? v.teachingModes : ["online"],
           org_type: orgType,
+          logo_path: v.logoPath !== undefined ? (v.logoPath || null) : undefined,
           slug: v.slug || slugify(name, ownerId),
           /* Approved listing edited via Change -> Save stays approved
              and locks again (owner order 2026-12-19). */
@@ -3118,8 +3119,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
          ["ceo/read-only", "target", t("CEO metrics (read-only)", "CEO میٹرکس (صرف پڑھنا)")],
          ["ceo/decisions", "shield", t("CEO decisions", "CEO فیصلے")],
          ["notifications", "inbox", t("Notifications", "اطلاعات")],
-         ["settings", "settings", t("Settings", "ترتیبات")],
-         ["support", "flag", t("Support", "معاونت")]]
+         ["support", "flag", t("Support", "معاونت")],
+         ["settings", "settings", t("Settings", "ترتیبات")]]
       : r === "tutor"
       ? [["tutor/overview", "home", t("Overview", "جائزہ")],
          ["tutor/profile", "user", t("My tutor profile", "میرا استاد پروفائل")],
@@ -3134,8 +3135,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
          ["tutor/earnings", "wallet", t("Earnings & payout", "کمائی اور ادائیگی")],
          ["tutor/analytics", "target", t("Analytics", "اعداد و شمار")],
          ["notifications", "inbox", t("Notifications", "اطلاعات")],
-         ["settings", "settings", t("Settings", "ترتیبات")],
-         ["support", "flag", t("Support", "معاونت")]]
+         ["support", "flag", t("Support", "معاونت")],
+         ["settings", "settings", t("Settings", "ترتیبات")]]
       : r === "institute"
       ? [["institute/overview", "home", t("Institute overview", "ادارہ جائزہ")],
          ["institute/listing", "building", t("Institute listing", "ادارے کی لسٹنگ")],
@@ -3145,8 +3146,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
          ["bookings", "calendar", t("Bookings", "بکنگز")],
          ["pricing", "wallet", t("Points & subscription", "Points اور subscription")],
          ["notifications", "inbox", t("Notifications", "اطلاعات")],
-         ["settings", "settings", t("Settings", "ترتیبات")],
-         ["support", "flag", t("Support", "معاونت")]]
+         ["support", "flag", t("Support", "معاونت")],
+         ["settings", "settings", t("Settings", "ترتیبات")]]
       : [["learner/overview", "home", t("Overview", "جائزہ")],
          ["learner/profile", "user", t("My profile", "میرا پروفائل")],
          ["search", "search", t("Search tutors", "استاد تلاش کریں")],
@@ -3160,8 +3161,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
          ["credits", "wallet", t("Credits", "کریڈٹ")],
          ["pricing", "wallet", t("Points & subscription", "Points اور subscription")],
          ["notifications", "inbox", t("Notifications", "اطلاعات")],
-         ["settings", "settings", t("Settings", "ترتیبات")],
-         ["support", "flag", t("Support", "معاونت")]];
+         ["support", "flag", t("Support", "معاونت")],
+         ["settings", "settings", t("Settings", "ترتیبات")]];
     /* A non-admin with CEO-assigned permissions also gets the admin pages
        those permissions open (database enforces the same rule). */
     if (!isAdminRole() && (S.permissions || []).length) {
@@ -3189,10 +3190,9 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   }
   function nav(active) {
     const rows = navRows();
-    return `<aside class="side"><input type="checkbox" id="side-toggle" class="side-toggle" aria-label="Menu">
+    return `<aside class="side">
       <div class="who"><b>${esc(S.profile?.display_name || "")}</b>
-      <small>${esc(roleName(S.profile?.role))}</small>
-      <label class="side-toggle-btn" for="side-toggle">☰ ${esc(t("Menu", "مینو"))}</label></div>
+      <small>${esc(roleName(S.profile?.role))}</small></div>
       <nav>${rows.map(([pg, ic, l]) => `<a href="/${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 18)} ${l}</a>`).join("")}</nav></aside>`;
   }
   const dash = (active, content) => `<div class="dash" style="padding:0">${nav(active)}<section>
@@ -3965,7 +3965,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     });
   }
   const instituteCard = (i, teacherCount) => `<div class="card fn-tutor">
-    <div class="fn-card-top"><span class="avatar-initials" style="width:72px;height:72px" aria-hidden="true">${icon("building", 30)}</span>
+    <div class="fn-card-top">${i.logo_path ? `<img data-inst-logo="${esc(i.logo_path)}" alt="${esc(i.name)} logo" width="72" height="72" style="width:72px;height:72px;object-fit:contain;border-radius:16px">` : `<span class="avatar-initials" style="width:72px;height:72px" aria-hidden="true">${icon("building", 30)}</span>`}
       <div>${publicIdPill(i.public_id)}
       <h3><a href="/institute/${encodeURIComponent(i.public_id || i.id)}">${esc(i.name)}</a>${i.verified ? ` <span class="status-pill verified-pill" title="${t("Documents checked by admin", "ایڈمن نے دستاویزات جانچیں")}">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}</h3>
       <p class="fn-meta">${esc([i.city, i.country].filter(Boolean).join(", "))}</p></div></div>
@@ -3993,7 +3993,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <a class="btn btn-primary" href="/register">${t("Create institute account", "ادارے کا اکاؤنٹ بنائیں")}</a></div>`);
     };
     ["#i-q", "#i-country"].forEach((x) => $f(x)?.addEventListener("input", paint));
-    paint();
+    paint(); resolveInstLogos(el);
   }
   async function mountInstituteDetail(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
@@ -4007,7 +4007,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const teachers = await api.instituteTeachers([i.id]).catch(() => []);
     const canBook = S.user && __lerestaCanCap42c(S.profile?.role, "requirement:post");
     setHtml(el, `<div class="list-card">
-      <div class="fn-card-top"><span class="avatar-initials" style="width:112px;height:112px" aria-hidden="true">${icon("building", 44)}</span>
+      <div class="fn-card-top">${i.logo_path ? `<img data-inst-logo="${esc(i.logo_path)}" alt="${esc(i.name)} logo" width="112" height="112" style="width:112px;height:112px;object-fit:contain;border-radius:20px">` : `<span class="avatar-initials" style="width:112px;height:112px" aria-hidden="true">${icon("building", 44)}</span>`}
         <div>${publicIdPill(i.public_id)}
         <h3 style="font-size:1.6rem">${esc(i.name)}${i.verified ? ` <span class="status-pill verified-pill">✓ ${t("Verified", "تصدیق شدہ")}</span>` : ""}${i.promoted_until && new Date(i.promoted_until) > new Date() ? ` <span class="status-pill featured-pill">★ ${t("Featured — sponsored", "Featured — اشتہاری")}</span>` : ""}</h3>
         <p class="fn-meta"><b>${t("From", "کہاں سے ہے")}:</b> ${esc([i.city, i.country].filter(Boolean).join(", ") || "—")}${i.timezone ? " · " + esc(i.timezone) : ""}</p>
@@ -4811,6 +4811,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           ${["online", "assignment"].map((m) => `<label class="check"><input type="checkbox" name="teachingModes" value="${m}" ${(inst?.teaching_modes || ["online"]).includes(m) ? "checked" : ""}> <span>${modeLabel(m)}</span></label>`).join("")}</div>
         ${field(t("Website (https://…)", "ویب سائٹ"), input("website", `type="url" maxlength="300" value="${esc(inst?.website || "")}"`))}
         ${field(t("Organisation type *", "ادارے کی قسم *"), sel("orgType", [["", t("Choose organisation type", "ادارے کی قسم منتخب کریں")], ["academy", t("Academy", "اکیڈمی")], ["company", t("Company / employer", "کمپنی / آجر")], ["school", t("School", "اسکول")], ["other", t("Other", "دیگر")]], inst?.org_type || S.profile.org_type || ""))}
+        ${field(t("Institute logo (JPG/PNG/WebP, max 2 MB)", "ادارے کا لوگو (JPG/PNG/WebP، زیادہ سے زیادہ 2 MB)"),
+          `<span style="display:flex;align-items:center;gap:14px"><img data-logo-preview alt="" width="72" height="72" style="width:72px;height:72px;object-fit:contain;border-radius:14px;background:var(--orb-surface,#fff);${inst?.logo_path ? "" : "display:none"}"><input type="file" name="logo" accept="image/jpeg,image/png,image/webp"></span><small>${t("Saved on our server. It shows publicly only after your institute is approved.", "ہمارے سرور پر محفوظ ہوگا۔ عوامی طور پر صرف منظوری کے بعد نظر آئے گا۔")}</small>`, true)}
         ${field(t("Description", "تفصیل"), `<textarea name="description" maxlength="2000">${esc(inst?.description || "")}</textarea>`, true)}
       </div><div class="form-actions">
         <button class="btn btn-ghost" type="submit" value="draft">${t("Save draft", "مسودہ محفوظ کریں")}</button>
@@ -4866,12 +4868,25 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         S.flash = t("Teacher removed.", "استاد ہٹا دیا گیا۔"); render(false); }
       catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); b.disabled = false; }
     });
+    (() => { const lf = $f('#fn-institute input[name="logo"]', el), pv = $f("[data-logo-preview]", el);
+      if (inst?.logo_path && pv) api.signedFileUrl("tuvio-institute-logos", inst.logo_path).then(u => { if (u) pv.src = u; }).catch(() => {});
+      if (lf && pv) lf.addEventListener("change", () => { const file = lf.files?.[0];
+        if (file) { pv.src = URL.createObjectURL(file); pv.style.display = ""; } }); })();
     onSubmit($f("#fn-institute", el), async (f, action) => {
       const geo = geoFromForm(f);
+      let logoPath = inst?.logo_path || null;
+      const logoFile = f.get("logo");
+      if (logoFile?.size) {
+        if (!["image/jpeg","image/png","image/webp"].includes(logoFile.type))
+          throw new Error(t("Logo must be a JPG, PNG or WebP image.", "لوگو JPG، PNG یا WebP تصویر ہونا چاہیے۔"));
+        if (logoFile.size > 2097152)
+          throw new Error(t("Logo is too big — maximum 2 MB.", "لوگو بہت بڑا ہے — زیادہ سے زیادہ 2 MB۔"));
+        logoPath = await api.uploadFile("tuvio-institute-logos", S.user.id, logoFile);
+      }
       await api.saveContact(S.user.id, geo.countryCode, geo.contactNumber);
       await api.saveInstitute(S.user.id, { ...Object.fromEntries(f), ...geo, slug: inst?.slug,
         currentStatus: inst?.approval_status || "",
-        subjects: f.getAll("subjects"), languages: f.getAll("languages"),
+        subjects: f.getAll("subjects"), languages: f.getAll("languages"), logoPath,
         teachingModes: f.getAll("teachingModes") }, action === "submit");
       S.flash = inst?.approval_status === "approved"
         ? t("Saved. Your approved institute listing is locked again — press Change if you need to edit it.",
@@ -14755,3 +14770,34 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   setTimeout(() => { throw __bundleErr; }, 0);
 }
 ;
+
+/* Owner orders 2026-12-19: institute logos (signed URL, approved only),
+   Settings last in every menu, no personal data in browser storage. */
+(function(){
+  try{ localStorage.removeItem("leresta-active-org");
+       localStorage.removeItem("leresta-analytics-signup-pending");
+       localStorage.removeItem("leresta_aff_visitor"); }catch(e){}
+  function resolveInstLogos(root){
+    (root||document).querySelectorAll("img[data-inst-logo]:not([data-done])").forEach(function(img){
+      img.setAttribute("data-done","1");
+      try{ var api=window.TuvioAPI&&window.TuvioAPI.createApi(window.TuvioAPI.browserClient()); if(api&&api.signedFileUrl)
+        api.signedFileUrl("tuvio-institute-logos", img.getAttribute("data-inst-logo"))
+          .then(function(u){ if(u) img.src=u; }).catch(function(){}); }catch(e){}
+    });
+  }
+  window.resolveInstLogos=resolveInstLogos;
+  function settingsLast(){
+    document.querySelectorAll(".side nav, #drawer-links, .drawer-nav").forEach(function(nav){
+      var links=[].slice.call(nav.querySelectorAll(":scope > a"));
+      var set=links.filter(function(a){ var h=a.getAttribute("href")||"";
+        return h==="/settings"||h==="/admin/settings"; });
+      set.forEach(function(a){ nav.appendChild(a); });
+    });
+  }
+  var busy=false;
+  function tick(){ if(busy) return; busy=true;
+    try{ resolveInstLogos(document); settingsLast(); }catch(e){}
+    busy=false; }
+  new MutationObserver(function(){ tick(); }).observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener("DOMContentLoaded",tick);
+})();

@@ -48,13 +48,13 @@ try {
   }
   function activeId(data) {
     const contexts = data?.contexts || [];
-    const wanted = data?.active_institute_id || localStorage.getItem(LS_KEY);
+    const wanted = data?.active_institute_id;
     if (wanted && contexts.some((c) => c.institute_id === wanted)) return wanted;
     return contexts[0]?.institute_id || null;
   }
   async function switchOrg(instituteId) {
     await rpc("tuvio_set_active_org", { p_institute_id: instituteId });
-    localStorage.setItem(LS_KEY, instituteId);
+    /* active org saved server-side only */
     await loadContexts(true);
   }
   const switcherHtml = (data, current) => {
@@ -4248,18 +4248,18 @@ try {
   const PENDING_KEY = "leresta-analytics-signup-pending";
   const setPendingSignup = (role) => {
     try {
-      localStorage.setItem(PENDING_KEY,
+      sessionStorage.setItem(PENDING_KEY,
         JSON.stringify({ role: ROLES.includes(role) ? role : null, ts: Date.now() }));
     } catch { /* storage blocked: event is simply not sent */ }
   };
   function checkPendingSignup() {
     let pending = null;
-    try { pending = JSON.parse(localStorage.getItem(PENDING_KEY) || "null"); }
+    try { pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || "null"); }
     catch { pending = null; }
     if (!pending) return;
     const profile = state().profile;
     if (!state().user || !profile) return; /* wait for signed-in load */
-    try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
+    try { sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
     const fresh = Date.now() - (pending.ts || 0) < 30 * 864e5;
     const created = profile.created_at ? Date.parse(profile.created_at) : NaN;
     const profileFresh = Number.isNaN(created)
@@ -17626,12 +17626,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   }
   function visitorToken() {
     try {
-      let tok = window.localStorage.getItem("leresta_aff_visitor");
+      let tok = window.sessionStorage.getItem("leresta_aff_visitor");
       if (!tok) {
         tok = (window.crypto?.randomUUID
           ? window.crypto.randomUUID()
           : "v" + Date.now() + Math.random().toString(36).slice(2));
-        window.localStorage.setItem("leresta_aff_visitor", tok);
+        window.sessionStorage.setItem("leresta_aff_visitor", tok);
       }
       return tok;
     } catch { return null; }
