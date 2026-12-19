@@ -832,7 +832,7 @@ try {
     const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach((node) => {
+    nodes.forEach((node) => { if(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('.wordmark,.notranslate,[translate="no"]'))return;
       const fixed = scrubCopy(node.nodeValue);
       if (fixed !== node.nodeValue) node.nodeValue = fixed;
     });
@@ -2248,7 +2248,7 @@ try {
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walk.nextNode()) nodes.push(walk.currentNode);
-      nodes.forEach((node) => {
+      nodes.forEach((node) => { if(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('.wordmark,.notranslate,[translate="no"]'))return;
         const raw = node.nodeValue;
         const key = raw.trim();
         if (!key || !dict[key] || dict[key] === key) return;

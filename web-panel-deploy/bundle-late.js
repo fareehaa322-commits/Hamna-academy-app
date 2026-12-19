@@ -11775,7 +11775,7 @@ try {
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walk.nextNode()) nodes.push(walk.currentNode);
-      nodes.forEach((node) => {
+      nodes.forEach((node) => { if(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('.wordmark,.notranslate,[translate="no"]'))return;
         const raw = node.nodeValue;
         const key = raw.trim();
         if (!key || !dict[key] || dict[key] === key) return;
@@ -12806,7 +12806,7 @@ try {
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walk.nextNode()) nodes.push(walk.currentNode);
-      nodes.forEach((node) => {
+      nodes.forEach((node) => { if(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('.wordmark,.notranslate,[translate="no"]'))return;
         const raw = node.nodeValue;
         if (!raw || !raw.trim()) return;
         if (seen && seen.get(node) === raw) return;

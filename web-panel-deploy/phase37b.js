@@ -172,7 +172,7 @@
   ["Student Premium","اسٹوڈنٹ پریمیم","بريميوم الطالب","学生高级版","Premium Pelajar"],
   ["Teacher Starter","استاد Starter","Starter للمعلم","教师 Starter","Starter Tutor"],
   ["Teacher Pro","استاد Pro","Pro للمعلم","教师 Pro","Pro Tutor"],
-  ["Teacher Premium","استاد Premium","Premium للمعلم","教师 Premium","Premium Tutor"],
+  ["Teacher Premium","استاد Premium","Premium للمعلم","教师 Premium","Premium Guru"],
   ["Priority tutor matching and earlier access to new tutors","ترجیحی استاد مطابقت اور نئے استادوں تک جلد رسائی","مطابقة معلم ذات أولوية ووصول أبكر إلى معلمين جدد","优先匹配导师并更早接触新导师","Padanan tutor keutamaan dan akses lebih awal kepada tutor baharu"],
   ["Featured requirement shown to more tutors","Featured ضرورت زیادہ استادوں کو دکھائی جاتی ہے","يُعرض المتطلب المميز لمعلمين أكثر","Featured 需求会展示给更多导师","Keperluan Featured ditunjukkan kepada lebih ramai tutor"],
   ["Premium badge on your profile","آپ کے پروفائل پر Premium بیج","شارة Premium على ملفك","您资料上的 Premium 徽章","Lencana Premium pada profil anda"],
@@ -1181,6 +1181,7 @@
         if (!raw || !raw.trim()) return;
         if (seen && seen.get(node) === raw) return;
         const parent = node.parentElement;
+      if (parent && parent.closest && parent.closest('.wordmark,.notranslate,[translate="no"]')) return;
         if (!parent || /^(SCRIPT|STYLE|TEXTAREA|CODE)$/.test(parent.tagName)) return;
         if (parent.closest && parent.closest("[data-no-i18n],[contenteditable='true'],.ui-lang-select")) return;
         const cls = String(parent.className || "");

@@ -2286,6 +2286,16 @@
  ],
  "redirects": [
   {
+   "source": "/tutor/LER-T-:id",
+   "destination": "/tutor/CMT-T-:id",
+   "permanent": true
+  },
+  {
+   "source": "/institute/LER-I-:id",
+   "destination": "/institute/CMT-I-:id",
+   "permanent": true
+  },
+  {
    "source": "/favicon.ico",
    "destination": "/favicon.svg",
    "permanent": true

@@ -64,7 +64,7 @@
       ms: "Pautan set semula ini telah tamat tempoh atau telah digunakan. Minta pautan baharu dari halaman log masuk." },
     goLogin: { en: "Go to log in", ur: "لاگ اِن پر جائیں", ar: "الذهاب إلى تسجيل الدخول",
       zh: "前往登录", ms: "Pergi ke log masuk" },
-    consent: { en: "I agree to the Terms and Privacy Policy. *",
+    consent: { en: "I have read and agree to the current DRAFT Terms and Privacy Policy (not yet legally finalized — final only after review and approval). *",
       ur: "میں شرائط اور پرائیویسی پالیسی سے متفق ہوں۔ *",
       ar: "أوافق على الشروط وسياسة الخصوصية. *",
       zh: "我同意条款和隐私政策。*",
@@ -334,9 +334,9 @@
       "登录失败。请检查您的邮箱和密码，并在需要时确认您的邮箱。",
       "Log masuk gagal. Semak e-mel dan kata laluan anda, dan sahkan e-mel anda jika diminta."],
     ["Authenticator check", "فحص المصادقة", "验证器检查", "Semakan pengesah"],
-    ["I agree to the Terms and Privacy Policy. *",
-      "أوافق على الشروط وسياسة الخصوصية. *", "我同意条款和隐私政策。*",
-      "Saya bersetuju dengan Terma dan Polisi Privasi. *"],
+    ["I have read and agree to the current DRAFT Terms and Privacy Policy (not yet legally finalized — they will be published as final only after review and approval). *",
+      "لقد قرأت وأوافق على الشروط وسياسة الخصوصية الحالية بصيغة مسودة (ليست نهائية قانونيًا بعد — ستُنشر نهائية فقط بعد المراجعة والموافقة). *", "我已阅读并同意当前的条款和隐私政策草案（尚未具有法律最终效力——经审查批准后才会正式发布）。*",
+      "Saya telah membaca dan bersetuju dengan Terma dan Polisi Privasi DRAF semasa (belum dimuktamadkan dari segi undang-undang — hanya akan diterbitkan sebagai muktamad selepas semakan dan kelulusan). *"],
     ["Please tick the box to agree to the Terms and Privacy Policy.",
       "يرجى وضع علامة في المربع للموافقة على الشروط وسياسة الخصوصية.",
       "请勾选方框以同意条款和隐私政策。",
@@ -354,6 +354,8 @@
     var trimmed = text.trim();
     if (DICT[trimmed]) return text.replace(trimmed, DICT[trimmed]);
     /* password-checklist rows render as "✓ <label>" / "○ <label>" */
+    var arrow = trimmed.match(/^(.+?)\s*→$/);
+    if (arrow && DICT[arrow[1]]) return text.replace(trimmed, DICT[arrow[1]] + " →");
     var m = trimmed.match(/^([✓○])\s+(.+)$/);
     if (m && DICT[m[2]]) return text.replace(trimmed, m[1] + " " + DICT[m[2]]);
     /* dynamic timezone note contains "time there now" mid-sentence */
@@ -378,6 +380,7 @@
     nodes.forEach(function (node) {
       var p = node.parentElement;
       if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)) return;
+      if (p.closest && p.closest('.wordmark,.notranslate,[translate="no"]')) return;
       var out = translateText(node.nodeValue);
       if (out !== node.nodeValue) node.nodeValue = out;
     });
@@ -646,6 +649,9 @@
     restoreDrafts();
     translateTree(document.body);
   }
+  /* LER- alias: legacy public-ID links keep working after CMT- migration */
+  try { if (/\/LER-[TI]-\d+/i.test(location.pathname))
+    history.replaceState(null, "", location.pathname.replace(/LER-([TI]-)/i, "CMT-$1") + location.search + location.hash); } catch (e) {}
   if (typeof document !== "undefined") {
     /* Save BEFORE the existing switch handlers reload the page:
        capture phase on document runs ahead of target handlers. */

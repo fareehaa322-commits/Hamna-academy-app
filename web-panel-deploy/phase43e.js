@@ -157,7 +157,7 @@
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
-      for (const node of nodes) {
+      for (const node of nodes) { if(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('.wordmark,.notranslate,[translate="no"]'))continue;
         const raw = node.nodeValue;
         if (!raw || !raw.trim()) continue;
         const lead = (raw.match(/^\s*/) || [""])[0];

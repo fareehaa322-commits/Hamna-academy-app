@@ -151,8 +151,8 @@
       tabs + body +
       '<div id="sub-checkout" aria-live="polite"></div>' +
       '<p class="note">' + t("Lead cost is dynamic", "لیڈ قیمت متحرک ہے") + ": " +
-      esc(b._lead_pricing && b._lead_pricing.min_credits != null ? b._lead_pricing.min_credits : "—") + "–" +
-      esc(b._lead_pricing && b._lead_pricing.max_credits != null ? b._lead_pricing.max_credits : "—") + " " +
+      esc(b._lead_pricing && b._lead_pricing.min_credits != null ? b._lead_pricing.min_credits : (b.lead_min_credits != null ? b.lead_min_credits : "—")) + "–" +
+      esc(b._lead_pricing && b._lead_pricing.max_credits != null ? b._lead_pricing.max_credits : (b.lead_max_credits != null ? b.lead_max_credits : "—")) + " " +
       t("credits (base", "کریڈٹ (بنیادی") + " " +
       esc(b._lead_pricing && b._lead_pricing.base_credits != null ? b._lead_pricing.base_credits : (b.lead_credits != null ? b.lead_credits : "—")) +
       t("); exact cost is quoted and locked before you apply. Featured promotion base price:", ")؛ اصل قیمت درخواست سے پہلے بتائی اور لاک کی جاتی ہے۔ Featured پروموشن بنیادی قیمت:") + " " +

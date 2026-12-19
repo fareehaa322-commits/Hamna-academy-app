@@ -573,3 +573,27 @@ svg text{fill:currentColor}
   #site-header .logo-mark{width:30px;height:30px}
   #site-header .header-actions .auth-btn{padding:9px 8px;font-size:.85rem}
 }
+
+/* Re-audit header fit 2026-12-19: Register must never leave viewport.
+   Desktop row was ~1500px wide: shrink/hide secondary items by width. */
+#site-header .header-in{max-width:100%;box-sizing:border-box}
+#site-header .header-actions{flex:none;min-width:0}
+@media(max-width:1560px){
+  #site-header .wa-head{display:none!important}
+  #site-header .header-in{gap:14px}
+  #site-header .main-nav a{padding:9px 8px;font-size:.92rem}
+  #site-header .wordmark{font-size:1.15rem}
+  #site-header .logo-mark{width:44px;height:44px}
+}
+@media(max-width:1280px){
+  #site-header .main-nav{display:none!important}
+  #site-header .menu-btn-label{display:none}
+}
+@media(max-width:900px){
+  #site-header .wordmark{font-size:1.02rem}
+  #site-header .logo-mark{width:38px;height:38px}
+  #site-header .header-in{gap:8px;padding-inline:10px}
+  #site-header .header-actions{gap:6px}
+  #site-header .header-actions .auth-btn{padding:9px 11px;white-space:nowrap}
+  #site-header .ui-lang-select{max-width:104px;min-width:0}
+}
