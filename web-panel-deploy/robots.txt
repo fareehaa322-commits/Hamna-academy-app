@@ -1,4 +1,4 @@
-# Leresta pre-launch: crawling allowed so structure can be checked, but every
+# ChooseMyTutor pre-launch: crawling allowed so structure can be checked, but every
 # page serves noindex (meta + X-Robots-Tag on private routes) until owner launch.
 User-agent: *
 Allow: /
@@ -28,7 +28,7 @@ Disallow: /seo/
 
 Disallow: /review
 
-Sitemap: https://app.hamnainternationalquranacademy.com/sitemap.xml
+Sitemap: https://choosemytutor.com/sitemap.xml
 
 Disallow: /resources/mine
 Disallow: /institute/jobs

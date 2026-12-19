@@ -142,7 +142,7 @@
       ? `<img src="${esc(photoUrl(photoPath))}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`
       : `<span class="avatar-initials" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(initials(name))}</span>`;
     const publicIdPill = (id) => id
-      ? `<span class="public-id" dir="ltr" title="${tt("Leresta ID number — search by this number", "Leresta ID نمبر — اس نمبر سے تلاش کریں")}">${icon("card", 15)} ${esc(id)}</span>` : "";
+      ? `<span class="public-id" dir="ltr" title="${tt("ChooseMyTutor ID number — search by this number", "ChooseMyTutor ID نمبر — اس نمبر سے تلاش کریں")}">${icon("card", 15)} ${esc(id)}</span>` : "";
 
     /* ---- search card: phase34a cardHtml(r), template byte-identical ---- */
     function searchCard(r) {

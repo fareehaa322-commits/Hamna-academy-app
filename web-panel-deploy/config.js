@@ -1,7 +1,7 @@
 "use strict";
-/* Leresta public configuration.
+/* ChooseMyTutor public configuration.
  *
- * Fill these two values ONLY after the SEPARATE Leresta Supabase project exists
+ * Fill these two values ONLY after the SEPARATE ChooseMyTutor Supabase project exists
  * and its migrations + row-level security have been applied and checked.
  * Never copy another project's values in here.
  *
@@ -25,5 +25,5 @@ globalThis.TuvioIsConfigured = function (config) {
 };
 
 /* Payments are OFF and every provider is setup_required: no payment
-   provider public config belongs here until a Leresta provider is
+   provider public config belongs here until a ChooseMyTutor provider is
    configured, tested and approved by the owner. */

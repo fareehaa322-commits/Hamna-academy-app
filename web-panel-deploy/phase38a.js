@@ -69,7 +69,7 @@
     times(factor) { invariant(Number.isFinite(factor), "money_bad_factor");
       return new Money(Math.round(this.#minor * factor), this.#currency); }
     convert() { throw new DomainError("money_no_conversion",
-      "Currency conversion is not performed on Leresta; amounts stay in their stated currency"); }
+      "Currency conversion is not performed on ChooseMyTutor; amounts stay in their stated currency"); }
     equals(o) { return o instanceof Money && o.#minor === this.#minor && o.#currency === this.#currency; }
     compare(o) { this.#sameCurrency(o); return Math.sign(this.#minor - o.#minor); }
     format(locale) {
@@ -503,7 +503,7 @@
        no future caller can accidentally move money through this layer. */
     get enabled() { return false; }
     #refuse() { return Result.err("payments_disabled",
-      "Payments are OFF on Leresta until owner approval; record-only, no money moves"); }
+      "Payments are OFF on ChooseMyTutor until owner approval; record-only, no money moves"); }
     async charge() { return this.#refuse(); }
     async refund() { return this.#refuse(); }
     async payout() { return this.#refuse(); }

@@ -509,7 +509,7 @@ body.drawer-open{overflow:hidden}
 }
 
 /* Hero + branding fix (2026-12-17, user phone screenshot 12:13):
-   wordmark is Leresta; decorative hero cards must never overlap hero text
+   wordmark is ChooseMyTutor; decorative hero cards must never overlap hero text
    on phone/iPad; hero search fields stack full width so nothing truncates
    ("Any le" / "Any la"). Desktop >1100px keeps the two-column hero. */
 .wordmark{letter-spacing:-.02em}

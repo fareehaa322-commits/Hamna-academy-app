@@ -1,5 +1,5 @@
 "use strict";
-/* Google Authenticator (TOTP) MFA — shared by Leresta (Tuvio Supabase
+/* Google Authenticator (TOTP) MFA — shared by ChooseMyTutor (Tuvio Supabase
  * project) and the HAMNA panel (HAMNA Supabase project).
  *
  * Security rules baked in here:
