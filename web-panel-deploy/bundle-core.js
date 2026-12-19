@@ -3241,7 +3241,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       const emailVal=(form?.querySelector('[name="email"]')?.value||"").toLowerCase();
       const tokens=[...nameVal.split(/[^\p{L}\d]+/u), emailVal.split('@')[0]||"", ...(emailVal.split('@')[0]||"").split(/[^\p{L}\d]+/u)].filter(x=>x.length>=3);
       if (tokens.some(x=>low.includes(x))) return t("Password must not contain your name or email name — choose a different strong password.", "پاس ورڈ میں آپ کا نام یا ای میل کا نام نہیں ہونا چاہیے — کوئی اور مضبوط پاس ورڈ رکھیں۔");
-      return pwChecks(v).every(c=>c[0]) ? "" :
+      return pwChecks(v, form).every(c=>c[0]) ? "" :
       t("Password is not strong enough — complete the checklist below.", "پاس ورڈ کافی مضبوط نہیں — نیچے دی گئی فہرست مکمل کریں۔"); },
     confirmPassword: (v, form) => v && v === (form?.querySelector('[name="password"]')?.value || "") ? "" :
       t("Passwords do not match — write the same password again.", "پاس ورڈ آپس میں نہیں ملتے — وہی پاس ورڈ دوبارہ لکھیں۔"),
