@@ -528,3 +528,19 @@ svg text{fill:currentColor}
    role links live in the top hamburger drawer. */
 .side-toggle,.side-toggle-btn{display:none!important}
 @media (max-width:1024px){ .dash .side{display:none!important} }
+
+/* Hamburger lines visible in BOTH themes (owner screenshot 2026-12-19:
+   blank white pill in light mode). Explicit colours, no token reliance. */
+.menu-btn{color:#0a1230!important;background:rgba(255,255,255,.9)!important;
+  border:1px solid rgba(70,95,180,.45)!important}
+.menu-btn svg{stroke:#0a1230!important;color:#0a1230!important;flex:none}
+:root[data-theme="dark"] .menu-btn{color:#ffffff!important;
+  background:rgba(10,16,40,.85)!important;border-color:rgba(140,170,255,.5)!important}
+:root[data-theme="dark"] .menu-btn svg{stroke:#ffffff!important;color:#ffffff!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .menu-btn{
+  color:#ffffff!important;background:rgba(10,16,40,.85)!important}
+  :root:not([data-theme="light"]) .menu-btn svg{stroke:#ffffff!important;color:#ffffff!important}}
+/* Subscription page */
+.sub-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.sub-plan{display:flex;flex-direction:column;gap:6px}
+.sub-plan .btn{margin-top:auto;align-self:flex-start}

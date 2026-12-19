@@ -1,6 +1,10 @@
 {
  "rewrites": [
   {
+   "source": "/subscription",
+   "destination": "/seo/pricing.html"
+  },
+  {
    "source": "/payments",
    "destination": "/seo/payments.html"
   },
