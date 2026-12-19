@@ -1041,6 +1041,10 @@ try {
           teacherPlansUsd: { starter: Number(by.business_settings?.teacher_starter_usd ?? 4.99),
             pro: Number(by.business_settings?.teacher_pro_usd ?? 9.99),
             premium: Number(by.business_settings?.teacher_premium_usd ?? 19.99) },
+          academyPlansUsd: { normal: Number(by.business_settings?.academy_normal_usd ?? 30),
+            good: Number(by.business_settings?.academy_good_usd ?? 50),
+            professional: Number(by.business_settings?.academy_professional_usd ?? 100) },
+          academyVerifiedUsd: Number(by.business_settings?.academy_verified_usd ?? 30),
           creditPriceUsd: Number(by.business_settings?.credit_price_usd ?? 0.1),
           freeLeadsPeriod: by.offer_terms?.free_leads_period || "lifetime_welcome_per_approved_tutor"
         };
@@ -1434,7 +1438,7 @@ function drawer(active) {
     ["blog","blog",t("Blog / Articles","بلاگ / مضامین")],
     ["trust","safety",t("Trust & safety","اعتماد اور حفاظت")],
     ["help","help",t("Help centre","مدد مرکز")],
-    ["policies","policies",t("Policies (drafts)","پالیسیاں (مسودے)")],
+    ["policies","policies",t("Policies","پالیسیاں")],
     ["login","login",t("Log in","لاگ اِن")],["register","register",t("Register","سائن اپ")]
   ];
   return `<div class="drawer-overlay" id="drawer-overlay" hidden></div>
@@ -1480,7 +1484,11 @@ function footer() {
         <li><a href="/hamna">${t("HAMNA Academy","HAMNA اکیڈمی")}</a></li>
         <li><a href="/trust">${t("Trust & safety","اعتماد اور حفاظت")}</a></li>
         <li><a href="/help">${t("Help centre","مدد مرکز")}</a></li>
-        <li><a href="/policies">${t("Policies (drafts)","پالیسیاں (مسودے)")}</a></li></ul></div>
+        <li><a href="/policies">${t("Policies","پالیسیاں")}</a></li>
+        <li><a href="/policies#privacy-policy">${t("Privacy policy","رازداری کی پالیسی")}</a></li>
+        <li><a href="/policies#terms">${t("Terms of use","استعمال کی شرائط")}</a></li>
+        <li><a href="/policies#refund-policy">${t("Refund policy","رقم واپسی کی پالیسی")}</a></li>
+        <li><a href="/policies#payments-payouts">${t("Payments & payouts","ادائیگیاں اور رقوم کی ترسیل")}</a></li></ul></div>
     </div>
     ${(globalThis.TuvioIsConfigured && TuvioIsConfigured()) ? "" : `<div class="footer-proto" role="note"><p><b>${t("Service not configured yet.","سروس ابھی ترتیب نہیں دی گئی۔")}</b> ${t("Until the separate ChooseMyTutor database project exists and is connected, nothing typed here is sent or stored. Trademark checks are still pending.","جب تک ChooseMyTutor کا الگ ڈیٹا بیس منصوبہ موجود اور منسلک نہ ہو، یہاں لکھا ہوا کچھ بھیجا یا محفوظ نہیں ہوتا۔ ChooseMyTutor عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</p></div>`}
     <div class="footer-base">
@@ -1982,7 +1990,7 @@ function helpPage() {
          ["shield", t("Trust & safety","اعتماد اور حفاظت"), t("Checks, children, reviews and disputes, in plain words.","جانچیں، بچے، رائے اور تنازعات، سادہ الفاظ میں۔"), "safety"],
          ["user", t("Teaching on ChooseMyTutor","ChooseMyTutor پر پڑھانا"), t("The planned tutor journey, with no income promises.","استاد کا منصوبہ بند راستہ، آمدنی کے وعدوں کے بغیر۔"), "become"],
          ["building", t("Institutes","ادارے"), t("Manual approval first, then profiles and admissions.","پہلے دستی منظوری، پھر پروفائلز اور داخلے۔"), "institutes"],
-         ["doc", t("Policies","پالیسیاں"), t("Every policy is still a draft. See the list and its status.","ہر پالیسی ابھی مسودہ ہے۔ فہرست اور اس کی حالت دیکھیں۔"), "policies"]]
+         ["doc", t("Policies","پالیسیاں"), t("Terms, privacy, refund, cancellation and payments policies in plain language.","شرائط، رازداری، رقم واپسی، منسوخی اور ادائیگی کی پالیسیاں سادہ زبان میں۔"), "policies"]]
         .map(([ic, h, p, pg], i) => `<a class="card cat-card" href="/${pg}"><span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 24)}</span><h3>${h}</h3><p>${p}</p>
           <span class="go">${t("Open","کھولیں")} <span class="flip">${icon("arrow", 16)}</span></span></a>`).join("")}
     </div>
@@ -1997,7 +2005,7 @@ function safetyPage() {
     ["heart", t("Children and guardians","بچے اور سرپرست"), t("Minor accounts are planned to be guardian-managed. Private contact sharing is restricted, reporting and blocking are built in, and safeguarding escalation must be documented and legally reviewed per country before launch.","نابالغوں کے اکاؤنٹس سرپرست کے زیرِ انتظام رکھنے کا منصوبہ ہے۔ نجی رابطے پر پابندی، رپورٹ اور بلاک شامل، اور آغاز سے پہلے ہر ملک کے مطابق حفاظتی طریقہ تحریری اور قانونی جائزے سے گزرنا ضروری ہے۔")],
     ["chat", t("Messages and moderation","پیغامات اور نگرانی"), t("Admin tools are planned to moderate listings and messages, with audit logs for sensitive actions. Lesson links stay private to the booking participants.","ایڈمن اوزاروں سے لسٹنگز اور پیغامات کی نگرانی کا منصوبہ ہے، حساس اقدامات کے ریکارڈ کے ساتھ۔ سبق کے لنکس بکنگ میں شامل لوگوں تک محدود رہیں گے۔")],
     ["doc", t("Documents and privacy","دستاویزات اور رازداری"), t("Verification documents and contact details are planned to sit behind server-side access control and signed links — never on public profiles. Card data will never be stored by ChooseMyTutor.","تصدیقی دستاویزات اور رابطے کی تفصیلات سرور کی سطح کی رسائی پابندی اور محفوظ لنکس کے پیچھے رکھنے کا منصوبہ ہے — عوامی پروفائلز پر کبھی نہیں۔ کارڈ کا ڈیٹا ChooseMyTutor کبھی محفوظ نہیں کرے گا۔")],
-    ["scale", t("Refunds and disputes","رقم کی واپسی اور تنازعات"), t("Booking states include disputed and refunded, and referral rewards are planned to be reversible. The actual refund rules are a draft and need legal review before any payment is taken.","بکنگ کی حالتوں میں متنازع اور واپس شامل ہیں، اور حوالے کے انعامات واپس لیے جا سکنے کا منصوبہ ہے۔ اصل واپسی اصول مسودہ ہیں اور کوئی ادائیگی لینے سے پہلے قانونی جائزہ ضروری ہے۔")],
+    ["scale", t("Refunds and disputes","رقم کی واپسی اور تنازعات"), t("Booking states include disputed and refunded, and referral rewards are planned to be reversible. The refund policy is published on the Policies page.","بکنگ کی حالتوں میں متنازع اور واپس شامل ہیں، اور حوالے کے انعامات واپس لیے جا سکنے کا منصوبہ ہے۔ اصل واپسی اصول مسودہ ہیں اور کوئی ادائیگی لینے سے پہلے قانونی جائزہ ضروری ہے۔")],
     ["flag", t("Honest ranking","ایماندارانہ ترتیب"), t("Relevance and quality first; sponsored placement labelled if it ever exists; no fabricated ratings and no guaranteed matches.","پہلے مطابقت اور معیار؛ اشتہاری جگہ ہو تو ظاہر؛ فرضی ریٹنگ نہیں اور ملاپ کی ضمانت نہیں۔")]
   ];
   return pageHead(t("Trust & safety","اعتماد اور حفاظت"), t("Trust & safety plan","اعتماد و حفاظت کا منصوبہ"),
@@ -2007,29 +2015,53 @@ function safetyPage() {
     <div class="grid grid-2">${rows.map(([ic, h, p], i) => `
       <div class="card"><span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 24)}</span><h3>${h}</h3><p>${p}</p></div>`).join("")}</div>
     <p style="margin-top:32px;display:flex;gap:12px;flex-wrap:wrap">
-      <a class="btn btn-primary" href="/policies">${t("Policy drafts and status","پالیسی مسودے اور حالت")}</a>
+      <a class="btn btn-primary" href="/policies">${t("Policies","پالیسیاں")}</a>
       <a class="btn btn-ghost" href="/help">${t("Help centre","مدد مرکز")}</a></p>
   </div></section>`;
 }
 function policiesPage() {
-  const rows = [
-    ["doc", t("Terms of use","استعمال کی شرائط"), t("Who may use ChooseMyTutor, account rules, and what the platform is and is not responsible for.","ChooseMyTutor کون استعمال کر سکتا ہے، اکاؤنٹ کے اصول، اور پلیٹ فارم کس چیز کا ذمہ دار ہے اور کس کا نہیں۔")],
-    ["shield", t("Privacy policy","رازداری کی پالیسی"), t("What data is collected, why, who can see it, and how to delete an account.","کون سا ڈیٹا لیا جائے گا، کیوں، کون دیکھ سکے گا، اور اکاؤنٹ کیسے حذف ہوگا۔")],
-    ["heart", t("Child safety & safeguarding","بچوں کی حفاظت"), t("Guardian accounts, contact restrictions, reporting, blocking and escalation.","سرپرست اکاؤنٹس، رابطے کی پابندیاں، رپورٹ، بلاک اور حفاظتی کارروائی۔")],
-    ["calendar", t("Cancellation policy","منسوخی کی پالیسی"), t("Notice periods for learners and tutors, and what happens to the lesson fee.","سیکھنے والوں اور اساتذہ کے لیے اطلاع کی مدت، اور سبق کی فیس کا کیا ہوگا۔")],
-    ["wallet", t("Refund policy","رقم واپسی کی پالیسی"), t("When a refund applies, who decides, and how disputes are handled.","واپسی کب لاگو ہوگی، فیصلہ کون کرے گا، اور تنازعات کیسے نمٹائے جائیں گے۔")],
-    ["pen", t("Tutor agreement","استاد کا معاہدہ"), t("Independent tutor status, conduct, checks and profile approval.","آزاد استاد کی حیثیت، رویہ، جانچیں اور پروفائل کی منظوری۔")],
-    ["card", t("Payments & payouts","ادائیگیاں اور رقوم کی ترسیل"), t("Commission, payout timing, currencies and the payment provider — none final yet.","کمیشن، ادائیگی کا وقت، کرنسیاں اور ادائیگی نظام — ابھی کچھ حتمی نہیں۔")],
-    ["spark", t("Referrals & points","حوالے اور پوائنٹس"), t("Unique codes, reward after a paid lesson and refund window, anti-abuse caps. Future feature.","منفرد کوڈز، ادا شدہ سبق اور واپسی مدت کے بعد انعام، غلط استعمال کی روک۔ مستقبل کی سہولت۔")]
+  const P = [
+    ["terms", "doc", t("Terms of use", "استعمال کی شرائط"), [
+      t("ChooseMyTutor is an online marketplace that connects learners, parents, independent tutors, academies and companies. ChooseMyTutor provides the platform, profiles, messaging, booking tools and payment tools; lessons are delivered by the tutor, academy or company you choose.", "ChooseMyTutor ایک آن لائن مارکیٹ پلیس ہے جو سیکھنے والوں، والدین، آزاد اساتذہ، اکیڈمیوں اور کمپنیوں کو جوڑتی ہے۔ ChooseMyTutor پلیٹ فارم، پروفائلز، پیغامات، بکنگ اور ادائیگی کے اوزار دیتا ہے؛ اسباق آپ کے منتخب استاد، اکیڈمی یا کمپنی کے ذریعے ہوتے ہیں۔"),
+      t("You must give correct information, keep your account and password safe, and use only one account per person or organisation. Children use ChooseMyTutor through a parent or guardian account. Misuse, false profiles, harassment, spam, or trying to take payment outside the platform to avoid its rules can lead to restriction or removal.", "آپ کو درست معلومات دینی ہیں، اپنا اکاؤنٹ اور پاس ورڈ محفوظ رکھنا ہے، اور فی شخص یا ادارہ صرف ایک اکاؤنٹ استعمال کرنا ہے۔ بچے والدین یا سرپرست کے اکاؤنٹ کے ذریعے ChooseMyTutor استعمال کرتے ہیں۔ غلط استعمال، جعلی پروفائل، ہراسانی، spam، یا اصولوں سے بچنے کے لیے پلیٹ فارم سے باہر ادائیگی کی کوشش پر پابندی یا اکاؤنٹ ختم ہو سکتا ہے۔"),
+      t("Profiles are shown publicly only after approval. A Verified badge means the identity and qualification or registration documents stated on the profile were checked; it is not a guarantee of lesson quality. Reviews can be written only after a completed booking.", "پروفائلز منظوری کے بعد ہی عوامی نظر آتی ہیں۔ Verified بیج کا مطلب ہے کہ پروفائل پر بتائی گئی شناخت اور قابلیت یا رجسٹریشن دستاویزات جانچی گئیں؛ یہ سبق کے معیار کی ضمانت نہیں۔ رائے صرف مکمل بکنگ کے بعد لکھی جا سکتی ہے۔")]],
+    ["privacy-policy", "shield", t("Privacy policy", "رازداری کی پالیسی"), [
+      t("We collect the information you give us: name, email, phone number, country, city, time zone, role, subjects, profile details, messages, bookings and, for verification, identity, qualification or registration documents. Contact numbers and documents are private: they are never shown on public profiles and are visible only to you and authorised ChooseMyTutor staff who need them for approval, safety or support.", "ہم وہ معلومات لیتے ہیں جو آپ دیتے ہیں: نام، ای میل، فون نمبر، ملک، شہر، ٹائم زون، کردار، مضامین، پروفائل تفصیلات، پیغامات، بکنگز اور تصدیق کے لیے شناخت، قابلیت یا رجسٹریشن دستاویزات۔ رابطہ نمبر اور دستاویزات نجی ہیں: یہ عوامی پروفائلز پر کبھی نظر نہیں آتے اور صرف آپ کو اور مجاز ChooseMyTutor عملے کو نظر آتے ہیں جنہیں منظوری، حفاظت یا سپورٹ کے لیے ان کی ضرورت ہو۔"),
+      t("Your data is saved on our server, not on your phone or browser, apart from your sign-in session, language and theme choice. We use your data to run your account, match learners and tutors, arrange lessons, prevent fraud and abuse, and improve the service. Google Analytics measures visits and actions such as registrations and bookings without your name, email or phone number. We never store your full card number; card payments are entered in Stripe's secure form.", "آپ کا ڈیٹا ہمارے سرور پر محفوظ ہوتا ہے، آپ کے فون یا براؤزر پر نہیں، سوائے لاگ اِن سیشن، زبان اور تھیم کے انتخاب کے۔ ہم آپ کا ڈیٹا اکاؤنٹ چلانے، سیکھنے والوں اور اساتذہ کو ملانے، اسباق کا انتظام کرنے، دھوکے اور غلط استعمال کو روکنے اور سروس بہتر بنانے کے لیے استعمال کرتے ہیں۔ Google Analytics آپ کے نام، ای میل یا فون نمبر کے بغیر وزٹ اور رجسٹریشن و بکنگ جیسے اقدامات ناپتا ہے۔ ہم آپ کا مکمل کارڈ نمبر کبھی محفوظ نہیں کرتے؛ کارڈ ادائیگی Stripe کے محفوظ فارم میں درج ہوتی ہے۔"),
+      t("Verification documents are kept private while your account is active and for up to 12 months after closure or final rejection, then deleted. You may ask us to correct your information or delete your account and personal data by contacting support@choosemytutor.com; records we must keep for payment, tax, safety or legal reasons are kept only for that purpose.", "تصدیقی دستاویزات آپ کے اکاؤنٹ کے فعال رہنے تک اور بندش یا حتمی مسترد ہونے کے بعد زیادہ سے زیادہ 12 ماہ تک نجی رکھی جاتی ہیں، پھر حذف کر دی جاتی ہیں۔ آپ support@choosemytutor.com پر رابطہ کر کے اپنی معلومات درست کرنے یا اکاؤنٹ اور ذاتی ڈیٹا حذف کرنے کی درخواست کر سکتے ہیں؛ ادائیگی، ٹیکس، حفاظت یا قانونی وجہ سے رکھنا ضروری ریکارڈ صرف اسی مقصد کے لیے رکھا جاتا ہے۔")]],
+    ["child-safety", "heart", t("Child safety & safeguarding", "بچوں کی حفاظت"), [
+      t("Accounts for children are created and managed by a parent or guardian, who approves tutors, bookings and messages. Tutors, academies and companies must not ask a child for private contact details, photos or meetings outside the platform, and all communication stays inside ChooseMyTutor where it can be reported and reviewed.", "بچوں کے اکاؤنٹس والدین یا سرپرست بناتے اور چلاتے ہیں، جو اساتذہ، بکنگز اور پیغامات کی منظوری دیتے ہیں۔ اساتذہ، اکیڈمیاں اور کمپنیاں بچے سے نجی رابطہ تفصیلات، تصاویر یا پلیٹ فارم سے باہر ملاقات نہیں مانگ سکتیں، اور تمام رابطہ ChooseMyTutor کے اندر رہتا ہے جہاں اس کی رپورٹ اور جائزہ ہو سکتا ہے۔"),
+      t("Use the report and block tools for any concern. Reports involving a child are treated as urgent: the account can be restricted while we review, and serious concerns are escalated to the appropriate authorities where required.", "کسی بھی خدشے پر رپورٹ اور بلاک کے اوزار استعمال کریں۔ بچے سے متعلق رپورٹس فوری سمجھی جاتی ہیں: جائزے کے دوران اکاؤنٹ محدود کیا جا سکتا ہے، اور سنگین خدشات ضرورت پڑنے پر متعلقہ حکام تک پہنچائے جاتے ہیں۔")]],
+    ["cancellation-policy", "calendar", t("Cancellation policy", "منسوخی کی پالیسی"), [
+      t("You may cancel or reschedule a lesson free of charge up to 12 hours before its start time. Cancelling or rescheduling less than 12 hours before, or not attending, may be charged under the booking terms shown when you book. If the teacher misses a class, you receive a make-up class or a refund/credit for that class.", "آپ سبق شروع ہونے سے 12 گھنٹے پہلے تک مفت منسوخ یا تبدیل کر سکتے ہیں۔ 12 گھنٹے سے کم وقت پر منسوخی یا تبدیلی، یا حاضر نہ ہونے پر، بکنگ کے وقت دکھائی گئی شرائط کے مطابق رقم لگ سکتی ہے۔ اگر استاد کلاس چھوڑ دے تو آپ کو متبادل کلاس یا اس کلاس کی رقم واپسی/کریڈٹ ملتا ہے۔"),
+      t("One free trial lesson is available between the same learner and tutor. Times are stored in UTC and shown in your local time zone; please check the date and time in your time zone before confirming.", "ایک ہی طالب علم اور استاد کے درمیان ایک مفت آزمائشی سبق دستیاب ہے۔ اوقات UTC میں محفوظ ہوتے ہیں اور آپ کے مقامی ٹائم زون میں نظر آتے ہیں؛ تصدیق سے پہلے اپنے ٹائم زون میں تاریخ اور وقت دیکھ لیں۔")]],
+    ["refund-policy", "wallet", t("Refund policy", "رقم واپسی کی پالیسی"), [
+      t("A refund or credit applies when: the teacher misses the class and no make-up class is taken; a paid lesson does not take place because of the tutor, academy or company; or a payment was taken in error, for example twice for the same booking. Completed lessons are not refunded. Subscription and plan payments are refunded only where the plan was not provided or the payment was taken in error.", "رقم واپسی یا کریڈٹ اس وقت لاگو ہوتا ہے جب: استاد کلاس چھوڑ دے اور متبادل کلاس نہ لی جائے؛ ادا شدہ سبق استاد، اکیڈمی یا کمپنی کی وجہ سے نہ ہو؛ یا ادائیگی غلطی سے لی گئی ہو، مثلاً ایک ہی بکنگ کے لیے دو بار۔ مکمل اسباق کی رقم واپس نہیں ہوتی۔ Subscription اور plan ادائیگیاں صرف اس وقت واپس ہوتی ہیں جب plan فراہم نہ کیا گیا ہو یا ادائیگی غلطی سے لی گئی ہو۔"),
+      t("To request a refund, contact support@choosemytutor.com or open a dispute on the booking. We review the booking record, messages and attendance, and tell you the decision. Approved refunds go back to the original payment method through Stripe. While payments are opening soon and no money is taken, there is nothing to refund.", "رقم واپسی کے لیے support@choosemytutor.com پر رابطہ کریں یا بکنگ پر تنازع کھولیں۔ ہم بکنگ ریکارڈ، پیغامات اور حاضری دیکھ کر فیصلہ بتاتے ہیں۔ منظور شدہ رقم Stripe کے ذریعے اصل ادائیگی کے طریقے پر واپس جاتی ہے۔ جب تک ادائیگیاں جلد کھلنے والی ہیں اور کوئی رقم نہیں لی جاتی، واپسی کے لیے کچھ نہیں ہے۔")]],
+    ["tutor-agreement", "pen", t("Tutor agreement", "استاد کا معاہدہ"), [
+      t("Tutors on ChooseMyTutor are independent. You set your own lesson fee, subjects, levels and availability, and you are responsible for your lessons, qualifications and tax. Your profile becomes public after approval, and the Verified badge is given only after identity and qualification checks.", "ChooseMyTutor پر اساتذہ آزاد ہیں۔ آپ اپنی سبق فیس، مضامین، درجے اور دستیابی خود مقرر کرتے ہیں، اور اپنے اسباق، قابلیت اور ٹیکس کے ذمہ دار ہیں۔ آپ کی پروفائل منظوری کے بعد عوامی ہوتی ہے، اور Verified بیج صرف شناخت اور قابلیت کی جانچ کے بعد ملتا ہے۔"),
+      t("Teacher plans are Starter USD 4.99, Pro USD 9.99 and Premium USD 19.99 per month. No plan buys first position in search results; Featured promotion is always labelled Featured — sponsored. You must keep contact details private, communicate inside the platform, attend booked lessons on time, and follow the child safety policy.", "استاد plans ہیں: Starter USD 4.99، Pro USD 9.99 اور Premium USD 19.99 فی مہینہ۔ کوئی plan تلاش کے نتائج میں پہلی جگہ نہیں خریدتا؛ Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے۔ آپ کو رابطہ تفصیلات نجی رکھنی ہیں، پلیٹ فارم کے اندر رابطہ کرنا ہے، بک شدہ اسباق میں وقت پر حاضر ہونا ہے، اور بچوں کی حفاظت کی پالیسی پر عمل کرنا ہے۔")]],
+    ["academy-company", "building", t("Academy & company policy", "اکیڈمی اور کمپنی پالیسی"), [
+      t("Academies and companies register as independent organisations with their own name, logo, teachers and courses. Registration details such as NTN/tax number, registration number and the owner or responsible person's national ID are private and are used only for approval and verification; they are never shown publicly.", "اکیڈمیاں اور کمپنیاں اپنے نام، لوگو، اساتذہ اور کورسز کے ساتھ آزاد اداروں کے طور پر رجسٹر ہوتی ہیں۔ NTN/ٹیکس نمبر، رجسٹریشن نمبر اور مالک یا ذمہ دار شخص کا قومی شناختی نمبر جیسی تفصیلات نجی ہیں اور صرف منظوری اور تصدیق کے لیے استعمال ہوتی ہیں؛ یہ عوامی طور پر کبھی نظر نہیں آتیں۔"),
+      t("Academy/Company plans are Normal USD 30, Good USD 50 and Professional (Visible) USD 100 per month. The Academy/Company Verified badge is USD 30 after identity and registration documents are checked. After approval your profile is locked; use Change to edit it and Save to lock it again. Prices are shown on the Pricing page and can be changed by admin; a price change never charges you without your agreement.", "اکیڈمی/کمپنی plans ہیں: Normal USD 30، Good USD 50 اور Professional (Visible) USD 100 فی مہینہ۔ اکیڈمی/کمپنی Verified بیج شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد USD 30 ہے۔ منظوری کے بعد آپ کی پروفائل بند رہتی ہے؛ تبدیلی کے لیے Change اور دوبارہ بند کرنے کے لیے Save استعمال کریں۔ قیمتیں Pricing صفحے پر نظر آتی ہیں اور ایڈمن انہیں بدل سکتا ہے؛ قیمت کی تبدیلی آپ کی رضامندی کے بغیر آپ سے رقم نہیں لیتی۔")]],
+    ["payments-payouts", "card", t("Payments & payouts", "ادائیگیاں اور رقوم کی ترسیل"), [
+      t("Payments on ChooseMyTutor are by card through Stripe only. You enter your card in Stripe's secure card form; ChooseMyTutor never sees or stores your full card number. A payment is confirmed only when Stripe confirms it. The lesson fee is set by the tutor, academy or company and shown before you pay.", "ChooseMyTutor پر ادائیگی صرف Stripe کے ذریعے کارڈ سے ہوتی ہے۔ آپ اپنا کارڈ Stripe کے محفوظ کارڈ فارم میں درج کرتے ہیں؛ ChooseMyTutor آپ کا مکمل کارڈ نمبر کبھی نہیں دیکھتا اور محفوظ نہیں کرتا۔ ادائیگی اسی وقت کنفرم ہوتی ہے جب Stripe اس کی تصدیق کرے۔ سبق فیس استاد، اکیڈمی یا کمپنی مقرر کرتی ہے اور ادائیگی سے پہلے نظر آتی ہے۔"),
+      t("A single marketplace commission of 15% applies to lessons paid through ChooseMyTutor; the tutor sees the payout amount (fee minus commission) before accepting. Payouts are made through Stripe to the tutor, academy or company. Payments are opening soon: while payments are off, no money is taken, no card is asked for, and checkout is refused.", "ChooseMyTutor کے ذریعے ادا شدہ اسباق پر ایک ہی مارکیٹ پلیس کمیشن 15% لاگو ہوتا ہے؛ استاد قبول کرنے سے پہلے ملنے والی رقم (فیس منفی کمیشن) دیکھتا ہے۔ رقوم Stripe کے ذریعے استاد، اکیڈمی یا کمپنی کو بھیجی جاتی ہیں۔ ادائیگیاں جلد کھلیں گی: جب تک ادائیگی بند ہے، کوئی رقم نہیں لی جاتی، کارڈ نہیں مانگا جاتا، اور checkout قبول نہیں ہوتا۔")]],
+    ["referrals-points", "spark", t("Referrals & points", "حوالے اور پوائنٹس"), [
+      t("Credits (points) are used by tutors to send offers to student requirements. New tutors receive 100 free credits, 10 free credits every day, and their first 3 leads free. A lead that is invalid, spam, or unread after 7 days can be refunded after admin checks. Free and promotional credits cannot be cashed out.", "کریڈٹ (points) اساتذہ طالب علم کی ضرورتوں پر پیشکش بھیجنے کے لیے استعمال کرتے ہیں۔ نئے اساتذہ کو 100 مفت کریڈٹ، روزانہ 10 مفت کریڈٹ، اور پہلی 3 leads مفت ملتی ہیں۔ غلط، spam، یا 7 دن تک نہ پڑھی گئی lead ایڈمن جانچ کے بعد واپس ہو سکتی ہے۔ مفت اور پروموشنل کریڈٹ نقد میں تبدیل نہیں ہوتے۔"),
+      t("Referral rewards, where offered, are paid only after a real paid lesson and the refund window, and are reversed if that payment is refunded. Creating fake accounts or fake bookings to earn credits or rewards leads to removal and loss of the credits or rewards.", "حوالہ انعامات، جہاں پیش کیے جائیں، صرف اصل ادا شدہ سبق اور رقم واپسی کی مدت کے بعد دیے جاتے ہیں، اور اگر وہ ادائیگی واپس ہو تو انعام بھی واپس ہو جاتا ہے۔ کریڈٹ یا انعام کے لیے جعلی اکاؤنٹس یا جعلی بکنگز بنانے پر اکاؤنٹ ختم اور کریڈٹ یا انعام ضبط ہو سکتا ہے۔")]]
   ];
-  return pageHead(t("Policies","پالیسیاں"), t("Policies — all drafts","پالیسیاں — سب مسودے"),
-    t("Nothing on this page is approved, in force or legally reviewed yet.","اس صفحے پر کچھ بھی منظور شدہ، نافذ یا قانونی جائزے سے گزرا ہوا نہیں ہے۔")) + `
+  return pageHead(t("Policies", "پالیسیاں"), t("Policies", "پالیسیاں"),
+    t("Our terms, privacy, refund, cancellation, payments and safeguarding policies in plain language. Last updated 19 December 2026.", "ہماری شرائط، رازداری، رقم واپسی، منسوخی، ادائیگی اور حفاظت کی پالیسیاں سادہ زبان میں۔ آخری تازہ کاری 19 دسمبر 2026۔")) + `
   <section class="section"><div class="wrap">
-    <p class="note amber" style="margin-bottom:30px"><b>${t("Draft status.","مسودے کی حالت۔")}</b> ${t("These are the policies the plan requires before a paid launch. Each needs jurisdiction-specific legal and tax review first, so no policy text is published here as if it were final.","یہ وہ پالیسیاں ہیں جو ادا شدہ آغاز سے پہلے منصوبے میں ضروری ہیں۔ ہر ایک کو پہلے متعلقہ ملک کے قانون اور ٹیکس کے مطابق جائزہ چاہیے، اس لیے کوئی پالیسی متن یہاں حتمی سمجھ کر شائع نہیں کیا گیا۔")}</p>
-    <div class="list-card">${rows.map(([ic, h, p], i) => `
-      <div class="policy-row"><span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 23)}</span>
-        <div><h3>${h}</h3><p>${p}</p></div>
-        <span class="draft">${t("Draft — not approved","مسودہ — منظور نہیں")}</span></div>`).join("")}</div>
+    <div class="list-card" style="margin-bottom:30px"><h3>${t("All policies", "تمام پالیسیاں")}</h3>
+      <p>${P.map(([id, ic, h]) => `<a href="/policies#${id}">${h}</a>`).join(" · ")}</p>
+      <p class="fn-meta">${t("Questions about any policy: info@choosemytutor.com · support@choosemytutor.com · complaints@choosemytutor.com", "کسی پالیسی کے بارے میں سوال: info@choosemytutor.com · support@choosemytutor.com · complaints@choosemytutor.com")}</p></div>
+    ${P.map(([id, ic, h, paras], i) => `
+    <article class="list-card" id="${id}" style="margin-bottom:24px">
+      <h2><span class="icon-box ${i % 2 ? "teal" : ""}">${icon(ic, 23)}</span> ${h}</h2>
+      ${paras.map((p) => `<p>${p}</p>`).join("")}
+    </article>`).join("")}
   </div></section>`;
 }
 
@@ -3067,7 +3099,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       ["help", "flag", t("Help centre", "مدد مرکز")]];
     const mine = navRows().filter(([pg]) => !pub.some(([x]) => x === pg));
     return [...pub, ...mine,
-      ["policies", "doc", t("Policies (drafts)", "پالیسیاں (مسودے)")]];
+      ["policies", "doc", t("Policies", "پالیسیاں")]];
   }
   /* Returns true when the page may continue. */
   function gate(el, roles, permission) {
@@ -4754,9 +4786,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       "غیر منظور شدہ ادارہ کبھی عوامی طور پر نظر نہیں آتا۔ منظوری کے بعد لسٹنگ بند ہو جاتی ہے — بدلنے کے لیے Change دبائیں، Save سے دوبارہ بند ہو جائے گی۔")}</p></div>`;
   async function mountInstituteDash(el, section = "overview") {
     if (!gateCap(el, "org:tutors")) return;
-    const [inst, myContact, subjects, languages, docs] = await Promise.all([api.myInstitute(S.user.id),
+    const [inst, myContact, subjects, languages, docs, regDetails] = await Promise.all([api.myInstitute(S.user.id),
       api.myContact(S.user.id).catch(() => ""), api.subjects().catch(() => []),
-      api.languages().catch(() => []), api.myDocuments(S.user.id).catch(() => [])]);
+      api.languages().catch(() => []), api.myDocuments(S.user.id).catch(() => []),
+      api.myRegistrationDetails(S.user.id).catch(() => null)]);
     const teachers = inst ? await api.myInstituteTeachers(inst.id).catch(() => []) : [];
     const teacherForm = (tc = {}) => `<form data-teacher-form="${esc(tc.id || "")}"><div class="form-grid">
         ${field(t("Teacher name *", "استاد کا نام *"), input("name", `required maxlength="120" value="${esc(tc.name || "")}"`))}
@@ -4776,7 +4809,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${tc.id ? `<button class="btn btn-ghost btn-sm" type="button" data-del-teacher="${esc(tc.id)}">${t("Remove teacher", "استاد ہٹائیں")}</button>` : ""}
       </div></form>`;
     const docLabel = { institute_registration: t("Institute registration / business document", "ادارے کی رجسٹریشن / کاروباری دستاویز"),
-      owner_id: t("Owner ID card", "مالک کا شناختی کارڈ") };
+      company_registration: t("Company registration document (scan)", "کمپنی رجسٹریشن دستاویز (اسکین)"),
+      ntn_document: t("NTN document (scan) *", "NTN دستاویز (اسکین) *"),
+      owner_id: t("Owner ID card", "مالک کا شناختی کارڈ"),
+      owner_id_front: t("Owner ID card — front (scan) *", "مالک کا شناختی کارڈ — سامنے (اسکین) *"),
+      owner_id_back: t("Owner ID card — back (scan) *", "مالک کا شناختی کارڈ — پیچھے (اسکین) *"),
+      live_selfie: t("Live picture (taken here) *", "لائیو تصویر (یہیں لی گئی) *") };
     const overviewHtml = `
       <div class="stat-grid">${stat(t("Listing status", "لسٹنگ کی حالت"),
         String(inst?.approval_status || t("not created", "نہیں بنی")).replace(/_/g, " "))}
@@ -4819,16 +4857,32 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <button class="btn btn-primary" type="submit" value="submit">${t("Submit for approval", "منظوری کے لیے جمع کرائیں")}</button>
       </div></form></div>
       `;
-    const documentsHtml = `<div class="list-card"><h3>${t("Verification documents (private)", "تصدیقی دستاویزات (نجی)")}</h3>
-      <p class="fn-meta">${t("Only you and admin can open these. Never send documents by chat or email. The blue Verified badge is given only after admin checks these documents and approves the listing.",
-        "یہ صرف آپ اور ایڈمن کھول سکتے ہیں۔ دستاویزات چیٹ یا ای میل سے کبھی نہ بھیجیں۔ نیلا Verified بیج صرف تب ملتا ہے جب ایڈمن یہ دستاویزات جانچ کر لسٹنگ منظور کرے۔")}</p>
-      ${docs.filter((d) => docLabel[d.kind]).length
-        ? docs.filter((d) => docLabel[d.kind]).map((d) => `<p>${esc(docLabel[d.kind])} ${pill(d.status)}${d.review_reason ? " — " + esc(d.review_reason) : ""}</p>`).join("")
-        : `<p>${t("No verification documents uploaded yet.", "ابھی کوئی تصدیقی دستاویز اپ لوڈ نہیں ہوئی۔")}</p>`}
+    const documentsHtml = `<div class="list-card"><h3>${t("Upload your documents", "اپنی دستاویزات اپ لوڈ کریں")}</h3>
+      <p class="fn-meta">${t("Company and Academy are the same here. First your NTN, then your documents: NTN document scan, owner ID card front and back scans, and a live picture taken here with your camera. Everything is saved privately on our server — only you and admin can open it, and admin can only view it, not download it. Never send documents by chat or email.",
+        "کمپنی اور اکیڈمی یہاں ایک جیسی ہیں۔ پہلے NTN، پھر دستاویزات: NTN دستاویز کا اسکین، مالک کے شناختی کارڈ کے سامنے اور پیچھے کے اسکین، اور یہیں کیمرے سے لی گئی لائیو تصویر۔ سب کچھ ہمارے سرور پر نجی محفوظ ہوتا ہے — صرف آپ اور ایڈمن کھول سکتے ہیں، اور ایڈمن صرف دیکھ سکتا ہے، ڈاؤن لوڈ نہیں کر سکتا۔ دستاویزات چیٹ یا ای میل سے کبھی نہ بھیجیں۔")}</p>
+      <p class="fn-meta"><b>${t("Verified badge: $30", "Verified بیج: $30")}</b> — ${t("same for Academy, Company and Teacher. Payments are OFF right now, so no charge is taken; the badge is given only after admin approves these documents. Academy/Company plans are the same: Normal $30, Good $50, Professional $100 per month.",
+        "اکیڈمی، کمپنی اور استاد سب کے لیے ایک جیسا۔ ابھی payments بند ہیں، اس لیے کوئی رقم نہیں کٹے گی؛ بیج صرف تب ملے گا جب ایڈمن یہ دستاویزات منظور کرے۔ اکیڈمی/کمپنی plans بھی ایک جیسے ہیں: Normal $30، Good $50، Professional $100 فی مہینہ۔")}</p>
+      ${Object.keys(docLabel).filter((k) => ["ntn_document","company_registration","owner_id_front","owner_id_back","live_selfie"].includes(k)).map((k) => {
+        const d = docs.find((x) => x.kind === k);
+        return `<p>${d ? "✓" : "○"} ${esc(docLabel[k])} ${d ? pill(d.status) + (d.review_reason ? " — " + esc(d.review_reason) : "") : pill(t("missing", "باقی ہے"))}</p>`; }).join("")}
       <form id="fn-inst-docs"><div class="form-grid">
-        ${field(docLabel.institute_registration, input("regDoc", 'type="file" accept="image/*,application/pdf"'))}
-        ${field(docLabel.owner_id, input("ownerDoc", 'type="file" accept="image/*,application/pdf"'))}
-      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Upload documents", "دستاویزات اپ لوڈ کریں")}</button></div></form></div>
+        ${field(t("NTN / tax number *", "NTN / ٹیکس نمبر *"), input("taxNumber", `required maxlength="40" value="${esc(regDetails?.tax_number || "")}" placeholder="e.g. 1234567-8"`))}
+        ${field(docLabel.ntn_document, input("ntnDoc", 'type="file" accept="image/jpeg,image/png,image/webp,application/pdf"'))}
+        ${field(docLabel.company_registration, input("regDoc", 'type="file" accept="image/jpeg,image/png,image/webp,application/pdf"'))}
+        ${field(docLabel.owner_id_front, input("idFront", 'type="file" accept="image/jpeg,image/png,image/webp,application/pdf"'))}
+        ${field(docLabel.owner_id_back, input("idBack", 'type="file" accept="image/jpeg,image/png,image/webp,application/pdf"'))}
+      </div>
+      <div class="field"><label>${docLabel.live_selfie}</label>
+        <video id="fn-selfie-video" playsinline muted style="display:none;width:min(320px,100%);border-radius:14px"></video>
+        <canvas id="fn-selfie-canvas" style="display:none;width:min(320px,100%);border-radius:14px"></canvas>
+        <div class="fn-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="fn-selfie-start">${t("Open camera", "کیمرہ کھولیں")}</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="fn-selfie-take" disabled>${t("Take live picture", "لائیو تصویر لیں")}</button>
+        </div>
+        <small>${t("The live picture must be taken here — a saved photo from your gallery is not accepted for this. If your camera does not open, use this instead:", "لائیو تصویر یہیں لینی ہے — گیلری کی محفوظ تصویر اس کے لیے قبول نہیں۔ اگر کیمرہ نہ کھلے تو یہ استعمال کریں:")}</small>
+        <input type="file" name="selfieFile" accept="image/*" capture="user">
+      </div>
+      <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Upload documents", "دستاویزات اپ لوڈ کریں")}</button></div></form></div>
       `;
     const teachersHtml = `<div class="list-card"><h3>${t("Our teachers", "ہمارے اساتذہ")}</h3>
       <p class="fn-meta">${t("Your institute's own teachers teach the lessons. Add each teacher here — name, subjects, languages, photo, experience and fee if you want. Teachers show on your public institute listing only while your institute is approved. Students can message you or book a lesson with a named teacher. If a teacher later makes their own tutor account, linking the two is a future option — it is not done automatically.",
@@ -4897,18 +4951,89 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         : t("Institute draft saved. It is not public.", "ادارے کا مسودہ محفوظ ہو گیا۔ یہ عوامی نہیں ہے۔");
       render(false);
     });
+    let selfieBlob = null, selfieStream = null;
+    const stopSelfie = () => { selfieStream?.getTracks().forEach((tr) => tr.stop()); selfieStream = null; };
+    const startBtn = $f("#fn-selfie-start", el), takeBtn = $f("#fn-selfie-take", el);
+    if (startBtn) startBtn.onclick = async () => {
+      try {
+        selfieStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        const v = $f("#fn-selfie-video", el); v.srcObject = selfieStream; v.style.display = "";
+        await v.play(); takeBtn.disabled = false; startBtn.disabled = true;
+      } catch (e) { startBtn.insertAdjacentHTML("afterend", L.error(new Error(t(
+        "Camera did not open. Allow camera permission, or use the camera file option below.",
+        "کیمرہ نہیں کھلا۔ کیمرے کی اجازت دیں، یا نیچے والا کیمرہ آپشن استعمال کریں۔")))); }
+    };
+    if (takeBtn) takeBtn.onclick = () => {
+      const v = $f("#fn-selfie-video", el), c = $f("#fn-selfie-canvas", el);
+      c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      c.style.display = ""; v.style.display = "none"; stopSelfie(); takeBtn.disabled = true;
+      c.toBlob((b) => { selfieBlob = b; }, "image/jpeg", 0.9);
+    };
     onSubmit($f("#fn-inst-docs", el), async (f) => {
-      for (const [fieldName, kind] of [["regDoc", "institute_registration"], ["ownerDoc", "owner_id"]]) {
+      const taxNumber = String(f.get("taxNumber") || "").trim();
+      if (!/^[0-9][0-9\-]{4,}$/.test(taxNumber))
+        throw new Error(t("Write your correct NTN / tax number first — documents come after NTN.",
+          "پہلے اپنا درست NTN / ٹیکس نمبر لکھیں — دستاویزات NTN کے بعد آتی ہیں۔"));
+      await api.saveRegistrationDetails(S.user.id, regDetails?.role || (inst?.org_type === "company" ? "company" : "institute"), {
+        orgName: regDetails?.org_name || inst?.name || "", taxNumber,
+        registrationDetails: regDetails?.registration_details || "",
+        responsiblePersonName: regDetails?.responsible_person_name || "",
+        nationalIdNumber: regDetails?.national_id_number || "",
+        websiteUrl: regDetails?.website_url || "", profileLinks: (regDetails?.profile_links || []).join("\n"),
+        qualifications: regDetails?.qualifications || "" });
+      const okTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+      let uploaded = 0;
+      for (const [fieldName, kind] of [["ntnDoc", "ntn_document"], ["regDoc", "company_registration"],
+          ["idFront", "owner_id_front"], ["idBack", "owner_id_back"]]) {
         const file = f.get(fieldName);
         if (file?.size) {
+          if (!okTypes.includes(file.type))
+            throw new Error(t("Documents must be a JPG, PNG, WebP scan or PDF.", "دستاویزات JPG، PNG، WebP اسکین یا PDF ہونی چاہئیں۔"));
+          if (file.size > 10485760)
+            throw new Error(t("Document is too big — maximum 10 MB.", "دستاویز بہت بڑی ہے — زیادہ سے زیادہ 10 MB۔"));
           const path = await api.uploadFile("tuvio-verification", S.user.id, file);
-          await api.saveDocument(S.user.id, kind, path);
+          await api.saveDocument(S.user.id, kind, path); uploaded++;
         }
       }
-      S.flash = t("Documents uploaded. They are private and waiting for admin review.",
-        "دستاویزات اپ لوڈ ہو گئیں۔ یہ نجی ہیں اور ایڈمن جائزے کی منتظر ہیں۔");
+      const selfieFile = f.get("selfieFile");
+      const selfie = selfieBlob ? new File([selfieBlob], "live-selfie.jpg", { type: "image/jpeg" })
+        : (selfieFile?.size ? selfieFile : null);
+      if (selfie) {
+        if (!String(selfie.type).startsWith("image/"))
+          throw new Error(t("Live picture must be a photo taken here.", "لائیو تصویر یہیں لی گئی تصویر ہونی چاہیے۔"));
+        const path = await api.uploadFile("tuvio-verification", S.user.id, selfie);
+        await api.saveDocument(S.user.id, "live_selfie", path); uploaded++;
+      }
+      stopSelfie();
+      S.flash = uploaded
+        ? t("Documents uploaded to our server. They are private and waiting for admin review — admin can view them, not download them.",
+            "دستاویزات ہمارے سرور پر اپ لوڈ ہو گئیں۔ یہ نجی ہیں اور ایڈمن جائزے کی منتظر ہیں — ایڈمن دیکھ سکتا ہے، ڈاؤن لوڈ نہیں کر سکتا۔")
+        : t("NTN saved. Now upload the document scans and take your live picture.",
+            "NTN محفوظ ہو گیا۔ اب دستاویزات کے اسکین اپ لوڈ کریں اور لائیو تصویر لیں۔");
       render(false);
     });
+  }
+  /* View-only document viewer: short-lived signed link fetched as blob,
+     shown inline, no download button/link. (A screenshot by the viewer
+     cannot be fully prevented in a browser.) */
+  async function openDocViewOnly(btn) {
+    btn.disabled = true;
+    try {
+      const url = await api.signedFileUrl("tuvio-verification", btn.dataset.openDoc);
+      if (!url) throw new Error("Document link did not open.");
+      const res = await fetch(url); if (!res.ok) throw new Error("Document did not load.");
+      const blob = await res.blob(); const objUrl = URL.createObjectURL(blob);
+      let box = btn.parentElement.querySelector("[data-doc-viewer]");
+      if (!box) { box = document.createElement("div"); box.dataset.docViewer = "1";
+        box.style.cssText = "margin:10px 0"; btn.parentElement.appendChild(box); }
+      const isPdf = blob.type === "application/pdf" || /\.pdf$/i.test(btn.dataset.openDoc);
+      box.innerHTML = `<p class="fn-meta">View only — download is not available.</p>` + (isPdf
+        ? `<iframe title="Document" src="${objUrl}#toolbar=0&navpanes=0" style="width:100%;height:520px;border:0;border-radius:12px"></iframe>`
+        : `<img alt="Document" src="${objUrl}" draggable="false" style="max-width:100%;border-radius:12px">`);
+      box.oncontextmenu = (e) => e.preventDefault();
+    } catch (e) { btn.insertAdjacentHTML("afterend", L.error(e)); }
+    btn.disabled = false;
   }
   async function mountAdminInstitutes(el) {
     if (!gateCap(el, "admin:dashboard", "approve_institute")) return;
@@ -4925,7 +5050,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <p class="fn-meta">${t("Subjects", "مضامین")}: ${esc((p.subjects || []).join(", ") || "—")} · ${t("Languages", "زبانیں")}: ${esc((p.languages || []).join(", ") || "—")} · ${esc((p.teaching_modes || []).map(modeLabel).join(", "))}</p>
       ${contacts[p.owner_id] ? `<p class="fn-meta">${t("Private contact (admin only)", "نجی رابطہ (صرف ایڈمن)")} <span dir="ltr">${esc(contacts[p.owner_id])}</span></p>` : ""}
       <p class="fn-meta"><b>${t("Verification documents", "تصدیقی دستاویزات")}:</b>
-      ${docs.length ? docs.map((d) => `${esc(d.kind.replace(/_/g, " "))} (${esc(d.status)}) <button class="btn btn-ghost btn-sm" type="button" data-open-doc="${esc(d.storage_path)}">${t("Open (private link)", "کھولیں (نجی لنک)")}</button>`).join(" · ")
+      ${docs.length ? docs.map((d) => `${esc(d.kind.replace(/_/g, " "))} (${esc(d.status)}) <button class="btn btn-ghost btn-sm" type="button" data-open-doc="${esc(d.storage_path)}">${t("View only", "صرف دیکھیں")}</button>`).join(" · ")
         : t("none uploaded yet", "ابھی کوئی اپ لوڈ نہیں ہوئی")}</p>
       <form data-inst-review="${esc(p.id)}"><div class="form-grid">
         ${field(t("Decision", "فیصلہ"), sel("decision", [["approved", t("Approve", "منظور کریں")],
@@ -4935,10 +5060,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save decision", "فیصلہ محفوظ کریں")}</button></div></form>
       </div>`; }).join("")
       : emptyState("shield", "", t("No institute listings waiting for review", "جائزے کے منتظر کوئی ادارہ لسٹنگ نہیں"), "", "")));
-    $$f("[data-open-doc]", el).forEach((b) => b.onclick = async () => { b.disabled = true;
-      try { const url = await api.signedFileUrl("tuvio-verification", b.dataset.openDoc);
-        if (url) window.open(url, "_blank", "noopener"); } catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); }
-      b.disabled = false; });
+    $$f("[data-open-doc]", el).forEach((b) => b.onclick = () => openDocViewOnly(b));
     $$f("[data-inst-review]", el).forEach((form) => onSubmit(form, async (f) => {
       await api.adminReviewInstitute(form.dataset.instReview, f.get("decision"),
         f.get("reason"), f.get("verified") === "on");
@@ -5013,9 +5135,20 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     <div class="list-card"><h3>${t("Subscription plans — Tutor", "Subscription plans — استاد")}</h3>
     <div class="grid grid-2">${planCard(pricing.plans?.tutor?.free, t("Tutor", "استاد"))}
     ${planCard(pricing.plans?.tutor?.premium, t("Tutor Premium", "استاد Premium"))}</div></div>
-    <div class="list-card"><h3>${t("Subscription plans — Institute", "Subscription plans — ادارہ")}</h3>
-    <div class="grid grid-2">${planCard(pricing.plans?.institute?.free, t("Institute", "ادارہ"))}
-    ${planCard(pricing.plans?.institute?.premium, t("Institute Premium", "ادارہ Premium"))}</div></div>`;
+    <div class="list-card"><h3>${t("Academy / Company plans", "اکیڈمی / کمپنی plans")}</h3>
+    <div class="grid grid-3">${planCard({ name: t("Normal", "Normal"), monthly: pricing.academyPlansUsd?.normal ?? 30, yearly: 0,
+      features: [t("Academy/company listing after approval", "منظوری کے بعد اکیڈمی/کمپنی لسٹنگ"),
+        t("Your teachers and courses on your page", "آپ کے اساتذہ اور کورسز آپ کے صفحے پر"),
+        t("Student enquiries and institute dashboard", "طالب علم کی درخواستیں اور ادارے کا ڈیش بورڈ")] }, t("Academy / Company", "اکیڈمی / کمپنی"))}
+    ${planCard({ name: t("Good", "Good"), monthly: pricing.academyPlansUsd?.good ?? 50, yearly: 0,
+      features: [t("Everything in Normal", "Normal کی سب سہولتیں"),
+        t("More prominent academy/company presentation", "اکیڈمی/کمپنی کی زیادہ نمایاں پیشکش"),
+        t("Priority support", "ترجیحی سپورٹ")] }, t("Academy / Company", "اکیڈمی / کمپنی"))}
+    ${planCard({ name: t("Professional (Visible)", "Professional (Visible)"), monthly: pricing.academyPlansUsd?.professional ?? 100, yearly: 0,
+      features: [t("Everything in Good", "Good کی سب سہولتیں"),
+        t("Most visible academy/company presentation", "اکیڈمی/کمپنی کی سب سے نمایاں پیشکش"),
+        t("Featured promotion is always labelled Featured — sponsored", "Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے")] }, t("Academy / Company", "اکیڈمی / کمپنی"))}</div>
+    <p class="note"><b>${t("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج")}: USD ${esc(pricing.academyVerifiedUsd ?? 30)}</b> — ${t("after identity and registration documents are checked. Payments are opening soon: today no money is taken and checkout is refused while payments are off.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔ ادائیگیاں جلد کھلیں گی: آج کوئی رقم نہیں لی جاتی اور ادائیگی بند ہونے تک checkout قبول نہیں ہوتا۔")}</p></div>`;
   async function mountPricing(el) {
     const pricing = await api.pricingSettings();
     const pub = await api.publicPricing().catch(() => ({}));
@@ -5040,6 +5173,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("25% lead-credit discount at Starter; Pro adds the Premium badge + 50% lead-credit discount. No tier buys search ranking.", "Starter پر 25% لیڈ کریڈٹ رعایت؛ Pro میں Premium بیج + 50% لیڈ رعایت۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
           <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, Premium badge, 50% lead-credit discount, 50% promotion (Featured) discount and priority support. No tier buys search ranking.", "Pro کی سب سہولتیں، Premium بیج، 50% لیڈ رعایت، 50% پروموشن (Featured) رعایت اور ترجیحی سپورٹ۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
           <li>${t("Free plan stays free. Cancel any time; access continues until the paid period ends. No plan charges while payments are off.", "Free plan مفت رہے گا۔ کبھی بھی منسوخ کریں؛ ادا شدہ مدت کے اختتام تک رسائی رہے گی۔ ادائیگی بند ہونے تک کوئی plan رقم نہیں لیتا۔")}</li></ul></div>
+        <div class="card"><h3>${t("For academies & companies", "اکیڈمیوں اور کمپنیوں کے لیے")}</h3><ul>
+          <li><b>${t("Normal", "Normal")} USD ${esc(pricing.academyPlansUsd?.normal ?? 30)}/${t("month", "مہینہ")}</b> — ${t("academy/company listing after approval, your teachers and courses on your page, student enquiries and dashboard.", "منظوری کے بعد اکیڈمی/کمپنی لسٹنگ، آپ کے اساتذہ اور کورسز آپ کے صفحے پر، طالب علم کی درخواستیں اور ڈیش بورڈ۔")}</li>
+          <li><b>${t("Good", "Good")} USD ${esc(pricing.academyPlansUsd?.good ?? 50)}/${t("month", "مہینہ")}</b> — ${t("everything in Normal, more prominent presentation and priority support.", "Normal کی سب سہولتیں، زیادہ نمایاں پیشکش اور ترجیحی سپورٹ۔")}</li>
+          <li><b>${t("Professional (Visible)", "Professional (Visible)")} USD ${esc(pricing.academyPlansUsd?.professional ?? 100)}/${t("month", "مہینہ")}</b> — ${t("everything in Good with the most visible academy/company presentation. Featured promotion is always labelled Featured — sponsored.", "Good کی سب سہولتیں، اکیڈمی/کمپنی کی سب سے نمایاں پیشکش کے ساتھ۔ Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے۔")}</li>
+          <li><b>${t("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج")}: USD ${esc(pricing.academyVerifiedUsd ?? 30)}</b> — ${t("after identity and registration documents are checked.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔")}</li>
+          <li>${t("Payments are opening soon — no plan charges today and checkout is refused while payments are off.", "ادائیگیاں جلد کھلیں گی — آج کوئی plan رقم نہیں لیتا اور ادائیگی بند ہونے تک checkout قبول نہیں ہوتا۔")}</li></ul></div>
         <div class="card"><h3>${t("Commission (only when payments open)", "کمیشن (صرف ادائیگی کھلنے پر)")}</h3><ul>
           <li>${t("A single marketplace commission on lessons paid through ChooseMyTutor:", "ChooseMyTutor کے ذریعے ادا شدہ اسباق پر ایک ہی مارکیٹ پلیس کمیشن:")} <b>${esc(mComm)}%</b>.</li>
           <li>${t("One commission per payment. Example: a USD 100 marketplace lesson keeps USD", "فی ادائیگی ایک ہی کمیشن۔ مثال: USD 100 کے مارکیٹ پلیس سبق پر USD")} ${esc((100 - mComm).toFixed(0))} ${t("for the tutor before any provider fees.", "استاد کے لیے، provider فیس سے پہلے۔")}</li></ul>
@@ -5167,16 +5306,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     setHtml(el, dash("admin/documents", rows.length ? rows.map((d) => `<div class="list-card">
       <h3>${esc(d.kind.replace(/_/g, " "))} ${pill(d.status)}</h3>
       <p class="fn-meta">${t("Account", "اکاؤنٹ")} ${esc(d.user_id)} · ${esc(when(d.created_at))}</p>
-      <div class="fn-actions"><button class="btn btn-ghost btn-sm" type="button" data-open-doc="${esc(d.storage_path)}">${t("Open document (private link)", "دستاویز کھولیں (نجی لنک)")}</button></div>
+      <div class="fn-actions"><button class="btn btn-ghost btn-sm" type="button" data-open-doc="${esc(d.storage_path)}">${t("View document only", "دستاویز صرف دیکھیں")}</button></div>
       <form data-doc-review="${esc(d.id)}"><div class="form-grid">
         ${field(t("Decision", "فیصلہ"), sel("status", [["approved", t("Approve", "منظور کریں")], ["rejected", t("Reject", "مسترد کریں")], ["submitted", t("Back to submitted", "واپس جمع شدہ")]]))}
         ${field(t("Reason", "وجہ"), input("reason", 'maxlength="500"'))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save", "محفوظ کریں")}</button></div></form></div>`).join("")
       : emptyState("doc", "", t("No documents uploaded yet", "ابھی کوئی دستاویز اپ لوڈ نہیں ہوئی"), "", "")));
-    $$f("[data-open-doc]", el).forEach((b) => b.onclick = async () => { b.disabled = true;
-      try { const url = await api.signedFileUrl("tuvio-verification", b.dataset.openDoc);
-        if (url) window.open(url, "_blank", "noopener"); } catch (e) { b.insertAdjacentHTML("afterend", L.error(e)); }
-      b.disabled = false; });
+    $$f("[data-open-doc]", el).forEach((b) => b.onclick = () => openDocViewOnly(b));
     $$f("[data-doc-review]", el).forEach((form) => onSubmit(form, async (f) => {
       await api.adminReviewDocument(form.dataset.docReview, f.get("status"), f.get("reason"));
       S.flash = t("Document decision saved.", "دستاویز کا فیصلہ محفوظ ہو گیا۔"); render(false); }));
@@ -5396,7 +5532,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       home_tuition_enabled:false, verification_fee_enabled:false, verification_fee_usd:5,
       free_trial_classes:1, cancellation_hours:12, teacher_missed_rule:"makeup_or_credit",
       recording_default_off:true, student_premium_usd:49, teacher_starter_usd:4.99,
-      teacher_pro_usd:9.99, teacher_premium_usd:19.99, payments_enabled:false,
+      teacher_pro_usd:9.99, teacher_premium_usd:19.99, academy_normal_usd:30,
+      academy_good_usd:50, academy_professional_usd:100, academy_verified_usd:30, payments_enabled:false,
       ...(await api.businessSettings().catch(() => ({}))) };
     const plan = (kind, tier) => pricing?.plans?.[kind]?.[tier] || {};
     const featText = (kind, tier) => (plan(kind, tier).features || []).join("\n");
@@ -5461,6 +5598,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${field(t("Teacher Starter USD/month", "Teacher Starter USD/ماہ"), input("teacher_starter_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_starter_usd)}"`))}
         ${field(t("Teacher Pro USD/month", "Teacher Pro USD/ماہ"), input("teacher_pro_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_pro_usd)}"`))}
         ${field(t("Teacher Premium USD/month", "Teacher Premium USD/ماہ"), input("teacher_premium_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_premium_usd)}"`))}
+        ${field(t("Academy/Company Normal USD/month", "اکیڈمی/کمپنی Normal USD/ماہ"), input("academy_normal_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_normal_usd ?? 30)}"`))}
+        ${field(t("Academy/Company Good USD/month", "اکیڈمی/کمپنی Good USD/ماہ"), input("academy_good_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_good_usd ?? 50)}"`))}
+        ${field(t("Academy/Company Professional (Visible) USD/month", "اکیڈمی/کمپنی Professional (Visible) USD/ماہ"), input("academy_professional_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_professional_usd ?? 100)}"`))}
+        ${field(t("Academy/Company Verified badge USD", "اکیڈمی/کمپنی Verified بیج USD"), input("academy_verified_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_verified_usd ?? 30)}"`))}
         ${field(t("Live payments", "Live ادائیگیاں"), sel("payments_enabled", [["false", t("OFF — payments opening soon", "بند — opening soon")]], "false"))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save business settings", "کاروباری ترتیبات محفوظ کریں")}</button></div></form></div>
       ${L.payment()}`));
@@ -5476,6 +5617,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         recording_default_off: f.get("recording_default_off") === "true",
         student_premium_usd: num("student_premium_usd"), teacher_starter_usd: num("teacher_starter_usd"),
         teacher_pro_usd: num("teacher_pro_usd"), teacher_premium_usd: num("teacher_premium_usd"),
+        academy_normal_usd: num("academy_normal_usd"), academy_good_usd: num("academy_good_usd"),
+        academy_professional_usd: num("academy_professional_usd"), academy_verified_usd: num("academy_verified_usd"),
+        institute_normal_usd: num("academy_normal_usd"), institute_good_usd: num("academy_good_usd"),
+        institute_professional_usd: num("academy_professional_usd"), institute_verified_usd: num("academy_verified_usd"),
         payments_enabled: false });
       S.flash = t("Business settings saved. Payments remain OFF.", "کاروباری ترتیبات محفوظ ہو گئیں۔ ادائیگیاں بند رہیں گی۔"); render(false);
     });
@@ -5959,9 +6104,9 @@ try {
      notifications). Long body copy in app.js/functional.js is EN/UR via t();
      this pass translates exact-match leaf text for AR/ZH/MS. */
   const DICT = {
-    ar: {"Find tutors":"ابحث عن معلم","Institutes":"المعاهد","Jobs":"الوظائف","How it works":"كيف يعمل","Pricing":"الأسعار","Blog":"المدونة","Become a tutor":"كن معلمًا","Home":"الرئيسية","Search":"بحث","Messages":"الرسائل","Bookings":"الحجوزات","Profile":"الملف","Log in":"تسجيل الدخول","Register":"إنشاء حساب","Menu":"القائمة","HAMNA Academy":"أكاديمية حمزة","Payments":"المدفوعات","Learn without limits":"تعلم بلا حدود","Post a requirement":"انشر طلبًا","Trust & safety":"الثقة والسلامة","Help centre":"مركز المساعدة","Policies (drafts)":"السياسات (مسودات)","Blog / Articles":"المدونة / المقالات","Points & subscription":"النقاط والاشتراك","Overview":"نظرة عامة","My profile":"ملفي","Settings":"الإعدادات","Notifications":"الإشعارات","Credits":"النقاط","Earnings & payout":"الأرباح والدفع","My requirements":"طلباتي","Offers":"العروض","Favourites":"المفضلة","Documents":"المستندات","Availability":"التوفر","Support":"الدعم","Admin":"المشرف","Users & roles":"المستخدمون والأدوار","Reports":"التقارير","Announcements":"الإعلانات","Save":"حفظ","Cancel":"إلغاء","Submit":"إرسال","Send":"إرسال","Back":"رجوع","Next":"التالي","Continue":"متابعة","Close menu":"إغلاق القائمة","Email":"البريد الإلكتروني","Password":"كلمة المرور","Full name":"الاسم الكامل","Country":"الدولة","City":"المدينة","Subject":"المادة","Level":"المستوى","Language":"اللغة","Budget":"الميزانية","Currency":"العملة","Student / Learner":"طالب","Tutor / Teacher":"معلم","Institute":"معهد","Guardian / Parent":"ولي الأمر","Who are you?":"من أنت؟","Selected":"محدد","Create free account":"إنشاء حساب مجاني","Register as:":"سجّل بصفة:","Student":"طالب","Teacher":"معلم","Parent":"ولي أمر","Academy":"أكاديمية","Company":"شركة","Loading…":"جارٍ التحميل…","That did not work.":"لم ينجح ذلك.","Nothing was saved unless the page says so.":"لم يُحفظ شيء ما لم تقل الصفحة ذلك.","No messages":"لا رسائل","No bookings":"لا حجوزات","Verified":"موثّق","Featured":"مميز","Free":"مجاني","month":"شهر","year":"سنة","Subscribe — opening soon":"اشترك — الإعداد مطلوب","Buy — opening soon":"شراء — الإعداد مطلوب","Coming soon":"قريبًا","Opening soon":"الإعداد مطلوب","Classroom":"الفصل الدراسي","Online":"عبر الإنترنت","All subjects →":"كل المواد ←","Browse tutors by subject":"تصفح المعلمين حسب المادة","Visit HAMNA Academy":"زيارة أكاديمية حمزة","Open":"فتح","Filters":"عوامل التصفية","Any level":"أي مستوى","Any language":"أي لغة","Popular subjects:":"مواد شائعة:","Log out":"تسجيل الخروج","My dashboard":"لوحتي","Check your email":"تحقق من بريدك","Already have an account?":"لديك حساب بالفعل؟","Join class":"انضم إلى الدرس","Book":"احجز","Request":"اطلب","Accept":"قبول","Decline":"رفض","Report":"إبلاغ","Block":"حظر","Review":"تقييم","Completed":"مكتمل","Cancelled":"ملغي","Pending":"قيد الانتظار","Approved":"معتمد","Rejected":"مرفوض"},
-    zh: {"Find tutors":"寻找教师","Institutes":"机构","Jobs":"职位","How it works":"运作方式","Pricing":"价格","Blog":"博客","Become a tutor":"成为教师","Home":"首页","Search":"搜索","Messages":"消息","Bookings":"预订","Profile":"个人资料","Log in":"登录","Register":"注册","Menu":"菜单","HAMNA Academy":"HAMNA 学院","Payments":"付款","Learn without limits":"无界学习","Post a requirement":"发布需求","Trust & safety":"信任与安全","Help centre":"帮助中心","Policies (drafts)":"政策（草案）","Blog / Articles":"博客 / 文章","Points & subscription":"积分与订阅","Overview":"概览","My profile":"我的资料","Settings":"设置","Notifications":"通知","Credits":"积分","Earnings & payout":"收入与提现","My requirements":"我的需求","Offers":"报价","Favourites":"收藏","Documents":"文件","Availability":"可用时间","Support":"支持","Admin":"管理员","Users & roles":"用户与角色","Reports":"举报","Announcements":"公告","Save":"保存","Cancel":"取消","Submit":"提交","Send":"发送","Back":"返回","Next":"下一步","Continue":"继续","Close menu":"关闭菜单","Email":"邮箱","Password":"密码","Full name":"姓名","Country":"国家","City":"城市","Subject":"科目","Level":"级别","Language":"语言","Budget":"预算","Currency":"货币","Student / Learner":"学生","Tutor / Teacher":"教师","Institute":"机构","Guardian / Parent":"家长/监护人","Who are you?":"您是？","Selected":"已选","Create free account":"免费注册","Register as:":"注册为：","Student":"学生","Teacher":"教师","Parent":"家长","Academy":"学院","Company":"公司","Loading…":"加载中…","That did not work.":"操作失败。","Nothing was saved unless the page says so.":"除非页面说明，否则未保存任何内容。","No messages":"暂无消息","No bookings":"暂无预订","Verified":"已验证","Featured":"精选","Free":"免费","month":"月","year":"年","Subscribe — opening soon":"订阅 — 需设置","Buy — opening soon":"购买 — 需设置","Coming soon":"即将推出","Opening soon":"需设置","Classroom":"教室","Online":"在线","All subjects →":"全部科目 →","Browse tutors by subject":"按科目浏览教师","Visit HAMNA Academy":"访问 HAMNA 学院","Open":"打开","Filters":"筛选","Any level":"任意级别","Any language":"任意语言","Popular subjects:":"热门科目：","Log out":"退出登录","My dashboard":"我的面板","Check your email":"请查收邮箱","Already have an account?":"已有账号？","Join class":"加入课程","Book":"预订","Request":"请求","Accept":"接受","Decline":"拒绝","Report":"举报","Block":"拉黑","Review":"评价","Completed":"已完成","Cancelled":"已取消","Pending":"待处理","Approved":"已批准","Rejected":"已拒绝"},
-    ms: {"Find tutors":"Cari tutor","Institutes":"Institut","Jobs":"Kerja","How it works":"Cara ia berfungsi","Pricing":"Harga","Blog":"Blog","Become a tutor":"Jadi tutor","Home":"Laman utama","Search":"Cari","Messages":"Mesej","Bookings":"Tempahan","Profile":"Profil","Log in":"Log masuk","Register":"Daftar","Menu":"Menu","HAMNA Academy":"Akademi HAMNA","Payments":"Pembayaran","Learn without limits":"Belajar tanpa had","Post a requirement":"Hantar keperluan","Trust & safety":"Kepercayaan & keselamatan","Help centre":"Pusat bantuan","Policies (drafts)":"Polisi (draf)","Blog / Articles":"Blog / Artikel","Points & subscription":"Mata & langganan","Overview":"Gambaran keseluruhan","My profile":"Profil saya","Settings":"Tetapan","Notifications":"Pemberitahuan","Credits":"Kredit","Earnings & payout":"Pendapatan & pembayaran","My requirements":"Keperluan saya","Offers":"Tawaran","Favourites":"Kegemaran","Documents":"Dokumen","Availability":"Ketersediaan","Support":"Sokongan","Admin":"Admin","Users & roles":"Pengguna & peranan","Reports":"Laporan","Announcements":"Pengumuman","Save":"Simpan","Cancel":"Batal","Submit":"Hantar","Send":"Hantar","Back":"Kembali","Next":"Seterusnya","Continue":"Teruskan","Close menu":"Tutup menu","Email":"E-mel","Password":"Kata laluan","Full name":"Nama penuh","Country":"Negara","City":"Bandar","Subject":"Subjek","Level":"Tahap","Language":"Bahasa","Budget":"Bajet","Currency":"Mata wang","Student / Learner":"Pelajar","Tutor / Teacher":"Tutor / Guru","Institute":"Institut","Guardian / Parent":"Penjaga / Ibu bapa","Who are you?":"Siapa anda?","Selected":"Dipilih","Create free account":"Daftar percuma","Register as:":"Daftar sebagai:","Student":"Pelajar","Teacher":"Guru","Parent":"Ibu bapa","Academy":"Akademi","Company":"Syarikat","Loading…":"Memuatkan…","That did not work.":"Tidak berjaya.","Nothing was saved unless the page says so.":"Tiada apa disimpan melainkan halaman menyatakannya.","No messages":"Tiada mesej","No bookings":"Tiada tempahan","Verified":"Disahkan","Featured":"Pilihan","Free":"Percuma","month":"bulan","year":"tahun","Subscribe — opening soon":"Langgan — perlu persediaan","Buy — opening soon":"Beli — perlu persediaan","Coming soon":"Akan datang","Opening soon":"Perlu persediaan","Classroom":"Bilik darjah","Online":"Dalam talian","All subjects →":"Semua subjek →","Browse tutors by subject":"Layari tutor mengikut subjek","Visit HAMNA Academy":"Lawati Akademi HAMNA","Open":"Buka","Filters":"Penapis","Any level":"Mana-mana tahap","Any language":"Mana-mana bahasa","Popular subjects:":"Subjek popular:","Log out":"Log keluar","My dashboard":"Papan pemuka saya","Check your email":"Semak e-mel anda","Already have an account?":"Sudah ada akaun?","Join class":"Sertai kelas","Book":"Tempah","Request":"Minta","Accept":"Terima","Decline":"Tolak","Report":"Lapor","Block":"Sekat","Review":"Ulasan","Completed":"Selesai","Cancelled":"Dibatalkan","Pending":"Menunggu","Approved":"Diluluskan","Rejected":"Ditolak"}
+    ar: {"Find tutors":"ابحث عن معلم","Institutes":"المعاهد","Jobs":"الوظائف","How it works":"كيف يعمل","Pricing":"الأسعار","Blog":"المدونة","Become a tutor":"كن معلمًا","Home":"الرئيسية","Search":"بحث","Messages":"الرسائل","Bookings":"الحجوزات","Profile":"الملف","Log in":"تسجيل الدخول","Register":"إنشاء حساب","Menu":"القائمة","HAMNA Academy":"أكاديمية حمزة","Payments":"المدفوعات","Learn without limits":"تعلم بلا حدود","Post a requirement":"انشر طلبًا","Trust & safety":"الثقة والسلامة","Help centre":"مركز المساعدة","Policies":"السياسات","Blog / Articles":"المدونة / المقالات","Points & subscription":"النقاط والاشتراك","Overview":"نظرة عامة","My profile":"ملفي","Settings":"الإعدادات","Notifications":"الإشعارات","Credits":"النقاط","Earnings & payout":"الأرباح والدفع","My requirements":"طلباتي","Offers":"العروض","Favourites":"المفضلة","Documents":"المستندات","Availability":"التوفر","Support":"الدعم","Admin":"المشرف","Users & roles":"المستخدمون والأدوار","Reports":"التقارير","Announcements":"الإعلانات","Save":"حفظ","Cancel":"إلغاء","Submit":"إرسال","Send":"إرسال","Back":"رجوع","Next":"التالي","Continue":"متابعة","Close menu":"إغلاق القائمة","Email":"البريد الإلكتروني","Password":"كلمة المرور","Full name":"الاسم الكامل","Country":"الدولة","City":"المدينة","Subject":"المادة","Level":"المستوى","Language":"اللغة","Budget":"الميزانية","Currency":"العملة","Student / Learner":"طالب","Tutor / Teacher":"معلم","Institute":"معهد","Guardian / Parent":"ولي الأمر","Who are you?":"من أنت؟","Selected":"محدد","Create free account":"إنشاء حساب مجاني","Register as:":"سجّل بصفة:","Student":"طالب","Teacher":"معلم","Parent":"ولي أمر","Academy":"أكاديمية","Company":"شركة","Loading…":"جارٍ التحميل…","That did not work.":"لم ينجح ذلك.","Nothing was saved unless the page says so.":"لم يُحفظ شيء ما لم تقل الصفحة ذلك.","No messages":"لا رسائل","No bookings":"لا حجوزات","Verified":"موثّق","Featured":"مميز","Free":"مجاني","month":"شهر","year":"سنة","Subscribe — opening soon":"اشترك — الإعداد مطلوب","Buy — opening soon":"شراء — الإعداد مطلوب","Coming soon":"قريبًا","Opening soon":"الإعداد مطلوب","Classroom":"الفصل الدراسي","Online":"عبر الإنترنت","All subjects →":"كل المواد ←","Browse tutors by subject":"تصفح المعلمين حسب المادة","Visit HAMNA Academy":"زيارة أكاديمية حمزة","Open":"فتح","Filters":"عوامل التصفية","Any level":"أي مستوى","Any language":"أي لغة","Popular subjects:":"مواد شائعة:","Log out":"تسجيل الخروج","My dashboard":"لوحتي","Check your email":"تحقق من بريدك","Already have an account?":"لديك حساب بالفعل؟","Join class":"انضم إلى الدرس","Book":"احجز","Request":"اطلب","Accept":"قبول","Decline":"رفض","Report":"إبلاغ","Block":"حظر","Review":"تقييم","Completed":"مكتمل","Cancelled":"ملغي","Pending":"قيد الانتظار","Approved":"معتمد","Rejected":"مرفوض"},
+    zh: {"Find tutors":"寻找教师","Institutes":"机构","Jobs":"职位","How it works":"运作方式","Pricing":"价格","Blog":"博客","Become a tutor":"成为教师","Home":"首页","Search":"搜索","Messages":"消息","Bookings":"预订","Profile":"个人资料","Log in":"登录","Register":"注册","Menu":"菜单","HAMNA Academy":"HAMNA 学院","Payments":"付款","Learn without limits":"无界学习","Post a requirement":"发布需求","Trust & safety":"信任与安全","Help centre":"帮助中心","Policies":"政策","Blog / Articles":"博客 / 文章","Points & subscription":"积分与订阅","Overview":"概览","My profile":"我的资料","Settings":"设置","Notifications":"通知","Credits":"积分","Earnings & payout":"收入与提现","My requirements":"我的需求","Offers":"报价","Favourites":"收藏","Documents":"文件","Availability":"可用时间","Support":"支持","Admin":"管理员","Users & roles":"用户与角色","Reports":"举报","Announcements":"公告","Save":"保存","Cancel":"取消","Submit":"提交","Send":"发送","Back":"返回","Next":"下一步","Continue":"继续","Close menu":"关闭菜单","Email":"邮箱","Password":"密码","Full name":"姓名","Country":"国家","City":"城市","Subject":"科目","Level":"级别","Language":"语言","Budget":"预算","Currency":"货币","Student / Learner":"学生","Tutor / Teacher":"教师","Institute":"机构","Guardian / Parent":"家长/监护人","Who are you?":"您是？","Selected":"已选","Create free account":"免费注册","Register as:":"注册为：","Student":"学生","Teacher":"教师","Parent":"家长","Academy":"学院","Company":"公司","Loading…":"加载中…","That did not work.":"操作失败。","Nothing was saved unless the page says so.":"除非页面说明，否则未保存任何内容。","No messages":"暂无消息","No bookings":"暂无预订","Verified":"已验证","Featured":"精选","Free":"免费","month":"月","year":"年","Subscribe — opening soon":"订阅 — 需设置","Buy — opening soon":"购买 — 需设置","Coming soon":"即将推出","Opening soon":"需设置","Classroom":"教室","Online":"在线","All subjects →":"全部科目 →","Browse tutors by subject":"按科目浏览教师","Visit HAMNA Academy":"访问 HAMNA 学院","Open":"打开","Filters":"筛选","Any level":"任意级别","Any language":"任意语言","Popular subjects:":"热门科目：","Log out":"退出登录","My dashboard":"我的面板","Check your email":"请查收邮箱","Already have an account?":"已有账号？","Join class":"加入课程","Book":"预订","Request":"请求","Accept":"接受","Decline":"拒绝","Report":"举报","Block":"拉黑","Review":"评价","Completed":"已完成","Cancelled":"已取消","Pending":"待处理","Approved":"已批准","Rejected":"已拒绝"},
+    ms: {"Find tutors":"Cari tutor","Institutes":"Institut","Jobs":"Kerja","How it works":"Cara ia berfungsi","Pricing":"Harga","Blog":"Blog","Become a tutor":"Jadi tutor","Home":"Laman utama","Search":"Cari","Messages":"Mesej","Bookings":"Tempahan","Profile":"Profil","Log in":"Log masuk","Register":"Daftar","Menu":"Menu","HAMNA Academy":"Akademi HAMNA","Payments":"Pembayaran","Learn without limits":"Belajar tanpa had","Post a requirement":"Hantar keperluan","Trust & safety":"Kepercayaan & keselamatan","Help centre":"Pusat bantuan","Policies":"Polisi","Blog / Articles":"Blog / Artikel","Points & subscription":"Mata & langganan","Overview":"Gambaran keseluruhan","My profile":"Profil saya","Settings":"Tetapan","Notifications":"Pemberitahuan","Credits":"Kredit","Earnings & payout":"Pendapatan & pembayaran","My requirements":"Keperluan saya","Offers":"Tawaran","Favourites":"Kegemaran","Documents":"Dokumen","Availability":"Ketersediaan","Support":"Sokongan","Admin":"Admin","Users & roles":"Pengguna & peranan","Reports":"Laporan","Announcements":"Pengumuman","Save":"Simpan","Cancel":"Batal","Submit":"Hantar","Send":"Hantar","Back":"Kembali","Next":"Seterusnya","Continue":"Teruskan","Close menu":"Tutup menu","Email":"E-mel","Password":"Kata laluan","Full name":"Nama penuh","Country":"Negara","City":"Bandar","Subject":"Subjek","Level":"Tahap","Language":"Bahasa","Budget":"Bajet","Currency":"Mata wang","Student / Learner":"Pelajar","Tutor / Teacher":"Tutor / Guru","Institute":"Institut","Guardian / Parent":"Penjaga / Ibu bapa","Who are you?":"Siapa anda?","Selected":"Dipilih","Create free account":"Daftar percuma","Register as:":"Daftar sebagai:","Student":"Pelajar","Teacher":"Guru","Parent":"Ibu bapa","Academy":"Akademi","Company":"Syarikat","Loading…":"Memuatkan…","That did not work.":"Tidak berjaya.","Nothing was saved unless the page says so.":"Tiada apa disimpan melainkan halaman menyatakannya.","No messages":"Tiada mesej","No bookings":"Tiada tempahan","Verified":"Disahkan","Featured":"Pilihan","Free":"Percuma","month":"bulan","year":"tahun","Subscribe — opening soon":"Langgan — perlu persediaan","Buy — opening soon":"Beli — perlu persediaan","Coming soon":"Akan datang","Opening soon":"Perlu persediaan","Classroom":"Bilik darjah","Online":"Dalam talian","All subjects →":"Semua subjek →","Browse tutors by subject":"Layari tutor mengikut subjek","Visit HAMNA Academy":"Lawati Akademi HAMNA","Open":"Buka","Filters":"Penapis","Any level":"Mana-mana tahap","Any language":"Mana-mana bahasa","Popular subjects:":"Subjek popular:","Log out":"Log keluar","My dashboard":"Papan pemuka saya","Check your email":"Semak e-mel anda","Already have an account?":"Sudah ada akaun?","Join class":"Sertai kelas","Book":"Tempah","Request":"Minta","Accept":"Terima","Decline":"Tolak","Report":"Lapor","Block":"Sekat","Review":"Ulasan","Completed":"Selesai","Cancelled":"Dibatalkan","Pending":"Menunggu","Approved":"Diluluskan","Rejected":"Ditolak"}
   };
   const L5 = {
     en:{hamna:"This page is not part of ChooseMyTutor",sub:"ChooseMyTutor is an independent marketplace. HAMNA International Quran Academy is separate and is not part of ChooseMyTutor. Quran is a subject category on ChooseMyTutor, like Maths or English.",pay:"Payments",paySub:"All payment providers are OFF (opening soon). No card details are asked for and no money is taken here."},
@@ -7563,7 +7708,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 ["No active class fee is set for your account yet. The fee is agreed with your teacher after the free trial — the server charges exactly that teacher-set amount, never an amount typed here.","لا رسم فصل نشط مضبوط لحسابك بعد. الرسم يُتفق عليه مع معلمك بعد التجربة المجانية — الخادم يحصّل بالضبط ذلك المبلغ الذي حدده المعلم، أبدًا مبلغًا مكتوبًا هنا.","您的账户尚未设置有效课程费。费用在免费试听后与教师商定——服务器确切收取该教师设定的金额，绝不收取此处输入的金额。","Tiada yuran kelas aktif ditetapkan untuk akaun anda lagi. Yuran dipersetujui dengan guru anda selepas percubaan percuma — pelayan mengenakan tepat jumlah yang ditetapkan guru itu, tidak sekali-kali jumlah yang ditaip di sini."],
 ["relevance to your subject, level, language, availability and budget first, then profile quality. Any sponsored placement would be labelled. Ratings will only come from completed lessons.","الصلة بمادتك ومستواك ولغتك وتوفرك وميزانيتك أولًا، ثم جودة الملف. أي موضع مدعوم سيُوسم. التقييمات ستأتي فقط من دروس مكتملة.","首先与您的科目、级别、语言、可用时间和预算相关，然后是资料质量。任何赞助位置都会标注。评分仅来自已完成课程。","Kaitan dengan subjek, tahap, bahasa, ketersediaan dan bajet anda dahulu, kemudian kualiti profil. Sebarang penempatan ditaja akan dilabel. Penilaian hanya akan datang daripada pelajaran selesai."],
 ["The separate ChooseMyTutor database project does not exist yet, so accounts, listings, bookings and messages are switched off and nothing typed here is sent anywhere. Payments are not set up.","مشروع قاعدة بيانات ChooseMyTutor المنفصل غير موجود بعد، لذا الحسابات والإدراجات والحجوزات والرسائل مغلقة ولا يُرسل ما يُكتب هنا إلى أي مكان. المدفوعات غير مهيأة.","独立的 ChooseMyTutor 数据库项目尚不存在，因此账户、列表、预订和消息已关闭，此处输入的内容不会发送到任何地方。付款尚未设置。","Projek pangkalan data ChooseMyTutor yang berasingan belum wujud, jadi akaun, penyenaraian, tempahan dan mesej dimatikan dan apa yang ditaip di sini tidak dihantar ke mana-mana. Pembayaran belum disediakan."],
-["Booking states include disputed and refunded, and referral rewards are planned to be reversible. The actual refund rules are a draft and need legal review before any payment is taken.","حالات الحجز تشمل متنازع عليه ومسترد، ومكافآت الإحالة مخطط أن تكون قابلة للعكس. قواعد الاسترداد الفعلية مسودة وتحتاج مراجعة قانونية قبل أخذ أي دفع.","预订状态包括有争议和已退款，推荐奖励计划可撤销。实际退款规则是草稿，在收取任何付款前需要法律审查。","Keadaan tempahan termasuk dipertikaikan dan dibayar balik, dan ganjaran rujukan dirancang boleh diterbalikkan. Peraturan bayaran balik sebenar ialah draf dan memerlukan semakan undang-undang sebelum sebarang pembayaran diambil."],
+["Booking states include disputed and refunded, and referral rewards are planned to be reversible. The refund policy is published on the Policies page.","حالات الحجز تشمل متنازع عليه ومسترد، ومكافآت الإحالة مخطط أن تكون قابلة للعكس. قواعد الاسترداد الفعلية مسودة وتحتاج مراجعة قانونية قبل أخذ أي دفع.","预订状态包括有争议和已退款，推荐奖励计划可撤销。实际退款规则是草稿，在收取任何付款前需要法律审查。","Keadaan tempahan termasuk dipertikaikan dan dibayar balik, dan ganjaran rujukan dirancang boleh diterbalikkan. Peraturan bayaran balik sebenar ialah draf dan memerlukan semakan undang-undang sebelum sebarang pembayaran diambil."],
 ["Complete profiles rank better: photo, clear headline and bio, subjects, languages, rate, experience and availability. Tutors see their own checklist and percentage in their dashboard.","الملفات المكتملة تترتب أفضل: صورة، عنوان ونبذة واضحان، مواد، لغات، سعر، خبرة وتوفر. المعلمون يرون قائمتهم ونسبتهم في لوحتهم.","完整资料排名更好：照片、清晰的标题和简介、科目、语言、费率、经验和可用时间。教师在面板中查看自己的清单和百分比。","Profil lengkap berkedudukan lebih baik: foto, tajuk dan bio jelas, subjek, bahasa, kadar, pengalaman dan ketersediaan. Tutor melihat senarai semak dan peratusan sendiri dalam papan pemuka mereka."],
 ["Verification documents and contact details are planned to sit behind server-side access control and signed links — never on public profiles. Card data will never be stored by ChooseMyTutor.","مستندات التحقق وتفاصيل التواصل مخطط أن تكون خلف تحكم وصول من الخادم وروابط موقعة — أبدًا على ملفات عامة. بيانات البطاقة لن تحفظها ChooseMyTutor أبدًا.","验证文件和联系方式计划置于服务器端访问控制和签名链接之后——绝不在公开资料上。ChooseMyTutor 永不存储卡片数据。","Dokumen pengesahan dan butiran hubungan dirancang berada di belakang kawalan akses sebelah pelayan dan pautan bertandatangan — tidak sekali-kali pada profil awam. Data kad tidak akan disimpan oleh ChooseMyTutor."],
 ["not published yet. There is no live chat, phone line or round-the-clock support today, so this page does not pretend otherwise. A real contact route will be published with the launch.","غير منشور بعد. لا محادثة مباشرة أو خط هاتف أو دعم على مدار الساعة اليوم، لذا هذه الصفحة لا تتظاهر بغير ذلك. طريق تواصل حقيقي سيُنشر مع الإطلاق.","尚未发布。今天没有在线聊天、电话线或全天候支持，因此此页面不假装有。真实联系方式将随上线发布。","belum diterbitkan lagi. Tiada sembang langsung, talian telefon atau sokongan sepanjang masa hari ini, jadi halaman ini tidak berpura-pura sebaliknya. Laluan hubungan sebenar akan diterbitkan dengan pelancaran."],
