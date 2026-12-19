@@ -11,11 +11,10 @@
    benefits activate only after Stripe webhook confirmation. */
 (function () {
   var ROUTES = ["pricing", "subscription", "my-subscription", "plans"];
-  var DEFAULTS = { teacher_starter_usd: 4.99, teacher_pro_usd: 9.99,
-    teacher_premium_usd: 19.99, student_premium_usd: 49,
-    academy_normal_usd: 30, academy_good_usd: 50,
-    academy_professional_usd: 100, academy_verified_usd: 30,
-    payments_enabled: false };
+  /* Single authoritative source: business_settings (+ lead_pricing /
+     promotion settings). No hard-coded price defaults: if settings
+     cannot load, prices show as unavailable instead of invented. */
+  var DEFAULTS = { payments_enabled: false };
   var state = { biz: null, role: null, user: null, guestTab: "teacher", renderedFor: "" };
 
   function route() {
@@ -42,10 +41,12 @@
     try {
       var lc = client();
       if (lc) {
-        var res = await timeout(lc.from("tuvio_settings").select("value")
-          .eq("key", "business_settings").maybeSingle(), 4000, null);
-        if (res && res.data && res.data.value)
-          biz = Object.assign(biz, res.data.value);
+        var res = await timeout(lc.from("tuvio_settings").select("key,value")
+          .in("key", ["business_settings", "lead_pricing", "promotion"]), 4000, null);
+        if (res && res.data) res.data.forEach(function (row) {
+          if (row.key === "business_settings") biz = Object.assign(biz, row.value || {});
+          else biz["_" + row.key] = row.value || {};
+        });
       }
     } catch (e) { /* fall back to defaults: page must never hang */ }
     state.biz = biz; return biz;
@@ -77,7 +78,7 @@
       { key: "teacher_starter", name: "Starter", price: b.teacher_starter_usd, features: [
         t("25% lead-credit discount", "25% لیڈ کریڈٹ رعایت")] },
       { key: "teacher_pro", name: "Pro", price: b.teacher_pro_usd, features: [
-        t("Premium badge + 50% lead-credit discount", "Premium بیج + 50% لیڈ رعایت")] },
+        t("Pro badge + 50% lead-credit discount", "Pro بیج + 50% لیڈ رعایت")] },
       { key: "teacher_premium", name: "Premium", price: b.teacher_premium_usd, features: [
         t("Premium badge, 50% lead + 50% promotion discount, priority support",
           "Premium بیج، 50% لیڈ + 50% پروموشن رعایت، ترجیحی سپورٹ")] }];
@@ -110,14 +111,15 @@
       : t("Academy / Company", "Academy / Company");
   }
   function cardHtml(plan, kind) {
-    var price = Number(plan.price || 0);
+    var hasPrice = plan.price != null && plan.price !== "" && isFinite(Number(plan.price));
+    var price = hasPrice ? Number(plan.price) : null;
     return '<div class="card sub-plan"><span class="status-pill">' +
       esc(kindLabel(kind)) + "</span><h3>" + esc(plan.name) + "</h3>" +
-      '<p><b style="font-size:1.4rem">' + (price === 0 ? t("Free", "مفت")
+      '<p><b style="font-size:1.4rem">' + (!hasPrice ? t("Price unavailable — please refresh", "قیمت دستیاب نہیں — refresh کریں") : price === 0 ? t("Free", "مفت")
         : "USD " + esc(price) + (plan.once ? " " + t("once", "ایک بار")
           : " / " + t("month", "مہینہ"))) + "</b></p><ul>" +
       plan.features.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") +
-      "</ul>" + (price > 0
+      "</ul>" + (hasPrice && price > 0
         ? '<button class="btn btn-primary btn-sm" type="button" data-sub-buy="' +
           esc(plan.key) + '">' + t("Buy", "خریدیں") + "</button>"
         : '<p class="fn-meta">' + t("Every account starts here.", "ہر اکاؤنٹ یہیں سے شروع ہوتا ہے۔") + "</p>") +
@@ -148,6 +150,20 @@
       t("only your plans are shown here.", "یہاں صرف آپ کے plans نظر آتے ہیں۔") + "</p>" +
       tabs + body +
       '<div id="sub-checkout" aria-live="polite"></div>' +
+      '<p class="note">' + t("Lead cost is dynamic", "لیڈ قیمت متحرک ہے") + ": " +
+      esc(b._lead_pricing && b._lead_pricing.min_credits != null ? b._lead_pricing.min_credits : "—") + "–" +
+      esc(b._lead_pricing && b._lead_pricing.max_credits != null ? b._lead_pricing.max_credits : "—") + " " +
+      t("credits (base", "کریڈٹ (بنیادی") + " " +
+      esc(b._lead_pricing && b._lead_pricing.base_credits != null ? b._lead_pricing.base_credits : (b.lead_credits != null ? b.lead_credits : "—")) +
+      t("); exact cost is quoted and locked before you apply. Featured promotion base price:", ")؛ اصل قیمت درخواست سے پہلے بتائی اور لاک کی جاتی ہے۔ Featured پروموشن بنیادی قیمت:") + " " +
+      esc(b._promotion && b._promotion.credits != null ? b._promotion.credits : "—") + " " +
+      t("credits for", "کریڈٹ، مدت") + " " +
+      esc(b._promotion && b._promotion.days != null ? b._promotion.days : "—") + " " +
+      t("days (Premium plan pays 50% of that base). Cancel/reschedule free up to", "دن (Premium plan اس بنیادی قیمت کا 50% دیتا ہے)۔ مفت منسوخ/تبدیل") + " " +
+      esc(b.cancellation_hours != null ? b.cancellation_hours : "—") + " " +
+      t("hours before; late cancellation may be charged", "گھنٹے پہلے تک؛ دیر سے منسوخی پر فیس ہو سکتی ہے") + " " +
+      esc(b.late_cancel_fee_percent != null ? b.late_cancel_fee_percent : "—") + "% " +
+      t("of the lesson fee.", "سبق کی فیس کا۔") + "</p>" +
       '<p class="fn-meta">' + t("Payment by card through Stripe only. No plan buys search ranking.",
         "ادائیگی صرف Stripe سے کارڈ کے ذریعے۔ کوئی plan تلاش کی درجہ بندی نہیں خریدتا۔") +
       "</p></div></section>";

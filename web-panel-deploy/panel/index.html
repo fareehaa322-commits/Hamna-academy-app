@@ -178,11 +178,11 @@ const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYm
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 /* Google Authenticator MFA (shared /mfa.js) on this HAMNA Supabase client.
    An authenticator already enrolled on this HAMNA account stays valid here;
-   Leresta is a separate project/account and enrolls separately — TOTP
+   ChooseMyTutor is a separate project/account and enrolls separately — TOTP
    secrets are never copied or moved. */
 const hamnaMfa=window.SiteMFA?window.SiteMFA.create({client:sb,brand:'HAMNA',
  classes:{primary:'btn small',ghost:'btn small alt',muted:'muted',note:'err ok',error:'err',ok:'err ok',actions:'actions',pill:'badge'},
- separateNote:'This HAMNA panel account keeps any authenticator already set up on it — it stays valid here. Leresta is a separate account: set up its authenticator separately there. An authenticator secret can never be copied or moved between accounts.'}):null;
+ separateNote:'This HAMNA panel account keeps any authenticator already set up on it — it stays valid here. ChooseMyTutor is a separate account: set up its authenticator separately there. An authenticator secret can never be copied or moved between accounts.'}):null;
 let profile=null,page='dashboard',reportMode='weekly',D=null,activeConv=null,liveStarted=false,incomingCall=null,callState=null,monitorCache=null,editProfileId=null,personId=null,personDetail=null,editAnnouncementId=null;const STRIPE_PK='pk_live_51UPhubHthQ72qUCNPTQrc1ow9f9HILPrbrcbAAMi5Xvt2L7uimomv0uLwy2dw27MPNAK6pUAl82KzNhlLzNLxITy003GAPKRLL';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=n=>String(n||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
@@ -465,7 +465,7 @@ function render(){
  <div class="who"><div class="avatar">${initials(profile.full_name)}</div><div><b>${esc(profile.full_name||'User')}</b><span>${esc(role().replace('_',' '))}</span></div></div></div>
  ${mfaWarning?`<div class="panel" role="alert" style="border-color:var(--gold)"><b>Security:</b> ${esc(mfaWarning)}</div>`:''}${loadErrors.length?`<div class="panel" role="alert">Some sections could not be loaded (${esc([...new Set(loadErrors)].join(', '))}). Empty lists below may mean no access, not zero records.</div>`:''}${!PAYMENTS_ENABLED?'<div class="panel" role="status"><b>Payments are OFF.</b> No charge, refund execution or payout transfer can be started from this panel until the owner enables payments after testing.</div>':''}
  <div id="content"></div>
- <div class="footer">Hamna International Quran Academy • Web Panel • <a href='/#/hamna'>HAMNA on Leresta</a> • <a href='/'>Leresta</a> • Learn • Recite • Memorize • Implement</div>
+ <div class="footer">Hamna International Quran Academy • Web Panel • <a href='/hamna'>HAMNA on ChooseMyTutor</a> • <a href='/'>ChooseMyTutor</a> • Learn • Recite • Memorize • Implement</div>
  </main></div>`;
  load();
 }

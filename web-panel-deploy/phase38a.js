@@ -347,7 +347,9 @@
     }
   }
 
-  const PLANS = { starter: 4.99, pro: 9.99, premium: 19.99, student_premium: 49 };
+  /* Plan names only: prices come from business_settings/catalogue
+     (single authoritative source), never hard-coded here. */
+  const PLANS = { starter: null, pro: null, premium: null, student_premium: null };
   class Subscription {
     #id; #ownerId; #plan; #price; #status; #periodEnd;
     constructor({ id, ownerId, plan, price = null, status = "active", periodEnd = null }) {
@@ -355,7 +357,7 @@
       invariant(Object.prototype.hasOwnProperty.call(PLANS, plan), "subscription_bad_plan");
       invariant(["active","cancelled","expired","past_due"].includes(status), "subscription_bad_status");
       this.#plan = plan; this.#status = status;
-      this.#price = price instanceof Money ? price : Money.of(PLANS[plan], "USD");
+      this.#price = price instanceof Money ? price : (price == null ? null : Money.of(price, "USD"));
       this.#periodEnd = periodEnd ? new Date(periodEnd) : null; Object.freeze(this);
     }
     get id() { return this.#id; } get ownerId() { return this.#ownerId; }

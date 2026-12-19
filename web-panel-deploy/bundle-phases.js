@@ -2661,8 +2661,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           p_role: flt.p_role, p_country_code: flt.p_country_code, p_from: flt.p_from,
           p_to: flt.p_to, p_include_deleted: flt.p_include_deleted,
           p_format: format, p_limit: 5000 });
-        if (format === "csv") download(`leresta-${r.entity}.csv`, r.csv || "", "text/csv");
-        else download(`leresta-${r.entity}.json`, JSON.stringify(r, null, 2), "application/json");
+        if (format === "csv") download(`choosemytutor-${r.entity}.csv`, r.csv || "", "text/csv");
+        else download(`choosemytutor-${r.entity}.json`, JSON.stringify(r, null, 2), "application/json");
         note.textContent = `${tt("Exported", "ایکسپورٹ ہو گیا")} ${r.row_count}/${r.total}` +
           (r.truncated ? " — " + tt("TRUNCATED at the 5000-row cap; narrow the filters for the rest.", "5000 کی حد پر کٹ گیا؛ فلٹر تنگ کریں۔") : ".");
       } catch (e) { note.innerHTML = errHtml(e); }
@@ -7422,7 +7422,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
    (migration 0068, checklist rows 101/102/113/108).
    Routes: /my-subscription (owner) + /admin/subscriptions (admin /
    finance_read; CEO aggregate only). Plans/pricing come from the 0035
-   catalogue (Student Premium $49, teacher $4.99/$9.99/$19.99, institute
+   catalogue (Student Premium, teacher and institute plans priced from business_settings,
    plans owned by each institute). Payments/home-tuition/verification-fee
    OFF: preview shows total/fees/commission/refund terms, checkout is
    refused by the server (payments_disabled), renewal invoices/receipts
@@ -11714,7 +11714,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
             }
             const body = assembleDownload(pages, job.format);
             downloadFile(
-              `leresta-export-${job.entity}-${job.id.slice(0, 8)}.${job.format}`,
+              `choosemytutor-export-${job.entity}-${job.id.slice(0, 8)}.${job.format}`,
               body, job.format === "csv" ? "text/csv" : "application/json");
             jobsOut.innerHTML = okHtml(tt(
               `Downloaded ${job.exported_rows} rows${job.truncated
@@ -13508,7 +13508,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       try {
         const r = await rpc("tuvio_ceo_aggregate_export",
           { p_format: format });
-        downloadFile(`leresta-ceo-aggregate.${format}`,
+        downloadFile(`choosemytutor-ceo-aggregate.${format}`,
           format === "csv" ? r.csv : JSON.stringify(r, null, 2),
           format === "csv" ? "text/csv" : "application/json");
         eout.innerHTML = okHtml(tt(
@@ -13592,8 +13592,8 @@ try {
    explicit on /plans and /pricing. Renders a comparison panel from the
    LIVE plan catalogue (tuvio_plan_catalogue_public), so the copy can
    never drift from the server-enforced benefits_snapshot values:
-   Starter $4.99 = 25% lead-credit discount, no badge; Pro $9.99 =
-   Premium badge + 50% lead-credit discount; Premium $19.99 = badge +
+   Starter = 25% lead-credit discount, no badge; Pro =
+   Pro badge + 50% lead-credit discount; Premium = Premium badge +
    50% lead + 50% promotion-credit discount + priority support.
    Benefits a tier does NOT have are shown as "Not included" (derived
    from the catalogue, not hard-coded per tier). No tier buys search
@@ -13624,8 +13624,8 @@ try {
                       "درخواست پر لیڈ کریڈٹ رعایت"),
       value: (b) => `${esc(b.percent)}%` },
     { key: "premium_badge",
-      label: () => tt("Premium badge on tutor profile (never changes ranking)",
-                      "ٹیوٹر پروفائل پر پریمیم بیج (درجہ بندی نہیں بدلتا)"),
+      label: () => tt("Tier badge on tutor profile — Pro badge on Pro, Premium badge on Premium (never changes ranking)",
+                      "ٹیوٹر پروفائل پر درجہ بیج — Pro پر Pro بیج، Premium پر Premium بیج (درجہ بندی نہیں بدلتا)"),
       value: () => tt("Included", "شامل") },
     { key: "promotion_credit_discount",
       label: () => tt("Promotion (Featured) credit discount",
@@ -16016,9 +16016,9 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         const data = await rpc("tuvio_admin_oversight_export",
           { p_format: format, p_days: days, p_bucket: bucket, p_dataset: "both" });
         if (format === "csv") {
-          download(`leresta-oversight-${days}d.csv`, data.csv || "", "text/csv");
+          download(`choosemytutor-oversight-${days}d.csv`, data.csv || "", "text/csv");
         } else {
-          download(`leresta-oversight-${days}d.json`,
+          download(`choosemytutor-oversight-${days}d.json`,
             JSON.stringify(data, null, 2), "application/json");
         }
       } catch (e) { out.insertAdjacentHTML("afterbegin", errHtml(e)); }
@@ -19305,10 +19305,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         try {
           const ex = await rpc("tuvio_my_billing_export", {});
           if (b.dataset.p31cExport === "json") {
-            download("leresta-billing-summary.json",
+            download("choosemytutor-billing-summary.json",
               JSON.stringify(ex.overview || ex, null, 2), "application/json");
           } else {
-            download(ex.filename || "leresta-billing-summary.csv",
+            download(ex.filename || "choosemytutor-billing-summary.csv",
               ex.csv || "", "text/csv");
           }
           if (msg) msg.innerHTML = `<p class="note">${esc(tt(
