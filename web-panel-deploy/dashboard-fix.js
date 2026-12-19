@@ -3,33 +3,66 @@
 "use strict";
 var CITY_FIX={lahore:{country:"Pakistan",code:"PK",tz:"Asia/Karachi",dial:"+92"},karachi:{country:"Pakistan",code:"PK",tz:"Asia/Karachi",dial:"+92"},islamabad:{country:"Pakistan",code:"PK",tz:"Asia/Karachi",dial:"+92"}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function role(){try{return (window.__cmtRole||localStorage.getItem("cmt-role")||"")}catch(e){return""}}
+function role(){try{return (window.__cmtRole||sessionStorage.getItem("cmt-role")||"")}catch(e){return""}}
+var roleLoading=false;
+function loadRole(){if(role()||roleLoading)return;roleLoading=true;
+ try{var db=window.TuvioAPI&&window.TuvioAPI.browserClient&&window.TuvioAPI.browserClient();if(!db){roleLoading=false;return}
+ db.auth.getSession().then(function(r){var u=r&&r.data&&r.data.session&&r.data.session.user;if(!u){roleLoading=false;return}
+  db.from("tuvio_profiles").select("role").eq("id",u.id).maybeSingle().then(function(p){
+   var v=p&&p.data&&p.data.role||"";if(v){window.__cmtRole=v;try{sessionStorage.setItem("cmt-role",v)}catch(e){} dedup();}
+   roleLoading=false;});}).catch(function(){roleLoading=false});}catch(e){roleLoading=false}}
 function dedup(){
-  // attendance panels xN -> keep first
-  var seen={};
+  loadRole();
+  // attendance panels: keep exactly one of each panel type and one attendance heading
+  var seen={},attSeen=false;
   document.querySelectorAll("[data-p20-my-panel],[data-p21-my-panel],[data-p24-my-panel],[data-p36c-my-panel]").forEach(function(el){
     var k=el.getAttributeNames().find(function(a){return /data-p.*-my-panel/.test(a)});
-    if(seen[k])el.remove();else seen[k]=1;
+    var isAtt=/attendance/i.test(el.querySelector("h3")?el.querySelector("h3").textContent:"");
+    if(seen[k]||(isAtt&&attSeen)){var w=el.parentElement&&el.parentElement.children.length===1?el.parentElement:el;w.remove();return}
+    seen[k]=1;if(isAtt)attSeen=true;
   });
-  // duplicate nav links canonical
-  var alias={"my-requirements":"learner/requirements","search":"tutors","find":"tutors"};
-  document.querySelectorAll(".side nav, .drawer nav, nav").forEach(function(nav){
+  // duplicate nav links per container (sidebar and drawer separately), canonical aliases
+  var alias={"my-requirements":"learner/requirements","search":"tutors","find":"tutors","plans":"pricing","my-subscriptions":"my-subscription","my-subscription":"pricing","subscription":"pricing"};
+  document.querySelectorAll(".side nav, .drawer nav").forEach(function(nav){
     var s={};
     nav.querySelectorAll("a[href]").forEach(function(a){
-      var h=(a.getAttribute("href")||"").replace(/^\//,"").split("?")[0];
-      h=alias[h]||h;
-      if(s[h]&&a.closest(".side"))a.remove();else s[h]=1;
+      var h=(a.getAttribute("href")||"").replace(/^\//,"").split("?")[0].replace(/\/$/,"");
+      var canon=alias[h]||h;
+      if(s[canon])a.remove();else s[canon]=1;
     });
   });
-  // student: hide institute management
+  // student: hide institute/staff management, add course marketplace + feed
   var r=role();
   if(r==="learner"||r==="guardian"||r==="student"){
-    document.querySelectorAll('a[href*="institute/"],a[href*="institute-plans"],a[href*="institute/hiring"],a[href*="institute/team"],a[href*="institute/applicants"]').forEach(function(a){
+    var bad=["institute/","institute-plans","staff-invites","institute/hiring","institute/team","institute/applicants","advertise","credits/expiry","resources/counter-notices"];
+    document.querySelectorAll(".side nav a[href], .drawer nav a[href]").forEach(function(a){
       var h=a.getAttribute("href")||"";
-      if(!/^\/institutes?\/?$/.test(h)&&!/^\/institute\/CMT-/.test(h))a.remove();
+      if(/^\/institutes?\/?$/.test(h)||/^\/institute\/CMT-/.test(h))return;
+      if(bad.some(function(x){return h.indexOf(x)>-1}))a.remove();
+    });
+    document.querySelectorAll(".side nav, .drawer nav").forEach(function(nav){
+      [["/courses","Course marketplace"],["/feed","Discovery feed"]].forEach(function(link){
+        if(!nav.querySelector('a[href="'+link[0]+'"]')){
+          var a=document.createElement("a");a.href=link[0];a.textContent=link[1];
+          var ref=nav.querySelector('a[href="/institutes"]');
+          if(ref&&ref.nextSibling)nav.insertBefore(a,ref.nextSibling);else nav.appendChild(a);
+        }});
     });
     categorize();
+    if(/pricing|plans|subscription/.test(location.pathname)){
+      document.querySelectorAll("h2,h3").forEach(function(h){
+        if(/teacher tiers|teacher plans/i.test(h.textContent||"")){
+          var sec=h.closest("section")||h.parentElement; if(sec)sec.remove();
+        }});
+    }
   }
+  // course marketplace visible in main header nav for everyone
+  document.querySelectorAll("header nav, .top nav, .nav-links").forEach(function(nav){
+    if(nav.querySelector('a[href="/courses"]'))return;
+    var ref=nav.querySelector('a[href="/tutors"],a[href="/find"]');if(!ref)return;
+    var a=document.createElement("a");a.href="/courses";a.textContent="Courses";a.className=ref.className;
+    if(ref.nextSibling)nav.insertBefore(a,ref.nextSibling);else nav.appendChild(a);
+  });
   fixGeo();
 }
 function categorize(){
@@ -80,7 +113,7 @@ async function storefront(){
   var d=await rpc("tuvio_org_storefront",{p_key:decodeURIComponent(m[1])});
   if(!d||!d.institute)return;main.dataset.cmtStore=1;
   var i=d.institute,sec=document.createElement("section");
-  sec.style.cssText="max-width:1000px;margin:24px auto;padding:20px";
+  sec.dataset.cmtStorefront="1";sec.style.cssText="max-width:1000px;margin:24px auto;padding:20px";
   sec.innerHTML="<h2>"+esc(i.name)+"</h2>"+(i.tagline?"<p>"+esc(i.tagline)+"</p>":"")+
    "<h3>Courses ("+((d.counts||{}).courses||0)+")</h3>"+((d.courses||[]).map(function(c){return '<p><a href="'+esc(c.course_url||("/course/"+c.slug))+'">'+esc(c.title)+"</a> "+esc(c.price_amount||"")+" "+esc(c.currency||"")+"</p>"}).join("")||"<p>No published courses yet.</p>")+
    "<h3>Teachers ("+((d.counts||{}).teachers||0)+")</h3>"+((d.teachers||[]).map(function(t){return "<p>"+esc(t.name||t.display_name||"Teacher")+"</p>"}).join("")||"<p>No public teachers yet.</p>")+
@@ -90,6 +123,7 @@ async function storefront(){
 }
 var t;function run(){clearTimeout(t);t=setTimeout(function(){dedup();feed();storefront()},150)}
 new MutationObserver(run).observe(document.documentElement,{childList:true,subtree:true});
+setInterval(function(){dedup();if(/^\/institute\//.test(location.pathname)&&!document.querySelector("[data-cmt-storefront]")){var m=document.querySelector("#fn-main,#main,main");if(m)delete m.dataset.cmtStore;storefront()}},900);
 document.addEventListener("DOMContentLoaded",run);run();
 window.CMTDashboardFix={dedup:dedup,feed:feed,storefront:storefront};
 })();
