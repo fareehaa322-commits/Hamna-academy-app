@@ -1560,7 +1560,20 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   /* ---------- institute owner: define own packages ---------- */
   async function mountInstitutePlans(el) {
     if (needLogin(el)) return;
-    el.innerHTML = card(`<form id="p12b-inst-form">
+    let biz = {};
+    try { const row = unwrap(await db().from("tuvio_settings").select("value").eq("key", "business_settings").maybeSingle()); biz = row?.value || {}; } catch (e) { biz = {}; }
+    const ap = { normal: Number(biz.academy_normal_usd ?? 30), good: Number(biz.academy_good_usd ?? 50),
+      professional: Number(biz.academy_professional_usd ?? 100), verified: Number(biz.academy_verified_usd ?? 30) };
+    el.innerHTML = card(`<h3>${esc(tt("Academy / Company plans", "اکیڈمی / کمپنی plans"))}</h3>
+      <ul>
+        <li><b>${esc(tt("Normal", "Normal"))} — USD ${esc(ap.normal)} / ${esc(tt("month", "مہینہ"))}</b>: ${esc(tt("listing after approval, your teachers and courses, student enquiries and dashboard.", "منظوری کے بعد لسٹنگ، آپ کے اساتذہ اور کورسز، طالب علم کی درخواستیں اور ڈیش بورڈ۔"))}</li>
+        <li><b>${esc(tt("Good", "Good"))} — USD ${esc(ap.good)} / ${esc(tt("month", "مہینہ"))}</b>: ${esc(tt("everything in Normal, more prominent presentation and priority support.", "Normal کی سب سہولتیں، زیادہ نمایاں پیشکش اور ترجیحی سپورٹ۔"))}</li>
+        <li><b>${esc(tt("Professional (Visible)", "Professional (Visible)"))} — USD ${esc(ap.professional)} / ${esc(tt("month", "مہینہ"))}</b>: ${esc(tt("everything in Good with the most visible academy/company presentation.", "Good کی سب سہولتیں، اکیڈمی/کمپنی کی سب سے نمایاں پیشکش کے ساتھ۔"))}</li>
+        <li><b>${esc(tt("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج"))} — USD ${esc(ap.verified)}</b>: ${esc(tt("after identity and registration documents are checked.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔"))}</li>
+      </ul>
+      <p class="note">${esc(tt("Payments are opening soon — no plan charges today and checkout is refused while payments are off. See the Pricing and Policies pages.", "ادائیگیاں جلد کھلیں گی — آج کوئی plan رقم نہیں لیتا اور ادائیگی بند ہونے تک checkout قبول نہیں ہوتا۔ Pricing اور Policies صفحے دیکھیں۔"))}</p>
+      <p><a href="/pricing">${esc(tt("Pricing", "قیمتیں"))}</a> · <a href="/policies">${esc(tt("Policies", "پالیسیاں"))}</a></p>`)
+      + card(`<form id="p12b-inst-form">
       <label>${esc(tt("Institute ID", "ادارہ آئی ڈی"))} <input name="institute_id" required></label>
       <button class="btn" type="submit">${esc(tt("Load my institute plans", "میرے ادارے کے پلان"))}</button>
       <span id="p12b-inst-msg" aria-live="polite"></span></form><div id="p12b-inst-list"></div>`);

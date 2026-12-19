@@ -82,7 +82,7 @@
   ["Home tuition is not open yet","گھر پر ٹیوشن ابھی کھلی نہیں","التعليم المنزلي غير مفتوح بعد","家教尚未开放","Tuisyen di rumah belum dibuka lagi"],
   ["not open yet","ابھی نہیں","غير متاح بعد","尚未开放","belum dibuka"],
   /* corpus gaps measured 2026-12-18 (59 unique EN t()/tt() literals) */
-  ["Policies (drafts)","پالیسیاں (مسودے)","السياسات (مسودات)","政策（草稿）","Polisi (draf)"],
+  ["Policies","پالیسیاں","السياسات","政策","Polisi"],
   ["Close menu","مینو بند کریں","إغلاق القائمة","关闭菜单","Tutup menu"],
   ["Messages","پیغامات","الرسائل","消息","Mesej"],
   ["Bookings","بکنگز","الحجوزات","预订","Tempahan"],
