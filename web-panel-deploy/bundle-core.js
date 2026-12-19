@@ -1302,7 +1302,7 @@ window.addEventListener("popstate", () => render());
 /* ---------- per-page SEO (structure ready; indexing stays OFF pre-launch) ----------
    PRELAUNCH_NOINDEX: while true every page serves noindex,nofollow. The owner
    flips this one flag at launch; private/dashboard routes stay noindex always. */
-const PRELAUNCH_NOINDEX = true;
+const PRELAUNCH_NOINDEX = false; // owner ordered Google listing 2026-12-19
 const SITE_ORIGIN = "https://choosemytutor.com";
 const PRIVATE_PAGES = /^(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|dashboard[-/]|executive)/;
 const ROUTE_META = {
@@ -3217,8 +3217,14 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       return (digits.length >= 7 && digits.length <= 15 && national.length >= 6) ? "" :
         t("Enter a correct phone number for the selected country.", "منتخب ملک کا درست فون نمبر لکھیں۔");
     },
-    password: (v) => pwChecks(v).every((c) => c[0]) ? "" :
-      t("Password is not strong enough — complete the checklist below.", "پاس ورڈ کافی مضبوط نہیں — نیچے دی گئی فہرست مکمل کریں۔"),
+    password: (v, form) => {
+      const low=v.toLowerCase();
+      const nameVal=(form?.querySelector('[name="displayName"],[name="name"]')?.value||"").toLowerCase();
+      const emailVal=(form?.querySelector('[name="email"]')?.value||"").toLowerCase();
+      const tokens=[...nameVal.split(/[^\p{L}\d]+/u), emailVal.split('@')[0]||"", ...(emailVal.split('@')[0]||"").split(/[^\p{L}\d]+/u)].filter(x=>x.length>=3);
+      if (tokens.some(x=>low.includes(x))) return t("Password must not contain your name or email name — choose a different strong password.", "پاس ورڈ میں آپ کا نام یا ای میل کا نام نہیں ہونا چاہیے — کوئی اور مضبوط پاس ورڈ رکھیں۔");
+      return pwChecks(v).every(c=>c[0]) ? "" :
+      t("Password is not strong enough — complete the checklist below.", "پاس ورڈ کافی مضبوط نہیں — نیچے دی گئی فہرست مکمل کریں۔"); },
     confirmPassword: (v, form) => v && v === (form?.querySelector('[name="password"]')?.value || "") ? "" :
       t("Passwords do not match — write the same password again.", "پاس ورڈ آپس میں نہیں ملتے — وہی پاس ورڈ دوبارہ لکھیں۔"),
     referralCode: (v) => !v.trim() || /^[\p{L}\d\-_]{3,40}$/u.test(v.trim()) ? "" :
@@ -3253,13 +3259,14 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     learningMode: (v) => v ? "" : t("Select learning mode.", "سیکھنے کا طریقہ منتخب کریں۔")
   };
   function isUrl(v) { try { const u = new URL(v); return u.protocol === "https:" || u.protocol === "http:"; } catch { return false; } }
-  function pwChecks(v) {
+  function pwChecks(v, form) {
     return [
       [v.length >= 8, t("At least 8 characters", "کم از کم 8 حروف")],
       [/[A-Z]/.test(v), t("One capital letter (A-Z)", "ایک بڑا حرف (A-Z)")],
       [/[a-z]/.test(v), t("One small letter (a-z)", "ایک چھوٹا حرف (a-z)")],
       [/\d/.test(v), t("One number (0-9)", "ایک نمبر (0-9)")],
-      [/[^A-Za-z\d]/.test(v), t("One symbol (e.g. ! @ # $)", "ایک علامت (مثلاً ! @ # $)")]];
+      [/[^A-Za-z\d]/.test(v), t("One symbol (e.g. ! @ # $)", "ایک علامت (مثلاً ! @ # $)")],
+      [(()=>{ if(!form||!v) return false; const low=v.toLowerCase(); const nv=(form.querySelector('[name="displayName"],[name="name"]')?.value||"").toLowerCase(); const ev=(form.querySelector('[name="email"]')?.value||"").toLowerCase(); const tk=[...nv.split(/[^\p{L}\d]+/u), ev.split("@")[0]||"", ...(ev.split("@")[0]||"").split(/[^\p{L}\d]+/u)].filter(x=>x.length>=3); return !tk.some(x=>low.includes(x)); })(), t("Does not contain your name or email name", "آپ کے نام یا ای میل کے نام پر مشتمل نہ ہو")]];
   }
   function setFieldError(input, msg) {
     const wrap = input.closest(".field") || input.parentElement;
@@ -3308,10 +3315,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   function paintPwMeter(form) {
     const box = form.querySelector("[data-pw-meter]"); if (!box) return;
     const v = form.querySelector('[name="password"]')?.value || "";
-    const checks = pwChecks(v), done = checks.filter((c) => c[0]).length;
-    const label = !v ? "" : done <= 2 ? t("Weak", "کمزور") : done <= 4 ? t("Medium", "درمیانہ") : t("Strong", "مضبوط");
+    const checks = pwChecks(v, form), done = checks.filter((c) => c[0]).length;
+    const label = !v ? "" : done <= 2 ? t("Weak", "کمزور") : done < checks.length ? t("Medium", "درمیانہ") : t("Strong", "مضبوط");
     box.innerHTML = `<div style="height:8px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0 4px">
-        <div style="height:100%;width:${done * 20}%;border-radius:99px;transition:width .25s;background:${done <= 2 ? "#e5484d" : done <= 4 ? "#f5a524" : "#30a46c"}"></div></div>
+        <div style="height:100%;width:${Math.round(done*100/checks.length)}%;border-radius:99px;transition:width .25s;background:${done <= 2 ? "#e5484d" : done < checks.length ? "#f5a524" : "#30a46c"}"></div></div>
       ${label ? `<p class="fn-meta"><b>${t("Password strength:", "پاس ورڈ کی مضبوطی:")} ${label}</b></p>` : ""}
       <ul style="list-style:none;margin:4px 0;padding:0;font-size:.86rem">
       ${checks.map(([ok, text]) => `<li style="color:${ok ? "#30a46c" : "inherit"};opacity:${ok ? 1 : .75}">${ok ? "✓" : "○"} ${text}</li>`).join("")}</ul>`;
@@ -14548,7 +14555,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <p><b>SMTP:</b> ${esc(g.smtp)}</p>
       <p><b>${esc(tt("File scan", "فائل اسکین"))}:</b> ${esc(g.file_scan_hook)}</p>
       <p><b>Staging:</b> ${esc(g.staging)}</p>
-      <p class="note">${esc(tt("Site stays noindex until the owner launch decision. Staging setup steps are documented in staging-config-2026-12-17.md (goal files) — no separate staging project exists yet, and no secrets belong in that document.", "مالک کے فیصلے تک noindex رہے گا۔"))}</p>`);
+      <p class="note">${esc(tt("Public pages are indexable (owner ordered Google listing 2026-12-19); private routes stay noindex. Staging setup steps are documented in staging-config-2026-12-17.md (goal files) — no separate staging project exists yet, and no secrets belong in that document.", "مالک کے فیصلے تک noindex رہے گا۔"))}</p>`);
   }
 
   /* ---------- routes / nav ---------- */

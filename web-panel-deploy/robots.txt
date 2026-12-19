@@ -1,5 +1,5 @@
-# ChooseMyTutor pre-launch: crawling allowed so structure can be checked, but every
-# page serves noindex (meta + X-Robots-Tag on private routes) until owner launch.
+# ChooseMyTutor: owner ordered Google listing 2026-12-19. Public pages indexable;
+# private/dashboard routes disallowed + noindex always.
 User-agent: *
 Allow: /
 Disallow: /panel/
