@@ -691,8 +691,22 @@ try {
       },
       async createTicket(ownerId, v) {
         return unwrap(await db().from("tuvio_support_tickets").insert({
-          owner_id: ownerId, booking_id: v.bookingId || null, kind: v.kind,
+          owner_id: ownerId, booking_id: v.bookingId || null, kind: v.kind || "complaint",
+          category_code: Number(v.category_code) || 110,
           subject: v.subject, body: v.body }).select().single());
+      },
+      async complaintCategories() {
+        return unwrap(await db().from("tuvio_complaint_categories").select("*").eq("active", true).order("sort_order")) || [];
+      },
+      async ticketReplies(ticketId) {
+        return unwrap(await db().from("tuvio_support_ticket_replies").select("*").eq("ticket_id", ticketId).order("created_at")) || [];
+      },
+      async replyTicket(ticketId, authorId, body, isStaff) {
+        return unwrap(await db().from("tuvio_support_ticket_replies").insert({
+          ticket_id: ticketId, author_id: authorId, body, is_staff: !!isStaff }).select().single());
+      },
+      async adminUpdateTicket(id, patch) {
+        return unwrap(await db().from("tuvio_support_tickets").update(patch).eq("id", id).select().single());
       },
       async myTickets(ownerId) {
         return unwrap(await db().from("tuvio_support_tickets").select("*").eq("owner_id", ownerId)) || [];
@@ -4662,23 +4676,40 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   }
   async function mountSupport(el) {
     if (!gate(el)) return;
-    const tickets = await api.myTickets(S.user.id).catch(() => []);
-    setHtml(el, dash("support", `<div class="form-card"><h2>${t("Support or dispute", "معاونت یا تنازع")}</h2>
-      <p class="sub">${t("Describe the problem plainly. No support hours or response time are promised here, and no refund can be made while payments are not set up.",
-        "مسئلہ سادہ الفاظ میں لکھیں۔ یہاں معاونت کے اوقات یا جواب کے وقت کا وعدہ نہیں، اور جب تک ادائیگیاں ترتیب نہ ہوں کوئی واپسی نہیں ہو سکتی۔")}</p>
+    const [tickets, cats] = await Promise.all([api.myTickets(S.user.id).catch(() => []),
+      api.complaintCategories().catch(() => [])]);
+    const catLabel = (code) => { const c = cats.find((x) => x.code === code);
+      return c ? `${c.code} — ${t(c.label_en, c.label_ur || c.label_en)}` : `${code || 110}`; };
+    const replies = {};
+    for (const x of tickets) replies[x.id] = await api.ticketReplies(x.id).catch(() => []);
+    setHtml(el, dash("support", `<div class="form-card"><h2>${t("Complaint / support ticket", "شکایت / سپورٹ ٹکٹ")}</h2>
+      <p class="sub">${t("File a complaint here inside your account. Every complaint gets its own number (101, 102, 103…) and an issue code. Acknowledgement goes to your email; complaints: complaints@choosemytutor.com, support team: support@choosemytutor.com.",
+        "شکایت یہیں اپنے اکاؤنٹ سے کریں۔ ہر شکایت کا اپنا نمبر ہوگا (101، 102، 103…) اور issue code بھی۔ تصدیقی میل آپ کو جائے گی؛ شکایات: complaints@choosemytutor.com، سپورٹ ٹیم: support@choosemytutor.com۔")}</p>
       <form id="fn-ticket"><div class="form-grid">
-        ${field(t("Kind", "قسم"), sel("kind", [["support", t("Support", "معاونت")], ["dispute", t("Dispute about a booking", "بکنگ پر تنازع")]]))}
+        ${field(t("Complaint issue *", "شکایت کا مسئلہ *"), sel("category_code",
+          cats.map((c) => [c.code, `${c.code} — ${t(c.label_en, c.label_ur || c.label_en)}`])))}
         ${field(t("Subject *", "موضوع *"), input("subject", 'required maxlength="140"'))}
         ${field(t("Details *", "تفصیل *"), `<textarea name="body" required maxlength="3000"></textarea>`, true)}
-      </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send ticket", "ٹکٹ بھیجیں")}</button></div></form></div>
+      </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send complaint", "شکایت بھیجیں")}</button></div></form></div>
       <div style="margin-top:20px">${tickets.length ? tickets.map((x) => `<div class="list-card">
-          <h3>${esc(x.subject)} ${pill(x.kind)} ${pill(x.status)}</h3><p>${esc(x.body || "")}</p></div>`).join("")
-        : `<p class="lead">${t("No tickets yet.", "ابھی کوئی ٹکٹ نہیں۔")}</p>`}</div>`));
+          <h3>${t("Complaint", "شکایت")} #${esc(x.ticket_number ?? "")} · ${t("Issue", "مسئلہ")} ${esc(catLabel(x.category_code))} ${pill(x.status)}</h3>
+          <p><b>${esc(x.subject)}</b></p><p>${esc(x.body || "")}</p>
+          ${(replies[x.id] || []).map((r) => `<p class="fn-meta">${r.is_staff ? t("Support team", "سپورٹ ٹیم") : t("You", "آپ")}: ${esc(r.body)}</p>`).join("")}
+          <form data-reply="${esc(x.id)}"><div class="form-grid">
+            ${field(t("Reply", "جواب"), `<textarea name="body" required maxlength="3000"></textarea>`, true)}
+          </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Send reply", "جواب بھیجیں")}</button></div></form></div>`).join("")
+        : `<p class="lead">${t("No complaints yet.", "ابھی کوئی شکایت نہیں۔")}</p>`}</div>`));
     onSubmit($f("#fn-ticket", el), async (f) => {
-      await api.createTicket(S.user.id, { ...Object.fromEntries(f), bookingId: route().q.get("booking") || null });
-      S.flash = t("Ticket saved.", "ٹکٹ محفوظ ہو گیا۔");
+      const row = await api.createTicket(S.user.id, { ...Object.fromEntries(f), kind: "complaint",
+        bookingId: route().q.get("booking") || null });
+      S.flash = t(`Complaint #${row.ticket_number} received — Issue ${row.category_code}.`,
+        `شکایت #${row.ticket_number} مل گئی — مسئلہ ${row.category_code}۔`);
       render(false);
     });
+    $$f("[data-reply]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.replyTicket(form.dataset.reply, S.user.id, f.get("body"), false);
+      S.flash = t("Reply sent.", "جواب بھیج دیا گیا۔"); render(false);
+    }));
   }
 
   /* ---------- dashboards ---------- */
@@ -4795,11 +4826,26 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   }
   async function mountAdminTickets(el) {
     if (!gateCap(el, "admin:dashboard", "support_tickets")) return;
-    const rows = await api.adminTickets();
+    const [rows, cats] = await Promise.all([api.adminTickets(), api.complaintCategories().catch(() => [])]);
+    const catLabel = (code) => { const c = cats.find((x) => x.code === code);
+      return c ? `${c.code} — ${c.label_en}` : `${code || 110}`; };
+    const replies = {};
+    for (const x of rows) replies[x.id] = await api.ticketReplies(x.id).catch(() => []);
     setHtml(el, dash("admin/tickets", rows.length ? rows.map((x) => `<div class="list-card">
-      <h3>${esc(x.subject)} ${pill(x.kind)} ${pill(x.status)}</h3><p>${esc(x.body || "")}</p>
-      <p class="fn-meta">${x.booking_id ? t("Booking", "بکنگ") + " " + esc(x.booking_id) : ""}</p></div>`).join("")
+      <h3>Complaint #${esc(x.ticket_number ?? "")} · Issue ${esc(catLabel(x.category_code))} ${pill(x.status)}</h3>
+      <p><b>${esc(x.subject)}</b></p><p>${esc(x.body || "")}</p>
+      ${(replies[x.id] || []).map((r) => `<p class="fn-meta">${r.is_staff ? "Support team" : "User"}: ${esc(r.body)}</p>`).join("")}
+      <form data-admin-reply="${esc(x.id)}"><div class="form-grid">
+        ${field("Status", sel("status", [["open","Open"],["in_progress","In progress"],["resolved","Resolved"],["closed","Closed"]], x.status))}
+        ${field("Reply to user", `<textarea name="body" maxlength="3000"></textarea>`, true)}
+      </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save / reply</button></div></form></div>`).join("")
       : emptyState("flag", "", t("No support tickets", "کوئی معاونت ٹکٹ نہیں"), "", "")));
+    $$f("[data-admin-reply]", el).forEach((form) => onSubmit(form, async (f) => {
+      await api.adminUpdateTicket(form.dataset.adminReply, { status: f.get("status") });
+      if (String(f.get("body") || "").trim())
+        await api.replyTicket(form.dataset.adminReply, S.user.id, f.get("body"), true);
+      S.flash = "Ticket updated."; render(false);
+    }));
   }
   async function mountAdminBookings(el) {
     if (!gateCap(el, "admin:dashboard", "bookings")) return;
