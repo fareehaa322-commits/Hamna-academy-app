@@ -4683,8 +4683,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const replies = {};
     for (const x of tickets) replies[x.id] = await api.ticketReplies(x.id).catch(() => []);
     setHtml(el, dash("support", `<div class="form-card"><h2>${t("Complaint / support ticket", "شکایت / سپورٹ ٹکٹ")}</h2>
-      <p class="sub">${t("File a complaint here inside your account. Every complaint gets its own number (101, 102, 103…) and an issue code. Acknowledgement goes to your email; complaints: complaints@choosemytutor.com, support team: support@choosemytutor.com.",
-        "شکایت یہیں اپنے اکاؤنٹ سے کریں۔ ہر شکایت کا اپنا نمبر ہوگا (101، 102، 103…) اور issue code بھی۔ تصدیقی میل آپ کو جائے گی؛ شکایات: complaints@choosemytutor.com، سپورٹ ٹیم: support@choosemytutor.com۔")}</p>
+      <p class="sub">${t("File a complaint here inside your account. Every complaint gets its own number (101, 102, 103…) and an issue code. Acknowledgement goes to your email from complaints@choosemytutor.com and it will be completed within 24-48 hours. Support team: support@choosemytutor.com. WhatsApp: +1 409 995 1037.",
+        "شکایت یہیں اپنے اکاؤنٹ سے کریں۔ ہر شکایت کا اپنا نمبر ہوگا (101، 102، 103…) اور issue code بھی۔ تصدیقی میل complaints@choosemytutor.com سے جائے گی اور شکایت 24-48 گھنٹوں میں مکمل ہوگی۔ سپورٹ ٹیم: support@choosemytutor.com۔ WhatsApp: +1 409 995 1037۔")}</p>
       <form id="fn-ticket"><div class="form-grid">
         ${field(t("Complaint issue *", "شکایت کا مسئلہ *"), sel("category_code",
           cats.map((c) => [c.code, `${c.code} — ${t(c.label_en, c.label_ur || c.label_en)}`])))}
