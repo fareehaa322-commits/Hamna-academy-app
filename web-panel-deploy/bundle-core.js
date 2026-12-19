@@ -322,7 +322,7 @@ try {
           timezone: m.tuvio_timezone, referralCode: m.tuvio_referral_code });
         return api.myProfile(user.id);
       },
-      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode, orgType, profileExtra }) {
+      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode, orgType, profileExtra, consentTerms, consentLang }) {
         if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
         const d = unwrap(await db().auth.signUp({ email, password, options: { emailRedirectTo: "https://choosemytutor.com/login", data: {
           tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
@@ -330,7 +330,10 @@ try {
           tuvio_contact_number: contactNumber ? (normalizeContact(countryCode, contactNumber) || "") : "",
           tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "",
           tuvio_org_type: role === "institute" && ["academy","company","school","other"].includes(orgType) ? orgType : "",
-          tuvio_profile_extra: profileExtra ? JSON.stringify(profileExtra).slice(0, 900) : "" } } }));
+          tuvio_profile_extra: profileExtra ? JSON.stringify(profileExtra).slice(0, 900) : "",
+          tuvio_consent_version: consentTerms || "",
+          tuvio_consent_at: consentTerms ? new Date().toISOString() : "",
+          tuvio_consent_lang: consentTerms ? (consentLang || "") : "" } } }));
         try { window.cmtTrack && window.cmtTrack("sign_up", { method: "email",
           role: role === "learner" ? "student" : role === "tutor" ? "teacher"
             : role === "guardian" ? "parent"
@@ -968,16 +971,16 @@ try {
         const by = Object.fromEntries(rows.map((r) => [r.key, r.value || {}]));
         const plans = JSON.parse(JSON.stringify(by.subscription_plans || {}));
         plans.tutor = plans.tutor || {}; plans.institute = plans.institute || {};
-        plans.tutor.premium = { ...(plans.tutor.premium || {}), monthly: Number(biz.teacher_pro_usd ?? 9.99) };
-        plans.institute.premium = { ...(plans.institute.premium || {}), monthly: Number(biz.teacher_premium_usd ?? 19.99) };
+        plans.tutor.premium = { ...(plans.tutor.premium || {}), monthly: biz.teacher_pro_usd == null ? null : Number(biz.teacher_pro_usd) };
+        plans.institute.premium = { ...(plans.institute.premium || {}), monthly: biz.teacher_premium_usd == null ? null : Number(biz.teacher_premium_usd) };
         plans._source = "business_settings"; plans._legacy_mirror = true;
         const writes = [
           { key: "subscription_plans", value: plans },
           { key: "offer_terms", value: { ...by.offer_terms,
-            free_offers: Number(biz.free_leads ?? 3), offer_credits: Number(biz.lead_credits ?? 10),
+            free_offers: biz.free_leads == null ? null : Number(biz.free_leads), offer_credits: biz.lead_credits == null ? null : Number(biz.lead_credits),
             _source: "business_settings" } },
           { key: "credit_packs", value: { ...by.credit_packs,
-            credit_price_usd: Number(biz.credit_price_usd ?? 0.1), _source: "business_settings" } }];
+            credit_price_usd: biz.credit_price_usd == null ? null : Number(biz.credit_price_usd), _source: "business_settings" } }];
         for (const w of writes)
           unwrap(await db().from("tuvio_settings").upsert(w, { onConflict: "key" }).select().single());
       },
@@ -1010,7 +1013,7 @@ try {
          CEO-editable; purchase/subscribe stays setup_required. */
       async pricingSettings() {
         const rows = unwrap(await db().from("tuvio_settings").select("*")
-          .in("key", ["credit_packs", "offer_terms", "subscription_plans", "promotion", "business_settings"])) || [];
+          .in("key", ["credit_packs", "offer_terms", "subscription_plans", "promotion", "business_settings", "lead_pricing"])) || [];
         const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
         /* Single source: every price/credit number below derives from
            business_settings. Legacy subscription_plans/offer_terms/
@@ -1021,31 +1024,34 @@ try {
         const plans = {
           tutor: { free: legacy.tutor?.free || { name: "Free", monthly: 0, yearly: 0, features: [] },
             premium: { ...(legacy.tutor?.premium || {}), name: "Premium Tutor",
-              monthly: Number(biz.teacher_pro_usd ?? 9.99) } },
+              monthly: biz.teacher_pro_usd == null ? null : Number(biz.teacher_pro_usd) } },
           institute: { free: legacy.institute?.free || { name: "Free", monthly: 0, yearly: 0, features: [] },
             premium: { ...(legacy.institute?.premium || {}), name: "Premium Institute",
-              monthly: Number(biz.teacher_premium_usd ?? 19.99) } } };
+              monthly: biz.teacher_premium_usd == null ? null : Number(biz.teacher_premium_usd) } } };
         return {
           packs: (by.credit_packs?.packs || []).map((pk) => ({ credits: pk.credits,
-            price: Math.round(Number(pk.credits) * Number(biz.credit_price_usd ?? 0.1) * 100) / 100 })),
+            price: biz.credit_price_usd == null ? null : Math.round(Number(pk.credits) * Number(biz.credit_price_usd) * 100) / 100 })),
           currency: by.credit_packs?.currency || "USD",
-          freeOffers: Number(biz.free_leads ?? 3),
-          offerCredits: Number(biz.lead_credits ?? 10),
+          freeOffers: biz.free_leads == null ? null : Number(biz.free_leads),
+          offerCredits: biz.lead_credits == null ? null : Number(biz.lead_credits),
           plans,
-          promotion: { credits: Number(by.promotion?.credits ?? 50), days: Number(by.promotion?.days ?? 7) },
+          promotion: { credits: by.promotion?.credits == null ? null : Number(by.promotion.credits), days: by.promotion?.days == null ? null : Number(by.promotion.days) },
+          leadPricing: { base: by.lead_pricing?.base_credits == null ? (biz.lead_credits == null ? null : Number(biz.lead_credits)) : Number(by.lead_pricing.base_credits), min: by.lead_pricing?.min_credits == null ? null : Number(by.lead_pricing.min_credits), max: by.lead_pricing?.max_credits == null ? null : Number(by.lead_pricing.max_credits) },
+          lateCancelFeePercent: biz.late_cancel_fee_percent == null ? null : Number(biz.late_cancel_fee_percent),
+          cancellationHours: biz.cancellation_hours == null ? null : Number(biz.cancellation_hours),
           business: by.business_settings || {},
           paymentsEnabled: by.business_settings?.payments_enabled === true,
           homeTuitionEnabled: by.business_settings?.home_tuition_enabled === true,
-          marketplaceCommission: Number(by.business_settings?.commission_percent ?? 15),
-          studentPremiumUsd: Number(by.business_settings?.student_premium_usd ?? 49),
-          teacherPlansUsd: { starter: Number(by.business_settings?.teacher_starter_usd ?? 4.99),
-            pro: Number(by.business_settings?.teacher_pro_usd ?? 9.99),
-            premium: Number(by.business_settings?.teacher_premium_usd ?? 19.99) },
-          academyPlansUsd: { normal: Number(by.business_settings?.academy_normal_usd ?? 30),
-            good: Number(by.business_settings?.academy_good_usd ?? 50),
-            professional: Number(by.business_settings?.academy_professional_usd ?? 100) },
-          academyVerifiedUsd: Number(by.business_settings?.academy_verified_usd ?? 30),
-          creditPriceUsd: Number(by.business_settings?.credit_price_usd ?? 0.1),
+          marketplaceCommission: by.business_settings?.commission_percent == null ? null : Number(by.business_settings.commission_percent),
+          studentPremiumUsd: by.business_settings?.student_premium_usd == null ? null : Number(by.business_settings.student_premium_usd),
+          teacherPlansUsd: { starter: by.business_settings?.teacher_starter_usd == null ? null : Number(by.business_settings.teacher_starter_usd),
+            pro: by.business_settings?.teacher_pro_usd == null ? null : Number(by.business_settings.teacher_pro_usd),
+            premium: by.business_settings?.teacher_premium_usd == null ? null : Number(by.business_settings.teacher_premium_usd) },
+          academyPlansUsd: { normal: by.business_settings?.academy_normal_usd == null ? null : Number(by.business_settings.academy_normal_usd),
+            good: by.business_settings?.academy_good_usd == null ? null : Number(by.business_settings.academy_good_usd),
+            professional: by.business_settings?.academy_professional_usd == null ? null : Number(by.business_settings.academy_professional_usd) },
+          academyVerifiedUsd: by.business_settings?.academy_verified_usd == null ? null : Number(by.business_settings.academy_verified_usd),
+          creditPriceUsd: by.business_settings?.credit_price_usd == null ? null : Number(by.business_settings.credit_price_usd),
           freeLeadsPeriod: by.offer_terms?.free_leads_period || "lifetime_welcome_per_approved_tutor"
         };
       },
@@ -1059,8 +1065,8 @@ try {
         if (key === "subscription_plans") {
           const biz = await api.businessSettings().catch(() => ({}));
           await api.saveBusinessSettings({
-            teacher_pro_usd: Number(value.tutor?.premium?.monthly ?? biz.teacher_pro_usd ?? 9.99),
-            teacher_premium_usd: Number(value.institute?.premium?.monthly ?? biz.teacher_premium_usd ?? 19.99) });
+            teacher_pro_usd: Number(value.tutor?.premium?.monthly ?? biz.teacher_pro_usd),
+            teacher_premium_usd: Number(value.institute?.premium?.monthly ?? biz.teacher_premium_usd) });
           return unwrap(await db().from("tuvio_settings").upsert(
             { key, value: { ...value, _source: "business_settings", _legacy_mirror: true } },
             { onConflict: "key" }).select().single());
@@ -1068,9 +1074,9 @@ try {
         if (key === "credit_packs") {
           const biz = await api.businessSettings().catch(() => ({}));
           const packs = (value.packs || []).map((pk) => ({ credits: Number(pk.credits),
-            price: Math.round(Number(pk.credits) * Number(biz.credit_price_usd ?? 0.1) * 100) / 100 }));
+            price: Math.round(Number(pk.credits) * Number(biz.credit_price_usd) * 100) / 100 }));
           return unwrap(await db().from("tuvio_settings").upsert(
-            { key, value: { ...value, packs, credit_price_usd: Number(biz.credit_price_usd ?? 0.1),
+            { key, value: { ...value, packs, credit_price_usd: Number(biz.credit_price_usd),
               _source: "business_settings" } }, { onConflict: "key" }).select().single());
         }
         return unwrap(await db().from("tuvio_settings").upsert(
@@ -1375,7 +1381,7 @@ const ROUTE_META = {
   payments: ["Payments — ChooseMyTutor", "Payment providers, credits, commission and subscription plans. All payments are currently OFF (opening soon); no money is taken."],
   help: ["Help centre — ChooseMyTutor", "Answers and support routes for ChooseMyTutor learners, tutors and institutes."],
   safety: ["Trust & safety — ChooseMyTutor", "Verification, child safety, blocking, reporting and moderation on ChooseMyTutor."],
-  policies: ["Policies — ChooseMyTutor", "ChooseMyTutor policies: terms, privacy, refunds, cancellation and safeguarding."],
+  policies: ["Policies (DRAFT) — ChooseMyTutor", "DRAFT policies (not finalized until reviewed and approved): ChooseMyTutor terms, privacy, refunds, cancellation and safeguarding."],
   login: ["Log in — ChooseMyTutor", "Log in to your ChooseMyTutor account."],
   ranking: ["How ranking works — ChooseMyTutor", "How tutors are ordered in ChooseMyTutor search: relevance and verified checks first, Featured placements always labelled. No pure pay-to-rank."],
   register: ["Register — ChooseMyTutor", "Create a ChooseMyTutor account as a student, teacher, parent/guardian, academy or company."],
@@ -2049,10 +2055,10 @@ function policiesPage() {
       t("To request a refund, contact support@choosemytutor.com or open a dispute on the booking. We review the booking record, messages and attendance, and tell you the decision. Approved refunds go back to the original payment method through Stripe. While payments are opening soon and no money is taken, there is nothing to refund.", "رقم واپسی کے لیے support@choosemytutor.com پر رابطہ کریں یا بکنگ پر تنازع کھولیں۔ ہم بکنگ ریکارڈ، پیغامات اور حاضری دیکھ کر فیصلہ بتاتے ہیں۔ منظور شدہ رقم Stripe کے ذریعے اصل ادائیگی کے طریقے پر واپس جاتی ہے۔ جب تک ادائیگیاں جلد کھلنے والی ہیں اور کوئی رقم نہیں لی جاتی، واپسی کے لیے کچھ نہیں ہے۔")]],
     ["tutor-agreement", "pen", t("Tutor agreement", "استاد کا معاہدہ"), [
       t("Tutors on ChooseMyTutor are independent. You set your own lesson fee, subjects, levels and availability, and you are responsible for your lessons, qualifications and tax. Your profile becomes public after approval, and the Verified badge is given only after identity and qualification checks.", "ChooseMyTutor پر اساتذہ آزاد ہیں۔ آپ اپنی سبق فیس، مضامین، درجے اور دستیابی خود مقرر کرتے ہیں، اور اپنے اسباق، قابلیت اور ٹیکس کے ذمہ دار ہیں۔ آپ کی پروفائل منظوری کے بعد عوامی ہوتی ہے، اور Verified بیج صرف شناخت اور قابلیت کی جانچ کے بعد ملتا ہے۔"),
-      t("Teacher plans are Starter USD 4.99, Pro USD 9.99 and Premium USD 19.99 per month. No plan buys first position in search results; Featured promotion is always labelled Featured — sponsored. You must keep contact details private, communicate inside the platform, attend booked lessons on time, and follow the child safety policy.", "استاد plans ہیں: Starter USD 4.99، Pro USD 9.99 اور Premium USD 19.99 فی مہینہ۔ کوئی plan تلاش کے نتائج میں پہلی جگہ نہیں خریدتا؛ Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے۔ آپ کو رابطہ تفصیلات نجی رکھنی ہیں، پلیٹ فارم کے اندر رابطہ کرنا ہے، بک شدہ اسباق میں وقت پر حاضر ہونا ہے، اور بچوں کی حفاظت کی پالیسی پر عمل کرنا ہے۔")]],
+      t("Teacher plans are Starter, Pro and Premium per month; current prices are shown on the Pricing page from admin settings and can change before payments open. No plan buys first position in search results; Featured promotion is always labelled Featured — sponsored. You must keep contact details private, communicate inside the platform, attend booked lessons on time, and follow the child safety policy.", "استاد plans ہیں: Starter، Pro اور Premium فی مہینہ؛ موجودہ قیمتیں Pricing صفحے پر ایڈمن ترتیبات سے نظر آتی ہیں اور ادائیگی کھلنے سے پہلے بدل سکتی ہیں۔ کوئی plan تلاش کے نتائج میں پہلی جگہ نہیں خریدتا؛ Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے۔ آپ کو رابطہ تفصیلات نجی رکھنی ہیں، پلیٹ فارم کے اندر رابطہ کرنا ہے، بک شدہ اسباق میں وقت پر حاضر ہونا ہے، اور بچوں کی حفاظت کی پالیسی پر عمل کرنا ہے۔")]],
     ["academy-company", "building", t("Academy & company policy", "اکیڈمی اور کمپنی پالیسی"), [
       t("Academies and companies register as independent organisations with their own name, logo, teachers and courses. Registration details such as NTN/tax number, registration number and the owner or responsible person's national ID are private and are used only for approval and verification; they are never shown publicly.", "اکیڈمیاں اور کمپنیاں اپنے نام، لوگو، اساتذہ اور کورسز کے ساتھ آزاد اداروں کے طور پر رجسٹر ہوتی ہیں۔ NTN/ٹیکس نمبر، رجسٹریشن نمبر اور مالک یا ذمہ دار شخص کا قومی شناختی نمبر جیسی تفصیلات نجی ہیں اور صرف منظوری اور تصدیق کے لیے استعمال ہوتی ہیں؛ یہ عوامی طور پر کبھی نظر نہیں آتیں۔"),
-      t("Academy/Company plans are Normal USD 30, Good USD 50 and Professional (Visible) USD 100 per month. The Academy/Company Verified badge is USD 30 after identity and registration documents are checked. After approval your profile is locked; use Change to edit it and Save to lock it again. Prices are shown on the Pricing page and can be changed by admin; a price change never charges you without your agreement.", "اکیڈمی/کمپنی plans ہیں: Normal USD 30، Good USD 50 اور Professional (Visible) USD 100 فی مہینہ۔ اکیڈمی/کمپنی Verified بیج شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد USD 30 ہے۔ منظوری کے بعد آپ کی پروفائل بند رہتی ہے؛ تبدیلی کے لیے Change اور دوبارہ بند کرنے کے لیے Save استعمال کریں۔ قیمتیں Pricing صفحے پر نظر آتی ہیں اور ایڈمن انہیں بدل سکتا ہے؛ قیمت کی تبدیلی آپ کی رضامندی کے بغیر آپ سے رقم نہیں لیتی۔")]],
+      t("Academy/Company plans are Normal, Good and Professional (Visible) per month, plus the Academy/Company Verified badge after identity and registration documents are checked; current prices are shown on the Pricing page from admin settings. After approval your profile is locked; use Change to edit it and Save to lock it again. Prices are shown on the Pricing page and can be changed by admin; a price change never charges you without your agreement.", "اکیڈمی/کمپنی plans ہیں: Normal، Good اور Professional (Visible) فی مہینہ، اور شناخت و رجسٹریشن دستاویزات کی جانچ کے بعد Verified بیج؛ موجودہ قیمتیں Pricing صفحے پر ایڈمن ترتیبات سے نظر آتی ہیں۔ منظوری کے بعد آپ کی پروفائل بند رہتی ہے؛ تبدیلی کے لیے Change اور دوبارہ بند کرنے کے لیے Save استعمال کریں۔ قیمتیں Pricing صفحے پر نظر آتی ہیں اور ایڈمن انہیں بدل سکتا ہے؛ قیمت کی تبدیلی آپ کی رضامندی کے بغیر آپ سے رقم نہیں لیتی۔")]],
     ["payments-payouts", "card", t("Payments & payouts", "ادائیگیاں اور رقوم کی ترسیل"), [
       t("Payments on ChooseMyTutor are by card through Stripe only. You enter your card in Stripe's secure card form; ChooseMyTutor never sees or stores your full card number. A payment is confirmed only when Stripe confirms it. The lesson fee is set by the tutor, academy or company and shown before you pay.", "ChooseMyTutor پر ادائیگی صرف Stripe کے ذریعے کارڈ سے ہوتی ہے۔ آپ اپنا کارڈ Stripe کے محفوظ کارڈ فارم میں درج کرتے ہیں؛ ChooseMyTutor آپ کا مکمل کارڈ نمبر کبھی نہیں دیکھتا اور محفوظ نہیں کرتا۔ ادائیگی اسی وقت کنفرم ہوتی ہے جب Stripe اس کی تصدیق کرے۔ سبق فیس استاد، اکیڈمی یا کمپنی مقرر کرتی ہے اور ادائیگی سے پہلے نظر آتی ہے۔"),
       t("A single marketplace commission of 15% applies to lessons paid through ChooseMyTutor; the tutor sees the payout amount (fee minus commission) before accepting. Payouts are made through Stripe to the tutor, academy or company. Payments are opening soon: while payments are off, no money is taken, no card is asked for, and checkout is refused.", "ChooseMyTutor کے ذریعے ادا شدہ اسباق پر ایک ہی مارکیٹ پلیس کمیشن 15% لاگو ہوتا ہے؛ استاد قبول کرنے سے پہلے ملنے والی رقم (فیس منفی کمیشن) دیکھتا ہے۔ رقوم Stripe کے ذریعے استاد، اکیڈمی یا کمپنی کو بھیجی جاتی ہیں۔ ادائیگیاں جلد کھلیں گی: جب تک ادائیگی بند ہے، کوئی رقم نہیں لی جاتی، کارڈ نہیں مانگا جاتا، اور checkout قبول نہیں ہوتا۔")]],
@@ -2061,8 +2067,9 @@ function policiesPage() {
       t("Referral rewards, where offered, are paid only after a real paid lesson and the refund window, and are reversed if that payment is refunded. Creating fake accounts or fake bookings to earn credits or rewards leads to removal and loss of the credits or rewards.", "حوالہ انعامات، جہاں پیش کیے جائیں، صرف اصل ادا شدہ سبق اور رقم واپسی کی مدت کے بعد دیے جاتے ہیں، اور اگر وہ ادائیگی واپس ہو تو انعام بھی واپس ہو جاتا ہے۔ کریڈٹ یا انعام کے لیے جعلی اکاؤنٹس یا جعلی بکنگز بنانے پر اکاؤنٹ ختم اور کریڈٹ یا انعام ضبط ہو سکتا ہے۔")]]
   ];
   return pageHead(t("Policies", "پالیسیاں"), t("Policies", "پالیسیاں"),
-    t("Our terms, privacy, refund, cancellation, payments and safeguarding policies in plain language. Last updated 19 December 2026.", "ہماری شرائط، رازداری، رقم واپسی، منسوخی، ادائیگی اور حفاظت کی پالیسیاں سادہ زبان میں۔ آخری تازہ کاری 19 دسمبر 2026۔")) + `
+    t("DRAFT policies in plain language — not finalized until reviewed and approved. Last updated 19 December 2026.", "مسودہ پالیسیاں سادہ زبان میں — جانچ اور منظوری تک حتمی نہیں۔ آخری تازہ کاری 19 دسمبر 2026۔")) + `
   <section class="section"><div class="wrap">
+    <div class="list-card" role="note" style="margin-bottom:30px;border:2px solid var(--orb-accent,#7c3aed)"><h3>${t("DRAFT — not final", "مسودہ — حتمی نہیں")}</h3><p><b>${t("DRAFT — not final: These policies are not finalized until they have been reviewed and approved by the owner (and legal review where needed). Wording may change before payments open; do not rely on them as final legal terms yet.", "مسودہ — حتمی نہیں: یہ پالیسیاں اس وقت تک حتمی نہیں جب تک مالک (اور جہاں ضرورت ہو قانونی جائزہ) ان کی جانچ اور منظوری نہ دے۔ ادائیگیاں کھلنے سے پہلے الفاظ بدل سکتے ہیں؛ ابھی انہیں حتمی قانونی شرائط نہ سمجھیں۔")}</b></p></div>
     <div class="list-card" style="margin-bottom:30px"><h3>${t("All policies", "تمام پالیسیاں")}</h3>
       <p>${P.map(([id, ic, h]) => `<a href="/policies#${id}">${h}</a>`).join(" · ")}</p>
       <p class="fn-meta">${t("Questions about any policy: info@choosemytutor.com · support@choosemytutor.com · complaints@choosemytutor.com", "کسی پالیسی کے بارے میں سوال: info@choosemytutor.com · support@choosemytutor.com · complaints@choosemytutor.com")}</p></div>
@@ -3409,6 +3416,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     return !msg;
   }
   function validateField(input, form) {
+    if (input.type === "checkbox" && input.name === "consentTerms")
+      return setFieldError(input, input.checked ? "" :
+        t("Please tick the box to agree to the Terms and Privacy Policy.",
+          "براہ کرم شرائط اور پرائیویسی پالیسی سے اتفاق کے لیے خانے پر نشان لگائیں۔"));
     const fn = V[input.name] || (input.name === "displayName" ? V.name :
       input.name === "contactNumber" ? V.phone : null);
     if (!fn) return true;
@@ -3417,9 +3428,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   /* Wire blur/input validation + password meter; returns validateAll(). */
   function wireValidation(form) {
     if (!form) return () => true;
-    const inputs = [...form.querySelectorAll("input[name],textarea[name],select[name]")]
-      .filter((i) => i.type !== "radio" && i.type !== "hidden");
-    inputs.forEach((input) => {
+    const freshInputs = () =>
+      [...form.querySelectorAll("input[name],textarea[name],select[name]")]
+        .filter((i) => i.type !== "radio" && i.type !== "hidden");
+    const wireInputs = (inputs) => inputs.forEach((input) => {
       if (input.dataset.wired) return; input.dataset.wired = "1";
       input.addEventListener("blur", () => { input.dataset.touched = "1"; validateField(input, form); });
       input.addEventListener("input", () => {
@@ -3431,8 +3443,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       });
       input.addEventListener("change", () => validateField(input, form));
     });
+    wireInputs(freshInputs());
     paintPwMeter(form);
     return () => {
+      /* Re-query: role fields may have been injected after wiring. */
+      const inputs = freshInputs();
+      wireInputs(inputs);
       let firstBad = null;
       inputs.forEach((input) => { input.dataset.touched = "1";
         if (!validateField(input, form) && !firstBad) firstBad = input; });
@@ -3546,6 +3562,9 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${field(t("Write password again *", "پاس ورڈ دوبارہ لکھیں *"), input("confirmPassword", 'type="password" required autocomplete="new-password"'))}
         </div>
         <div class="form-grid">${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", 'maxlength="40"'))}</div>
+        <div id="cmt-consent-row"><input type="checkbox" name="consentTerms" value="2026-12-19.1" id="cmt-consent">
+          <label for="cmt-consent">${t("I agree to the Terms and Privacy Policy. *", "میں شرائط اور پرائیویسی پالیسی سے متفق ہوں۔ *")}
+          <span class="fn-meta">(<a href="/policies" target="_blank" rel="noopener">${t("Terms", "شرائط")}</a> · <a href="/policies" target="_blank" rel="noopener">${t("Privacy Policy", "پرائیویسی پالیسی")}</a>)</span></label></div>
         <div class="form-actions"><a class="btn btn-ghost" href="/login">${t("Log in", "لاگ اِن")}</a>
         <button class="btn btn-primary btn-lg" type="submit">${t("Create account & continue", "اکاؤنٹ بنائیں اور آگے بڑھیں")} →</button></div>
         </div>
@@ -3585,6 +3604,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     onSubmit(regForm, async (f) => {
       if (!f.get("role")) throw new Error(t("First select who you are — Student, Teacher, Parent, Academy or Company.",
         "پہلے منتخب کریں آپ کون ہیں — طالب علم، استاد، والدین، اکیڈمی یا کمپنی۔"));
+      if (!f.get("consentTerms")) throw new Error(t("Please tick the box to agree to the Terms and Privacy Policy.",
+        "براہ کرم شرائط اور پرائیویسی پالیسی سے اتفاق کے لیے خانے پر نشان لگائیں۔"));
       if (!validateRegister()) throw new Error(t("Please fix the highlighted fields — each error is written under its field.",
         "براہ کرم نمایاں خانے درست کریں — ہر غلطی اس کے خانے کے نیچے لکھی ہے۔"));
       const all = Object.fromEntries(f);
@@ -3592,7 +3613,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       ["age","childAge","subjectCategory","subjectsWanted","subjectsTaught",
        "level","learningMode","experienceYears"].forEach((k) => {
         if (all[k]) profileExtra[k] = all[k]; });
-      const v = normalizeRoleOrg({ ...all, ...geoFromForm(f), profileExtra });
+      const v = normalizeRoleOrg({ ...all, ...geoFromForm(f), profileExtra,
+        consentLang: localStorage.getItem("leresta-ui-lang") || "en" });
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
         setHtml(el, emptyState("chat", "", t("Check your email", "اپنی ای میل دیکھیں"),
@@ -5115,9 +5137,9 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     <div class="list-card"><h3>${t("Points (credits) value", "Points (کریڈٹ) کی قیمت")}</h3>
     <p>${t("100 free credits on signup and 10 free every day. Your first", "Signup پر 100 مفت کریڈٹ اور روزانہ 10 مفت۔ آپ کی پہلی")}
       <b>${esc(pricing.freeOffers)}</b> ${t("offers are FREE — no points. After that, one offer costs", "offers مفت ہیں — کوئی points نہیں۔ اس کے بعد ایک offer پر")}
-      <b>${esc(pricing.offerCredits)}</b> ${t("credits (Premium tutors pay half). Promoting your listing (Featured) costs", "کریڈٹ لگتے ہیں (Premium استاد آدھے دیتے ہیں)۔ Listing promote (Featured) کرنے پر")}
+      <b>${esc(pricing.leadPricing?.min ?? "—")}–${esc(pricing.leadPricing?.max ?? "—")}</b> ${t("credits — lead cost is dynamic (base", "کریڈٹ — لیڈ قیمت متحرک ہے (بنیادی")} ${esc(pricing.leadPricing?.base ?? "—")}${t("); exact cost is quoted and locked before you apply. Promoting your listing (Featured) base price is", ")؛ اصل قیمت درخواست سے پہلے بتائی اور لاک کی جاتی ہے۔ Listing promote (Featured) کی بنیادی قیمت")}
       <b>${esc(pricing.promotion.credits)}</b> ${t("credits for", "کریڈٹ، مدت")} ${esc(pricing.promotion.days)}
-      ${t("days (Premium: 50% discount). Replies inside a conversation are always free.",
+      ${t("days (Premium plan: 50% off that base). Replies inside a conversation are always free.",
           "دن (Premium: 50% رعایت)۔ گفتگو کے اندر جواب ہمیشہ مفت ہیں۔")}</p>
     <div class="grid grid-3">${pricing.packs.map((pk) => `
       <div class="card"><h3>${esc(pk.credits)} ${t("credits", "کریڈٹ")}</h3>
@@ -5145,24 +5167,24 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     <div class="grid grid-2">${planCard(pricing.plans?.tutor?.free, t("Tutor", "استاد"))}
     ${planCard(pricing.plans?.tutor?.premium, t("Tutor Premium", "استاد Premium"))}</div></div>
     <div class="list-card"><h3>${t("Academy / Company plans", "اکیڈمی / کمپنی plans")}</h3>
-    <div class="grid grid-3">${planCard({ name: t("Normal", "Normal"), monthly: pricing.academyPlansUsd?.normal ?? 30, yearly: 0,
+    <div class="grid grid-3">${planCard({ name: t("Normal", "Normal"), monthly: pricing.academyPlansUsd?.normal ?? "—", yearly: 0,
       features: [t("Academy/company listing after approval", "منظوری کے بعد اکیڈمی/کمپنی لسٹنگ"),
         t("Your teachers and courses on your page", "آپ کے اساتذہ اور کورسز آپ کے صفحے پر"),
         t("Student enquiries and institute dashboard", "طالب علم کی درخواستیں اور ادارے کا ڈیش بورڈ")] }, t("Academy / Company", "اکیڈمی / کمپنی"))}
-    ${planCard({ name: t("Good", "Good"), monthly: pricing.academyPlansUsd?.good ?? 50, yearly: 0,
+    ${planCard({ name: t("Good", "Good"), monthly: pricing.academyPlansUsd?.good ?? "—", yearly: 0,
       features: [t("Everything in Normal", "Normal کی سب سہولتیں"),
         t("More prominent academy/company presentation", "اکیڈمی/کمپنی کی زیادہ نمایاں پیشکش"),
         t("Priority support", "ترجیحی سپورٹ")] }, t("Academy / Company", "اکیڈمی / کمپنی"))}
-    ${planCard({ name: t("Professional (Visible)", "Professional (Visible)"), monthly: pricing.academyPlansUsd?.professional ?? 100, yearly: 0,
+    ${planCard({ name: t("Professional (Visible)", "Professional (Visible)"), monthly: pricing.academyPlansUsd?.professional ?? "—", yearly: 0,
       features: [t("Everything in Good", "Good کی سب سہولتیں"),
         t("Most visible academy/company presentation", "اکیڈمی/کمپنی کی سب سے نمایاں پیشکش"),
         t("Featured promotion is always labelled Featured — sponsored", "Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے")] }, t("Academy / Company", "اکیڈمی / کمپنی"))}</div>
-    <p class="note"><b>${t("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج")}: USD ${esc(pricing.academyVerifiedUsd ?? 30)}</b> — ${t("after identity and registration documents are checked. Payments are opening soon: today no money is taken and checkout is refused while payments are off.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔ ادائیگیاں جلد کھلیں گی: آج کوئی رقم نہیں لی جاتی اور ادائیگی بند ہونے تک checkout قبول نہیں ہوتا۔")}</p></div>`;
+    <p class="note"><b>${t("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج")}: USD ${esc(pricing.academyVerifiedUsd ?? "—")}</b> — ${t("after identity and registration documents are checked. Payments are opening soon: today no money is taken and checkout is refused while payments are off.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔ ادائیگیاں جلد کھلیں گی: آج کوئی رقم نہیں لی جاتی اور ادائیگی بند ہونے تک checkout قبول نہیں ہوتا۔")}</p></div>`;
   async function mountPricing(el) {
     const pricing = await api.pricingSettings();
     const pub = await api.publicPricing().catch(() => ({}));
-    const mComm = Number(pub.marketplace_commission_percent ?? pricing.marketplaceCommission ?? 15);
-    const leadUsd = (pricing.offerCredits * pricing.creditPriceUsd).toFixed(2);
+    const mComm = pub.marketplace_commission_percent ?? pricing.marketplaceCommission;
+    const leadUsd = pricing.leadPricing?.base == null || pricing.creditPriceUsd == null ? "—" : (pricing.leadPricing.base * pricing.creditPriceUsd).toFixed(2);
     const plainHtml = `<div class="list-card"><h3>${t("What it costs — plain numbers", "قیمت کیا ہے — سادہ اعداد میں")}</h3>
       <p class="note">${t("Payments are opening soon — today no money is taken, no card is asked for, and free credits keep everything usable. Prices below are the live admin settings and can change before payments open.", "ادائیگیاں جلد کھلیں گی — آج کوئی رقم نہیں لی جاتی، کارڈ نہیں مانگا جاتا، اور مفت کریڈٹ سے سب چلتا ہے۔ نیچے قیمتیں لائیو ایڈمن ترتیبات ہیں اور ادائیگی کھلنے سے پہلے بدل سکتی ہیں۔")}</p>
       <div class="grid grid-2">
@@ -5170,23 +5192,24 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
           <li>${t("Searching, posting a requirement and messaging: free.", "تلاش، ضرورت لکھنا اور پیغام: مفت۔")}</li>
           <li>${t("Lesson fee is set by the tutor and shown on the profile before you book.", "سبق کی فیس استاد مقرر کرتا ہے اور بکنگ سے پہلے پروفائل پر نظر آتی ہے۔")}</li>
           <li><b>Student Premium: USD ${esc(pricing.studentPremiumUsd)} / ${t("month", "مہینہ")}</b> — ${t("priority matching, featured requirement, Premium badge. Optional; buying opens with payments.", "ترجیحی ملاپ، نمایاں ضرورت، Premium بیج۔ اختیاری ہے؛ خریدنا ادائیگی کے ساتھ کھلے گا۔")}</li>
-          <li>${t("1 free trial per learner + tutor. Teacher misses a class: make-up class or credit. Cancel/reschedule up to 12 hours before.", "ہر طالب علم + استاد کے لیے 1 مفت آزمائشی سبق۔ استاد کلاس چھوڑے تو متبادل کلاس یا کریڈٹ۔ 12 گھنٹے پہلے تک منسوخ/تبدیل۔")}</li></ul></div>
+          <li>${t("1 free trial per learner + tutor. Teacher misses a class: make-up class or credit.", "ہر طالب علم + استاد کے لیے 1 مفت آزمائشی سبق۔ استاد کلاس چھوڑے تو متبادل کلاس یا کریڈٹ۔")}</li>
+          <li>${t("Cancel/reschedule free up to", "مفت منسوخ/تبدیل")} <b>${esc(pricing.cancellationHours ?? "—")} ${t("hours before", "گھنٹے پہلے تک")}</b>; ${t("late cancellation may be charged", "دیر سے منسوخی پر فیس ہو سکتی ہے")} <b>${esc(pricing.lateCancelFeePercent ?? "—")}%</b> ${t("of the lesson fee.", "سبق کی فیس کا۔")}</li></ul></div>
         <div class="card"><h3>${t("For tutors", "اساتذہ کے لیے")}</h3><ul>
           <li><b>${esc(pricing.freeOffers)} ${t("free leads", "مفت لیڈز")}</b> ${t("once in your lifetime as an approved tutor — they never reset daily or monthly.", "منظور شدہ استاد کے لیے زندگی میں ایک بار — روزانہ یا ماہانہ دوبارہ نہیں ملتیں۔")}</li>
-          <li>${t("After that, one lead (offer) costs", "اس کے بعد ایک لیڈ (پیشکش) پر")} <b>${esc(pricing.offerCredits)} ${t("credits", "کریڈٹ")}</b> ≈ USD ${leadUsd} ${t("at", "بہ حساب")} USD ${esc(pricing.creditPriceUsd)}/${t("credit", "کریڈٹ")}.</li>
+          <li>${t("After that, lead (offer) cost is dynamic:", "اس کے بعد لیڈ (پیشکش) کی قیمت متحرک ہے:")} <b>${esc(pricing.leadPricing?.min ?? "—")}–${esc(pricing.leadPricing?.max ?? "—")} ${t("credits", "کریڈٹ")}</b> (${t("base", "بنیادی")} ${esc(pricing.leadPricing?.base ?? "—")} ≈ USD ${leadUsd} ${t("at", "بہ حساب")} USD ${esc(pricing.creditPriceUsd ?? "—")}/${t("credit", "کریڈٹ")}). ${t("The exact cost is quoted and locked before you apply; Starter pays 25% fewer credits, Pro/Premium pay half.", "اصل قیمت درخواست سے پہلے بتائی اور لاک کی جاتی ہے؛ Starter 25% کم، Pro/Premium آدھے کریڈٹ دیتے ہیں۔")}</li>
           <li>${t("100 free credits on signup + 10 free every day. Replies in a conversation are free.", "سائن اپ پر 100 مفت کریڈٹ + روزانہ 10 مفت۔ گفتگو کے اندر جواب مفت ہیں۔")}</li>
           <li>${t("Lead refund: credits are returned if a lead is invalid, spam, or unread after 7 days (admin checks).", "لیڈ واپسی: اگر لیڈ غلط، spam ہو یا 7 دن تک نہ پڑھی جائے تو کریڈٹ واپس (ایڈمن جانچ کے بعد)۔")}</li>
-          <li>${t("Featured promotion:", "Featured پروموشن:")} ${esc(pricing.promotion.credits)} ${t("credits for", "کریڈٹ، مدت")} ${esc(pricing.promotion.days)} ${t("days, always labelled Featured.", "دن، ہمیشہ Featured لکھا ہوتا ہے۔")}</li></ul></div>
+          <li>${t("Featured promotion base price:", "Featured پروموشن کی بنیادی قیمت:")} ${esc(pricing.promotion.credits ?? "—")} ${t("credits for", "کریڈٹ، مدت")} ${esc(pricing.promotion.days ?? "—")} ${t("days, always labelled Featured. Premium plan pays 50% of that base.", "دن، ہمیشہ Featured لکھا ہوتا ہے۔ Premium plan اس بنیادی قیمت کا 50% دیتا ہے۔")}</li></ul></div>
         <div class="card"><h3>${t("Teacher plans (optional)", "استاد plans (اختیاری)")}</h3><ul>
           <li><b>Starter USD ${esc(pricing.teacherPlansUsd.starter)}/${t("month", "مہینہ")}</b> — ${t("25% lead-credit discount, no badge, standard listing (no search-ranking benefit), free leads + credits as above.", "25% لیڈ کریڈٹ رعایت، بیج نہیں، معیاری لسٹنگ (درجہ بندی کا فائدہ نہیں)، مفت لیڈز + کریڈٹ اوپر کے مطابق۔")}</li>
-          <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("25% lead-credit discount at Starter; Pro adds the Premium badge + 50% lead-credit discount. No tier buys search ranking.", "Starter پر 25% لیڈ کریڈٹ رعایت؛ Pro میں Premium بیج + 50% لیڈ رعایت۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
+          <li><b>Pro USD ${esc(pricing.teacherPlansUsd.pro)}/${t("month", "مہینہ")}</b> — ${t("25% lead-credit discount at Starter; Pro adds the Pro badge + 50% lead-credit discount. No tier buys search ranking.", "Starter پر 25% لیڈ کریڈٹ رعایت؛ Pro میں Pro بیج + 50% لیڈ رعایت۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
           <li><b>Premium USD ${esc(pricing.teacherPlansUsd.premium)}/${t("month", "مہینہ")}</b> — ${t("everything in Pro, Premium badge, 50% lead-credit discount, 50% promotion (Featured) discount and priority support. No tier buys search ranking.", "Pro کی سب سہولتیں، Premium بیج، 50% لیڈ رعایت، 50% پروموشن (Featured) رعایت اور ترجیحی سپورٹ۔ کوئی درجہ تلاش کی درجہ بندی نہیں خریدتا۔")}</li>
           <li>${t("Free plan stays free. Cancel any time; access continues until the paid period ends. No plan charges while payments are off.", "Free plan مفت رہے گا۔ کبھی بھی منسوخ کریں؛ ادا شدہ مدت کے اختتام تک رسائی رہے گی۔ ادائیگی بند ہونے تک کوئی plan رقم نہیں لیتا۔")}</li></ul></div>
         <div class="card"><h3>${t("For academies & companies", "اکیڈمیوں اور کمپنیوں کے لیے")}</h3><ul>
-          <li><b>${t("Normal", "Normal")} USD ${esc(pricing.academyPlansUsd?.normal ?? 30)}/${t("month", "مہینہ")}</b> — ${t("academy/company listing after approval, your teachers and courses on your page, student enquiries and dashboard.", "منظوری کے بعد اکیڈمی/کمپنی لسٹنگ، آپ کے اساتذہ اور کورسز آپ کے صفحے پر، طالب علم کی درخواستیں اور ڈیش بورڈ۔")}</li>
-          <li><b>${t("Good", "Good")} USD ${esc(pricing.academyPlansUsd?.good ?? 50)}/${t("month", "مہینہ")}</b> — ${t("everything in Normal, more prominent presentation and priority support.", "Normal کی سب سہولتیں، زیادہ نمایاں پیشکش اور ترجیحی سپورٹ۔")}</li>
-          <li><b>${t("Professional (Visible)", "Professional (Visible)")} USD ${esc(pricing.academyPlansUsd?.professional ?? 100)}/${t("month", "مہینہ")}</b> — ${t("everything in Good with the most visible academy/company presentation. Featured promotion is always labelled Featured — sponsored.", "Good کی سب سہولتیں، اکیڈمی/کمپنی کی سب سے نمایاں پیشکش کے ساتھ۔ Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے۔")}</li>
-          <li><b>${t("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج")}: USD ${esc(pricing.academyVerifiedUsd ?? 30)}</b> — ${t("after identity and registration documents are checked.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔")}</li>
+          <li><b>${t("Normal", "Normal")} USD ${esc(pricing.academyPlansUsd?.normal ?? "—")}/${t("month", "مہینہ")}</b> — ${t("academy/company listing after approval, your teachers and courses on your page, student enquiries and dashboard.", "منظوری کے بعد اکیڈمی/کمپنی لسٹنگ، آپ کے اساتذہ اور کورسز آپ کے صفحے پر، طالب علم کی درخواستیں اور ڈیش بورڈ۔")}</li>
+          <li><b>${t("Good", "Good")} USD ${esc(pricing.academyPlansUsd?.good ?? "—")}/${t("month", "مہینہ")}</b> — ${t("everything in Normal, more prominent presentation and priority support.", "Normal کی سب سہولتیں، زیادہ نمایاں پیشکش اور ترجیحی سپورٹ۔")}</li>
+          <li><b>${t("Professional (Visible)", "Professional (Visible)")} USD ${esc(pricing.academyPlansUsd?.professional ?? "—")}/${t("month", "مہینہ")}</b> — ${t("everything in Good with the most visible academy/company presentation. Featured promotion is always labelled Featured — sponsored.", "Good کی سب سہولتیں، اکیڈمی/کمپنی کی سب سے نمایاں پیشکش کے ساتھ۔ Featured پروموشن ہمیشہ Featured — sponsored لکھی ہوتی ہے۔")}</li>
+          <li><b>${t("Academy / Company Verified badge", "اکیڈمی / کمپنی Verified بیج")}: USD ${esc(pricing.academyVerifiedUsd ?? "—")}</b> — ${t("after identity and registration documents are checked.", "شناخت اور رجسٹریشن دستاویزات کی جانچ کے بعد۔")}</li>
           <li>${t("Payments are opening soon — no plan charges today and checkout is refused while payments are off.", "ادائیگیاں جلد کھلیں گی — آج کوئی plan رقم نہیں لیتا اور ادائیگی بند ہونے تک checkout قبول نہیں ہوتا۔")}</li></ul></div>
         <div class="card"><h3>${t("Commission (only when payments open)", "کمیشن (صرف ادائیگی کھلنے پر)")}</h3><ul>
           <li>${t("A single marketplace commission on lessons paid through ChooseMyTutor:", "ChooseMyTutor کے ذریعے ادا شدہ اسباق پر ایک ہی مارکیٹ پلیس کمیشن:")} <b>${esc(mComm)}%</b>.</li>
@@ -5536,13 +5559,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const rows = await api.adminSettings().catch(() => []);
     const terms = await api.promotionTerms().catch(() => ({ credits: 50, days: 7 }));
     const pricing = await api.pricingSettings().catch(() => null);
-    const biz = { commission_percent:15, credit_price_usd:0.10,
-      free_leads:3, lead_credits:10, lead_refund_rule:"invalid_or_spam_or_unread_7d",
-      home_tuition_enabled:false, verification_fee_enabled:false, verification_fee_usd:5,
-      free_trial_classes:1, cancellation_hours:12, teacher_missed_rule:"makeup_or_credit",
-      recording_default_off:true, student_premium_usd:49, teacher_starter_usd:4.99,
-      teacher_pro_usd:9.99, teacher_premium_usd:19.99, academy_normal_usd:30,
-      academy_good_usd:50, academy_professional_usd:100, academy_verified_usd:30, payments_enabled:false,
+    /* No hard-coded price defaults: fields show stored values only. */
+    const biz = { lead_refund_rule:"invalid_or_spam_or_unread_7d",
+      home_tuition_enabled:false, verification_fee_enabled:false,
+      teacher_missed_rule:"makeup_or_credit",
+      recording_default_off:true, payments_enabled:false,
       ...(await api.businessSettings().catch(() => ({}))) };
     const plan = (kind, tier) => pricing?.plans?.[kind]?.[tier] || {};
     const featText = (kind, tier) => (plan(kind, tier).features || []).join("\n");
@@ -5579,11 +5600,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <p class="fn-meta">${t("Free plan stays free. Premium subscribe is opening soon, when payments open; grant Premium manually from Users & roles.",
         "Free plan مفت رہے گا۔ Premium subscribe ادائیگی کھلنے تک جلد کھلے گا؛ Premium دستی طور پر Users & roles سے دیں۔")}</p>
       <form id="fn-sub-plans"><div class="form-grid">
-        ${field(t("Premium Tutor — monthly USD", "Premium Tutor — ماہانہ USD"), input("tutorMonthly", `type="number" min="0" step="any" required value="${esc(plan("tutor","premium").monthly ?? 9.99)}"`))}
-        ${field(t("Premium Tutor — yearly USD", "Premium Tutor — سالانہ USD"), input("tutorYearly", `type="number" min="0" step="any" required value="${esc(plan("tutor","premium").yearly ?? 99)}"`))}
+        ${field(t("Premium Tutor — monthly USD", "Premium Tutor — ماہانہ USD"), input("tutorMonthly", `type="number" min="0" step="any" required value="${esc(plan("tutor","premium").monthly ?? "")}"`))}
+        ${field(t("Premium Tutor — yearly USD", "Premium Tutor — سالانہ USD"), input("tutorYearly", `type="number" min="0" step="any" required value="${esc(plan("tutor","premium").yearly ?? "")}"`))}
         ${field(t("Premium Tutor features (one per line)", "Premium Tutor خصوصیات (ہر سطر ایک)"), `<textarea name="tutorFeatures" rows="4">${esc(featText("tutor","premium"))}</textarea>`, true)}
-        ${field(t("Premium Institute — monthly USD", "Premium Institute — ماہانہ USD"), input("instMonthly", `type="number" min="0" step="any" required value="${esc(plan("institute","premium").monthly ?? 19.99)}"`))}
-        ${field(t("Premium Institute — yearly USD", "Premium Institute — سالانہ USD"), input("instYearly", `type="number" min="0" step="any" required value="${esc(plan("institute","premium").yearly ?? 199)}"`))}
+        ${field(t("Premium Institute — monthly USD", "Premium Institute — ماہانہ USD"), input("instMonthly", `type="number" min="0" step="any" required value="${esc(plan("institute","premium").monthly ?? "")}"`))}
+        ${field(t("Premium Institute — yearly USD", "Premium Institute — سالانہ USD"), input("instYearly", `type="number" min="0" step="any" required value="${esc(plan("institute","premium").yearly ?? "")}"`))}
         ${field(t("Premium Institute features (one per line)", "Premium Institute خصوصیات (ہر سطر ایک)"), `<textarea name="instFeatures" rows="4">${esc(featText("institute","premium"))}</textarea>`, true)}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save subscription plans", "Subscription plans محفوظ کریں")}</button></div></form></div>` : ""}
 
@@ -5607,10 +5628,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${field(t("Teacher Starter USD/month", "Teacher Starter USD/ماہ"), input("teacher_starter_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_starter_usd)}"`))}
         ${field(t("Teacher Pro USD/month", "Teacher Pro USD/ماہ"), input("teacher_pro_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_pro_usd)}"`))}
         ${field(t("Teacher Premium USD/month", "Teacher Premium USD/ماہ"), input("teacher_premium_usd", `type="number" min="0" step="any" required value="${esc(biz.teacher_premium_usd)}"`))}
-        ${field(t("Academy/Company Normal USD/month", "اکیڈمی/کمپنی Normal USD/ماہ"), input("academy_normal_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_normal_usd ?? 30)}"`))}
-        ${field(t("Academy/Company Good USD/month", "اکیڈمی/کمپنی Good USD/ماہ"), input("academy_good_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_good_usd ?? 50)}"`))}
-        ${field(t("Academy/Company Professional (Visible) USD/month", "اکیڈمی/کمپنی Professional (Visible) USD/ماہ"), input("academy_professional_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_professional_usd ?? 100)}"`))}
-        ${field(t("Academy/Company Verified badge USD", "اکیڈمی/کمپنی Verified بیج USD"), input("academy_verified_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_verified_usd ?? 30)}"`))}
+        ${field(t("Academy/Company Normal USD/month", "اکیڈمی/کمپنی Normal USD/ماہ"), input("academy_normal_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_normal_usd ?? "")}"`))}
+        ${field(t("Academy/Company Good USD/month", "اکیڈمی/کمپنی Good USD/ماہ"), input("academy_good_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_good_usd ?? "")}"`))}
+        ${field(t("Academy/Company Professional (Visible) USD/month", "اکیڈمی/کمپنی Professional (Visible) USD/ماہ"), input("academy_professional_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_professional_usd ?? "")}"`))}
+        ${field(t("Academy/Company Verified badge USD", "اکیڈمی/کمپنی Verified بیج USD"), input("academy_verified_usd", `type="number" min="0" step="any" required value="${esc(biz.academy_verified_usd ?? "")}"`))}
         ${field(t("Live payments", "Live ادائیگیاں"), sel("payments_enabled", [["false", t("OFF — payments opening soon", "بند — opening soon")]], "false"))}
       </div><div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">${t("Save business settings", "کاروباری ترتیبات محفوظ کریں")}</button></div></form></div>
       ${L.payment()}`));
@@ -5628,8 +5649,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         teacher_pro_usd: num("teacher_pro_usd"), teacher_premium_usd: num("teacher_premium_usd"),
         academy_normal_usd: num("academy_normal_usd"), academy_good_usd: num("academy_good_usd"),
         academy_professional_usd: num("academy_professional_usd"), academy_verified_usd: num("academy_verified_usd"),
-        institute_normal_usd: num("academy_normal_usd"), institute_good_usd: num("academy_good_usd"),
-        institute_professional_usd: num("academy_professional_usd"), institute_verified_usd: num("academy_verified_usd"),
         payments_enabled: false });
       S.flash = t("Business settings saved. Payments remain OFF.", "کاروباری ترتیبات محفوظ ہو گئیں۔ ادائیگیاں بند رہیں گی۔"); render(false);
     });
@@ -6094,15 +6113,16 @@ try {
    No fake data, no card fields, no charges. Built-in classroom is
    Coming Soon / opening soon and is never selectable as available. */
 (function () {
+  /* Single source: business_settings. No hard-coded price defaults;
+     nulls render as unavailable until settings load. */
   const DEFAULTS = {
-    commission_percent: 15,
-    credit_price_usd: 0.10, free_leads: 3, lead_credits: 10,
-    lead_refund_rule: "invalid_or_spam_or_unread_7d",
+    commission_percent: null, credit_price_usd: null, free_leads: null,
+    lead_credits: null, lead_refund_rule: "invalid_or_spam_or_unread_7d",
     home_tuition_enabled: false, verification_fee_enabled: false,
-    verification_fee_usd: 5, free_trial_classes: 1,
-    cancellation_hours: 12, teacher_missed_rule: "makeup_or_credit",
-    recording_default_off: true, student_premium_usd: 49,
-    teacher_starter_usd: 4.99, teacher_pro_usd: 9.99, teacher_premium_usd: 19.99,
+    verification_fee_usd: null, free_trial_classes: null,
+    cancellation_hours: null, teacher_missed_rule: "makeup_or_credit",
+    recording_default_off: true, student_premium_usd: null,
+    teacher_starter_usd: null, teacher_pro_usd: null, teacher_premium_usd: null,
     payments_enabled: false
   };
   let settings = { ...DEFAULTS };
@@ -6113,7 +6133,7 @@ try {
      notifications). Long body copy in app.js/functional.js is EN/UR via t();
      this pass translates exact-match leaf text for AR/ZH/MS. */
   const DICT = {
-    ar: {"Find tutors":"ابحث عن معلم","Institutes":"المعاهد","Jobs":"الوظائف","How it works":"كيف يعمل","Pricing":"الأسعار","Blog":"المدونة","Become a tutor":"كن معلمًا","Home":"الرئيسية","Search":"بحث","Messages":"الرسائل","Bookings":"الحجوزات","Profile":"الملف","Log in":"تسجيل الدخول","Register":"إنشاء حساب","Menu":"القائمة","HAMNA Academy":"أكاديمية حمزة","Payments":"المدفوعات","Learn without limits":"تعلم بلا حدود","Post a requirement":"انشر طلبًا","Trust & safety":"الثقة والسلامة","Help centre":"مركز المساعدة","Policies":"السياسات","Blog / Articles":"المدونة / المقالات","Points & subscription":"النقاط والاشتراك","Overview":"نظرة عامة","My profile":"ملفي","Settings":"الإعدادات","Notifications":"الإشعارات","Credits":"النقاط","Earnings & payout":"الأرباح والدفع","My requirements":"طلباتي","Offers":"العروض","Favourites":"المفضلة","Documents":"المستندات","Availability":"التوفر","Support":"الدعم","Admin":"المشرف","Users & roles":"المستخدمون والأدوار","Reports":"التقارير","Announcements":"الإعلانات","Save":"حفظ","Cancel":"إلغاء","Submit":"إرسال","Send":"إرسال","Back":"رجوع","Next":"التالي","Continue":"متابعة","Close menu":"إغلاق القائمة","Email":"البريد الإلكتروني","Password":"كلمة المرور","Full name":"الاسم الكامل","Country":"الدولة","City":"المدينة","Subject":"المادة","Level":"المستوى","Language":"اللغة","Budget":"الميزانية","Currency":"العملة","Student / Learner":"طالب","Tutor / Teacher":"معلم","Institute":"معهد","Guardian / Parent":"ولي الأمر","Who are you?":"من أنت؟","Selected":"محدد","Create free account":"إنشاء حساب مجاني","Register as:":"سجّل بصفة:","Student":"طالب","Teacher":"معلم","Parent":"ولي أمر","Academy":"أكاديمية","Company":"شركة","Loading…":"جارٍ التحميل…","That did not work.":"لم ينجح ذلك.","Nothing was saved unless the page says so.":"لم يُحفظ شيء ما لم تقل الصفحة ذلك.","No messages":"لا رسائل","No bookings":"لا حجوزات","Verified":"موثّق","Featured":"مميز","Free":"مجاني","month":"شهر","year":"سنة","Subscribe — opening soon":"اشترك — الإعداد مطلوب","Buy — opening soon":"شراء — الإعداد مطلوب","Coming soon":"قريبًا","Opening soon":"الإعداد مطلوب","Classroom":"الفصل الدراسي","Online":"عبر الإنترنت","All subjects →":"كل المواد ←","Browse tutors by subject":"تصفح المعلمين حسب المادة","Visit HAMNA Academy":"زيارة أكاديمية حمزة","Open":"فتح","Filters":"عوامل التصفية","Any level":"أي مستوى","Any language":"أي لغة","Popular subjects:":"مواد شائعة:","Log out":"تسجيل الخروج","My dashboard":"لوحتي","Check your email":"تحقق من بريدك","Already have an account?":"لديك حساب بالفعل؟","Join class":"انضم إلى الدرس","Book":"احجز","Request":"اطلب","Accept":"قبول","Decline":"رفض","Report":"إبلاغ","Block":"حظر","Review":"تقييم","Completed":"مكتمل","Cancelled":"ملغي","Pending":"قيد الانتظار","Approved":"معتمد","Rejected":"مرفوض"},
+    ar: {"Find tutors":"ابحث عن معلم","Institutes":"المعاهد","Jobs":"الوظائف","How it works":"كيف يعمل","Pricing":"الأسعار","Blog":"المدونة","Become a tutor":"كن معلمًا","Home":"الرئيسية","Search":"بحث","Messages":"الرسائل","Bookings":"الحجوزات","Profile":"الملف","Log in":"تسجيل الدخول","Register":"إنشاء حساب","Menu":"القائمة","HAMNA Academy":"أكاديمية حمنة","Payments":"المدفوعات","Learn without limits":"تعلم بلا حدود","Post a requirement":"انشر طلبًا","Trust & safety":"الثقة والسلامة","Help centre":"مركز المساعدة","Policies":"السياسات","Blog / Articles":"المدونة / المقالات","Points & subscription":"النقاط والاشتراك","Overview":"نظرة عامة","My profile":"ملفي","Settings":"الإعدادات","Notifications":"الإشعارات","Credits":"النقاط","Earnings & payout":"الأرباح والدفع","My requirements":"طلباتي","Offers":"العروض","Favourites":"المفضلة","Documents":"المستندات","Availability":"التوفر","Support":"الدعم","Admin":"المشرف","Users & roles":"المستخدمون والأدوار","Reports":"التقارير","Announcements":"الإعلانات","Save":"حفظ","Cancel":"إلغاء","Submit":"إرسال","Send":"إرسال","Back":"رجوع","Next":"التالي","Continue":"متابعة","Close menu":"إغلاق القائمة","Email":"البريد الإلكتروني","Password":"كلمة المرور","Full name":"الاسم الكامل","Country":"الدولة","City":"المدينة","Subject":"المادة","Level":"المستوى","Language":"اللغة","Budget":"الميزانية","Currency":"العملة","Student / Learner":"طالب","Tutor / Teacher":"معلم","Institute":"معهد","Guardian / Parent":"ولي الأمر","Who are you?":"من أنت؟","Selected":"محدد","Create free account":"إنشاء حساب مجاني","Register as:":"سجّل بصفة:","Student":"طالب","Teacher":"معلم","Parent":"ولي أمر","Academy":"أكاديمية","Company":"شركة","Loading…":"جارٍ التحميل…","That did not work.":"لم ينجح ذلك.","Nothing was saved unless the page says so.":"لم يُحفظ شيء ما لم تقل الصفحة ذلك.","No messages":"لا رسائل","No bookings":"لا حجوزات","Verified":"موثّق","Featured":"مميز","Free":"مجاني","month":"شهر","year":"سنة","Subscribe — opening soon":"اشترك — الإعداد مطلوب","Buy — opening soon":"شراء — الإعداد مطلوب","Coming soon":"قريبًا","Opening soon":"الإعداد مطلوب","Classroom":"الفصل الدراسي","Online":"عبر الإنترنت","All subjects →":"كل المواد ←","Browse tutors by subject":"تصفح المعلمين حسب المادة","Visit HAMNA Academy":"زيارة أكاديمية حمنة","Open":"فتح","Filters":"عوامل التصفية","Any level":"أي مستوى","Any language":"أي لغة","Popular subjects:":"مواد شائعة:","Log out":"تسجيل الخروج","My dashboard":"لوحتي","Check your email":"تحقق من بريدك","Already have an account?":"لديك حساب بالفعل؟","Join class":"انضم إلى الدرس","Book":"احجز","Request":"اطلب","Accept":"قبول","Decline":"رفض","Report":"إبلاغ","Block":"حظر","Review":"تقييم","Completed":"مكتمل","Cancelled":"ملغي","Pending":"قيد الانتظار","Approved":"معتمد","Rejected":"مرفوض"},
     zh: {"Find tutors":"寻找教师","Institutes":"机构","Jobs":"职位","How it works":"运作方式","Pricing":"价格","Blog":"博客","Become a tutor":"成为教师","Home":"首页","Search":"搜索","Messages":"消息","Bookings":"预订","Profile":"个人资料","Log in":"登录","Register":"注册","Menu":"菜单","HAMNA Academy":"HAMNA 学院","Payments":"付款","Learn without limits":"无界学习","Post a requirement":"发布需求","Trust & safety":"信任与安全","Help centre":"帮助中心","Policies":"政策","Blog / Articles":"博客 / 文章","Points & subscription":"积分与订阅","Overview":"概览","My profile":"我的资料","Settings":"设置","Notifications":"通知","Credits":"积分","Earnings & payout":"收入与提现","My requirements":"我的需求","Offers":"报价","Favourites":"收藏","Documents":"文件","Availability":"可用时间","Support":"支持","Admin":"管理员","Users & roles":"用户与角色","Reports":"举报","Announcements":"公告","Save":"保存","Cancel":"取消","Submit":"提交","Send":"发送","Back":"返回","Next":"下一步","Continue":"继续","Close menu":"关闭菜单","Email":"邮箱","Password":"密码","Full name":"姓名","Country":"国家","City":"城市","Subject":"科目","Level":"级别","Language":"语言","Budget":"预算","Currency":"货币","Student / Learner":"学生","Tutor / Teacher":"教师","Institute":"机构","Guardian / Parent":"家长/监护人","Who are you?":"您是？","Selected":"已选","Create free account":"免费注册","Register as:":"注册为：","Student":"学生","Teacher":"教师","Parent":"家长","Academy":"学院","Company":"公司","Loading…":"加载中…","That did not work.":"操作失败。","Nothing was saved unless the page says so.":"除非页面说明，否则未保存任何内容。","No messages":"暂无消息","No bookings":"暂无预订","Verified":"已验证","Featured":"精选","Free":"免费","month":"月","year":"年","Subscribe — opening soon":"订阅 — 需设置","Buy — opening soon":"购买 — 需设置","Coming soon":"即将推出","Opening soon":"需设置","Classroom":"教室","Online":"在线","All subjects →":"全部科目 →","Browse tutors by subject":"按科目浏览教师","Visit HAMNA Academy":"访问 HAMNA 学院","Open":"打开","Filters":"筛选","Any level":"任意级别","Any language":"任意语言","Popular subjects:":"热门科目：","Log out":"退出登录","My dashboard":"我的面板","Check your email":"请查收邮箱","Already have an account?":"已有账号？","Join class":"加入课程","Book":"预订","Request":"请求","Accept":"接受","Decline":"拒绝","Report":"举报","Block":"拉黑","Review":"评价","Completed":"已完成","Cancelled":"已取消","Pending":"待处理","Approved":"已批准","Rejected":"已拒绝"},
     ms: {"Find tutors":"Cari tutor","Institutes":"Institut","Jobs":"Kerja","How it works":"Cara ia berfungsi","Pricing":"Harga","Blog":"Blog","Become a tutor":"Jadi tutor","Home":"Laman utama","Search":"Cari","Messages":"Mesej","Bookings":"Tempahan","Profile":"Profil","Log in":"Log masuk","Register":"Daftar","Menu":"Menu","HAMNA Academy":"Akademi HAMNA","Payments":"Pembayaran","Learn without limits":"Belajar tanpa had","Post a requirement":"Hantar keperluan","Trust & safety":"Kepercayaan & keselamatan","Help centre":"Pusat bantuan","Policies":"Polisi","Blog / Articles":"Blog / Artikel","Points & subscription":"Mata & langganan","Overview":"Gambaran keseluruhan","My profile":"Profil saya","Settings":"Tetapan","Notifications":"Pemberitahuan","Credits":"Kredit","Earnings & payout":"Pendapatan & pembayaran","My requirements":"Keperluan saya","Offers":"Tawaran","Favourites":"Kegemaran","Documents":"Dokumen","Availability":"Ketersediaan","Support":"Sokongan","Admin":"Admin","Users & roles":"Pengguna & peranan","Reports":"Laporan","Announcements":"Pengumuman","Save":"Simpan","Cancel":"Batal","Submit":"Hantar","Send":"Hantar","Back":"Kembali","Next":"Seterusnya","Continue":"Teruskan","Close menu":"Tutup menu","Email":"E-mel","Password":"Kata laluan","Full name":"Nama penuh","Country":"Negara","City":"Bandar","Subject":"Subjek","Level":"Tahap","Language":"Bahasa","Budget":"Bajet","Currency":"Mata wang","Student / Learner":"Pelajar","Tutor / Teacher":"Tutor / Guru","Institute":"Institut","Guardian / Parent":"Penjaga / Ibu bapa","Who are you?":"Siapa anda?","Selected":"Dipilih","Create free account":"Daftar percuma","Register as:":"Daftar sebagai:","Student":"Pelajar","Teacher":"Guru","Parent":"Ibu bapa","Academy":"Akademi","Company":"Syarikat","Loading…":"Memuatkan…","That did not work.":"Tidak berjaya.","Nothing was saved unless the page says so.":"Tiada apa disimpan melainkan halaman menyatakannya.","No messages":"Tiada mesej","No bookings":"Tiada tempahan","Verified":"Disahkan","Featured":"Pilihan","Free":"Percuma","month":"bulan","year":"tahun","Subscribe — opening soon":"Langgan — perlu persediaan","Buy — opening soon":"Beli — perlu persediaan","Coming soon":"Akan datang","Opening soon":"Perlu persediaan","Classroom":"Bilik darjah","Online":"Dalam talian","All subjects →":"Semua subjek →","Browse tutors by subject":"Layari tutor mengikut subjek","Visit HAMNA Academy":"Lawati Akademi HAMNA","Open":"Buka","Filters":"Penapis","Any level":"Mana-mana tahap","Any language":"Mana-mana bahasa","Popular subjects:":"Subjek popular:","Log out":"Log keluar","My dashboard":"Papan pemuka saya","Check your email":"Semak e-mel anda","Already have an account?":"Sudah ada akaun?","Join class":"Sertai kelas","Book":"Tempah","Request":"Minta","Accept":"Terima","Decline":"Tolak","Report":"Lapor","Block":"Sekat","Review":"Ulasan","Completed":"Selesai","Cancelled":"Dibatalkan","Pending":"Menunggu","Approved":"Diluluskan","Rejected":"Ditolak"}
   };
@@ -6126,7 +6146,7 @@ try {
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tr = (en) => (DICT[uiLang] && DICT[uiLang][en]) || en;
-  const money = (n) => "$" + Number(n).toFixed(2).replace(/\.00$/, "");
+  const money = (n) => n == null || !isFinite(Number(n)) ? "—" : "$" + Number(n).toFixed(2).replace(/\.00$/, "");
 
   async function loadSettings() {
     try {
@@ -6216,13 +6236,13 @@ try {
       ${card("Student Premium", money(s.student_premium_usd), "month",
         ["Priority tutor matching and earlier access to new tutors","Featured requirement shown to more tutors","Premium badge on your profile","Cancel any time; access until period expiry"])}
       ${card("Teacher Starter", money(s.teacher_starter_usd), "month",
-        [`${s.free_leads} free leads included, then ${s.lead_credits} credits per lead`,`Credit price ${money(s.credit_price_usd)} each`,"25% lead-credit discount, no badge, standard search listing (no ranking benefit)","Cancel any time; access until period expiry"])}
+        [`${s.free_leads ?? "—"} free leads included, then dynamic lead credits (base ${s.lead_credits ?? "—"}, quoted and locked before you apply)`,`Credit price ${money(s.credit_price_usd)} each`,"25% lead-credit discount, no badge, standard search listing (no ranking benefit)","Cancel any time; access until period expiry"])}
       ${card("Teacher Pro", money(s.teacher_pro_usd), "month",
-        ["Everything in Starter","Premium badge + 50% lead-credit discount (no search-ranking benefit)","Cancel any time; access until period expiry"])}
+        ["Everything in Starter","Pro badge + 50% lead-credit discount (no search-ranking benefit)","Cancel any time; access until period expiry"])}
       ${card("Teacher Premium", money(s.teacher_premium_usd), "month",
         ["Everything in Pro","Premium badge + 50% lead-credit discount + 50% promotion (Featured) discount + priority support (no search-ranking benefit)","Cancel any time; access until period expiry"])}
     </div>
-    <p class="note" style="margin-top:20px">Free-leads period: your first ${esc(s.free_leads)} leads/offers are free; after that one lead costs ${esc(s.lead_credits)} credits (${money(s.lead_credits * s.credit_price_usd)} at ${money(s.credit_price_usd)}/credit). Invalid, spam or unread-after-7-days leads are refunded under the lead-refund rule. A single marketplace commission of ${esc(s.commission_percent)}% applies only to payments processed through the platform once payments open.</p>`;
+    <p class="note" style="margin-top:20px">Free-leads period: your first ${esc(s.free_leads ?? "—")} leads/offers are free; after that lead cost is dynamic (base ${esc(s.lead_credits ?? "—")} credits, exact cost quoted and locked before you apply; credit price ${money(s.credit_price_usd)} each). Late cancellation after the ${esc(s.cancellation_hours ?? "—")}-hour free window may be charged ${esc(s.late_cancel_fee_percent ?? "—")}% of the lesson fee. Invalid, spam or unread-after-7-days leads are refunded under the lead-refund rule. A single marketplace commission of ${esc(s.commission_percent ?? "—")}% applies only to payments processed through the platform once payments open.</p>`;
   }
   function hamnaPage() {
     const x = L5[uiLang] || L5.en;
@@ -6243,7 +6263,7 @@ try {
       ${providers.map((p)=>`<div class="card"><h3>${p}</h3><p><span class="status-pill">Payments opening soon</span></p>
       <p>Card payment only, through Stripe. The student enters card details in Stripe\u2019s secure card form \u2014 card details never touch this site. The lesson fee is set by the teacher, never by ChooseMyTutor. Live charges stay OFF until Stripe testing and owner approval are complete.</p></div>`).join("")}
       <div class="card"><h3>Teacher payout \u2014 Stripe only</h3><p><span class="status-pill">record only</span></p>
-      <p>Teachers are paid through Stripe only: your fee minus the 15% marketplace commission \u2014 you receive 85%. Your payout amount is shown on your offer before you send it. No money moves until payments open.</p>
+      <p>Teachers are paid through Stripe only: your fee minus the marketplace commission shown in live admin settings on the Pricing page. Your payout amount is shown on your offer before you send it. No money moves until payments open.</p>
       <a class="btn btn-outline btn-sm" href="/tutor/earnings">Earnings &amp; payout</a></div></div>
       ${planCards()}
       </section>`;
@@ -8327,10 +8347,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 ["Purchased credits, free/promo credits and earnings are separate balances; promo credits are spent first and cannot be cashed out. Your first 3 offers as an approved tutor are free once in your lifetime (they do not reset daily or monthly); a lead that is invalid, spam, or unread after 7 days can be refunded by admin. Every account got 100 free credits. Sending an offer to a student requirement costs 10 credits; replies inside a conversation are free. Claim 10 free credits every day below. Buying credits and Premium membership open when payments open — no price is charged and no card is asked.", "الرصيد المشترى والرصيد المجاني/الترويجي والأرباح أرصدة منفصلة؛ يُنفق الرصيد الترويجي أولًا ولا يمكن صرفه نقدًا. أول 3 عروض لك كمعلم معتمد مجانية مرة واحدة في العمر (لا تتجدد يوميًا أو شهريًا)؛ ويمكن للمشرف ردّ رصيد طلب غير صالح أو مزعج أو غير مقروء بعد 7 أيام. حصل كل حساب على 100 رصيد مجاني. إرسال عرض إلى طلب طالب يكلف 10 أرصدة؛ والردود داخل المحادثة مجانية. طالب بـ10 أرصدة مجانية كل يوم أدناه. شراء الرصيد وعضوية Premium يفتحان عند فتح المدفوعات — لا يُخصم أي سعر ولا تُطلب أي بطاقة.", "购买积分、免费/促销积分和收益是分开的余额；促销积分先使用且不能提现。作为已批准导师，您的前3次报价终身免费一次（不会每日或每月重置）；无效、垃圾或7天未读的线索可由管理员退还。每个账户都获得了100免费积分。向学生需求发送报价需10积分；对话内回复免费。在下方每天领取10免费积分。购买积分和 Premium 会员将在支付开通时开放——不收取任何费用，也不要求银行卡。", "Kredit dibeli, kredit percuma/promo dan pendapatan ialah baki berasingan; kredit promo dibelanjakan dahulu dan tidak boleh ditunaikan. 3 tawaran pertama anda sebagai tutor diluluskan adalah percuma sekali seumur hidup (tidak ditetapkan semula harian atau bulanan); lead yang tidak sah, spam, atau tidak dibaca selepas 7 hari boleh dipulangkan oleh admin. Setiap akaun mendapat 100 kredit percuma. Menghantar tawaran kepada keperluan pelajar berharga 10 kredit; balasan dalam perbualan adalah percuma. Tuntut 10 kredit percuma setiap hari di bawah. Pembelian kredit dan keahlian Premium dibuka apabila pembayaran dibuka — tiada harga dikenakan dan tiada kad diminta."],
 ["Your institute's own teachers teach the lessons. Add each teacher here — name, subjects, languages, photo, experience and fee if you want. Teachers show on your public institute listing only while your institute is approved. Students can message you or book a lesson with a named teacher. If a teacher later makes their own tutor account, linking the two is a future option — it is not done automatically.", "معلمو معهدك هم من يدرّسون الدروس. أضف كل معلم هنا — الاسم والمواد واللغات والصورة والخبرة والرسوم إن أردت. يظهر المعلمون في إدراج معهدك العام فقط أثناء اعتماد معهدك. يمكن للطلاب مراسلتك أو حجز درس مع معلم محدد. إذا أنشأ معلم لاحقًا حساب معلم خاصًا به، فربط الحسابين خيار مستقبلي — لا يتم تلقائيًا.", "您机构自己的教师负责授课。在此处添加每位教师——姓名、科目、语言、照片、经验和费用（如愿意）。只有在您的机构获批期间，教师才会显示在您的公开机构列表中。学生可以给您发消息或预订指定教师的课程。如果教师日后创建自己的导师账户，关联两个账户是未来选项——不会自动完成。", "Guru institut anda sendiri mengajar pelajaran. Tambah setiap guru di sini — nama, subjek, bahasa, foto, pengalaman dan yuran jika anda mahu. Guru muncul pada penyenaraian awam institut anda hanya semasa institut anda diluluskan. Pelajar boleh mesej anda atau tempah pelajaran dengan guru tertentu. Jika guru kemudian membuat akaun tutor sendiri, memautkan kedua-duanya ialah pilihan masa depan — ia tidak dibuat secara automatik."],
 ["Hiring pipeline: shortlist, interview, then mark hired or declined. Private notes are visible only to you and admin. Contact unlock is record-only while payments are OFF — no credits are deducted and no contact details are revealed; keep contact within ChooseMyTutor messages.", "سلسلة التوظيف: اختر القائمة المختصرة، قابل، ثم ضع علامة تم التوظيف أو مرفوض. الملاحظات الخاصة مرئية لك وللمشرف فقط. فتح جهة الاتصال للسجل فقط أثناء إيقاف المدفوعات — لا يُخصم رصيد ولا تُكشف بيانات الاتصال؛ أبقِ التواصل داخل رسائل ChooseMyTutor.", "招聘流程：筛选、面试，然后标记已录用或已拒绝。私人备注仅您和管理员可见。支付关闭期间，联系方式解锁仅作记录——不扣除积分，也不透露联系方式；请在 ChooseMyTutor 消息内联系。", "Saluran pengambilan: senarai pendek, temu duga, kemudian tandakan diambil bekerja atau ditolak. Nota peribadi hanya kelihatan kepada anda dan admin. Membuka hubungan adalah rekod sahaja semasa pembayaran DIMATIKAN — tiada kredit ditolak dan tiada butiran hubungan didedahkan; kekalkan hubungan dalam mesej ChooseMyTutor."],
-["Courses on ChooseMyTutor are taught by approved independent tutors and institutes. Quran is a subject category on ChooseMyTutor, like Maths or English. Pick a subject to find tutors, or post a requirement and compare offers. Home tuition is OFF — lessons are online.", "تُدرَّس الدورات على ChooseMyTutor من قبل معلمين مستقلين ومعاهد معتمدة، إضافة إلى أكاديمية حمزة الدولية للقرآن كأكاديمية منفصلة داخل ChooseMyTutor. اختر مادة للعثور على معلمين، أو انشر طلبًا وقارن العروض. التدريس المنزلي متوقف — الدروس عبر الإنترنت.", "ChooseMyTutor 上的课程由已批准的独立导师和机构教授，另有 HAMNA 国际古兰经学院作为 ChooseMyTutor 内的独立学院。选择科目查找导师，或发布需求并比较报价。家教已关闭——课程在线进行。", "Kursus di ChooseMyTutor diajar oleh tutor bebas dan institut yang diluluskan, serta HAMNA International Quran Academy sebagai akademi berasingan dalam ChooseMyTutor. Pilih subjek untuk mencari tutor, atau siarkan keperluan dan bandingkan tawaran. Tuisyen di rumah DIMATIKAN — pelajaran adalah dalam talian."],
+["Courses on ChooseMyTutor are taught by approved independent tutors and institutes. Quran is a subject category on ChooseMyTutor, like Maths or English. Pick a subject to find tutors, or post a requirement and compare offers. Home tuition is OFF — lessons are online.", "تُدرَّس الدورات على ChooseMyTutor من قبل معلمين مستقلين ومعاهد معتمدة، إضافة إلى أكاديمية حمنة الدولية للقرآن كأكاديمية منفصلة داخل ChooseMyTutor. اختر مادة للعثور على معلمين، أو انشر طلبًا وقارن العروض. التدريس المنزلي متوقف — الدروس عبر الإنترنت.", "ChooseMyTutor 上的课程由已批准的独立导师和机构教授，另有 HAMNA 国际古兰经学院作为 ChooseMyTutor 内的独立学院。选择科目查找导师，或发布需求并比较报价。家教已关闭——课程在线进行。", "Kursus di ChooseMyTutor diajar oleh tutor bebas dan institut yang diluluskan, serta HAMNA International Quran Academy sebagai akademi berasingan dalam ChooseMyTutor. Pilih subjek untuk mencari tutor, atau siarkan keperluan dan bandingkan tawaran. Tuisyen di rumah DIMATIKAN — pelajaran adalah dalam talian."],
 ["Invite by email. No email is sent until email sending is connected; they accept here after registering with that same email. Active manager/hr/recruiter can move stages, coordinator interviews only, finance read-only.", "ادعُ بالبريد الإلكتروني. لا يُرسل أي بريد حتى يتم توصيل إرسال البريد؛ يقبلون هنا بعد التسجيل بنفس البريد. يمكن للمدير/الموارد البشرية/المجنّد النشط نقل المراحل، والمنسق للمقابلات فقط، والمالية للقراءة فقط.", "通过电子邮件邀请。邮件发送连接前不会发送任何邮件；他们用同一邮箱注册后在此接受。活跃的经理/人事/招聘人员可移动阶段，协调员仅可安排面试，财务仅可查看。", "Jemput melalui e-mel. Tiada e-mel dihantar sehingga penghantaran e-mel disambungkan; mereka menerima di sini selepas mendaftar dengan e-mel yang sama. Pengurus/hr/perekrut aktif boleh mengalihkan peringkat, penyelaras temu duga sahaja, kewangan baca sahaja."],
 ["Payments are OFF: requesting a package records interest only. No credits are added, no money is taken and no contact details are revealed. Contact requests cost the credits shown and are also record-only today.", "المدفوعات متوقفة: طلب حزمة يسجل الاهتمام فقط. لا يُضاف رصيد ولا يُؤخذ مال ولا تُكشف بيانات الاتصال. طلبات الاتصال تكلف الرصيد المعروض وهي أيضًا للسجل فقط اليوم.", "支付已关闭：请求套餐仅记录意向。不添加积分、不收取金钱、不透露联系方式。联系请求需所示积分，今天也仅作记录。", "Pembayaran DIMATIKAN: meminta pakej hanya merekod minat. Tiada kredit ditambah, tiada wang diambil dan tiada butiran hubungan didedahkan. Permintaan hubungan berharga kredit yang ditunjukkan dan juga rekod sahaja hari ini."],
-["Quran is a subject category on ChooseMyTutor, like Maths or English, and Quran teachers teach through their own individual tutor accounts. Payments are opening soon — no money is taken on this site today.", "تقع أكاديمية حمزة الدولية للقرآن داخل ChooseMyTutor كأكاديمية منفصلة بدروس قرآن مباشرة فردية ودرس تجريبي مجاني واحد. المدفوعات تفتح قريبًا — لا يُؤخذ أي مال على هذا الموقع اليوم.", "HAMNA 国际古兰经学院位于 ChooseMyTutor 内，是一所独立学院，提供直播一对一古兰经课程和一节免费试听课。支付即将开放——今天本网站不收取任何金钱。", "HAMNA International Quran Academy berada dalam ChooseMyTutor sebagai akademi berasingan dengan kelas Quran langsung 1-untuk-1 dan satu kelas percubaan percuma. Pembayaran dibuka tidak lama lagi — tiada wang diambil di laman ini hari ini."],
+["Quran is a subject category on ChooseMyTutor, like Maths or English, and Quran teachers teach through their own individual tutor accounts. Payments are opening soon — no money is taken on this site today.", "تقع أكاديمية حمنة الدولية للقرآن داخل ChooseMyTutor كأكاديمية منفصلة بدروس قرآن مباشرة فردية ودرس تجريبي مجاني واحد. المدفوعات تفتح قريبًا — لا يُؤخذ أي مال على هذا الموقع اليوم.", "HAMNA 国际古兰经学院位于 ChooseMyTutor 内，是一所独立学院，提供直播一对一古兰经课程和一节免费试听课。支付即将开放——今天本网站不收取任何金钱。", "HAMNA International Quran Academy berada dalam ChooseMyTutor sebagai akademi berasingan dengan kelas Quran langsung 1-untuk-1 dan satu kelas percubaan percuma. Pembayaran dibuka tidak lama lagi — tiada wang diambil di laman ini hari ini."],
 ["Cities appear here only when a real approved tutor, approved institute or open job names that city. Online lessons work from anywhere — city pages help families who prefer a local teacher.", "تظهر المدن هنا فقط عندما يذكر معلم معتمد حقيقي أو معهد معتمد أو وظيفة مفتوحة تلك المدينة. الدروس عبر الإنترنت تعمل من أي مكان — صفحات المدن تساعد العائلات التي تفضل معلمًا محليًا.", "只有当真实的已批准导师、已批准机构或开放职位提到该城市时，城市才会出现在此处。在线课程可在任何地方进行——城市页面帮助偏好本地教师的家庭。", "Bandar muncul di sini hanya apabila tutor diluluskan sebenar, institut diluluskan atau kerja terbuka menamakan bandar itu. Pelajaran dalam talian berfungsi dari mana-mana — halaman bandar membantu keluarga yang lebih suka guru tempatan."],
 ["This board opens for an academy/company owner and for active team members (manager, hr, recruiter, coordinator, finance). Finance is read-only; coordinator can schedule interviews only.", "تفتح هذه اللوحة لمالك أكاديمية/شركة ولأعضاء الفريق النشطين (مدير، موارد بشرية، مجنّد، منسق، مالية). المالية للقراءة فقط؛ والمنسق يمكنه جدولة المقابلات فقط.", "此面板向学院/公司所有者和活跃团队成员（经理、人事、招聘人员、协调员、财务）开放。财务仅可查看；协调员仅可安排面试。", "Papan ini dibuka untuk pemilik akademi/syarikat dan ahli pasukan aktif (pengurus, hr, perekrut, penyelaras, kewangan). Kewangan baca sahaja; penyelaras boleh menjadualkan temu duga sahaja."],
 ["Download a copy of your own ChooseMyTutor records (profile, requirements, offers, bookings, messages you sent, credits). Other people's contact details and documents are never included.", "نزّل نسخة من سجلات ChooseMyTutor الخاصة بك (الملف، الطلبات، العروض، الحجوزات، الرسائل التي أرسلتها، الرصيد). بيانات اتصال الآخرين ومستنداتهم لا تُضمَّن أبدًا.", "下载您自己的 ChooseMyTutor 记录副本（资料、需求、报价、预订、您发送的消息、积分）。他人的联系方式和文件永不包含在内。", "Muat turun salinan rekod ChooseMyTutor anda sendiri (profil, keperluan, tawaran, tempahan, mesej yang anda hantar, kredit). Butiran hubungan dan dokumen orang lain tidak pernah disertakan."],
@@ -9024,7 +9044,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "leresta-my-data.json";
+        a.download = "choosemytutor-my-data.json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } catch (err) { div.querySelector("#p4-data-status").innerHTML = errHtml(err); }
@@ -14780,7 +14800,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
             .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-        a.download = "leresta-audit-page.csv"; a.click();
+        a.download = "choosemytutor-audit-page.csv"; a.click();
         URL.revokeObjectURL(a.href);
       });
     };
