@@ -1,8 +1,12 @@
 {
  "rewrites": [
   {
-   "source": "/subscription",
-   "destination": "/seo/pricing.html"
+   "source": "/plans",
+   "destination": "/seo/plans.html"
+  },
+  {
+   "source": "/find",
+   "destination": "/seo/find.html"
   },
   {
    "source": "/payments",
@@ -2134,6 +2138,402 @@
      "value": "noindex, nofollow"
     }
    ]
+  },
+  {
+   "source": "/dashboard-student",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/dashboard-tutor",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/dashboard-institute",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/dashboard-admin",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/favourites",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/tutor-profile",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/tutor-offers",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/make-offer",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-institutes",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-documents",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-bookings",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-reports",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-announcements",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-payouts",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/admin-tickets",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  },
+  {
+   "source": "/course/(.*)",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    }
+   ]
+  }
+ ],
+ "redirects": [
+  {
+   "source": "/favicon.ico",
+   "destination": "/favicon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/apple-touch-icon.png",
+   "destination": "/icon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/apple-touch-icon-precomposed.png",
+   "destination": "/icon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/logo-light.png",
+   "destination": "/logo-light.svg",
+   "permanent": true
+  },
+  {
+   "source": "/logo-dark.png",
+   "destination": "/logo-dark.svg",
+   "permanent": true
+  },
+  {
+   "source": "/logo-mark.png",
+   "destination": "/icon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/icon-192.png",
+   "destination": "/icon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/icon-512.png",
+   "destination": "/icon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/favicon-64.png",
+   "destination": "/favicon.svg",
+   "permanent": true
+  },
+  {
+   "source": "/manifest.json",
+   "destination": "/manifest.webmanifest",
+   "permanent": true
+  },
+  {
+   "source": "/home",
+   "destination": "/",
+   "permanent": true
+  },
+  {
+   "source": "/search",
+   "destination": "/tutors",
+   "permanent": true
+  },
+  {
+   "source": "/find-tutors",
+   "destination": "/tutors",
+   "permanent": true
+  },
+  {
+   "source": "/find-available-tutor",
+   "destination": "/tutors",
+   "permanent": true
+  },
+  {
+   "source": "/trust-and-safety",
+   "destination": "/trust",
+   "permanent": true
+  },
+  {
+   "source": "/safety",
+   "destination": "/trust",
+   "permanent": true
+  },
+  {
+   "source": "/become-a-tutor",
+   "destination": "/become",
+   "permanent": true
+  },
+  {
+   "source": "/how",
+   "destination": "/how-it-works",
+   "permanent": true
+  },
+  {
+   "source": "/how-ranking-works",
+   "destination": "/ranking",
+   "permanent": true
+  },
+  {
+   "source": "/signup",
+   "destination": "/register",
+   "permanent": true
+  },
+  {
+   "source": "/sign-up",
+   "destination": "/register",
+   "permanent": true
+  },
+  {
+   "source": "/open-requirements",
+   "destination": "/jobs",
+   "permanent": true
+  },
+  {
+   "source": "/request-tutor",
+   "destination": "/post",
+   "permanent": true
+  },
+  {
+   "source": "/subscription",
+   "destination": "/pricing",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard-student",
+   "destination": "/learner/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard-tutor",
+   "destination": "/tutor/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard-institute",
+   "destination": "/institute/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard-admin",
+   "destination": "/admin",
+   "permanent": true
+  },
+  {
+   "source": "/executive",
+   "destination": "/ceo",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/learner",
+   "destination": "/learner/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/student",
+   "destination": "/learner/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/guardian",
+   "destination": "/learner/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/tutor",
+   "destination": "/tutor/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/institute",
+   "destination": "/institute/overview",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/admin",
+   "destination": "/admin",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/ceo",
+   "destination": "/ceo",
+   "permanent": true
+  },
+  {
+   "source": "/dashboard/super-admin",
+   "destination": "/super-admin",
+   "permanent": true
+  },
+  {
+   "source": "/tutor-profile",
+   "destination": "/tutor/profile",
+   "permanent": true
+  },
+  {
+   "source": "/tutor-offers",
+   "destination": "/tutor/offers",
+   "permanent": true
+  },
+  {
+   "source": "/make-offer",
+   "destination": "/tutor/make-offer",
+   "permanent": true
+  },
+  {
+   "source": "/my-requirements",
+   "destination": "/learner/requirements",
+   "permanent": true
+  },
+  {
+   "source": "/my-offers",
+   "destination": "/learner/offers",
+   "permanent": true
+  },
+  {
+   "source": "/favourites",
+   "destination": "/learner/favourites",
+   "permanent": true
+  },
+  {
+   "source": "/admin-institutes",
+   "destination": "/admin/institutes",
+   "permanent": true
+  },
+  {
+   "source": "/admin-documents",
+   "destination": "/admin/documents",
+   "permanent": true
+  },
+  {
+   "source": "/admin-bookings",
+   "destination": "/admin/bookings",
+   "permanent": true
+  },
+  {
+   "source": "/admin-reports",
+   "destination": "/admin/reports",
+   "permanent": true
+  },
+  {
+   "source": "/admin-announcements",
+   "destination": "/admin/announcements",
+   "permanent": true
+  },
+  {
+   "source": "/admin-payouts",
+   "destination": "/admin/payouts",
+   "permanent": true
+  },
+  {
+   "source": "/admin-tickets",
+   "destination": "/admin/tickets",
+   "permanent": true
   }
  ]
 }

@@ -1358,8 +1358,10 @@ const PRELAUNCH_NOINDEX = false; // owner ordered Google listing 2026-12-19
 const SITE_ORIGIN = "https://choosemytutor.com";
 const PRIVATE_PAGES = /^(learner|tutor|institute|admin|ceo|super-admin|messages|bookings|notifications|credits|profile|settings|support|review|dashboard[-/]|executive)/;
 const ROUTE_META = {
-  home: ["ChooseMyTutor — Learn without limits | Find tutors and institutes worldwide",
-    "Find the right tutor for the way you learn: Quran and Islamic studies, school and college subjects, IT and software, languages and skills — online, in your language and time zone."],
+  home: ["ChooseMyTutor — Find tutors and institutes worldwide",
+    "Find the right tutor for how you learn: Quran, school and college subjects, IT, languages and skills — online, in your language and time zone."],
+  find: ["Find tutors — smart search | ChooseMyTutor", "Smart tutor search by subject synonym and curriculum on ChooseMyTutor. Online only; compare approved profiles in your language and time zone."],
+  plans: ["Plans and packages | ChooseMyTutor", "ChooseMyTutor plans and packages in plain numbers: credits, free leads, Premium and teacher subscriptions. Payments are opening soon."],
   tutors: ["Find tutors — ChooseMyTutor", "Search independent tutors by subject, level, lesson language, country, city and budget. Compare approved profiles and book in your time zone."],
   institutes: ["Institutes — ChooseMyTutor", "Schools, academies and institutes on ChooseMyTutor, listed only after manual approval."],
   jobs: ["Open requirements — ChooseMyTutor", "Learner requirements tutors can respond to with offers."],
@@ -1395,6 +1397,13 @@ function applySeo(page, joined) {
     (PRELAUNCH_NOINDEX || priv) ? "noindex,nofollow" : "index,follow");
 }
 
+/* Batch A 2026-12-19: dynamic detail pages whose record does not exist
+   must not stay indexable soft-404s (shell is 200 for SPA routing). */
+function markNotFound() {
+  document.title = "404 — Page not found | ChooseMyTutor";
+  const rm = document.querySelector('meta[name="robots"]');
+  if (rm) rm.setAttribute("content", "noindex,nofollow");
+}
 const UI_LANGS = [["en","English"],["ur","اردو"],["ar","العربية"],["zh","中文"],["ms","Bahasa Melayu"]];
 const langSelect = () => {
   const cur = localStorage.getItem("leresta-ui-lang") || lang;
@@ -1477,7 +1486,7 @@ function footer() {
   return `<div class="wrap">
     <div class="footer-in">
       <div><a class="logo" href="/">${logoMark}${wordmark}</a>
-        <p>${t("Learn without limits. ChooseMyTutor is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ ChooseMyTutor اس لیے بنایا جا رہا ہے کہ سیکھنے والے، آزاد اساتذہ اور ادارے آن لائن اسباق کے لیے جُڑ سکیں — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p><p class="footer-wa"><a href="https://wa.me/14099951037" target="_blank" rel="noopener" dir="ltr">WhatsApp: +1 409 995 1037</a></p></div>
+        <p>${t("Learn without limits. ChooseMyTutor connects learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","سیکھنے کی کوئی حد نہیں۔ ChooseMyTutor سیکھنے والوں، آزاد اساتذہ اور اداروں کو آن لائن اسباق کے لیے جوڑتا ہے — ہر مضمون، ہر زبان، ہر ٹائم زون میں۔")}</p><p class="footer-wa"><a href="https://wa.me/14099951037" target="_blank" rel="noopener" dir="ltr">WhatsApp: +1 409 995 1037</a></p></div>
       ${col(t("Learn","سیکھیں"), [["tutors",t("Find tutors","استاد تلاش کریں")],["institutes",t("Institutes","ادارے")],["post",t("Post a requirement","اپنی ضرورت لکھیں")],["how-it-works",t("How it works","یہ کیسے کام کرتا ہے")],["pricing",t("Pricing","قیمتیں")],["ranking",t("How ranking works","ترتیب کیسے بنتی ہے")],["resources",t("Resource store","وسائل اسٹور")],["blog",t("Blog / Articles","بلاگ / مضامین")]])}
       ${col(t("Teach","پڑھائیں"), [["become",t("Become a tutor","استاد بنیں")],["register?role=institute",t("For institutes","اداروں کے لیے")],["pricing",t("Pricing","قیمتیں")],["payments",t("Payments","ادائیگیاں")]])}
       <div><h4>HAMNA</h4><ul>
@@ -1492,8 +1501,8 @@ function footer() {
     </div>
     ${(globalThis.TuvioIsConfigured && TuvioIsConfigured()) ? "" : `<div class="footer-proto" role="note"><p><b>${t("Service not configured yet.","سروس ابھی ترتیب نہیں دی گئی۔")}</b> ${t("Until the separate ChooseMyTutor database project exists and is connected, nothing typed here is sent or stored. Trademark checks are still pending.","جب تک ChooseMyTutor کا الگ ڈیٹا بیس منصوبہ موجود اور منسلک نہ ہو، یہاں لکھا ہوا کچھ بھیجا یا محفوظ نہیں ہوتا۔ ChooseMyTutor عبوری نام ہے؛ برانڈ، ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</p></div>`}
     <div class="footer-base">
-      <span>© 2026 ChooseMyTutor · ${t("Trademark checks are still pending.","عبوری نام — ڈومین اور ٹریڈ مارک کی جانچ ابھی باقی ہے۔")}</span>
-      <span>${t("Payments are not set up yet; no card details are ever asked for here.","ادائیگیاں ابھی ترتیب نہیں دی گئیں؛ یہاں کارڈ کی تفصیلات کبھی نہیں مانگی جاتیں۔")}</span>
+      <span>© 2026 ChooseMyTutor · choosemytutor.com</span>
+      <span>${t("Payments are opening soon; no money is taken on this site today.","ادائیگیاں جلد کھل رہی ہیں؛ آج اس سائٹ پر کوئی رقم نہیں لی جاتی۔")}</span>
     </div></div>`;
 }
 const pageHead = (crumb, h1, lead) => `<section class="page-head"><div class="wrap">
@@ -3876,9 +3885,9 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   async function mountTutorDetail(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const tu = await api.publicTutor(route().param || route().q.get("id") || "");
-    if (!tu) return setHtml(el, emptyState("search", "", t("This profile is not published", "یہ پروفائل شائع نہیں ہے"),
+    if (!tu) { markNotFound(); return setHtml(el, emptyState("search", "", t("This profile is not published", "یہ پروفائل شائع نہیں ہے"),
       t("It may not exist, or it has not been approved. Unapproved profiles are never shown.", "ہو سکتا ہے یہ موجود نہ ہو، یا منظور نہ ہوا ہو۔ غیر منظور شدہ پروفائلز کبھی نہیں دکھائے جاتے۔"),
-      `<a class="btn btn-primary" href="/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`));
+      `<a class="btn btn-primary" href="/tutors">${t("Find tutors", "استاد تلاش کریں")}</a>`)); }
     let reviews = null;
     try { reviews = await api.tutorReviews(tu.id); } catch { reviews = null; }
     api.recordProfileView(tu.id);
@@ -4030,10 +4039,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   async function mountInstituteDetail(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const i = await api.instituteDetail(route().param || route().q.get("id") || "");
-    if (!i) return setHtml(el, emptyState("building", "", t("This institute is not published", "یہ ادارہ شائع نہیں ہے"),
+    if (!i) { markNotFound(); return setHtml(el, emptyState("building", "", t("This institute is not published", "یہ ادارہ شائع نہیں ہے"),
       t("It may not exist, or it has not been approved. Unapproved institutes are never shown.",
         "ہو سکتا ہے یہ موجود نہ ہو، یا منظور نہ ہوا ہو۔ غیر منظور شدہ ادارے کبھی نہیں دکھائے جاتے۔"),
-      `<a class="btn btn-primary" href="/institutes">${t("All institutes", "تمام ادارے")}</a>`));
+      `<a class="btn btn-primary" href="/institutes">${t("All institutes", "تمام ادارے")}</a>`)); }
     setShareMeta(`${i.name} (${i.public_id || ""})`,
       i.description || "Institute listing on ChooseMyTutor", "/institute/" + encodeURIComponent(i.public_id || i.id));
     const teachers = await api.instituteTeachers([i.id]).catch(() => []);
@@ -5802,10 +5811,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   async function mountBlogPost(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     const post = await api.blogPost(route().param || "");
-    if (!post) return setHtml(el, emptyState("doc", "", t("This article is not published", "یہ مضمون شائع نہیں ہے"),
+    if (!post) { markNotFound(); return setHtml(el, emptyState("doc", "", t("This article is not published", "یہ مضمون شائع نہیں ہے"),
       t("It may not exist, or it is still a draft / scheduled for later.",
         "ہو سکتا ہے یہ موجود نہ ہو، یا ابھی draft ہے / بعد کے لیے مقرر ہے۔"),
-      `<a class="btn btn-primary" href="/blog">${t("All articles", "تمام مضامین")}</a>`));
+      `<a class="btn btn-primary" href="/blog">${t("All articles", "تمام مضامین")}</a>`)); }
     setShareMeta(post.title, post.excerpt || post.title, "/blog/" + encodeURIComponent(post.slug));
     const ld = document.createElement("script");
     ld.type = "application/ld+json"; ld.id = "article-ld";
@@ -7295,7 +7304,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     el.innerHTML = `<p class="lead">${esc(tt("Loading…", "لوڈ ہو رہا ہے…"))}</p>`;
     let job = null;
     try { job = await api().publicJob(id); } catch (e) { el.innerHTML = errHtml(e); return; }
-    if (!job) {
+    if (!job) { markNotFound();
       el.innerHTML = `<div class="empty"><h3>${esc(tt("This job is not available", "یہ کام دستیاب نہیں"))}</h3>
         <p>${esc(tt("It may have closed or never existed. Open jobs are listed on the Jobs page.",
           "یہ بند ہو چکا ہو سکتا ہے یا کبھی موجود نہیں تھا۔ کھلے کام Jobs صفحے پر درج ہیں۔"))}</p>
@@ -7729,7 +7738,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 ["Priority tutor matching, featured requirement and Premium badge. Admin can grant Premium manually today; buying it opens once the payment backend defines this product.","مطابقة معلم ذات أولوية، طلب مميز وشارة Premium. المشرف يمكنه منح Premium يدويًا اليوم؛ شراؤه يفتح عندما يحدد نظام الدفع هذا المنتج.","优先教师匹配、精选需求和 Premium 徽章。管理员今天可以手动授予 Premium；当付款后端定义此产品时开放购买。","Padanan tutor keutamaan, keperluan pilihan dan lencana Premium. Admin boleh memberi Premium secara manual hari ini; membelinya dibuka apabila backend pembayaran mentakrifkan produk ini."],
 ["Online lessons are the initial scope. The exact delivery method and meeting tool are still to be confirmed, and in-person lessons are not part of the first version.","الدروس عبر الإنترنت هي النطاق الأولي. طريقة التقديم الدقيقة وأداة الاجتماع ما زالت تحتاج تأكيدًا، والدروس الحضورية ليست جزءًا من النسخة الأولى.","在线课程是初始范围。确切交付方式和会议工具仍待确认，面授课程不是第一版的一部分。","Pelajaran dalam talian ialah skop awal. Kaedah penyampaian tepat dan alat mesyuarat masih perlu disahkan, dan pelajaran bersemuka bukan sebahagian versi pertama."],
 ["We do not make that blanket claim. Identity checks and qualification checks are different and will be labelled separately, showing only what was actually completed.","لا ندعي ذلك الادعاء الشامل. فحصا الهوية والمؤهل مختلفان وسيوسمان منفصلين، ويظهران فقط ما اكتمل فعليًا.","我们不作那种笼统宣称。身份审核和资格审核不同，将分别标注，仅显示实际完成的内容。","Kami tidak membuat dakwaan menyeluruh itu. Semakan identiti dan kelayakan berbeza dan akan dilabel berasingan, menunjukkan hanya apa yang benar-benar selesai."],
-["Learn without limits. ChooseMyTutor is being built to connect learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","تعلّم بلا حدود. ChooseMyTutor تُبنى لربط الطلاب والمعلمين المستقلين والمعاهد لدروس عبر الإنترنت — عبر المواد واللغات والمناطق الزمنية.","无界学习。ChooseMyTutor 正在建设，以连接学生、独立教师和机构进行在线课程——跨科目、语言和时区。","Belajar tanpa had. ChooseMyTutor sedang dibina untuk menghubungkan pelajar, tutor bebas dan institut untuk pelajaran dalam talian — merentas subjek, bahasa dan zon masa."],
+["Learn without limits. ChooseMyTutor connects learners, independent tutors and institutes for online lessons — across subjects, languages and time zones.","تعلّم بلا حدود. ChooseMyTutor تُبنى لربط الطلاب والمعلمين المستقلين والمعاهد لدروس عبر الإنترنت — عبر المواد واللغات والمناطق الزمنية.","无界学习。ChooseMyTutor 正在建设，以连接学生、独立教师和机构进行在线课程——跨科目、语言和时区。","Belajar tanpa had. ChooseMyTutor sedang dibina untuk menghubungkan pelajar, tutor bebas dan institut untuk pelajaran dalam talian — merentas subjek, bahasa dan zon masa."],
 ["One admin prepares (maker), a different admin approves (checker). Nobody can check their own item. While payments are OFF approval is record-only — no money moves.","مشرف يجهّز (صانع)، ومشرف مختلف يوافق (مدقق). لا أحد يمكنه تدقيق عنصره. أثناء إغلاق المدفوعات الموافقة تسجيل فقط — لا تتحرك أموال.","一位管理员准备（制作者），另一位管理员批准（审核者）。没人能审核自己的项目。付款关闭时批准仅为记录——没有资金移动。","Seorang admin menyediakan (pembuat), admin berbeza meluluskan (penyemak). Tiada siapa boleh menyemak item sendiri. Semasa pembayaran DIMATIKAN kelulusan hanya rekod — tiada wang bergerak."],
 ["Institutes are planned to get an organisation profile, staff roles, a tutor roster and an admissions dashboard — after the organisation and its owner are checked.","المعاهد مخطط أن تحصل على ملف منظمة وأدوار موظفين وقائمة معلمين ولوحة قبول — بعد فحص المنظمة ومالكها.","机构计划获得组织资料、员工角色、教师名册和招生面板——在组织及其所有者经审核之后。","Institut dirancang mendapat profil organisasi, peranan kakitangan, senarai tutor dan papan pemuka kemasukan — selepas organisasi dan pemiliknya disemak."],
 ["Complete profiles rank better in search. Verified badge needs identity AND qualification checks. Featured is labelled sponsored — paying never buys verification.","الملفات المكتملة تترتب أفضل في البحث. شارة موثّق تحتاج فحصي الهوية والمؤهل. المميز موسوم مدعومًا — الدفع لا يشتري التحقق أبدًا.","完整资料在搜索中排名更好。已验证徽章需要身份和资格审核。精选标注为赞助——付费永不能买到验证。","Profil lengkap berkedudukan lebih baik dalam carian. Lencana Disahkan memerlukan semakan identiti DAN kelayakan. Pilihan dilabel ditaja — membayar tidak sekali-kali membeli pengesahan."],
@@ -8404,7 +8413,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
 ["Your profile is approved. Answer requirements where you genuinely fit.", "ملفك معتمد. أجب عن الطلبات التي تناسبك حقًا.", "您的资料已获批。回答您真正适合的需求。", "Profil anda diluluskan. Jawab keperluan yang anda benar-benar sesuai."],
 ["No completed lessons yet, so no earnings to show. Nothing is invented.", "لا دروس مكتملة بعد، لذا لا أرباح لعرضها. لا شيء مختلق.", "尚无完成课程，因此没有收益可显示。没有任何虚构。", "Tiada pelajaran selesai lagi, jadi tiada pendapatan untuk ditunjukkan. Tiada apa direka."],
 ["No homework or progress notes yet. The tutor adds these after lessons.", "لا واجبات أو ملاحظات تقدم بعد. يضيفها المعلم بعد الدروس.", "尚无作业或进度备注。导师在课程后添加。", "Tiada kerja rumah atau nota kemajuan lagi. Tutor menambah ini selepas pelajaran."],
-["Payments are not set up yet; no card details are ever asked for here.", "المدفوعات غير معدة بعد؛ لا تُطلب تفاصيل بطاقة هنا أبدًا.", "支付尚未设置；此处永不要求银行卡详情。", "Pembayaran belum disediakan; butiran kad tidak pernah diminta di sini."],
+["Payments are opening soon; no money is taken on this site today.", "المدفوعات تُفتح قريبًا؛ لا يُؤخذ أي مبلغ على هذا الموقع اليوم.", "支付即将开通；今天本站不收取任何费用。", "Pembayaran akan dibuka tidak lama lagi; tiada bayaran diambil di laman ini hari ini."],
 ["A booking appears here only from a real request or an accepted offer.", "يظهر حجز هنا فقط من طلب حقيقي أو عرض مقبول.", "预订仅从真实请求或已接受报价出现在此处。", "Tempahan muncul di sini hanya dari permintaan sebenar atau tawaran diterima."],
 ["No reviews yet. A review is only possible after a completed booking.", "لا تقييمات بعد. التقييم ممكن فقط بعد حجز مكتمل.", "尚无评价。评价仅在预订完成后可能。", "Tiada ulasan lagi. Ulasan hanya mungkin selepas tempahan selesai."],
 ["Not added yet — the tutor adds the private link; students only Join.", "لم يُضف بعد — يضيف المعلم الرابط الخاص؛ الطلاب ينضمون فقط.", "尚未添加——导师添加私人链接；学生仅加入。", "Belum ditambah — tutor menambah pautan peribadi; pelajar hanya Sertai."],
@@ -8646,7 +8655,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     el.innerHTML = `<p class="lead">${esc(tt("Loading…", "لوڈ ہو رہا ہے…"))}</p>`;
     try {
       const d = await rpc("tuvio_landing_subject", { p_slug: slug });
-      if (!d) { el.innerHTML = honestEmpty(); translate4(); return; }
+      if (!d) { markNotFound(); el.innerHTML = honestEmpty(); translate4(); return; }
       document.title = `${d.name} tutors — ChooseMyTutor`;
       el.innerHTML = `<p class="fn-meta">${esc(d.category || "")}</p>
         <p>${countsLine(d)}</p>
@@ -8676,6 +8685,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       const d = await rpc("tuvio_landing_city",
         { p_city: r.param, p_country_code: r.q.get("country") || null });
       document.title = `Tutors in ${r.param} — ChooseMyTutor`;
+      /* Unknown/empty city = soft-404: keep it out of the index. */
+      if (!d || !(d.tutor_count || d.institute_count || d.open_jobs ||
+          (Array.isArray(d.tutors) ? d.tutors.length : d.tutors))) {
+        const rm = document.querySelector('meta[name="robots"]');
+        if (rm) rm.setAttribute("content", "noindex,nofollow");
+      }
       el.innerHTML = `<p>${countsLine(d)}</p>
         ${(d.tutors || []).length ? `<div class="grid grid-3">${d.tutors.map(tutorCard).join("")}</div>` : honestEmpty()}
         <p><a href="/cities">${esc(tt("All cities", "تمام شہر"))}</a> · <a href="/subjects">${esc(tt("Tutors by subject", "مضمون کے مطابق اساتذہ"))}</a></p>`;
@@ -14055,7 +14070,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     homeDone = true;
     let jobs = [];
     try { jobs = await rpc("tuvio_public_jobs") || []; } catch { jobs = []; }
-    const courses = ["Noorani Qaida", "Nazra Quran", "Tajweed", "Hifz", "Islamic Studies"];
     const sec = document.createElement("section");
     sec.id = "p6-home"; sec.className = "section";
     sec.innerHTML = `<div class="wrap">
@@ -14065,13 +14079,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         <p class="fn-meta">${esc([j.level, j.city, j.country_code].filter(Boolean).join(" · "))}</p>
         <p><a class="btn btn-ghost btn-sm" href="/jobs/${esc(j.id)}">${esc(tt("View job", "کام دیکھیں"))}</a></p></article>`).join("")}</div>`
       : `<p class="lead">${esc(tt("No open requirements are listed right now. Post yours and tutors can offer.", "اس وقت کوئی کھلی طلب درج نہیں۔ اپنی لگائیں، اساتذہ پیشکش کر سکیں گے۔"))}</p>`}
-      <h2 style="margin-top:32px">${esc(tt("HAMNA Quran courses", "HAMNA قرآن کورسز"))}</h2>
-      <div class="grid grid-3">${courses.map((c) => `
-        <article class="card"><h3>${esc(c)}</h3>
-        <p>${esc(tt("Live 1-on-1 classes inside HAMNA Academy, with one free trial class.", "HAMNA اکیڈمی میں لائیو 1-on-1 کلاسز، ایک مفت آزمائشی کلاس کے ساتھ۔"))}</p>
-        <p><a class="btn btn-ghost btn-sm" href="/hamna">${esc(tt("See HAMNA Academy", "HAMNA اکیڈمی دیکھیں"))}</a></p></article>`).join("")}</div>
     </div>`;
-    main.appendChild(sec);
+    /* Batch A: before the final CTA band, not appended after it. */
+    const secs = main.querySelectorAll(":scope > section");
+    const last = secs[secs.length - 1];
+    if (last) main.insertBefore(sec, last); else main.appendChild(sec);
     translate6();
   }
 
