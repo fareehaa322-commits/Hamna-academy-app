@@ -720,7 +720,10 @@ try {
           teaching_modes: v.teachingModes?.length ? v.teachingModes : ["online"],
           org_type: orgType,
           slug: v.slug || slugify(name, ownerId),
-          approval_status: submit ? "submitted" : "draft" };
+          /* Approved listing edited via Change -> Save stays approved
+             and locks again (owner order 2026-12-19). */
+          approval_status: v.currentStatus === "approved" ? "approved"
+            : submit ? "submitted" : "draft" };
         /* owner_id unique index is PARTIAL (where owner_id is not null), so
            ON CONFLICT (owner_id) fails 42P10. Update-or-insert instead. */
         const existing = await api.myInstitute(ownerId);
@@ -2808,6 +2811,44 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       });
     });
   }
+  /* Approved profile lock (owner order 2026-12-19): after approval the
+     profile is locked/read-only. "Change" unlocks editing; Save saves
+     and the re-rendered form is locked again; Change re-opens it.
+     Only applies when approved — draft/submitted forms stay editable. */
+  function wireProfileLock(el, formSelector, approved) {
+    const form = $f(formSelector, el);
+    if (!form || !approved) return;
+    const actions = $f(".form-actions", form);
+    const primary = actions ? $f('button[type="submit"].btn-primary', actions) : null;
+    const ghost = actions ? $f('button[type="submit"].btn-ghost', actions) : null;
+    if (primary) primary.textContent = t("Save", "محفوظ کریں");
+    if (ghost) ghost.style.display = "none";
+    const bar = document.createElement("div");
+    bar.className = "note";
+    bar.setAttribute("data-profile-lock", "");
+    bar.innerHTML = `<b>🔒 ${t("Approved — locked.", "منظور شدہ — بند ہے۔")}</b> `
+      + t("This profile is approved and cannot be changed right now. Press Change to edit it; after you Save it locks again.",
+          "یہ پروفائل منظور شدہ ہے اور ابھی بدلا نہیں جا سکتا۔ بدلنے کے لیے Change دبائیں؛ Save کے بعد یہ دوبارہ بند ہو جائے گا۔")
+      + ` <button class="btn btn-primary btn-sm" type="button" data-lock-change>${t("Change", "تبدیل کریں")}</button>`;
+    form.parentNode.insertBefore(bar, form);
+    const cancel = document.createElement("button");
+    cancel.className = "btn btn-ghost"; cancel.type = "button";
+    cancel.textContent = t("Cancel", "منسوخ کریں");
+    cancel.setAttribute("data-lock-cancel", "");
+    if (actions) actions.appendChild(cancel);
+    const setLocked = (locked) => {
+      $$f("input, select, textarea", form).forEach((f) => { f.disabled = locked; });
+      if (actions) actions.style.display = locked ? "none" : "";
+      bar.style.display = locked ? "" : "none";
+      form.dataset.locked = locked ? "1" : "";
+    };
+    $f("[data-lock-change]", bar).onclick = () => {
+      setLocked(false);
+      $f("input:not([type=hidden]), select, textarea", form)?.focus();
+    };
+    cancel.onclick = () => render(false); /* discard edits, back to locked */
+    setLocked(true);
+  }
 
   /* ---------- location block: country -> time (auto) -> city -> name -> contact ----------
      User order 2026-12-17. Country select holds all 258 countries; choosing
@@ -4372,6 +4413,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       : section === "availability" ? availabilityHtml : profileHtml + promoteHtml));
     wirePromote(el);
     wireMulti(el); wireGeo(el);
+    wireProfileLock(el, "#fn-tutor", p.approval_status === "approved");
     onSubmit($f("#fn-tutor", el), async (f, which) => {
       const geo = geoFromForm(f);
       S.profile = await api.ensureProfile({ role: "tutor", displayName: f.get("displayName"), ...geo });
@@ -4708,8 +4750,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <li>${t("After approval your institute shows in the public Institutes list, with a blue Verified badge if documents were checked. Students can see it and message you within ChooseMyTutor.",
         "منظوری کے بعد آپ کا ادارہ عوامی اداروں کی فہرست میں نظر آئے گا، دستاویزات جانچی گئی ہوں تو نیلے Verified بیج کے ساتھ۔ طلبہ اسے دیکھ کر ChooseMyTutor کے اندر آپ کو پیغام بھیج سکتے ہیں۔")}</li>
     </ol>
-    <p class="fn-meta">${t("Unapproved institutes never show publicly. Editing an approved listing sends it back for review.",
-      "غیر منظور شدہ ادارہ کبھی عوامی طور پر نظر نہیں آتا۔ منظور شدہ لسٹنگ بدلنے سے وہ دوبارہ جائزے میں جاتی ہے۔")}</p></div>`;
+    <p class="fn-meta">${t("Unapproved institutes never show publicly. After approval the listing is locked — press Change to edit it, and Save locks it again.",
+      "غیر منظور شدہ ادارہ کبھی عوامی طور پر نظر نہیں آتا۔ منظوری کے بعد لسٹنگ بند ہو جاتی ہے — بدلنے کے لیے Change دبائیں، Save سے دوبارہ بند ہو جائے گی۔")}</p></div>`;
   async function mountInstituteDash(el, section = "overview") {
     if (!gateCap(el, "org:tutors")) return;
     const [inst, myContact, subjects, languages, docs] = await Promise.all([api.myInstitute(S.user.id),
@@ -4753,8 +4795,8 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       </div></div>
       ${referralCard()}`;
     const listingHtml = `<div class="form-card"><h3>${t("Your institute listing", "آپ کے ادارے کی لسٹنگ")}</h3>
-      <p class="sub">${t("It appears in the public directory only after admin approval. Editing a live listing sends it back for review.",
-        "یہ عوامی فہرست میں صرف ایڈمن کی منظوری کے بعد آئے گی۔ لائیو لسٹنگ بدلنے سے وہ دوبارہ جائزے میں جائے گی۔")}</p>
+      <p class="sub">${t("It appears in the public directory only after admin approval. After approval it is locked — press Change to edit, Save locks it again.",
+        "یہ عوامی فہرست میں صرف ایڈمن کی منظوری کے بعد آئے گی۔ منظوری کے بعد یہ بند ہو جاتی ہے — بدلنے کے لیے Change دبائیں، Save سے دوبارہ بند ہو جائے گی۔")}</p>
       <form id="fn-institute"><div class="form-grid">
         ${locationFields({ countryCode: inst?.country_code || S.profile.country_code,
             timezone: inst?.timezone || S.profile.timezone, city: inst?.city || S.profile.city,
@@ -4804,6 +4846,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       : section === "documents" ? documentsHtml : overviewHtml + instPromoteHtml));
     wirePromote(el);
     wireMulti(el); wireGeo(el);
+    wireProfileLock(el, "#fn-institute", inst?.approval_status === "approved");
     $$f("[data-teacher-form]", el).forEach((form) => onSubmit(form, async (f) => {
       const existing = teachers.find((x) => String(x.id) === form.dataset.teacherForm);
       let photoPath = existing?.photo_path || "";
@@ -4827,9 +4870,13 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       const geo = geoFromForm(f);
       await api.saveContact(S.user.id, geo.countryCode, geo.contactNumber);
       await api.saveInstitute(S.user.id, { ...Object.fromEntries(f), ...geo, slug: inst?.slug,
+        currentStatus: inst?.approval_status || "",
         subjects: f.getAll("subjects"), languages: f.getAll("languages"),
         teachingModes: f.getAll("teachingModes") }, action === "submit");
-      S.flash = action === "submit"
+      S.flash = inst?.approval_status === "approved"
+        ? t("Saved. Your approved institute listing is locked again — press Change if you need to edit it.",
+            "محفوظ ہو گیا۔ آپ کی منظور شدہ ادارہ لسٹنگ دوبارہ بند ہو گئی ہے — بدلنا ہو تو Change دبائیں۔")
+        : action === "submit"
         ? t("Institute listing submitted. Admin will check it and your documents; it shows publicly only after approval.",
             "ادارے کی لسٹنگ جمع ہو گئی۔ ایڈمن اسے اور آپ کی دستاویزات جانچے گا؛ عوامی طور پر صرف منظوری کے بعد نظر آئے گی۔")
         : t("Institute draft saved. It is not public.", "ادارے کا مسودہ محفوظ ہو گیا۔ یہ عوامی نہیں ہے۔");
