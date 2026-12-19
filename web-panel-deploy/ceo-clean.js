@@ -34,7 +34,8 @@ function cleanCeo(){
   navContainers().forEach(function(box){if(!target&&box.querySelectorAll("a").length>=3)target=box;});
   if(!target)return;
   var wrap=document.createElement("div");wrap.id="ceo-nav-links";wrap.style.cssText="display:flex;flex-direction:column;gap:2px;padding:8px 0";
-  CEO_LINKS.forEach(function(l){var a=document.createElement("a");a.href=l[1];a.textContent=l[0];a.dataset.ceoKeep="1";a.style.cssText="display:block;padding:10px 14px;font-weight:600;text-decoration:none;color:inherit";wrap.appendChild(a);});
+  var existing="";target.querySelectorAll("a").forEach(function(a){if(a.style.display!=="none")existing+=" "+(a.textContent||"").toLowerCase();});
+  CEO_LINKS.forEach(function(l){if(existing.indexOf(l[0].toLowerCase().split(" ")[0])>=0&&l[0]!=="Settings")return;if(l[0]==="Settings"&&existing.indexOf("settings")>=0)return;var a=document.createElement("a");a.href=l[1];a.textContent=l[0];a.dataset.ceoKeep="1";a.style.cssText="display:block;padding:10px 14px;font-weight:600;text-decoration:none;color:inherit";wrap.appendChild(a);});
   target.appendChild(wrap);
 }
 function cleanStaff(){document.querySelectorAll("nav a,aside a,header a,[class*='drawer'] a,[class*='sidebar'] a").forEach(function(a){var t=(a.textContent||"").trim();var h=a.getAttribute("href")||"";if(HIDE.test(t)||/^\/(find|tutors|jobs|courses|feed|institutes|pricing|post)/.test(h)){var li=a.closest("li")||a;li.style.display="none";}});}
