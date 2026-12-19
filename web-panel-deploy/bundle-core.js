@@ -286,6 +286,24 @@ try {
           .upsert({ user_id: userId, contact_number: contact }, { onConflict: "user_id" })
           .select().single());
       },
+      /* Private role details (NTN/tax, national ID): owner+admin RLS only. */
+      async saveRegistrationDetails(userId, role, v) {
+        const links = String(v.profileLinks || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+        for (const u of [v.websiteUrl, ...links].filter(Boolean))
+          if (!/^https?:\/\//i.test(u)) throw new TuvioError("Profile/website links must start with https://");
+        return unwrap(await db().from("tuvio_private_registration_details").upsert({
+          user_id: userId, role, org_name: v.orgName || null, tax_number: v.taxNumber || null,
+          registration_details: v.registrationDetails || null,
+          responsible_person_name: v.responsiblePersonName || null,
+          national_id_number: v.nationalIdNumber || null,
+          website_url: v.websiteUrl || null, profile_links: links,
+          qualifications: v.qualifications || null, updated_at: new Date().toISOString()
+        }, { onConflict: "user_id" }).select().single());
+      },
+      async myRegistrationDetails(userId) {
+        return unwrap(await db().from("tuvio_private_registration_details").select("*")
+          .eq("user_id", userId).maybeSingle());
+      },
       async adminContacts(userIds) {
         if (!userIds?.length) return {};
         const rows = unwrap(await db().from("tuvio_private_contacts").select("*")
@@ -2633,7 +2651,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       `<a class="btn btn-primary" href="/login">${t("Log in", "لاگ اِن")}</a><a class="btn btn-ghost" href="/register">${t("Create account", "اکاؤنٹ بنائیں")}</a>`),
     payment: () => `<div class="list-card"><span class="status-pill">${t("Opening soon", "جلد آ رہا ہے")}</span>
       <h3>${t("Payments are not set up yet", "ادائیگیاں ابھی ترتیب نہیں دی گئیں")}</h3>
-      <p>${t("No payment provider is connected for ChooseMyTutor, so no money can be taken or paid out here and card details are never asked for. A booking on this site is a request and a schedule only — do not pay anyone outside the platform because of it.",
+      <p>${t("Payments on ChooseMyTutor are by card through Stripe only. Live charges are still OFF until Stripe testing and owner approval, so no money is taken or paid out yet and no card is asked for today. When payments open, the student enters card details in Stripe\u2019s secure card form and confirmation comes from Stripe; the lesson fee is the teacher\u2019s own fee. Do not pay anyone outside the platform.",
         "ChooseMyTutor کے لیے کوئی ادائیگی نظام منسلک نہیں، اس لیے یہاں نہ رقم لی جا سکتی ہے نہ دی جا سکتی ہے اور کارڈ کی تفصیلات کبھی نہیں مانگی جاتیں۔ اس سائٹ پر بکنگ صرف درخواست اور وقت ہے — اس کی وجہ سے پلیٹ فارم سے باہر کسی کو رقم نہ دیں۔")}</p>
       <button class="btn btn-ghost btn-sm" type="button" disabled>${t("Pay — opening soon", "ادائیگی — ترتیب باقی ہے")}</button></div>`
   };
@@ -3143,66 +3161,83 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       location.hash = "#/" + dashRoute(); render(false);
     });
   }
+  /* Role-specific private details step (owner order 2026-12-19).
+     Teacher: national ID, academic profile links, qualifications.
+     Academy/Company: org name, NTN/tax, registration details, owner/
+     responsible person + national ID, website + profile links.
+     ID/NTN are private: owner + admin only (RLS), never public. */
+  function roleDetailsFields(role) {
+    const priv = `<p class="fn-meta">${t("Private — only you and admin can see ID/tax numbers. They are never shown publicly.", "نجی — شناختی/ٹیکس نمبر صرف آپ اور ایڈمن دیکھ سکتے ہیں۔ یہ کبھی عوامی طور پر نہیں دکھائے جاتے۔")}</p>`;
+    if (role === "tutor") return `<div class="form-grid">
+      ${field(t("National ID card number * (private)", "قومی شناختی کارڈ نمبر * (نجی)"), input("nationalIdNumber", 'required maxlength="60" autocomplete="off"'))}
+      ${field(t("Qualifications *", "تعلیمی قابلیت *"), `<textarea name="qualifications" required maxlength="1000" placeholder="${t("Degree, university, year", "ڈگری، یونیورسٹی، سال")}"></textarea>`, true)}
+      ${field(t("Academic profile links (one per line)", "تعلیمی پروفائل لنکس (ہر سطر میں ایک)"), `<textarea name="profileLinks" maxlength="1000" placeholder="https://www.linkedin.com/in/…&#10;https://scholar.google.com/…"></textarea>`, true)}
+      </div>${priv}`;
+    if (role === "institute") return `<div class="form-grid">
+      ${field(t("Company / institute name *", "کمپنی / ادارے کا نام *"), input("orgName", 'required maxlength="160"'))}
+      ${field(t("NTN / tax number * (private)", "NTN / ٹیکس نمبر * (نجی)"), input("taxNumber", 'required maxlength="60" autocomplete="off"'))}
+      ${field(t("Registration details", "رجسٹریشن تفصیلات"), `<textarea name="registrationDetails" maxlength="500" placeholder="${t("Registration authority, number, year", "رجسٹریشن ادارہ، نمبر، سال")}"></textarea>`, true)}
+      ${field(t("Owner / responsible person name *", "مالک / ذمہ دار شخص کا نام *"), input("responsiblePersonName", 'required maxlength="120"'))}
+      ${field(t("Owner / responsible person national ID card number * (private)", "مالک / ذمہ دار شخص کا قومی شناختی کارڈ نمبر * (نجی)"), input("nationalIdNumber", 'required maxlength="60" autocomplete="off"'))}
+      ${field(t("Website link", "ویب سائٹ لنک"), input("websiteUrl", 'type="url" maxlength="300" placeholder="https://…"'))}
+      ${field(t("Academic / social profile links (one per line)", "تعلیمی / سوشل پروفائل لنکس (ہر سطر میں ایک)"), `<textarea name="profileLinks" maxlength="1000" placeholder="https://www.linkedin.com/company/…"></textarea>`, true)}
+      </div>${priv}`;
+    return "";
+  }
+  function mountRoleDetails(el, role, done) {
+    setHtml(el, `<div class="form-card" style="max-width:680px;margin:0 auto">
+      <h2>${role === "tutor" ? t("Teacher details", "استاد کی تفصیلات") : t("Academy / company details", "اکیڈمی / کمپنی کی تفصیلات")}</h2>
+      <p class="sub">${t("One short step to finish. Links only — no pictures needed here.", "مکمل کرنے کے لیے ایک مختصر مرحلہ۔ صرف لنکس — یہاں تصاویر درکار نہیں۔")}</p>
+      <form id="fn-role-details">${roleDetailsFields(role)}
+      <div class="form-actions"><button class="btn btn-ghost" type="button" id="reg-details-later">${t("Do it later", "بعد میں کریں")}</button>
+      <button class="btn btn-primary btn-lg" type="submit">${t("Save and finish", "محفوظ کریں اور مکمل کریں")}</button></div></form></div>`);
+    $f("#reg-details-later", el).onclick = done;
+    onSubmit($f("#fn-role-details", el), async (f) => {
+      await api.saveRegistrationDetails(S.user.id, role, Object.fromEntries(f));
+      S.flash = t("Details saved privately.", "تفصیلات نجی طور پر محفوظ ہو گئیں۔");
+      done();
+    });
+  }
   async function mountRegister(el) {
     if (!api.isConfigured()) return setHtml(el, L.notConfigured());
     if (S.user) return setHtml(el, emptyState("user", "", t("You are already logged in", "آپ پہلے سے لاگ اِن ہیں"), "",
       `<a class="btn btn-primary" href="/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
     setHtml(el, `<div class="form-card" style="max-width:680px;margin:0 auto">
       <h2>${t("Sign up — create your account", "سائن اپ — اپنا اکاؤنٹ بنائیں")}</h2>
-      <p class="sub">${t("First tell us who you are: student, teacher, parent, academy or company. A child's learning is managed by a parent — never enter a child's private contact details. No identity document or card is asked for here.",
-        "پہلے بتائیں آپ کون ہیں: طالب علم، استاد، والدین، اکیڈمی یا کمپنی۔ بچے کی تعلیم والدین کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔ یہاں کوئی شناختی دستاویز یا کارڈ نہیں مانگا جاتا۔")}</p>
+      <p class="sub">${t("Short form first. Teachers, academies and companies add their details in the next step. A child's learning is managed by a parent — never enter a child's private contact details.",
+        "پہلے مختصر فارم۔ اساتذہ، اکیڈمیاں اور کمپنیاں اگلے مرحلے میں تفصیلات شامل کریں گی۔ بچے کی تعلیم والدین کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔")}</p>
       <form id="fn-register" novalidate>
-        <p class="fn-meta" id="reg-step-label"><b>${t("Step 1 of 2 — who you are + email", "مرحلہ 1 از 2 — آپ کون ہیں + ای میل")}</b></p>
-        <div id="reg-step-1">
-          <div class="form-grid">${roleCards({})}
-          ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email"'))}
-          ${field(t("Password * (at least 8 characters)", "پاس ورڈ * (کم از کم 8 حروف)"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
-          </div>
-          <p class="fn-meta" id="reg-step1-error" role="alert"></p>
-          <div class="form-actions"><a class="btn btn-ghost" href="/login">${t("Log in", "لاگ اِن")}</a>
-          <button class="btn btn-primary btn-lg" type="button" id="reg-next">${t("Continue", "آگے بڑھیں")} →</button></div>
+        <p class="fn-meta"><b>${t("Step 1 — who you are", "مرحلہ 1 — آپ کون ہیں")}</b></p>
+        <div class="form-grid">${roleCards({})}
+        ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email"'))}
+        ${field(t("Password * (at least 8 characters)", "پاس ورڈ * (کم از کم 8 حروف)"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
         </div>
-        <div id="reg-step-2" hidden>
-          <div class="form-grid">${locationFields({}, { uid: "profile" })}
-          ${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", 'maxlength="40"'))}
-          </div>
-          <div class="form-actions"><button class="btn btn-ghost" type="button" id="reg-back">← ${t("Back", "واپس")}</button>
-          <button class="btn btn-primary btn-lg" type="submit">${t("Create my account", "میرا اکاؤنٹ بنائیں")}</button></div>
-        </div>
+        ${locationFields({}, { uid: "profile" })}
+        <div class="form-grid">${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", 'maxlength="40"'))}</div>
+        <div class="form-actions"><a class="btn btn-ghost" href="/login">${t("Log in", "لاگ اِن")}</a>
+        <button class="btn btn-primary btn-lg" type="submit">${t("Create account & continue", "اکاؤنٹ بنائیں اور آگے بڑھیں")} →</button></div>
         <p class="fn-meta">${t("Already have an account?", "پہلے سے اکاؤنٹ ہے؟")} <a href="/login"><b>${t("Log in", "لاگ اِن")}</b></a></p></form></div>`);
-    const regForm = $f("#fn-register", el);
-    const showStep = (n) => {
-      $f("#reg-step-1", el).hidden = n !== 1;
-      $f("#reg-step-2", el).hidden = n !== 2;
-      $f("#reg-step-label", el).innerHTML = "<b>" + (n === 1
-        ? t("Step 1 of 2 — who you are + email", "مرحلہ 1 از 2 — آپ کون ہیں + ای میل")
-        : t("Step 2 of 2 — where you are (contact stays private)", "مرحلہ 2 از 2 — آپ کہاں ہیں (رابطہ نجی رہتا ہے)")) + "</b>";
-    };
-    $f("#reg-next", el).onclick = () => {
-      const email = regForm.elements.email, pw = regForm.elements.password;
-      const err = $f("#reg-step1-error", el);
-      if (!email.value.trim() || !email.checkValidity()) { err.textContent = t("Please write a correct email address.", "براہ کرم درست ای میل لکھیں۔"); email.focus(); return; }
-      if (!pw.value || pw.value.length < 8) { err.textContent = t("Password must be at least 8 characters.", "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔"); pw.focus(); return; }
-      err.textContent = ""; showStep(2);
-    };
-    $f("#reg-back", el).onclick = () => showStep(1);
     wireGeo(el);
     onSubmit($f("#fn-register", el), async (f) => {
-      const missing = ["countryCode", "city", "displayName", "contactNumber"]
+      const missing = ["countryCode", "city", "displayName", "contactNumber", "email"]
         .filter((k) => !String(f.get(k) || "").trim());
-      if (missing.length) throw new Error(t("Please complete country, city, your name and contact number (step 2).",
-        "براہ کرم ملک، شہر، اپنا نام اور رابطہ نمبر مکمل کریں (مرحلہ 2)۔"));
+      if (missing.length) throw new Error(t("Please complete name, email, country, city and contact number.",
+        "براہ کرم نام، ای میل، ملک، شہر اور رابطہ نمبر مکمل کریں۔"));
+      if (String(f.get("password") || "").length < 8)
+        throw new Error(t("Password must be at least 8 characters.", "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔"));
       const v = normalizeRoleOrg({ ...Object.fromEntries(f), ...geoFromForm(f) });
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
         setHtml(el, emptyState("chat", "", t("Check your email", "اپنی ای میل دیکھیں"),
-          t("If this email can be registered, a confirmation link is on its way. Confirm it, then log in — your role and profile details are saved with the account and the profile is created on first log in.",
-            "اگر یہ ای میل رجسٹر ہو سکتی ہے تو تصدیقی لنک بھیجا جا رہا ہے۔ اس کی تصدیق کریں، پھر لاگ اِن کریں — آپ کا کردار اور پروفائل تفصیلات اکاؤنٹ کے ساتھ محفوظ ہیں اور پروفائل پہلے لاگ اِن پر بنے گا۔"),
+          t("If this email can be registered, a confirmation link is on its way. Confirm it, then log in — teachers, academies and companies complete their details right after first log in.",
+            "اگر یہ ای میل رجسٹر ہو سکتی ہے تو تصدیقی لنک بھیجا جا رہا ہے۔ اس کی تصدیق کریں، پھر لاگ اِن کریں — اساتذہ، اکیڈمیاں اور کمپنیاں پہلے لاگ اِن کے فوراً بعد تفصیلات مکمل کریں گی۔"),
           `<a class="btn btn-primary" href="/login">${t("Log in", "لاگ اِن")}</a>`));
         return;
       }
       S.user = out.user; S.profile = out.profile;
-      location.hash = "#/" + dashRoute(); render(false);
+      const go = () => { location.hash = "#/" + dashRoute(); render(false); };
+      if (["tutor", "institute"].includes(v.role)) return mountRoleDetails(el, v.role, go);
+      go();
     });
   }
   /* Login MFA challenge: only ever shown when Supabase reports aal1 with
@@ -3251,6 +3286,11 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       S.user = out.user; S.profile = out.profile;
       S.permissions = await api.myPermissions().then((x) => Array.isArray(x) ? x : []).catch(() => []);
       if (!S.profile) return mountProfileSetup(el);
+      if (["tutor", "institute"].includes(S.profile.role)) {
+        const det = await api.myRegistrationDetails(S.user.id).catch(() => null);
+        if (!det) return mountRoleDetails(el, S.profile.role,
+          () => { location.hash = "#/" + dashRoute(); render(false); });
+      }
       if (mfa && mfaEligible() && await mfa.needsChallenge())
         return mountMfaChallenge(el, () => { location.hash = "#/" + dashRoute(); render(false); });
       location.hash = "#/" + dashRoute(); render(false);
@@ -3865,11 +3905,17 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         : t("Your tutor profile is not approved yet, so the database may refuse this offer until it is.", "آپ کا استاد پروفائل ابھی منظور نہیں، اس لیے منظوری تک ڈیٹا بیس یہ پیشکش روک سکتا ہے۔")}</p>
       <form id="fn-offer"><div class="form-grid">
         ${field(t("Message *", "پیغام *"), `<textarea name="message" required maxlength="1000"></textarea>`, true)}
-        ${field(t("Rate per lesson *", "فی سبق فیس *"), input("rate", `type="number" min="0" step="any" required value="${esc(mine.profile?.hourly_rate ?? "")}"`))}
+        ${field(t("Your fee per lesson * (you set it)", "فی سبق آپ کی فیس * (آپ مقرر کریں)"), input("rate", `type="number" min="0" step="any" required id="fn-offer-rate" value="${esc(mine.profile?.hourly_rate ?? "")}"`))}
         ${field(t("Currency", "کرنسی"), currencySel("currency", mine.profile?.currency))}
         ${field(t("Minutes", "منٹ"), input("lessonMinutes", `type="number" min="15" max="240" step="15" value="${esc(mine.profile?.lesson_minutes || 60)}"`))}
         ${field(t("Proposed start (your local time)", "تجویز کردہ آغاز (آپ کا مقامی وقت)"), input("proposed", 'type="datetime-local"'))}
-      </div><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send offer", "پیشکش بھیجیں")}</button></div></form></div>`));
+      </div><p class="note" id="fn-offer-payout"></p><div class="form-actions"><button class="btn btn-primary" type="submit">${t("Send offer", "پیشکش بھیجیں")}</button></div></form></div>`));
+    { const rateEl=$f("#fn-offer-rate",el), curEl=$f('select[name="currency"]',el), out=$f("#fn-offer-payout",el);
+      const paintPayout=()=>{ const fee=Number(rateEl?.value||0), cur=curEl?.value||"USD";
+        out.innerHTML = fee>0
+          ? `<b>${t("Your payout via Stripe:", "Stripe کے ذریعے آپ کی ادائیگی:")} ${esc(cur)} ${(fee*0.85).toFixed(2)}</b> — ${t("your fee", "آپ کی فیس")} ${esc(cur)} ${fee.toFixed(2)} ${t("minus 15% marketplace commission. The student sees and pays only your stated fee, by card through Stripe.", "منفی 15% مارکیٹ پلیس کمیشن۔ طالب علم صرف آپ کی بتائی فیس دیکھتا اور Stripe کارڈ سے ادا کرتا ہے۔")}`
+          : t("Enter your fee: you receive 85% of it via Stripe (15% marketplace commission). The student pays your stated fee by card through Stripe.", "اپنی فیس لکھیں: اس کا 85% آپ کو Stripe سے ملے گا (15% کمیشن)۔ طالب علم آپ کی فیس Stripe کارڈ سے ادا کرے گا۔"); };
+      rateEl?.addEventListener("input",paintPayout); curEl?.addEventListener("change",paintPayout); paintPayout(); }
     onSubmit($f("#fn-offer", el), async (f) => {
       await api.createOffer(S.user.id, r.id, { message: f.get("message"), rate: f.get("rate"),
         currency: f.get("currency"), lessonMinutes: f.get("lessonMinutes"),
@@ -3884,7 +3930,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     setHtml(el, dash("tutor/offers", rows.length ? rows.map((o) => `<div class="list-card">
       <h3>${money(o.rate, o.currency)} / ${esc(o.lesson_minutes || 60)} ${t("minutes", "منٹ")} ${pill(o.status)}</h3>
       <p>${esc(o.message || "")}</p>
-      <p class="fn-meta">${o.proposed_start ? esc(when(o.proposed_start)) : ""}</p></div>`).join("")
+      <p class="fn-meta">${t("Your Stripe payout:", "آپ کی Stripe ادائیگی:")} <b>${money(Number(o.rate||0)*0.85, o.currency)}</b> (${t("your fee minus 15% commission", "آپ کی فیس منفی 15% کمیشن")})${o.proposed_start ? " · " + esc(when(o.proposed_start)) : ""}</p></div>`).join("")
       : emptyState("doc", "", t("No offers sent yet", "ابھی کوئی پیشکش نہیں بھیجی"), "",
           `<a class="btn btn-primary" href="/jobs">${t("Open requirements", "کھلی ضرورتیں")}</a>`)));
   }
@@ -4688,7 +4734,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <form id="fn-payout"><div class="form-grid">
         ${field(t("Payout request amount", "ادائیگی درخواست کی رقم"), input("amount", 'type="number" min="0" step="any" required'))}
         ${field(t("Currency", "کرنسی"), currencySel("currency"))}
-        ${field(t("Preferred method (no account numbers here)", "پسندیدہ طریقہ (یہاں اکاؤنٹ نمبر نہ لکھیں)"), input("method", `maxlength="120" placeholder="${t("e.g. bank transfer, Payoneer", "مثلاً بینک ٹرانسفر، Payoneer")}"`))}
+        ${field(t("Payout method", "ادائیگی کا طریقہ"), `<input name="method" value="Stripe" readonly aria-readonly="true">`)}
       </div><div class="form-actions"><button class="btn btn-ghost btn-sm" type="submit">${t("Request payout (admin reviews; no money moves yet)", "ادائیگی کی درخواست (ایڈمن جائزہ لے گا؛ ابھی رقم نہیں جائے گی)")}</button></div></form>
       ${payoutsReal.length ? payoutsReal.map((x) => `<p>${money(x.amount, x.currency)} ${pill(x.status)} ${esc(x.review_reason || "")}</p>`).join("") : ""}</div>
       ${L.payment()}` : "";
@@ -5678,14 +5724,14 @@ try {
   }
   function paymentsPage() {
     const x = L5[uiLang] || L5.en;
-    const providers = ["Stripe","JazzCash","Easypaisa","Bank transfer","International cards"];
+    const providers = ["Stripe"];
     return `<section class="page-head"><div class="wrap"><p class="crumbs"><a href="/">ChooseMyTutor</a> / ${esc(x.pay)}</p>
       <h1>${esc(x.pay)}</h1><p class="lead">${esc(x.paySub)}</p></div></section>
       <section class="wrap" style="padding:28px 0"><div class="grid grid-3">
       ${providers.map((p)=>`<div class="card"><h3>${p}</h3><p><span class="status-pill">Payments opening soon</span></p>
-      <p>Enabled only after provider eligibility, testing and owner approval.</p></div>`).join("")}
-      <div class="card"><h3>Teacher payout — Pakistan bank</h3><p><span class="status-pill">record only</span></p>
-      <p>Tutors request payout from Earnings &amp; payout in their dashboard. Admin review records the decision; no money moves until payments open.</p>
+      <p>Card payment only, through Stripe. The student enters card details in Stripe\u2019s secure card form \u2014 card details never touch this site. The lesson fee is set by the teacher, never by ChooseMyTutor. Live charges stay OFF until Stripe testing and owner approval are complete.</p></div>`).join("")}
+      <div class="card"><h3>Teacher payout \u2014 Stripe only</h3><p><span class="status-pill">record only</span></p>
+      <p>Teachers are paid through Stripe only: your fee minus the 15% marketplace commission \u2014 you receive 85%. Your payout amount is shown on your offer before you send it. No money moves until payments open.</p>
       <a class="btn btn-outline btn-sm" href="/tutor/earnings">Earnings &amp; payout</a></div></div>
       ${planCards()}
       </section>`;
@@ -5739,12 +5785,10 @@ try {
   /* Planned providers. status stays "setup_required" until eligibility,
      testing and owner approval are done and a real ChooseMyTutor provider
      integration exists; nothing here can take money. */
+  /* Owner order 2026-12-19: Stripe is the ONLY payment provider.
+     No other provider is offered, shown or enabled anywhere. */
   const PROVIDERS = [
-    { name: "Stripe", status: "setup_required" },
-    { name: "JazzCash", status: "setup_required" },
-    { name: "Easypaisa", status: "setup_required" },
-    { name: "Bank transfer", status: "setup_required" },
-    { name: "International cards", status: "setup_required" }
+    { name: "Stripe", status: "setup_required" }
   ];
 
   let gateCache = null;      /* {enabled, reasons[]} */
@@ -9744,10 +9788,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   "Pelajaran selesai (sebagai tutor)"
  ],
  [
-  "e.g. bank transfer, Payoneer",
-  "مثال: تحويل بنكي، Payoneer",
-  "例如：银行转账、Payoneer",
-  "cth. pindahan bank, Payoneer"
+  "Stripe",
+  "مثال: تحويل بنكي",
+  "例如：银行转账、Stripe",
+  "cth. pindahan bank"
  ],
  [
   "Open document (private link)",
