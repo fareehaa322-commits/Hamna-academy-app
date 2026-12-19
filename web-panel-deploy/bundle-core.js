@@ -2838,8 +2838,6 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         list="${uid}-cities" value="${esc(v.city || "")}" autocomplete="address-level2"
         placeholder="${t("Start typing or write your city", "لکھنا شروع کریں یا اپنا شہر لکھیں")}">
         <datalist id="${uid}-cities">${(info?.cities || []).map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>`)}
-      ${field(opts.nameLabel || t("Your name *", "آپ کا نام *"),
-        input(nameField, `required maxlength="${opts.nameMax || 80}" value="${esc(v[nameField] || v.displayName || "")}" autocomplete="name"`))}
       ${field(t("Contact number * (private)", "رابطہ نمبر * (نجی)"),
         `<div style="display:flex;gap:8px;align-items:stretch">
            <span data-geo-dial style="display:inline-flex;align-items:center;padding:0 14px;border-radius:14px;background:var(--lavender);font-weight:700;white-space:nowrap">${esc(info ? `${info.dial} ${info.name}` : "+")}</span>
