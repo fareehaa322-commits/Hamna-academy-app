@@ -509,3 +509,16 @@ svg text{fill:currentColor}
 .logo-mark{width:54px;height:54px;object-fit:contain;flex:none}
 .logo{gap:10px}
 @media(max-width:760px){.logo-mark{width:46px;height:46px}.wordmark{font-size:1.15rem}}
+
+/* Mobile dashboard drawer 2026-12-19: content full width, menu collapsed */
+.side-toggle{position:absolute;opacity:0;pointer-events:none}
+.side-toggle-btn{display:none}
+@media(max-width:1024px){
+  .dash{grid-template-columns:minmax(0,1fr)!important;gap:16px}
+  .side{position:static;padding:14px 16px}
+  .side .who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:0;border-bottom:0;margin-bottom:0}
+  .side .who b{display:inline}
+  .side-toggle-btn{display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;min-height:44px;padding:8px 16px;border:1px solid var(--orb-line);border-radius:999px;cursor:pointer;font-weight:700;color:var(--orb-heading)}
+  .side nav{display:none;margin-top:12px}
+  .side .side-toggle:checked~nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
+}

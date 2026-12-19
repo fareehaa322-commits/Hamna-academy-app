@@ -42,7 +42,7 @@ try {
     if (!res) throw new TuvioError("No response from the service.");
     if (res.error) {
       const m = res.error.message || "The service rejected the request.";
-      throw new TuvioError(/no_overlap|exclusion/i.test(m)
+      throw new TuvioError(res.error.code === "23P01" || /no_overlap/i.test(m)
         ? "That time is no longer available — the tutor already has a lesson then." : m, res.error.code);
     }
     return res.data;
@@ -700,15 +700,41 @@ try {
         return unwrap(await db().from("tuvio_institutes").select("*").eq("owner_id", ownerId).maybeSingle());
       },
       async saveInstitute(ownerId, v, submit) {
-        const row = { owner_id: ownerId, name: v.name, description: v.description || null,
+        const name = String(v.name || "").trim();
+        if (!name) throw new TuvioError("Institute / academy name is required — write it in the Name field.");
+        if (name.length > 200) throw new TuvioError("Institute name is too long (maximum 200 characters).");
+        const orgType = ["academy","company","school","other"].includes(v.orgType) ? v.orgType : null;
+        if (submit && !orgType) throw new TuvioError("Choose the organisation type (Academy, Company, School or Other).");
+        let website = String(v.website || "").trim();
+        if (website) {
+          if (!/^https?:\/\//i.test(website)) website = "https://" + website;
+          let u; try { u = new URL(website); } catch { throw new TuvioError("Website link is not correct — write it like https://www.example.com"); }
+          if (!/^https?:$/.test(u.protocol) || !u.hostname.includes("."))
+            throw new TuvioError("Website link is not correct — write it like https://www.example.com");
+          u.hostname = u.hostname.toLowerCase(); website = u.href.replace(/\/$/, "");
+        }
+        const row = { owner_id: ownerId, name, description: String(v.description || "").trim() || null,
           country: v.country || null, country_code: v.countryCode || null,
-          city: v.city || null, timezone: v.timezone || null, website: v.website || null,
+          city: v.city || null, timezone: v.timezone || null, website: website || null,
           subjects: v.subjects || [], languages: v.languages || [],
           teaching_modes: v.teachingModes?.length ? v.teachingModes : ["online"],
-          slug: v.slug || slugify(v.name, ownerId),
+          org_type: orgType,
+          slug: v.slug || slugify(name, ownerId),
           approval_status: submit ? "submitted" : "draft" };
-        return unwrap(await db().from("tuvio_institutes")
-          .upsert(row, { onConflict: "owner_id" }).select().single());
+        /* owner_id unique index is PARTIAL (where owner_id is not null), so
+           ON CONFLICT (owner_id) fails 42P10. Update-or-insert instead. */
+        const existing = await api.myInstitute(ownerId);
+        try {
+          if (existing) return unwrap(await db().from("tuvio_institutes").update(row)
+            .eq("id", existing.id).eq("owner_id", ownerId).select().single());
+          return unwrap(await db().from("tuvio_institutes").insert(row).select().single());
+        } catch (e) {
+          if (/slug/i.test(e.message || "") && /duplicate|unique/i.test(e.message || ""))
+            throw new TuvioError("That institute web address is already taken — change the institute name slightly and save again.");
+          if (/website/i.test(e.message || ""))
+            throw new TuvioError("Website link is not correct — write it like https://www.example.com");
+          throw e;
+        }
       },
       async instituteTeachers(instituteIds) {
         if (!instituteIds?.length) return [];
@@ -3122,8 +3148,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   }
   function nav(active) {
     const rows = navRows();
-    return `<aside class="side"><div class="who"><b>${esc(S.profile?.display_name || "")}</b>
-      <small>${esc(roleName(S.profile?.role))}</small></div>
+    return `<aside class="side"><input type="checkbox" id="side-toggle" class="side-toggle" aria-label="Menu">
+      <div class="who"><b>${esc(S.profile?.display_name || "")}</b>
+      <small>${esc(roleName(S.profile?.role))}</small>
+      <label class="side-toggle-btn" for="side-toggle">☰ ${esc(t("Menu", "مینو"))}</label></div>
       <nav>${rows.map(([pg, ic, l]) => `<a href="/${pg}" class="${pg === active ? "on" : ""}">${icon(ic, 18)} ${l}</a>`).join("")}</nav></aside>`;
   }
   const dash = (active, content) => `<div class="dash" style="padding:0">${nav(active)}<section>
