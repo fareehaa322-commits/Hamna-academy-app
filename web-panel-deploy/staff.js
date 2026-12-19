@@ -350,10 +350,8 @@
         box.innerHTML = '<p class="fn-meta">' + esc(tt("You do not have audit.view permission.", "آپ کے پاس audit.view اجازت نہیں۔")) + "</p>"; return;
       }
       try {
-        var c = db();
-        var res = await c.from("tuvio_audit_logs").select("*").order("created_at", { ascending: false }).limit(50);
-        if (res.error) throw new Error(res.error.message);
-        var rows = res.data || [];
+        var page = await rpc("tuvio_audit_log_page", { p_limit: 50, p_offset: 0 });
+        var rows = asArr(page && page.rows);
         box.innerHTML = rows.length ? '<div class="st-scroll"><table class="st-table"><thead><tr><th>' +
           esc(tt("When", "وقت")) + "</th><th>" + esc(tt("Action", "کارروائی")) + "</th><th>" +
           esc(tt("Actor / target", "کرنے والا / ہدف")) + "</th><th>" + esc(tt("Detail", "تفصیل")) + "</th></tr></thead><tbody>" +
@@ -516,7 +514,7 @@
           staff.map(function (s) { return '<option value="' + esc(s.user_id) + '">' + esc(s.display_name || s.email) + "</option>"; }).join("") +
           "</select></label>" +
           '<label>' + esc(tt("Status", "حالت")) + '<select data-sup-status="' + esc(id) + '"><option value="">' +
-          esc(tt("Change…", "بدلیں…")) + '</option>' + ["open", "in_progress", "waiting", "resolved", "closed"].map(function (s) {
+          esc(tt("Change…", "بدلیں…")) + '</option>' + ["open", "in_progress", "resolved", "closed"].map(function (s) {
             return '<option value="' + s + '">' + s + "</option>"; }).join("") + "</select></label></div>" +
           '<form class="st-form" data-sup-reply="' + esc(id) + '"><label>' + esc(tt("Reply / note to user", "جواب / نوٹ")) +
           '<textarea name="note" rows="2" required></textarea></label>' +
@@ -532,11 +530,9 @@
       });
       box.querySelectorAll("[data-sup-assign]").forEach(function (sel) {
         sel.addEventListener("change", async function () {
-          if (!sel.value) return;
           try {
-            var c = db();
-            var res = await c.from("tuvio_support_tickets").update({ assigned_to: sel.value }).eq("id", sel.dataset.supAssign);
-            if (res.error) throw new Error(res.error.message);
+            await rpc("tuvio_support_assign_ticket",
+              { p_ticket_id: sel.dataset.supAssign, p_assignee: sel.value || null });
             msg('<p class="note">' + esc(tt("Assigned.", "تفویض ہو گیا۔")) + "</p>"); load();
           } catch (e) { msg(errHtml(e)); }
         });
@@ -544,10 +540,14 @@
       box.querySelectorAll("[data-sup-status]").forEach(function (sel) {
         sel.addEventListener("change", async function () {
           if (!sel.value) return;
+          var reason = null;
+          if (sel.value === "resolved" || sel.value === "closed") {
+            reason = window.prompt(tt("Reason (required):", "وجہ (لازمی):"));
+            if (!reason || reason.trim().length < 3) { sel.value = ""; return; }
+          }
           try {
-            var c = db();
-            var res = await c.from("tuvio_support_tickets").update({ status: sel.value }).eq("id", sel.dataset.supStatus);
-            if (res.error) throw new Error(res.error.message);
+            await rpc("tuvio_support_set_ticket_status",
+              { p_ticket_id: sel.dataset.supStatus, p_status: sel.value, p_reason: reason });
             msg('<p class="note">' + esc(tt("Status saved.", "حالت محفوظ ہو گئی۔")) + "</p>"); load();
           } catch (e) { msg(errHtml(e)); }
         });
@@ -580,7 +580,7 @@
     el.innerHTML = style + '<div id="st-msg" aria-live="polite"></div>' +
       '<div class="list-card"><h3>' + esc(tt("Moderation queue (reports, posts, courses)", "ماڈریشن قطار (رپورٹس، پوسٹس، کورسز)")) +
       '</h3><div class="st-row"><label>' + esc(tt("Kind", "قسم")) + '<select id="mod-kind"><option value="">' +
-      esc(tt("All", "تمام")) + '</option><option value="report">report</option><option value="post">post</option><option value="course">course</option></select></label>' +
+      esc(tt("All", "تمام")) + '</option><option value="report">report</option><option value="ticket">ticket</option></select></label>' +
       '<label><input type="checkbox" id="mod-closed"> ' + esc(tt("Include closed", "بند شامل کریں")) + "</label></div>" +
       '<div id="mod-queue">' + esc(tt("Loading…", "لوڈ ہو رہا ہے…")) + "</div></div>" +
       '<div class="list-card"><h3>' + esc(tt("Recent posts", "حالیہ پوسٹس")) + '</h3><div id="mod-posts">' +
@@ -680,10 +680,7 @@
     async function load() {
       var box = el.querySelector("#ver-queue");
       try {
-        var c = db();
-        var res = await c.from("tuvio_documents").select("*").order("created_at", { ascending: false }).limit(200);
-        if (res.error) throw new Error(res.error.message);
-        var rows = res.data || [];
+        var rows = asArr(await rpc("tuvio_documents_queue", { p_limit: 200 }));
         var groups = {};
         rows.forEach(function (d) { var g = groupOf(d.kind); (groups[g] = groups[g] || []).push(d); });
         box.innerHTML = rows.length ? Object.keys(groups).map(function (g) {
@@ -695,7 +692,7 @@
               '<label>' + esc(tt("Decision", "فیصلہ")) + '<select name="status">' +
               '<option value="approved">' + esc(tt("Approve", "منظور کریں")) + '</option>' +
               '<option value="rejected">' + esc(tt("Reject", "مسترد کریں")) + '</option>' +
-              '<option value="changes_requested">' + esc(tt("Request more evidence", "مزید ثبوت مانگیں")) + "</option></select></label>" +
+              '<option value="changes_required">' + esc(tt("Request more evidence", "مزید ثبوت مانگیں")) + "</option></select></label>" +
               '<label>' + esc(tt("Reason (shown to user)", "وجہ (صارف کو دکھے گی)")) + '<input name="reason"></label></div>' +
               '<button class="btn btn-primary btn-sm" type="submit">' + esc(tt("Save decision", "فیصلہ محفوظ کریں")) + "</button></form></div>";
           }).join("") + "</div>";
@@ -707,11 +704,9 @@
               msg(errHtml(new Error(tt("A reason is required to reject or request evidence.", "مسترد/ثبوت کے لیے وجہ لازمی ہے۔")))); return;
             }
             try {
-              var c2 = db();
-              var r2 = await c2.from("tuvio_documents")
-                .update({ status: f.status.value, review_reason: f.reason.value.trim() || null })
-                .eq("id", f.dataset.verDoc).select().single();
-              if (r2.error) throw new Error(r2.error.message);
+              await rpc("tuvio_document_decision",
+                { p_document_id: f.dataset.verDoc, p_decision: f.status.value,
+                  p_reason: f.reason.value.trim() || null });
               msg('<p class="note">' + esc(tt("Decision saved.", "فیصلہ محفوظ ہو گیا۔")) + "</p>"); load();
             } catch (e) { msg(errHtml(e)); }
           });
