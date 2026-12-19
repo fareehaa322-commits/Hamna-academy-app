@@ -23,4 +23,16 @@
   <url><loc>https://choosemytutor.com/contact</loc></url>
   <url><loc>https://choosemytutor.com/subjects</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://choosemytutor.com/cities</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://choosemytutor.com/online-quran-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-math-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-english-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-science-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-physics-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-chemistry-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-biology-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-computer-science-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-urdu-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-arabic-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-ielts-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://choosemytutor.com/online-programming-tutor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
 </urlset>

@@ -91,6 +91,54 @@
   {
    "source": "/((?:admin/money\\-ledger|admin/webhook\\-posting|resources/counter\\-notices|admin/resource\\-counter\\-notices|admin/requirement\\-moderation|admin/subscription\\-scheduler|tutor/availability\\-windows|my\\-subscription\\-reminders|admin/resource\\-takedowns|admin/employer\\-listings|admin/finance\\-approvals|admin/security\\-signals|attendance\\-corrections|super\\-admin/incidents|super\\-admin/backup\\-status|learner/requirements|admin/moderation\\-sla|institute/applicants|find\\-available\\-tutor|schedule/occurrences|institute/org\\-board|admin/auth\\-removals|admin/credit\\-expiry|admin/roles\\-teacher|admin/storage\\-purge|institute/documents|admin\\-announcements|admin/subscriptions|admin/announcements|dashboard\\-institute|admin/lead\\-pricing|admin/launch\\-gates|learner/favourites|institute/overview|admin/api\\-versions|admin/invite\\-audit|institute/teachers|tutor/availability|admin/export\\-jobs|tutor/assignments|institute/listing|admin/advertising|dashboard\\-student|institute/courses|institute/classes|admin/coordinator|how\\-ranking\\-works|open\\-requirements|admin/support\\-sla|tutor/lead\\-costs|learner/overview|admin/institutes|admin/file\\-scans|trust\\-and\\-safety|progress\\-reports|tutor/onboarding|tutor/scheduling|tutor/make\\-offer|learner/calendar|admin/scheduling|learner/progress|my\\-subscriptions|institute/hiring|admin/operations|learner/homework|learner/children|tutor/interviews|admin\\-institutes|dashboard\\-admin|my\\-subscription|my\\-requirements|admin/classroom|institute\\-plans|learner/billing|tutor/curricula|admin/resources|learner/profile|admin\\-documents|tutor/documents|tutor/analytics|dashboard\\-tutor|admin/affiliates|admin/oversight\\-trends|admin/oversight|admin/analytics|admin/documents|admin/matching|admin/taxonomy|tutor/homework|institute/jobs|saved\\-searches|my\\-enrollments|compare\\-offers|tutor/earnings|learner/offers|tutor/overview|admin/bookings|credits/expiry|institute/orgs|my\\-assignments|tutor/progress|admin/settings|institute/team|admin/overview|resources/mine|become\\-a\\-tutor|admin\\-bookings|tutor\\-profile|admin/metrics|learner/child|staff\\-invites|admin/tickets|admin/reports|admin/privacy|ceo/analytics|admin\\-payouts|group\\-classes|tutor/profile|admin\\-reports|admin/payouts|ceo/read\\-only|admin\\-tickets|request\\-tutor|ceo/decisions|notifications|admin/tutors|how\\-it\\-works|tutor\\-offers|replacements|admin/hiring|tutor/offers|super\\-admin|offer\\-history|offer\\-tools|admin/audit|admin/roles|admin/posts|tutor/trust|find\\-tutors|admin/users|favourites|my\\-reviews|make\\-offer|institutes|attendance|my\\-offers|admin/ops|affiliate|finance|hr|advertise|classroom|executive|dashboard|resources|register|settings|payments|bookings|homework|messages|schedule|subjects|policies|credits|courses|support|profile|sign\\-up|pricing|ranking|learner|contact|signup|search|become|tutors|safety|review|series|cities|hamna|admin|trust|login|tutor|plans|about|home|jobs|blog|help|find|post|ceo|how)/?|(?:tutor|institute|blog|jobs|subjects|cities)/[^/]+/?|dashboard/[^/]+/?)",
    "destination": "/index.html"
+  },
+  {
+   "source": "/online-quran-tutor",
+   "destination": "/seo/online-quran-tutor.html"
+  },
+  {
+   "source": "/online-math-tutor",
+   "destination": "/seo/online-math-tutor.html"
+  },
+  {
+   "source": "/online-english-tutor",
+   "destination": "/seo/online-english-tutor.html"
+  },
+  {
+   "source": "/online-science-tutor",
+   "destination": "/seo/online-science-tutor.html"
+  },
+  {
+   "source": "/online-physics-tutor",
+   "destination": "/seo/online-physics-tutor.html"
+  },
+  {
+   "source": "/online-chemistry-tutor",
+   "destination": "/seo/online-chemistry-tutor.html"
+  },
+  {
+   "source": "/online-biology-tutor",
+   "destination": "/seo/online-biology-tutor.html"
+  },
+  {
+   "source": "/online-computer-science-tutor",
+   "destination": "/seo/online-computer-science-tutor.html"
+  },
+  {
+   "source": "/online-urdu-tutor",
+   "destination": "/seo/online-urdu-tutor.html"
+  },
+  {
+   "source": "/online-arabic-tutor",
+   "destination": "/seo/online-arabic-tutor.html"
+  },
+  {
+   "source": "/online-ielts-tutor",
+   "destination": "/seo/online-ielts-tutor.html"
+  },
+  {
+   "source": "/online-programming-tutor",
+   "destination": "/seo/online-programming-tutor.html"
   }
  ],
  "headers": [
