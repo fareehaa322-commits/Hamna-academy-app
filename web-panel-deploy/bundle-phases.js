@@ -3916,7 +3916,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     box.className = "form-card"; box.id = "p14c-consent";
     box.innerHTML = `<h3>${esc(tt("Privacy — anonymous usage analytics", "پرائیویسی — گمنام استعمال کے اعداد"))}</h3>
       <p class="fn-meta">${esc(tt(
-        "ChooseMyTutor counts page views and searches with its own first-party analytics so the CEO can see real activity (no third-party tracker, no IP address, no email or name, no search text, no child data; only a hashed session id, the page type, and optional country/language). Events are deleted after about 13 months. Do Not Track is always respected.",
+        "ChooseMyTutor counts page views, searches and key actions (register, login, requirement, offer, booking, WhatsApp click) with Google Analytics 4 and its own first-party analytics so the CEO can see real activity (no email, name, phone or search text is sent; IP anonymisation is on). Do Not Track and this opt-out are always respected.",
         "ChooseMyTutor صفحات اور تلاش کو اپنے first-party analytics سے گنتا ہے تاکہ CEO اصل سرگرمی دیکھ سکے (کوئی third-party tracker نہیں، IP/ای میل/نام/تلاش کا متن/بچوں کا ڈیٹا نہیں؛ صرف hashed session، صفحے کی قسم اور اختیاری ملک/زبان)۔ Events تقریباً 13 ماہ بعد حذف ہو جاتے ہیں۔"))}</p>
       ${dnt() ? `<p class="note">${esc(tt("Your browser sends Do Not Track, so nothing is collected from this browser regardless of the switch below.", "آپ کا براؤزر Do Not Track بھیجتا ہے، اس لیے اس براؤزر سے کچھ جمع نہیں ہوتا۔"))}</p>` : ""}
       <label class="check"><input type="checkbox" id="p14c-consent-toggle" ${consentOff() ? "" : "checked"}>
