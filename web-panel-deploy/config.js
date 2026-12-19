@@ -13,6 +13,11 @@
  * While either value is empty the site stays in a clear "not configured yet"
  * state: no form is submitted anywhere and no listing is shown. */
 globalThis.TUVIO_CONFIG = {
+  /* Stripe publishable key (pk_...) only, and only after the owner
+     confirms the same Stripe account as the HAMNA app is intended for
+     ChooseMyTutor. Empty = payments setup_required. Secret keys NEVER
+     go in this file; they live in this Supabase project's secrets. */
+  stripePublishableKey: "",
   supabaseUrl: "https://rgeilhkxambslhzbfejg.supabase.co",
   supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnZWlsaGt4YW1ic2xoemJmZWpnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjcwMjIsImV4cCI6MjExMjk0MzAyMn0.0SUlQCiEX4wnsof1R4upQxiytkMl_9IXwRlcHCGO8aE"
 };

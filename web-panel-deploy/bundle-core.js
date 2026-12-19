@@ -3112,7 +3112,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const urlOrg = (() => { try {
       return new URLSearchParams(location.search).get("org") || "";
     } catch { return ""; } })();
-    const chosenRole = v.role || "learner";
+    const chosenRole = v.role === "" ? "" : (v.role || "learner");
     const chosenOrg = v.orgType || urlOrg || "academy";
     const isChosen = (val, org) => val === chosenRole &&
       (val !== "institute" || org === chosenOrg);
@@ -3166,6 +3166,115 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
      Academy/Company: org name, NTN/tax, registration details, owner/
      responsible person + national ID, website + profile links.
      ID/NTN are private: owner + admin only (RLS), never public. */
+
+  /* ---------- signup validation (owner order 2026-12-19) ----------
+     Role first, then the form opens. Every field validates what belongs
+     in it; labelled error under the field, shown on blur/submit, cleared
+     when fixed, focus moves to the first error. EN/UR messages. */
+  const V = {
+    email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? "" :
+      t("Enter a correct email address, e.g. name@example.com.", "درست ای میل لکھیں، مثلاً name@example.com۔"),
+    name: (v) => /^[\p{L}][\p{L} .'\-]{1,79}$/u.test(v.trim()) ? "" :
+      t("Write your name in letters only — no numbers or symbols.", "نام صرف حروف میں لکھیں — نمبر یا علامت نہ لکھیں۔"),
+    city: (v) => /^[\p{L}][\p{L} .'\-]{1,119}$/u.test(v.trim()) ? "" :
+      t("Write the city name in letters only.", "شہر کا نام صرف حروف میں لکھیں۔"),
+    country: (v) => v ? "" : t("Select your country.", "اپنا ملک منتخب کریں۔"),
+    phone: (v, form) => {
+      const raw = v.trim();
+      if (/[^\d\s\-()+]/.test(raw)) return t("Phone number: digits only, no letters.", "فون نمبر: صرف ہندسے لکھیں، حروف نہیں۔");
+      const digits = raw.replace(/\D/g, "");
+      const code = form?.querySelector('[name="countryCode"]')?.value || "";
+      const dial = (GEO()[code]?.dial || "").replace(/\D/g, "");
+      const national = dial && digits.startsWith(dial) ? digits.slice(dial.length) : digits;
+      return (digits.length >= 7 && digits.length <= 15 && national.length >= 6) ? "" :
+        t("Enter a correct phone number for the selected country.", "منتخب ملک کا درست فون نمبر لکھیں۔");
+    },
+    password: (v) => pwChecks(v).every((c) => c[0]) ? "" :
+      t("Password is not strong enough — complete the checklist below.", "پاس ورڈ کافی مضبوط نہیں — نیچے دی گئی فہرست مکمل کریں۔"),
+    confirmPassword: (v, form) => v && v === (form?.querySelector('[name="password"]')?.value || "") ? "" :
+      t("Passwords do not match — write the same password again.", "پاس ورڈ آپس میں نہیں ملتے — وہی پاس ورڈ دوبارہ لکھیں۔"),
+    referralCode: (v) => !v.trim() || /^[\p{L}\d\-_]{3,40}$/u.test(v.trim()) ? "" :
+      t("Referral code: letters, numbers, - or _ only.", "حوالہ کوڈ: صرف حروف، نمبر، - یا _۔"),
+    nationalIdNumber: (v) => /^[\d][\d\- ]{4,29}$/.test(v.trim()) ? "" :
+      t("National ID: digits and dashes only, at least 5 digits.", "قومی شناختی نمبر: صرف ہندسے اور ڈیش، کم از کم 5 ہندسے۔"),
+    taxNumber: (v) => /^[\d][\d\- ]{4,29}$/.test(v.trim()) ? "" :
+      t("NTN / tax number: digits and dashes only, at least 5 digits.", "NTN / ٹیکس نمبر: صرف ہندسے اور ڈیش، کم از کم 5 ہندسے۔"),
+    orgName: (v) => v.trim().length >= 2 ? "" :
+      t("Write the company / institute name.", "کمپنی / ادارے کا نام لکھیں۔"),
+    responsiblePersonName: (v) => V.name(v),
+    qualifications: (v) => v.trim().length >= 3 ? "" :
+      t("Write your qualifications (degree, university, year).", "اپنی تعلیمی قابلیت لکھیں (ڈگری، یونیورسٹی، سال)۔"),
+    websiteUrl: (v) => !v.trim() || isUrl(v.trim()) ? "" :
+      t("Enter a correct website link starting with https://", "درست ویب سائٹ لنک لکھیں جو https:// سے شروع ہو۔"),
+    profileLinks: (v) => v.split(/\n/).map((x) => x.trim()).filter(Boolean)
+        .every(isUrl) ? "" :
+      t("Each profile link must be a correct link starting with https:// (one per line).",
+        "ہر پروفائل لنک درست ہونا چاہیے اور https:// سے شروع ہو (ہر سطر میں ایک)۔"),
+    registrationDetails: () => ""
+  };
+  function isUrl(v) { try { const u = new URL(v); return u.protocol === "https:" || u.protocol === "http:"; } catch { return false; } }
+  function pwChecks(v) {
+    return [
+      [v.length >= 8, t("At least 8 characters", "کم از کم 8 حروف")],
+      [/[A-Z]/.test(v), t("One capital letter (A-Z)", "ایک بڑا حرف (A-Z)")],
+      [/[a-z]/.test(v), t("One small letter (a-z)", "ایک چھوٹا حرف (a-z)")],
+      [/\d/.test(v), t("One number (0-9)", "ایک نمبر (0-9)")],
+      [/[^A-Za-z\d]/.test(v), t("One symbol (e.g. ! @ # $)", "ایک علامت (مثلاً ! @ # $)")]];
+  }
+  function setFieldError(input, msg) {
+    const wrap = input.closest(".field") || input.parentElement;
+    let err = wrap.querySelector(".fn-field-error");
+    if (!err) { err = document.createElement("p"); err.className = "fn-field-error";
+      err.setAttribute("role", "alert"); err.style.cssText =
+        "color:#e5484d;font-size:.86rem;margin:6px 0 0;font-weight:600";
+      wrap.appendChild(err); }
+    err.textContent = msg || ""; err.hidden = !msg;
+    input.setAttribute("aria-invalid", msg ? "true" : "false");
+    input.style.borderColor = msg ? "#e5484d" : "";
+    return !msg;
+  }
+  function validateField(input, form) {
+    const fn = V[input.name] || (input.name === "displayName" ? V.name :
+      input.name === "contactNumber" ? V.phone : null);
+    if (!fn) return true;
+    return setFieldError(input, fn(input.value || "", form));
+  }
+  /* Wire blur/input validation + password meter; returns validateAll(). */
+  function wireValidation(form) {
+    if (!form) return () => true;
+    const inputs = [...form.querySelectorAll("input[name],textarea[name],select[name]")]
+      .filter((i) => i.type !== "radio" && i.type !== "hidden");
+    inputs.forEach((input) => {
+      input.addEventListener("blur", () => { input.dataset.touched = "1"; validateField(input, form); });
+      input.addEventListener("input", () => {
+        if (input.dataset.touched || input.getAttribute("aria-invalid") === "true")
+          validateField(input, form);
+        if (input.name === "password") paintPwMeter(form);
+        if (input.name === "password") { const c = form.querySelector('[name="confirmPassword"]');
+          if (c && c.dataset.touched) validateField(c, form); }
+      });
+      input.addEventListener("change", () => validateField(input, form));
+    });
+    paintPwMeter(form);
+    return () => {
+      let firstBad = null;
+      inputs.forEach((input) => { input.dataset.touched = "1";
+        if (!validateField(input, form) && !firstBad) firstBad = input; });
+      if (firstBad) { firstBad.focus(); firstBad.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      return !firstBad;
+    };
+  }
+  function paintPwMeter(form) {
+    const box = form.querySelector("[data-pw-meter]"); if (!box) return;
+    const v = form.querySelector('[name="password"]')?.value || "";
+    const checks = pwChecks(v), done = checks.filter((c) => c[0]).length;
+    const label = !v ? "" : done <= 2 ? t("Weak", "کمزور") : done <= 4 ? t("Medium", "درمیانہ") : t("Strong", "مضبوط");
+    box.innerHTML = `<div style="height:8px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0 4px">
+        <div style="height:100%;width:${done * 20}%;border-radius:99px;transition:width .25s;background:${done <= 2 ? "#e5484d" : done <= 4 ? "#f5a524" : "#30a46c"}"></div></div>
+      ${label ? `<p class="fn-meta"><b>${t("Password strength:", "پاس ورڈ کی مضبوطی:")} ${label}</b></p>` : ""}
+      <ul style="list-style:none;margin:4px 0;padding:0;font-size:.86rem">
+      ${checks.map(([ok, text]) => `<li style="color:${ok ? "#30a46c" : "inherit"};opacity:${ok ? 1 : .75}">${ok ? "✓" : "○"} ${text}</li>`).join("")}</ul>`;
+  }
   function roleDetailsFields(role) {
     const priv = `<p class="fn-meta">${t("Private — only you and admin can see ID/tax numbers. They are never shown publicly.", "نجی — شناختی/ٹیکس نمبر صرف آپ اور ایڈمن دیکھ سکتے ہیں۔ یہ کبھی عوامی طور پر نہیں دکھائے جاتے۔")}</p>`;
     if (role === "tutor") return `<div class="form-grid">
@@ -3192,7 +3301,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       <div class="form-actions"><button class="btn btn-ghost" type="button" id="reg-details-later">${t("Do it later", "بعد میں کریں")}</button>
       <button class="btn btn-primary btn-lg" type="submit">${t("Save and finish", "محفوظ کریں اور مکمل کریں")}</button></div></form></div>`);
     $f("#reg-details-later", el).onclick = done;
+    const validateDetails = wireValidation($f("#fn-role-details", el));
     onSubmit($f("#fn-role-details", el), async (f) => {
+      if (!validateDetails()) throw new Error(t("Please fix the highlighted fields.",
+        "براہ کرم نمایاں خانے درست کریں۔"));
       await api.saveRegistrationDetails(S.user.id, role, Object.fromEntries(f));
       S.flash = t("Details saved privately.", "تفصیلات نجی طور پر محفوظ ہو گئیں۔");
       done();
@@ -3208,23 +3320,44 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         "پہلے مختصر فارم۔ اساتذہ، اکیڈمیاں اور کمپنیاں اگلے مرحلے میں تفصیلات شامل کریں گی۔ بچے کی تعلیم والدین کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔")}</p>
       <form id="fn-register" novalidate>
         <p class="fn-meta"><b>${t("Step 1 — who you are", "مرحلہ 1 — آپ کون ہیں")}</b></p>
-        <div class="form-grid">${roleCards({})}
-        ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email"'))}
-        ${field(t("Password * (at least 8 characters)", "پاس ورڈ * (کم از کم 8 حروف)"), input("password", 'type="password" required minlength="8" autocomplete="new-password"'))}
+        <div class="form-grid">${roleCards({ role: "" })}</div>
+        <div id="reg-fields" hidden>
+        <p class="fn-meta"><b>${t("Step 2 — your details", "مرحلہ 2 — آپ کی تفصیلات")}</b></p>
+        <div class="form-grid">
+        ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email" placeholder="name@example.com"'))}
+        ${field(t("Create password *", "پاس ورڈ بنائیں *"), input("password", 'type="password" required minlength="8" autocomplete="new-password"') + '<div data-pw-meter></div>')}
+        ${field(t("Write password again *", "پاس ورڈ دوبارہ لکھیں *"), input("confirmPassword", 'type="password" required autocomplete="new-password"'))}
         </div>
         ${locationFields({}, { uid: "profile" })}
         <div class="form-grid">${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", 'maxlength="40"'))}</div>
         <div class="form-actions"><a class="btn btn-ghost" href="/login">${t("Log in", "لاگ اِن")}</a>
         <button class="btn btn-primary btn-lg" type="submit">${t("Create account & continue", "اکاؤنٹ بنائیں اور آگے بڑھیں")} →</button></div>
+        </div>
         <p class="fn-meta">${t("Already have an account?", "پہلے سے اکاؤنٹ ہے؟")} <a href="/login"><b>${t("Log in", "لاگ اِن")}</b></a></p></form></div>`);
     wireGeo(el);
-    onSubmit($f("#fn-register", el), async (f) => {
-      const missing = ["countryCode", "city", "displayName", "contactNumber", "email"]
-        .filter((k) => !String(f.get(k) || "").trim());
-      if (missing.length) throw new Error(t("Please complete name, email, country, city and contact number.",
-        "براہ کرم نام، ای میل، ملک، شہر اور رابطہ نمبر مکمل کریں۔"));
-      if (String(f.get("password") || "").length < 8)
-        throw new Error(t("Password must be at least 8 characters.", "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔"));
+    const regForm = $f("#fn-register", el);
+    const validateRegister = wireValidation(regForm);
+    /* Role selection FIRST: the rest of the form opens only after a
+       role card is chosen (or preselected via ?role= link). */
+    const openFields = () => { const box = $f("#reg-fields", el);
+      if (box && box.hidden) { box.hidden = false;
+        box.querySelector('[name="email"]')?.focus({ preventScroll: false }); } };
+    regForm.querySelectorAll('input[name="role"]').forEach((r) =>
+      r.addEventListener("change", openFields));
+    try { const q = new URLSearchParams(location.search).get("role");
+      const map = { learner: "learner", student: "learner", tutor: "tutor",
+        teacher: "tutor", guardian: "guardian", parent: "guardian",
+        institute: "institute", academy: "institute", company: "institute" };
+      if (map[q]) { const card = [...regForm.querySelectorAll('input[name="role"]')]
+          .find((r) => r.value === map[q] && (map[q] !== "institute" || r.dataset.org === q || q === "institute"));
+        if (card) { card.checked = true;
+          card.dispatchEvent(new Event("change", { bubbles: true })); openFields(); } }
+    } catch { /* no preselect */ }
+    onSubmit(regForm, async (f) => {
+      if (!f.get("role")) throw new Error(t("First select who you are — Student, Teacher, Parent, Academy or Company.",
+        "پہلے منتخب کریں آپ کون ہیں — طالب علم، استاد، والدین، اکیڈمی یا کمپنی۔"));
+      if (!validateRegister()) throw new Error(t("Please fix the highlighted fields — each error is written under its field.",
+        "براہ کرم نمایاں خانے درست کریں — ہر غلطی اس کے خانے کے نیچے لکھی ہے۔"));
       const v = normalizeRoleOrg({ ...Object.fromEntries(f), ...geoFromForm(f) });
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
@@ -5880,7 +6013,78 @@ try {
   if (document.body) install();
   else document.addEventListener("DOMContentLoaded", install);
 
-  globalThis.LerestaPayments = { paymentsGate, checkout, mountPayments, PROVIDERS };
+  /* ---- Stripe payment pattern lifted from the HAMNA app (owner order
+     2026-12-19), adapted to marketplace teacher-fee deals:
+     app: flutter_stripe PaymentSheet + backend Edge Function
+     stripe-create-payment-intent (secret key server-side only) +
+     stripe-webhook confirmation + My Cards brand/last4/expiry only.
+     web: Stripe.js card Element (card data goes straight to Stripe,
+     never our code/DB) + THIS project's stripe-create-payment-intent
+     Edge Function returns clientSecret + webhook confirms; success is
+     never claimed from the browser alone. Publishable key comes from
+     config.js (empty until owner confirms same Stripe account);
+     secret/webhook keys are NEVER copied between systems and never
+     belong in frontend. Gate stays OFF until backend secret/webhook
+     in this project + test charge + owner approval. No Google Pay. */
+  const stripePk = () => String(globalThis.TUVIO_CONFIG?.stripePublishableKey || "");
+  let stripeJsPromise = null;
+  function loadStripeJs() {
+    if (globalThis.Stripe) return Promise.resolve(globalThis.Stripe);
+    if (!stripeJsPromise) stripeJsPromise = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://js.stripe.com/v3/"; sc.async = true;
+      sc.onload = () => resolve(globalThis.Stripe);
+      sc.onerror = () => reject(new Error("Stripe could not load."));
+      document.head.appendChild(sc);
+    });
+    return stripeJsPromise;
+  }
+  async function stripeClient() {
+    const gate = await paymentsGate(true);
+    if (!gate.enabled || !stripePk()) {
+      const e = new Error(tt("Payments are currently OFF (opening soon). No charge was made and no card was asked for.",
+        "ادائیگیاں فی الحال بند ہیں (opening soon)۔ کوئی رقم نہیں لی گئی اور کارڈ نہیں مانگا گیا۔"));
+      e.code = "payments_disabled"; throw e;
+    }
+    const Stripe = await loadStripeJs();
+    return Stripe(stripePk());
+  }
+  /* Mount Stripe's own card field; returns {stripe, card}. */
+  async function mountCardElement(el) {
+    const stripe = await stripeClient();
+    const card = stripe.elements().create("card", { hidePostalCode: true });
+    card.mount(el);
+    return { stripe, card };
+  }
+  /* Pay a teacher's stated fee: amount is decided server-side from the
+     booking/offer record (client amount ignored, same rule as app);
+     confirmation comes from Stripe + webhook, not this browser. */
+  async function payTeacherFee({ bookingId, offerId, card, cardholderName } = {}) {
+    const stripe = await stripeClient();
+    const lc = lerestaClient();
+    if (!lc) throw new Error("Payments are not configured yet.");
+    const { data, error } = await lc.functions.invoke("stripe-create-payment-intent", {
+      body: { kind: "teacher_fee", booking_id: bookingId || null, offer_id: offerId || null } });
+    if (error || !data?.client_secret)
+      throw new Error(data?.error || "Payment could not be started. No money was taken.");
+    const result = await stripe.confirmCardPayment(data.client_secret, {
+      payment_method: { card, billing_details: { name: cardholderName || undefined } } });
+    if (result.error) throw new Error(result.error.message ||
+      "Payment failed. No money was taken. Please try again.");
+    return { status: result.paymentIntent?.status || "processing",
+      note: "Final confirmation comes from Stripe webhook." };
+  }
+  /* My Cards display (app rule): brand + last4 + expiry only; a full
+     card number is never accepted, stored or shown. */
+  function formatSavedCard(c = {}) {
+    const last4 = String(c.last4 || "").replace(/\D/g, "").slice(-4);
+    const exp = c.exp_month && c.exp_year
+      ? ` · ${String(c.exp_month).padStart(2, "0")}/${String(c.exp_year).slice(-2)}` : "";
+    return `${c.brand || "Card"} •••• ${last4}${exp}`;
+  }
+
+  globalThis.LerestaPayments = { paymentsGate, checkout, mountPayments, PROVIDERS,
+    mountCardElement, payTeacherFee, formatSavedCard };
 })();
 
 } catch (__bundleErr) {
