@@ -56,8 +56,9 @@ function dedup(){
           for(var i=0;i<6&&el.parentElement;i++){el=el.parentElement;
             if(/Student Premium/.test(el.textContent||"")){el=el===h?h:el;break}
             if(el.querySelectorAll("h2,h3").length>=2)break;}
-          var target=h.closest(".card,.list-card,section")||h.parentElement;
-          if(target&&!/Student Premium/.test(target.textContent||""))target.remove();else h.remove();
+          var target=h.closest(".card,.list-card")||h.parentElement;
+          h.remove();
+          if(target&&target!==document.body&&!/Student Premium/.test(target.textContent||""))target.remove();
         }});
     }
   }
