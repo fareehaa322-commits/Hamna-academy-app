@@ -131,8 +131,10 @@
       '<div class="st-row"><label>' + esc(tt("Invite expires in (days)", "دعوت ختم (دن)")) + '<input name="expires_days" type="number" min="1" max="30" value="7"></label>' +
       '<label>' + esc(tt("Staff access expires (optional)", "اسٹاف رسائی ختم (اختیاری)")) + '<input name="staff_expires_at" type="datetime-local"></label>' +
       '<label>' + esc(tt("Reason / note", "وجہ / نوٹ")) + '<input name="reason"></label></div>' +
-      "<details><summary>" + esc(tt("Extra permissions (beyond role defaults)", "اضافی اجازتیں (کردار کی طے شدہ سے بڑھ کر)")) + "</summary>" +
-      permCheckboxes(mods, "perm", []) + "</details>" +
+      '<fieldset style="border:1px solid var(--border,#8884);border-radius:12px;padding:10px"><legend><b>' +
+      esc(tt("Permission checklist — tick what to assign", "اجازتوں کی فہرست — جو دینا ہے ٹک کریں")) + "</b></legend>" +
+      '<p class="fn-meta">' + esc(tt("The selected role's default permissions are already ticked. Tick more to give extra, untick to remove. Only ticked permissions are assigned.", "منتخب کردار کی طے شدہ اجازتیں پہلے سے ٹک ہیں۔ مزید دینے کے لیے ٹک کریں، ہٹانے کے لیے ان ٹک کریں۔ صرف ٹک شدہ اجازتیں ملیں گی۔")) + "</p>" +
+      '<div id="st-perm-list">' + permCheckboxes(mods, "perm", []) + "</div></fieldset>" +
       '<button class="btn btn-primary" type="submit">' + esc(tt("Create invite", "دعوت بنائیں")) + "</button>" +
       '<div id="st-token"></div></form></div>' +
       '<div class="list-card"><h3>' + esc(tt("Custom roles", "کسٹم کردار")) + '</h3><div id="st-roles">' + esc(tt("Loading…", "لوڈ ہو رہا ہے…")) + "</div>" +
@@ -250,14 +252,38 @@
       });
     }
 
+    var roleDefaults = {};
+    async function applyRoleDefaults() {
+      var f = el.querySelector("#st-invite"); if (!f) return;
+      if (!Object.keys(roleDefaults).length) {
+        try { (await loadRoles()).forEach(function (x) {
+          if (x.system_key && x.system_key.indexOf("staff_default:") === 0)
+            roleDefaults[x.system_key.slice(14)] = asArr(x.permissions);
+        }); } catch (e) { /* checklist still usable manually */ }
+      }
+      var defs = roleDefaults[f.role.value] || [];
+      el.querySelector("#st-perm-list").innerHTML = permCheckboxes(mods, "perm", defs);
+      var dept = { finance: "Finance", hr: "HR", support_manager: "Support", content_moderator: "Moderation", verification_officer: "Verification" }[f.role.value];
+      if (dept && !f.department.value) f.department.value = dept;
+    }
+    el.querySelector('#st-invite select[name="role"]').addEventListener("change", applyRoleDefaults);
+    try {
+      var wantRole = new URLSearchParams(location.search).get("role");
+      if (wantRole && STAFF_ROLES.indexOf(wantRole) >= 0)
+        el.querySelector('#st-invite select[name="role"]').value = wantRole;
+    } catch (e) {}
+    applyRoleDefaults();
+
     el.querySelector("#st-invite").addEventListener("submit", async function (ev) {
       ev.preventDefault(); var f = ev.target, out = el.querySelector("#st-token");
       out.innerHTML = esc(tt("Creating…", "بن رہا ہے…"));
       try {
+        var ticked = checkedVals(f, "perm"), defs = roleDefaults[f.role.value] || [];
         var res = await rpc("tuvio_staff_create_invite", {
           p_email: f.email.value.trim(), p_role: f.role.value,
           p_department: f.department.value.trim() || null,
-          p_permissions: checkedVals(f, "perm"), p_denied_permissions: [],
+          p_permissions: ticked.filter(function (x) { return defs.indexOf(x) < 0; }),
+          p_denied_permissions: defs.filter(function (x) { return ticked.indexOf(x) < 0; }),
           p_expires_days: Number(f.expires_days.value) || 7,
           p_reason: f.reason.value || null,
           p_staff_expires_at: f.staff_expires_at.value ? new Date(f.staff_expires_at.value).toISOString() : null });
@@ -474,6 +500,35 @@
       try { body.innerHTML = await ceoOverviewHtml(days); }
       catch (e) { body.innerHTML = errHtml(e); }
     };
+    var staffBox = document.createElement("section");
+    staffBox.className = "list-card"; staffBox.id = "st-ceo-staff";
+    staffBox.innerHTML = style + "<h3>" + esc(tt("Staff & roles — assign Admin, Finance and all staff", "اسٹاف اور کردار — Admin، Finance اور تمام اسٹاف مقرر کریں")) + "</h3>" +
+      '<p class="fn-meta">' + esc(tt("Every staff role is listed below. Create a person, choose the role, then tick the permissions to assign from the checklist.", "تمام اسٹاف کردار نیچے ہیں۔ بندہ بنائیں، کردار چنیں، پھر فہرست سے اجازتیں ٹک کر کے دیں۔")) + "</p>" +
+      '<div class="st-row">' + ["admin", "finance", "hr", "support_manager", "content_moderator", "verification_officer", "super_admin"].map(function (x) {
+        return '<a class="btn btn-sm" href="/staff?role=' + x + '">' + esc(tt("Create ", "بنائیں ") + ROLE_LABEL[x]) + "</a>";
+      }).join("") + '<a class="btn btn-primary btn-sm" href="/staff">' + esc(tt("Manage all staff", "تمام اسٹاف سنبھالیں")) + '</a></div><div id="st-ceo-staff-body">' +
+      esc(tt("Loading…", "لوڈ ہو رہا ہے…")) + "</div>";
+    main.appendChild(staffBox);
+    (async function () {
+      var body = staffBox.querySelector("#st-ceo-staff-body");
+      try {
+        var data = await rpc("tuvio_staff_list", { p_limit: 100 });
+        var staff = asArr(data && data.staff), pending = asArr(data && data.pending_invites);
+        body.innerHTML = '<div class="st-grid">' + STAFF_ROLES.map(function (x) {
+          var n = staff.filter(function (y) { return y.staff_role === x; }).length;
+          return '<div class="st-card"><span>' + esc(ROLE_LABEL[x]) + "</span><b>" + n + "</b></div>";
+        }).join("") + "</div>" +
+        (staff.length ? '<div class="st-scroll"><table class="st-table"><thead><tr><th>' + esc(tt("Staff", "اسٹاف")) + "</th><th>" +
+          esc(tt("Role", "کردار")) + "</th><th>" + esc(tt("Department", "شعبہ")) + "</th><th>" + esc(tt("Status", "حالت")) +
+          "</th></tr></thead><tbody>" + staff.map(function (y) {
+            return "<tr><td><b>" + esc(y.display_name || y.email || "") + '</b><br><span class="fn-meta">' + esc(y.email || "") +
+              "</span></td><td>" + esc(ROLE_LABEL[y.staff_role] || y.staff_role) + "</td><td>" + esc(y.department || "—") +
+              "</td><td>" + pill(y.status) + "</td></tr>";
+          }).join("") + "</tbody></table></div>" : '<p class="fn-meta">' + esc(tt("No staff yet beyond the owner.", "مالک کے علاوہ ابھی کوئی اسٹاف نہیں۔")) + "</p>") +
+        (pending.length ? '<p class="fn-meta">' + esc(tt("Pending invites: ", "زیر التواء دعوتیں: ")) +
+          pending.map(function (y) { return esc(y.invited_email || y.email) + " (" + esc(ROLE_LABEL[y.role] || y.role) + ")"; }).join(" · ") + "</p>" : "");
+      } catch (e) { body.innerHTML = errHtml(e); }
+    })();
     box.querySelectorAll("[data-st-days]").forEach(function (b) {
       b.addEventListener("click", function () { load(Number(b.dataset.stDays)); });
     });
