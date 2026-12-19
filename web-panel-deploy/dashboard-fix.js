@@ -51,8 +51,13 @@ function dedup(){
     categorize();
     if(/pricing|plans|subscription/.test(location.pathname)){
       document.querySelectorAll("h2,h3").forEach(function(h){
-        if(/teacher tiers|teacher plans/i.test(h.textContent||"")){
-          var sec=h.closest("section")||h.parentElement; if(sec)sec.remove();
+        if(/teacher tiers|teacher plans|teacher starter|teacher pro|teacher premium/i.test(h.textContent||"")){
+          var el=h;
+          for(var i=0;i<6&&el.parentElement;i++){el=el.parentElement;
+            if(/Student Premium/.test(el.textContent||"")){el=el===h?h:el;break}
+            if(el.querySelectorAll("h2,h3").length>=2)break;}
+          var target=h.closest(".card,.list-card,section")||h.parentElement;
+          if(target&&!/Student Premium/.test(target.textContent||""))target.remove();else h.remove();
         }});
     }
   }
@@ -109,8 +114,9 @@ async function feed(){
 }
 async function storefront(){
   var m=location.pathname.match(/^\/institute\/([^/]+)$/);if(!m)return;
-  var main=document.querySelector("#fn-main,#main,main");if(!main||main.dataset.cmtStore)return;
+  var main=document.querySelector("#fn-main,#main,main");if(!main||main.dataset.cmtStore||document.querySelector("[data-cmt-storefront]"))return;main.dataset.cmtStore="loading";
   var d=await rpc("tuvio_org_storefront",{p_key:decodeURIComponent(m[1])});
+  if(document.querySelector("[data-cmt-storefront]"))return;
   if(!d||!d.institute)return;main.dataset.cmtStore=1;
   var i=d.institute,sec=document.createElement("section");
   sec.dataset.cmtStorefront="1";sec.style.cssText="max-width:1000px;margin:24px auto;padding:20px";
