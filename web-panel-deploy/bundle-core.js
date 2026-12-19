@@ -322,14 +322,15 @@ try {
           timezone: m.tuvio_timezone, referralCode: m.tuvio_referral_code });
         return api.myProfile(user.id);
       },
-      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode, orgType }) {
+      async register({ email, password, role, displayName, country, countryCode, city, contactNumber, timezone, referralCode, orgType, profileExtra }) {
         if (!ROLES.includes(role)) throw new TuvioError("Choose learner, guardian, tutor or institute.");
         const d = unwrap(await db().auth.signUp({ email, password, options: { data: {
           tuvio_role: role, tuvio_display_name: displayName, tuvio_country: country || "",
           tuvio_country_code: countryCode || "", tuvio_city: city || "",
           tuvio_contact_number: contactNumber ? (normalizeContact(countryCode, contactNumber) || "") : "",
           tuvio_timezone: timezone || "", tuvio_referral_code: referralCode || "",
-          tuvio_org_type: role === "institute" && ["academy","company","school","other"].includes(orgType) ? orgType : "" } } }));
+          tuvio_org_type: role === "institute" && ["academy","company","school","other"].includes(orgType) ? orgType : "",
+          tuvio_profile_extra: profileExtra ? JSON.stringify(profileExtra).slice(0, 900) : "" } } }));
         if (!d?.session) return { needsEmailConfirmation: true, user: d?.user || null, profile: null };
         const profile = await api.ensureProfileFor(d.user);
         return { needsEmailConfirmation: false, user: d.user, profile };
@@ -1323,7 +1324,7 @@ const ROUTE_META = {
   policies: ["Policies — ChooseMyTutor", "Draft ChooseMyTutor policies: terms, privacy, refunds, cancellation and safeguarding."],
   login: ["Log in — ChooseMyTutor", "Log in to your ChooseMyTutor account."],
   ranking: ["How ranking works — ChooseMyTutor", "How tutors are ordered in ChooseMyTutor search: relevance and verified checks first, Featured placements always labelled. No pure pay-to-rank."],
-  register: ["Sign up — ChooseMyTutor", "Create a ChooseMyTutor account as a student, teacher, parent/guardian, academy or company."],
+  register: ["Register — ChooseMyTutor", "Create a ChooseMyTutor account as a student, teacher, parent/guardian, academy or company."],
   "job-detail": ["Job detail — ChooseMyTutor", "Open learning requirement: subject, level, mode, place, budget and how to apply. Contact details are never shown."],
   resources: ["Resource store — ChooseMyTutor", "Approved learning resources from ChooseMyTutor tutors and institutes. Free resources download now; paid checkout opens when payments open."]
 };
@@ -1363,7 +1364,7 @@ function header(active) {
       <a class="btn btn-ghost btn-sm wa-head" href="https://wa.me/14099951037" target="_blank" rel="noopener" dir="ltr">WhatsApp +1 409 995 1037</a>
       ${langSelect()}
       <span id="auth-actions" style="display:contents"><a class="btn btn-ghost btn-sm auth-btn" href="/login">${t("Log in","لاگ اِن")}</a>
-      <a class="btn btn-primary btn-sm auth-btn" href="/register">${t("Sign up free","مفت سائن اپ")}</a></span>
+      <a class="btn btn-primary btn-sm auth-btn" href="/register">${t("Register free","مفت سائن اپ")}</a></span>
     </div>
   </div>`;
 }
@@ -1386,7 +1387,7 @@ function drawer(active) {
     ["trust","safety",t("Trust & safety","اعتماد اور حفاظت")],
     ["help","help",t("Help centre","مدد مرکز")],
     ["policies","policies",t("Policies (drafts)","پالیسیاں (مسودے)")],
-    ["login","login",t("Log in","لاگ اِن")],["register","register",t("Sign up","سائن اپ")]
+    ["login","login",t("Log in","لاگ اِن")],["register","register",t("Register","سائن اپ")]
   ];
   return `<div class="drawer-overlay" id="drawer-overlay" hidden></div>
   <aside class="drawer" id="drawer" aria-label="${t("Menu — all pages","مینو — تمام صفحات")}" aria-hidden="true">
@@ -1893,7 +1894,7 @@ function howPage() {
       [t("Book and learn online","بُک کریں اور آن لائن سیکھیں"), t("Private lesson link, your own time zone, clear booking states.","نجی سبق لنک، آپ کا اپنا ٹائم زون، بکنگ کی واضح حالتیں۔")],
       [t("Review after the lesson","سبق کے بعد رائے"), t("Reviews exist only where a lesson was completed.","رائے صرف وہاں ہوگی جہاں سبق مکمل ہوا ہو۔")]]],
     tutor: [t("Tutor","استاد"), [
-      [t("Sign up and submit documents","سائن اپ اور دستاویزات"), t("Identity and qualifications, submitted privately.","شناخت اور قابلیت، نجی طور پر جمع۔")],
+      [t("Register and submit documents","سائن اپ اور دستاویزات"), t("Identity and qualifications, submitted privately.","شناخت اور قابلیت، نجی طور پر جمع۔")],
       [t("Profile approval","پروفائل کی منظوری"), t("A person reviews it; unapproved profiles never appear in search.","انسان جائزہ لے گا؛ غیر منظور شدہ پروفائلز تلاش میں کبھی نہیں آئیں گے۔")],
       [t("Set availability","اوقات مقرر کریں"), t("Your subjects, rate, languages and hours, in your time zone.","آپ کے مضامین، فیس، زبانیں اور اوقات، آپ کے ٹائم زون میں۔")],
       [t("Answer requirements","ضرورتوں کا جواب دیں"), t("Send offers where you fit; ignore the rest without penalty talk.","جہاں مناسب ہوں وہاں پیشکش بھیجیں؛ باقی کو چھوڑ دیں۔")],
@@ -2795,6 +2796,10 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const zones = info?.zones?.length ? info.zones : (zone ? [zone] : ["UTC"]);
     const nameField = opts.nameField || "displayName";
     const uid = opts.uid || "loc";
+    const nameHtml = field(opts.nameLabel || t("Your name *", "آپ کا نام *"),
+        input(nameField, `required maxlength="${opts.nameMax || 80}" value="${esc(v[nameField] || v.displayName || "")}" autocomplete="name"`));
+    if (opts.nameFirst) return `<div data-geo="${uid}" style="display:contents">${nameHtml}` +
+      locationFieldsRest(v, opts, code, info, zone, zones, uid) + `</div>`;
     return `<div data-geo="${uid}" style="display:contents">
       ${field(t("Country *", "ملک *"), `<select name="countryCode" data-geo-country required autocomplete="country">
         <option value="">${t("Select your country", "اپنا ملک منتخب کریں")}</option>
@@ -2819,6 +2824,31 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
          <p class="fn-meta">${t("Country code comes automatically with the country — just write the rest of your number. It is saved as the full international number and is never shown publicly; only you and admin can see it.",
            "ملک کا کوڈ ملک کے ساتھ خود آ جاتا ہے — بس باقی نمبر لکھیں۔ یہ مکمل بین الاقوامی نمبر کے طور پر محفوظ ہوتا ہے اور کبھی عوامی طور پر نہیں دکھایا جاتا؛ صرف آپ اور ایڈمن دیکھ سکتے ہیں۔")}</p>`, true)}
     </div>`;
+  }
+  function locationFieldsRest(v, opts, code, info, zone, zones, uid) {
+    return `      ${field(t("Country *", "ملک *"), `<select name="countryCode" data-geo-country required autocomplete="country">
+        <option value="">${t("Select your country", "اپنا ملک منتخب کریں")}</option>
+        ${countryOptions().map(([c, n]) => `<option value="${c}" ${c === code ? "selected" : ""}>${esc(n)}</option>`).join("")}
+      </select>`)}
+      ${field(t("Time zone (auto from country)", "ٹائم زون (ملک سے خودکار)"),
+        `<select name="timezone" data-geo-tz>${zones.map((z) =>
+          `<option value="${esc(z)}" ${z === zone ? "selected" : ""}>${esc(z)}</option>`).join("")}</select>
+         <p class="fn-meta" data-geo-tz-note>${esc(tzNoteText(code, zone))}</p>`)}
+      ${field(t("City *", "شہر *"), `<input name="city" data-geo-city required maxlength="120"
+        list="${uid}-cities" value="${esc(v.city || "")}" autocomplete="address-level2"
+        placeholder="${t("Start typing or write your city", "لکھنا شروع کریں یا اپنا شہر لکھیں")}">
+        <datalist id="${uid}-cities">${(info?.cities || []).map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>`)}
+      ${field(opts.nameLabel || t("Your name *", "آپ کا نام *"),
+        input(nameField, `required maxlength="${opts.nameMax || 80}" value="${esc(v[nameField] || v.displayName || "")}" autocomplete="name"`))}
+      ${field(t("Contact number * (private)", "رابطہ نمبر * (نجی)"),
+        `<div style="display:flex;gap:8px;align-items:stretch">
+           <span data-geo-dial style="display:inline-flex;align-items:center;padding:0 14px;border-radius:14px;background:var(--lavender);font-weight:700;white-space:nowrap">${esc(info ? `${info.dial} ${info.name}` : "+")}</span>
+           <input name="contactNumber" data-geo-contact type="tel" required autocomplete="tel" dir="ltr"
+             placeholder="${esc(info ? info.dial + " …" : "+92 …")}" value="${esc(v.contactNumber || "")}">
+         </div>
+         <p class="fn-meta">${t("Country code comes automatically with the country — just write the rest of your number. It is saved as the full international number and is never shown publicly; only you and admin can see it.",
+           "ملک کا کوڈ ملک کے ساتھ خود آ جاتا ہے — بس باقی نمبر لکھیں۔ یہ مکمل بین الاقوامی نمبر کے طور پر محفوظ ہوتا ہے اور کبھی عوامی طور پر نہیں دکھایا جاتا؛ صرف آپ اور ایڈمن دیکھ سکتے ہیں۔")}</p>`, true)}
+`;
   }
   function wireGeo(root) {
     $$f("[data-geo]", root).forEach((box) => {
@@ -3210,7 +3240,19 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         .every(isUrl) ? "" :
       t("Each profile link must be a correct link starting with https:// (one per line).",
         "ہر پروفائل لنک درست ہونا چاہیے اور https:// سے شروع ہو (ہر سطر میں ایک)۔"),
-    registrationDetails: () => ""
+    registrationDetails: () => "",
+    age: (v) => /^\d{1,3}$/.test(v.trim()) && +v >= 4 && +v <= 100 ? "" :
+      t("Write age in numbers only (4 to 100).", "عمر صرف نمبر میں لکھیں (4 سے 100)۔"),
+    childAge: (v) => V.age(v),
+    experienceYears: (v) => /^\d{1,2}$/.test(v.trim()) && +v <= 60 ? "" :
+      t("Experience: years in numbers only (0 to 60).", "تجربہ: سال صرف نمبر میں لکھیں (0 سے 60)۔"),
+    subjectCategory: (v) => v ? "" : t("Select a subject category.", "مضمون کی قسم منتخب کریں۔"),
+    subjectsWanted: (v) => v.trim().length >= 2 ? "" :
+      t("Write the subject(s) wanted.", "مطلوبہ مضمون لکھیں۔"),
+    subjectsTaught: (v) => v.trim().length >= 2 ? "" :
+      t("Write the subject(s) you teach.", "وہ مضمون لکھیں جو آپ پڑھاتے ہیں۔"),
+    level: (v) => v ? "" : t("Select class / level.", "کلاس / درجہ منتخب کریں۔"),
+    learningMode: (v) => v ? "" : t("Select learning mode.", "سیکھنے کا طریقہ منتخب کریں۔")
   };
   function isUrl(v) { try { const u = new URL(v); return u.protocol === "https:" || u.protocol === "http:"; } catch { return false; } }
   function pwChecks(v) {
@@ -3245,6 +3287,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const inputs = [...form.querySelectorAll("input[name],textarea[name],select[name]")]
       .filter((i) => i.type !== "radio" && i.type !== "hidden");
     inputs.forEach((input) => {
+      if (input.dataset.wired) return; input.dataset.wired = "1";
       input.addEventListener("blur", () => { input.dataset.touched = "1"; validateField(input, form); });
       input.addEventListener("input", () => {
         if (input.dataset.touched || input.getAttribute("aria-invalid") === "true")
@@ -3274,6 +3317,43 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
       ${label ? `<p class="fn-meta"><b>${t("Password strength:", "پاس ورڈ کی مضبوطی:")} ${label}</b></p>` : ""}
       <ul style="list-style:none;margin:4px 0;padding:0;font-size:.86rem">
       ${checks.map(([ok, text]) => `<li style="color:${ok ? "#30a46c" : "inherit"};opacity:${ok ? 1 : .75}">${ok ? "✓" : "○"} ${text}</li>`).join("")}</ul>`;
+  }
+
+  /* Role profile form (owner flow 2026-12-19): after role selection the
+     selector disappears and that role's profile form opens. */
+  function roleProfileFields(role, org) {
+    const catSel = `<select name="subjectCategory" required><option value="">${t("Select category", "قسم منتخب کریں")}</option>
+      ${CATEGORIES.map((c) => `<option value="${esc(c[1])}">${esc(t(c[1], c[2]))}</option>`).join("")}</select>`;
+    const levelSelHtml = `<select name="level" required><option value="">${t("Select class / level", "کلاس / درجہ منتخب کریں")}</option>
+      ${LEVELS.map(([v, en, ur]) => `<option value="${v}">${esc(t(en, ur))}</option>`).join("")}</select>`;
+    const modeSel = `<select name="learningMode" required><option value="">${t("Select mode", "طریقہ منتخب کریں")}</option>
+      <option value="online">${t("Online", "آن لائن")}</option>
+      <option value="assignment">${t("Assignment help", "اسائنمنٹ مدد")}</option></select>`;
+    const subjList = `<datalist id="reg-subjects">${SUBJECTS.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>`;
+    if (role === "learner") return `<div class="form-grid">
+      ${field(t("Student age *", "طالب علم کی عمر *"), input("age", 'type="number" inputmode="numeric" min="4" max="100" required'))}
+      ${field(t("Subject category *", "مضمون کی قسم *"), catSel)}
+      ${field(t("Subjects wanted *", "مطلوبہ مضامین *"), input("subjectsWanted", 'required maxlength="200" list="reg-subjects" placeholder="Mathematics, English…"'))}
+      ${field(t("Class / level *", "کلاس / درجہ *"), levelSelHtml)}
+      ${field(t("Learning mode *", "سیکھنے کا طریقہ *"), modeSel)}</div>${subjList}`;
+    if (role === "guardian") return `<div class="form-grid">
+      ${field(t("Child's age *", "بچے کی عمر *"), input("childAge", 'type="number" inputmode="numeric" min="4" max="100" required'))}
+      ${field(t("Subject category *", "مضمون کی قسم *"), catSel)}
+      ${field(t("Subjects wanted *", "مطلوبہ مضامین *"), input("subjectsWanted", 'required maxlength="200" list="reg-subjects"'))}
+      ${field(t("Class / level *", "کلاس / درجہ *"), levelSelHtml)}
+      ${field(t("Learning mode *", "سیکھنے کا طریقہ *"), modeSel)}</div>${subjList}`;
+    if (role === "tutor") return `<div class="form-grid">
+      ${field(t("Subject category *", "مضمون کی قسم *"), catSel)}
+      ${field(t("Subjects you teach *", "مضامین جو آپ پڑھاتے ہیں *"), input("subjectsTaught", 'required maxlength="200" list="reg-subjects"'))}
+      ${field(t("Levels you teach *", "درجات جو آپ پڑھاتے ہیں *"), levelSelHtml)}
+      ${field(t("Teaching experience (years) *", "تدریسی تجربہ (سال) *"), input("experienceYears", 'type="number" inputmode="numeric" min="0" max="60" required'))}
+      ${field(t("Teaching mode *", "پڑھانے کا طریقہ *"), modeSel)}</div>${subjList}`;
+    if (role === "institute") return `<div class="form-grid">
+      ${field(t("Subject category *", "مضمون کی قسم *"), catSel)}
+      ${field(t("Subjects offered *", "پیش کردہ مضامین *"), input("subjectsTaught", 'required maxlength="200" list="reg-subjects"'))}
+      ${field(t("Levels offered *", "پیش کردہ درجات *"), levelSelHtml)}
+      ${field(t("Mode *", "طریقہ *"), modeSel)}</div>${subjList}`;
+    return "";
   }
   function roleDetailsFields(role) {
     const priv = `<p class="fn-meta">${t("Private — only you and admin can see ID/tax numbers. They are never shown publicly.", "نجی — شناختی/ٹیکس نمبر صرف آپ اور ایڈمن دیکھ سکتے ہیں۔ یہ کبھی عوامی طور پر نہیں دکھائے جاتے۔")}</p>`;
@@ -3315,20 +3395,23 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     if (S.user) return setHtml(el, emptyState("user", "", t("You are already logged in", "آپ پہلے سے لاگ اِن ہیں"), "",
       `<a class="btn btn-primary" href="/${dashRoute()}">${t("My dashboard", "میرا ڈیش بورڈ")}</a>`));
     setHtml(el, `<div class="form-card" style="max-width:680px;margin:0 auto">
-      <h2>${t("Sign up — create your account", "سائن اپ — اپنا اکاؤنٹ بنائیں")}</h2>
+      <h2>${t("Register — create your account", "سائن اپ — اپنا اکاؤنٹ بنائیں")}</h2>
       <p class="sub">${t("Short form first. Teachers, academies and companies add their details in the next step. A child's learning is managed by a parent — never enter a child's private contact details.",
         "پہلے مختصر فارم۔ اساتذہ، اکیڈمیاں اور کمپنیاں اگلے مرحلے میں تفصیلات شامل کریں گی۔ بچے کی تعلیم والدین کے زیرِ انتظام ہوتی ہے — بچے کی نجی رابطہ تفصیلات کبھی نہ لکھیں۔")}</p>
       <form id="fn-register" novalidate>
-        <p class="fn-meta"><b>${t("Step 1 — who you are", "مرحلہ 1 — آپ کون ہیں")}</b></p>
-        <div class="form-grid">${roleCards({ role: "" })}</div>
+        <div id="reg-role-select">
+        <p class="fn-meta"><b>${t("Who are you? Select one", "آپ کون ہیں؟ ایک منتخب کریں")}</b></p>
+        <div class="form-grid">${roleCards({ role: "" })}</div></div>
         <div id="reg-fields" hidden>
-        <p class="fn-meta"><b>${t("Step 2 — your details", "مرحلہ 2 — آپ کی تفصیلات")}</b></p>
+        <p class="fn-meta"><b id="reg-profile-title"></b>
+          <button class="btn btn-ghost btn-sm" type="button" id="reg-change-role">${t("Change", "بدلیں")}</button></p>
+        <div class="form-grid">${locationFields({}, { uid: "profile", nameFirst: true })}</div>
+        <div id="reg-role-fields"></div>
         <div class="form-grid">
         ${field(t("Email *", "ای میل *"), input("email", 'type="email" required autocomplete="email" placeholder="name@example.com"'))}
         ${field(t("Create password *", "پاس ورڈ بنائیں *"), input("password", 'type="password" required minlength="8" autocomplete="new-password"') + '<div data-pw-meter></div>')}
         ${field(t("Write password again *", "پاس ورڈ دوبارہ لکھیں *"), input("confirmPassword", 'type="password" required autocomplete="new-password"'))}
         </div>
-        ${locationFields({}, { uid: "profile" })}
         <div class="form-grid">${field(t("Referral code (optional)", "حوالہ کوڈ (اختیاری)"), input("referralCode", 'maxlength="40"'))}</div>
         <div class="form-actions"><a class="btn btn-ghost" href="/login">${t("Log in", "لاگ اِن")}</a>
         <button class="btn btn-primary btn-lg" type="submit">${t("Create account & continue", "اکاؤنٹ بنائیں اور آگے بڑھیں")} →</button></div>
@@ -3339,11 +3422,24 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     const validateRegister = wireValidation(regForm);
     /* Role selection FIRST: the rest of the form opens only after a
        role card is chosen (or preselected via ?role= link). */
+    const roleTitles = { learner: t("Student profile", "طالب علم پروفائل"),
+      tutor: t("Teacher profile", "استاد پروفائل"),
+      guardian: t("Parent profile", "والدین پروفائل"),
+      institute: t("Academy / company profile", "اکیڈمی / کمپنی پروفائل") };
     const openFields = () => { const box = $f("#reg-fields", el);
-      if (box && box.hidden) { box.hidden = false;
-        box.querySelector('[name="email"]')?.focus({ preventScroll: false }); } };
+      const sel = regForm.querySelector('input[name="role"]:checked');
+      if (!sel) return;
+      $f("#reg-role-select", el).hidden = true;   /* selector disappears */
+      box.hidden = false;
+      $f("#reg-profile-title", el).textContent = roleTitles[sel.value] || "";
+      $f("#reg-role-fields", el).innerHTML = roleProfileFields(sel.value, sel.dataset.org);
+      wireValidation(regForm);
+      box.querySelector('[name="displayName"]')?.focus({ preventScroll: false }); };
     regForm.querySelectorAll('input[name="role"]').forEach((r) =>
       r.addEventListener("change", openFields));
+    $f("#reg-change-role", el).onclick = () => {
+      $f("#reg-fields", el).hidden = true;
+      $f("#reg-role-select", el).hidden = false; };
     try { const q = new URLSearchParams(location.search).get("role");
       const map = { learner: "learner", student: "learner", tutor: "tutor",
         teacher: "tutor", guardian: "guardian", parent: "guardian",
@@ -3358,7 +3454,12 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         "پہلے منتخب کریں آپ کون ہیں — طالب علم، استاد، والدین، اکیڈمی یا کمپنی۔"));
       if (!validateRegister()) throw new Error(t("Please fix the highlighted fields — each error is written under its field.",
         "براہ کرم نمایاں خانے درست کریں — ہر غلطی اس کے خانے کے نیچے لکھی ہے۔"));
-      const v = normalizeRoleOrg({ ...Object.fromEntries(f), ...geoFromForm(f) });
+      const all = Object.fromEntries(f);
+      const profileExtra = {};
+      ["age","childAge","subjectCategory","subjectsWanted","subjectsTaught",
+       "level","learningMode","experienceYears"].forEach((k) => {
+        if (all[k]) profileExtra[k] = all[k]; });
+      const v = normalizeRoleOrg({ ...all, ...geoFromForm(f), profileExtra });
       const out = await api.register(v);
       if (out.needsEmailConfirmation) {
         setHtml(el, emptyState("chat", "", t("Check your email", "اپنی ای میل دیکھیں"),
@@ -3399,7 +3500,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
         ${field(t("Password *", "پاس ورڈ *"), input("password", 'type="password" required autocomplete="current-password"'), true)}
       </div>
       <p style="margin:12px 0"><button class="btn btn-ghost btn-sm" type="button" id="fn-forgot-toggle">${t("Forgot password?", "پاس ورڈ بھول گئے؟")}</button></p>
-      <div class="form-actions"><a class="btn btn-outline" href="/register">${t("Sign up", "سائن اپ")}</a>
+      <div class="form-actions"><a class="btn btn-outline" href="/register">${t("Register", "سائن اپ")}</a>
       <button class="btn btn-primary btn-lg" type="submit">${t("Log in", "لاگ اِن")}</button></div></form>
       <form id="fn-forgot" hidden><div class="form-grid">
         ${field(t("Email for password reset *", "پاس ورڈ ری سیٹ کے لیے ای میل *"), input("email", 'type="email" required autocomplete="email"'), true)}
@@ -5734,9 +5835,9 @@ try {
      notifications). Long body copy in app.js/functional.js is EN/UR via t();
      this pass translates exact-match leaf text for AR/ZH/MS. */
   const DICT = {
-    ar: {"Find tutors":"ابحث عن معلم","Institutes":"المعاهد","Jobs":"الوظائف","How it works":"كيف يعمل","Pricing":"الأسعار","Blog":"المدونة","Become a tutor":"كن معلمًا","Home":"الرئيسية","Search":"بحث","Messages":"الرسائل","Bookings":"الحجوزات","Profile":"الملف","Log in":"تسجيل الدخول","Sign up":"إنشاء حساب","Menu":"القائمة","HAMNA Academy":"أكاديمية حمزة","Payments":"المدفوعات","Learn without limits":"تعلم بلا حدود","Post a requirement":"انشر طلبًا","Trust & safety":"الثقة والسلامة","Help centre":"مركز المساعدة","Policies (drafts)":"السياسات (مسودات)","Blog / Articles":"المدونة / المقالات","Points & subscription":"النقاط والاشتراك","Overview":"نظرة عامة","My profile":"ملفي","Settings":"الإعدادات","Notifications":"الإشعارات","Credits":"النقاط","Earnings & payout":"الأرباح والدفع","My requirements":"طلباتي","Offers":"العروض","Favourites":"المفضلة","Documents":"المستندات","Availability":"التوفر","Support":"الدعم","Admin":"المشرف","Users & roles":"المستخدمون والأدوار","Reports":"التقارير","Announcements":"الإعلانات","Save":"حفظ","Cancel":"إلغاء","Submit":"إرسال","Send":"إرسال","Back":"رجوع","Next":"التالي","Continue":"متابعة","Close menu":"إغلاق القائمة","Email":"البريد الإلكتروني","Password":"كلمة المرور","Full name":"الاسم الكامل","Country":"الدولة","City":"المدينة","Subject":"المادة","Level":"المستوى","Language":"اللغة","Budget":"الميزانية","Currency":"العملة","Student / Learner":"طالب","Tutor / Teacher":"معلم","Institute":"معهد","Guardian / Parent":"ولي الأمر","Who are you?":"من أنت؟","Selected":"محدد","Create free account":"إنشاء حساب مجاني","Register as:":"سجّل بصفة:","Student":"طالب","Teacher":"معلم","Parent":"ولي أمر","Academy":"أكاديمية","Company":"شركة","Loading…":"جارٍ التحميل…","That did not work.":"لم ينجح ذلك.","Nothing was saved unless the page says so.":"لم يُحفظ شيء ما لم تقل الصفحة ذلك.","No messages":"لا رسائل","No bookings":"لا حجوزات","Verified":"موثّق","Featured":"مميز","Free":"مجاني","month":"شهر","year":"سنة","Subscribe — opening soon":"اشترك — الإعداد مطلوب","Buy — opening soon":"شراء — الإعداد مطلوب","Coming soon":"قريبًا","Opening soon":"الإعداد مطلوب","Classroom":"الفصل الدراسي","Online":"عبر الإنترنت","All subjects →":"كل المواد ←","Browse tutors by subject":"تصفح المعلمين حسب المادة","Visit HAMNA Academy":"زيارة أكاديمية حمزة","Open":"فتح","Filters":"عوامل التصفية","Any level":"أي مستوى","Any language":"أي لغة","Popular subjects:":"مواد شائعة:","Log out":"تسجيل الخروج","My dashboard":"لوحتي","Check your email":"تحقق من بريدك","Already have an account?":"لديك حساب بالفعل؟","Join class":"انضم إلى الدرس","Book":"احجز","Request":"اطلب","Accept":"قبول","Decline":"رفض","Report":"إبلاغ","Block":"حظر","Review":"تقييم","Completed":"مكتمل","Cancelled":"ملغي","Pending":"قيد الانتظار","Approved":"معتمد","Rejected":"مرفوض"},
-    zh: {"Find tutors":"寻找教师","Institutes":"机构","Jobs":"职位","How it works":"运作方式","Pricing":"价格","Blog":"博客","Become a tutor":"成为教师","Home":"首页","Search":"搜索","Messages":"消息","Bookings":"预订","Profile":"个人资料","Log in":"登录","Sign up":"注册","Menu":"菜单","HAMNA Academy":"HAMNA 学院","Payments":"付款","Learn without limits":"无界学习","Post a requirement":"发布需求","Trust & safety":"信任与安全","Help centre":"帮助中心","Policies (drafts)":"政策（草案）","Blog / Articles":"博客 / 文章","Points & subscription":"积分与订阅","Overview":"概览","My profile":"我的资料","Settings":"设置","Notifications":"通知","Credits":"积分","Earnings & payout":"收入与提现","My requirements":"我的需求","Offers":"报价","Favourites":"收藏","Documents":"文件","Availability":"可用时间","Support":"支持","Admin":"管理员","Users & roles":"用户与角色","Reports":"举报","Announcements":"公告","Save":"保存","Cancel":"取消","Submit":"提交","Send":"发送","Back":"返回","Next":"下一步","Continue":"继续","Close menu":"关闭菜单","Email":"邮箱","Password":"密码","Full name":"姓名","Country":"国家","City":"城市","Subject":"科目","Level":"级别","Language":"语言","Budget":"预算","Currency":"货币","Student / Learner":"学生","Tutor / Teacher":"教师","Institute":"机构","Guardian / Parent":"家长/监护人","Who are you?":"您是？","Selected":"已选","Create free account":"免费注册","Register as:":"注册为：","Student":"学生","Teacher":"教师","Parent":"家长","Academy":"学院","Company":"公司","Loading…":"加载中…","That did not work.":"操作失败。","Nothing was saved unless the page says so.":"除非页面说明，否则未保存任何内容。","No messages":"暂无消息","No bookings":"暂无预订","Verified":"已验证","Featured":"精选","Free":"免费","month":"月","year":"年","Subscribe — opening soon":"订阅 — 需设置","Buy — opening soon":"购买 — 需设置","Coming soon":"即将推出","Opening soon":"需设置","Classroom":"教室","Online":"在线","All subjects →":"全部科目 →","Browse tutors by subject":"按科目浏览教师","Visit HAMNA Academy":"访问 HAMNA 学院","Open":"打开","Filters":"筛选","Any level":"任意级别","Any language":"任意语言","Popular subjects:":"热门科目：","Log out":"退出登录","My dashboard":"我的面板","Check your email":"请查收邮箱","Already have an account?":"已有账号？","Join class":"加入课程","Book":"预订","Request":"请求","Accept":"接受","Decline":"拒绝","Report":"举报","Block":"拉黑","Review":"评价","Completed":"已完成","Cancelled":"已取消","Pending":"待处理","Approved":"已批准","Rejected":"已拒绝"},
-    ms: {"Find tutors":"Cari tutor","Institutes":"Institut","Jobs":"Kerja","How it works":"Cara ia berfungsi","Pricing":"Harga","Blog":"Blog","Become a tutor":"Jadi tutor","Home":"Laman utama","Search":"Cari","Messages":"Mesej","Bookings":"Tempahan","Profile":"Profil","Log in":"Log masuk","Sign up":"Daftar","Menu":"Menu","HAMNA Academy":"Akademi HAMNA","Payments":"Pembayaran","Learn without limits":"Belajar tanpa had","Post a requirement":"Hantar keperluan","Trust & safety":"Kepercayaan & keselamatan","Help centre":"Pusat bantuan","Policies (drafts)":"Polisi (draf)","Blog / Articles":"Blog / Artikel","Points & subscription":"Mata & langganan","Overview":"Gambaran keseluruhan","My profile":"Profil saya","Settings":"Tetapan","Notifications":"Pemberitahuan","Credits":"Kredit","Earnings & payout":"Pendapatan & pembayaran","My requirements":"Keperluan saya","Offers":"Tawaran","Favourites":"Kegemaran","Documents":"Dokumen","Availability":"Ketersediaan","Support":"Sokongan","Admin":"Admin","Users & roles":"Pengguna & peranan","Reports":"Laporan","Announcements":"Pengumuman","Save":"Simpan","Cancel":"Batal","Submit":"Hantar","Send":"Hantar","Back":"Kembali","Next":"Seterusnya","Continue":"Teruskan","Close menu":"Tutup menu","Email":"E-mel","Password":"Kata laluan","Full name":"Nama penuh","Country":"Negara","City":"Bandar","Subject":"Subjek","Level":"Tahap","Language":"Bahasa","Budget":"Bajet","Currency":"Mata wang","Student / Learner":"Pelajar","Tutor / Teacher":"Tutor / Guru","Institute":"Institut","Guardian / Parent":"Penjaga / Ibu bapa","Who are you?":"Siapa anda?","Selected":"Dipilih","Create free account":"Daftar percuma","Register as:":"Daftar sebagai:","Student":"Pelajar","Teacher":"Guru","Parent":"Ibu bapa","Academy":"Akademi","Company":"Syarikat","Loading…":"Memuatkan…","That did not work.":"Tidak berjaya.","Nothing was saved unless the page says so.":"Tiada apa disimpan melainkan halaman menyatakannya.","No messages":"Tiada mesej","No bookings":"Tiada tempahan","Verified":"Disahkan","Featured":"Pilihan","Free":"Percuma","month":"bulan","year":"tahun","Subscribe — opening soon":"Langgan — perlu persediaan","Buy — opening soon":"Beli — perlu persediaan","Coming soon":"Akan datang","Opening soon":"Perlu persediaan","Classroom":"Bilik darjah","Online":"Dalam talian","All subjects →":"Semua subjek →","Browse tutors by subject":"Layari tutor mengikut subjek","Visit HAMNA Academy":"Lawati Akademi HAMNA","Open":"Buka","Filters":"Penapis","Any level":"Mana-mana tahap","Any language":"Mana-mana bahasa","Popular subjects:":"Subjek popular:","Log out":"Log keluar","My dashboard":"Papan pemuka saya","Check your email":"Semak e-mel anda","Already have an account?":"Sudah ada akaun?","Join class":"Sertai kelas","Book":"Tempah","Request":"Minta","Accept":"Terima","Decline":"Tolak","Report":"Lapor","Block":"Sekat","Review":"Ulasan","Completed":"Selesai","Cancelled":"Dibatalkan","Pending":"Menunggu","Approved":"Diluluskan","Rejected":"Ditolak"}
+    ar: {"Find tutors":"ابحث عن معلم","Institutes":"المعاهد","Jobs":"الوظائف","How it works":"كيف يعمل","Pricing":"الأسعار","Blog":"المدونة","Become a tutor":"كن معلمًا","Home":"الرئيسية","Search":"بحث","Messages":"الرسائل","Bookings":"الحجوزات","Profile":"الملف","Log in":"تسجيل الدخول","Register":"إنشاء حساب","Menu":"القائمة","HAMNA Academy":"أكاديمية حمزة","Payments":"المدفوعات","Learn without limits":"تعلم بلا حدود","Post a requirement":"انشر طلبًا","Trust & safety":"الثقة والسلامة","Help centre":"مركز المساعدة","Policies (drafts)":"السياسات (مسودات)","Blog / Articles":"المدونة / المقالات","Points & subscription":"النقاط والاشتراك","Overview":"نظرة عامة","My profile":"ملفي","Settings":"الإعدادات","Notifications":"الإشعارات","Credits":"النقاط","Earnings & payout":"الأرباح والدفع","My requirements":"طلباتي","Offers":"العروض","Favourites":"المفضلة","Documents":"المستندات","Availability":"التوفر","Support":"الدعم","Admin":"المشرف","Users & roles":"المستخدمون والأدوار","Reports":"التقارير","Announcements":"الإعلانات","Save":"حفظ","Cancel":"إلغاء","Submit":"إرسال","Send":"إرسال","Back":"رجوع","Next":"التالي","Continue":"متابعة","Close menu":"إغلاق القائمة","Email":"البريد الإلكتروني","Password":"كلمة المرور","Full name":"الاسم الكامل","Country":"الدولة","City":"المدينة","Subject":"المادة","Level":"المستوى","Language":"اللغة","Budget":"الميزانية","Currency":"العملة","Student / Learner":"طالب","Tutor / Teacher":"معلم","Institute":"معهد","Guardian / Parent":"ولي الأمر","Who are you?":"من أنت؟","Selected":"محدد","Create free account":"إنشاء حساب مجاني","Register as:":"سجّل بصفة:","Student":"طالب","Teacher":"معلم","Parent":"ولي أمر","Academy":"أكاديمية","Company":"شركة","Loading…":"جارٍ التحميل…","That did not work.":"لم ينجح ذلك.","Nothing was saved unless the page says so.":"لم يُحفظ شيء ما لم تقل الصفحة ذلك.","No messages":"لا رسائل","No bookings":"لا حجوزات","Verified":"موثّق","Featured":"مميز","Free":"مجاني","month":"شهر","year":"سنة","Subscribe — opening soon":"اشترك — الإعداد مطلوب","Buy — opening soon":"شراء — الإعداد مطلوب","Coming soon":"قريبًا","Opening soon":"الإعداد مطلوب","Classroom":"الفصل الدراسي","Online":"عبر الإنترنت","All subjects →":"كل المواد ←","Browse tutors by subject":"تصفح المعلمين حسب المادة","Visit HAMNA Academy":"زيارة أكاديمية حمزة","Open":"فتح","Filters":"عوامل التصفية","Any level":"أي مستوى","Any language":"أي لغة","Popular subjects:":"مواد شائعة:","Log out":"تسجيل الخروج","My dashboard":"لوحتي","Check your email":"تحقق من بريدك","Already have an account?":"لديك حساب بالفعل؟","Join class":"انضم إلى الدرس","Book":"احجز","Request":"اطلب","Accept":"قبول","Decline":"رفض","Report":"إبلاغ","Block":"حظر","Review":"تقييم","Completed":"مكتمل","Cancelled":"ملغي","Pending":"قيد الانتظار","Approved":"معتمد","Rejected":"مرفوض"},
+    zh: {"Find tutors":"寻找教师","Institutes":"机构","Jobs":"职位","How it works":"运作方式","Pricing":"价格","Blog":"博客","Become a tutor":"成为教师","Home":"首页","Search":"搜索","Messages":"消息","Bookings":"预订","Profile":"个人资料","Log in":"登录","Register":"注册","Menu":"菜单","HAMNA Academy":"HAMNA 学院","Payments":"付款","Learn without limits":"无界学习","Post a requirement":"发布需求","Trust & safety":"信任与安全","Help centre":"帮助中心","Policies (drafts)":"政策（草案）","Blog / Articles":"博客 / 文章","Points & subscription":"积分与订阅","Overview":"概览","My profile":"我的资料","Settings":"设置","Notifications":"通知","Credits":"积分","Earnings & payout":"收入与提现","My requirements":"我的需求","Offers":"报价","Favourites":"收藏","Documents":"文件","Availability":"可用时间","Support":"支持","Admin":"管理员","Users & roles":"用户与角色","Reports":"举报","Announcements":"公告","Save":"保存","Cancel":"取消","Submit":"提交","Send":"发送","Back":"返回","Next":"下一步","Continue":"继续","Close menu":"关闭菜单","Email":"邮箱","Password":"密码","Full name":"姓名","Country":"国家","City":"城市","Subject":"科目","Level":"级别","Language":"语言","Budget":"预算","Currency":"货币","Student / Learner":"学生","Tutor / Teacher":"教师","Institute":"机构","Guardian / Parent":"家长/监护人","Who are you?":"您是？","Selected":"已选","Create free account":"免费注册","Register as:":"注册为：","Student":"学生","Teacher":"教师","Parent":"家长","Academy":"学院","Company":"公司","Loading…":"加载中…","That did not work.":"操作失败。","Nothing was saved unless the page says so.":"除非页面说明，否则未保存任何内容。","No messages":"暂无消息","No bookings":"暂无预订","Verified":"已验证","Featured":"精选","Free":"免费","month":"月","year":"年","Subscribe — opening soon":"订阅 — 需设置","Buy — opening soon":"购买 — 需设置","Coming soon":"即将推出","Opening soon":"需设置","Classroom":"教室","Online":"在线","All subjects →":"全部科目 →","Browse tutors by subject":"按科目浏览教师","Visit HAMNA Academy":"访问 HAMNA 学院","Open":"打开","Filters":"筛选","Any level":"任意级别","Any language":"任意语言","Popular subjects:":"热门科目：","Log out":"退出登录","My dashboard":"我的面板","Check your email":"请查收邮箱","Already have an account?":"已有账号？","Join class":"加入课程","Book":"预订","Request":"请求","Accept":"接受","Decline":"拒绝","Report":"举报","Block":"拉黑","Review":"评价","Completed":"已完成","Cancelled":"已取消","Pending":"待处理","Approved":"已批准","Rejected":"已拒绝"},
+    ms: {"Find tutors":"Cari tutor","Institutes":"Institut","Jobs":"Kerja","How it works":"Cara ia berfungsi","Pricing":"Harga","Blog":"Blog","Become a tutor":"Jadi tutor","Home":"Laman utama","Search":"Cari","Messages":"Mesej","Bookings":"Tempahan","Profile":"Profil","Log in":"Log masuk","Register":"Daftar","Menu":"Menu","HAMNA Academy":"Akademi HAMNA","Payments":"Pembayaran","Learn without limits":"Belajar tanpa had","Post a requirement":"Hantar keperluan","Trust & safety":"Kepercayaan & keselamatan","Help centre":"Pusat bantuan","Policies (drafts)":"Polisi (draf)","Blog / Articles":"Blog / Artikel","Points & subscription":"Mata & langganan","Overview":"Gambaran keseluruhan","My profile":"Profil saya","Settings":"Tetapan","Notifications":"Pemberitahuan","Credits":"Kredit","Earnings & payout":"Pendapatan & pembayaran","My requirements":"Keperluan saya","Offers":"Tawaran","Favourites":"Kegemaran","Documents":"Dokumen","Availability":"Ketersediaan","Support":"Sokongan","Admin":"Admin","Users & roles":"Pengguna & peranan","Reports":"Laporan","Announcements":"Pengumuman","Save":"Simpan","Cancel":"Batal","Submit":"Hantar","Send":"Hantar","Back":"Kembali","Next":"Seterusnya","Continue":"Teruskan","Close menu":"Tutup menu","Email":"E-mel","Password":"Kata laluan","Full name":"Nama penuh","Country":"Negara","City":"Bandar","Subject":"Subjek","Level":"Tahap","Language":"Bahasa","Budget":"Bajet","Currency":"Mata wang","Student / Learner":"Pelajar","Tutor / Teacher":"Tutor / Guru","Institute":"Institut","Guardian / Parent":"Penjaga / Ibu bapa","Who are you?":"Siapa anda?","Selected":"Dipilih","Create free account":"Daftar percuma","Register as:":"Daftar sebagai:","Student":"Pelajar","Teacher":"Guru","Parent":"Ibu bapa","Academy":"Akademi","Company":"Syarikat","Loading…":"Memuatkan…","That did not work.":"Tidak berjaya.","Nothing was saved unless the page says so.":"Tiada apa disimpan melainkan halaman menyatakannya.","No messages":"Tiada mesej","No bookings":"Tiada tempahan","Verified":"Disahkan","Featured":"Pilihan","Free":"Percuma","month":"bulan","year":"tahun","Subscribe — opening soon":"Langgan — perlu persediaan","Buy — opening soon":"Beli — perlu persediaan","Coming soon":"Akan datang","Opening soon":"Perlu persediaan","Classroom":"Bilik darjah","Online":"Dalam talian","All subjects →":"Semua subjek →","Browse tutors by subject":"Layari tutor mengikut subjek","Visit HAMNA Academy":"Lawati Akademi HAMNA","Open":"Buka","Filters":"Penapis","Any level":"Mana-mana tahap","Any language":"Mana-mana bahasa","Popular subjects:":"Subjek popular:","Log out":"Log keluar","My dashboard":"Papan pemuka saya","Check your email":"Semak e-mel anda","Already have an account?":"Sudah ada akaun?","Join class":"Sertai kelas","Book":"Tempah","Request":"Minta","Accept":"Terima","Decline":"Tolak","Report":"Lapor","Block":"Sekat","Review":"Ulasan","Completed":"Selesai","Cancelled":"Dibatalkan","Pending":"Menunggu","Approved":"Diluluskan","Rejected":"Ditolak"}
   };
   const L5 = {
     en:{hamna:"This page is not part of ChooseMyTutor",sub:"ChooseMyTutor is an independent marketplace. HAMNA International Quran Academy is separate and is not part of ChooseMyTutor. Quran is a subject category on ChooseMyTutor, like Maths or English.",pay:"Payments",paySub:"All payment providers are OFF (opening soon). No card details are asked for and no money is taken here."},
@@ -6658,7 +6759,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     ["No users yet","لا مستخدمين بعد","暂无用户","Tiada pengguna lagi"],["Offer saved.","تم حفظ العرض.","报价已保存。","Tawaran disimpan."],
     ["Open reports","البلاغات المفتوحة","待处理举报","Laporan terbuka"],["Other person","الشخص الآخر","对方","Orang lain"],["Our teachers","معلمونا","我们的教师","Guru kami"],
     ["Rate not set","السعر غير محدد","未设置费率","Kadar tidak ditetapkan"],["Read article","اقرأ المقال","阅读文章","Baca artikel"],["Requirements","الطلبات","需求","Keperluan"],
-    ["Save profile","حفظ الملف","保存资料","Simpan profil"],["Save teacher","حفظ المعلم","保存教师","Simpan guru"],["Sign up free","سجّل مجانًا","免费注册","Daftar percuma"],
+    ["Save profile","حفظ الملف","保存资料","Simpan profil"],["Save teacher","حفظ المعلم","保存教师","Simpan guru"],["Register free","سجّل مجانًا","免费注册","Daftar percuma"],
     ["Suspend user","إيقاف المستخدم","暂停用户","Gantung pengguna"],["Teach online","علّم عبر الإنترنت","在线教学","Mengajar dalam talian"],["Terms of use","شروط الاستخدام","使用条款","Syarat penggunaan"],
     ["Trial lesson","درس تجريبي","试听课","Pelajaran percubaan"],["Tutor gender","جنس المعلم","教师性别","Jantina tutor"],["Tutor roster","قائمة المعلمين","教师名册","Senarai tutor"],
     ["User account","حساب المستخدم","用户账户","Akaun pengguna"],["not open yet","غير متاح بعد","尚未开放","belum dibuka"],
@@ -6743,7 +6844,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     ["Step 2 of 2 — where you are (contact stays private)","الخطوة 2 من 2 — أين أنت (الاتصال يبقى خاصًا)","第 2/2 步—所在地（联系方式保密）","Langkah 2/2 — di mana anda (hubungan kekal peribadi)"],
     ["Please write a correct email address.","يرجى كتابة بريد إلكتروني صحيح.","请填写正确的邮箱地址。","Sila tulis alamat e-mel yang betul."],
     ["Password must be at least 8 characters.","يجب أن تكون كلمة المرور 8 أحرف على الأقل.","密码至少 8 个字符。","Kata laluan mesti sekurang-kurangnya 8 aksara."],
-    ["Create my account","إنشاء حسابي","创建我的账户","Cipta akaun saya"],["Sign up — create your account","سجّل — أنشئ حسابك","注册—创建账户","Daftar — cipta akaun anda"],
+    ["Create my account","إنشاء حسابي","创建我的账户","Cipta akaun saya"],["Register — create your account","سجّل — أنشئ حسابك","注册—创建账户","Daftar — cipta akaun anda"],
     ["Already have an account?","لديك حساب بالفعل؟","已有账户？","Sudah ada akaun?"],["Check your email","تحقق من بريدك","请查收邮箱","Semak e-mel anda"],
     ["You are already logged in","أنت مسجل الدخول بالفعل","您已登录","Anda sudah log masuk"],["My dashboard","لوحتي","我的面板","Papan pemuka saya"],
     ["Finish your profile","أكمل ملفك","完成您的资料","Selesaikan profil anda"],["Save profile","حفظ الملف","保存资料","Simpan profil"],
@@ -6803,7 +6904,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
     ["week","أسبوع","周","minggu"],["per month","شهريًا","每月","sebulan"],["per hour","في الساعة","每小时","sejam"],
     ["Home","الرئيسية","首页","Laman utama"],["Find tutors","ابحث عن معلم","寻找教师","Cari tutor"],["Institutes","المعاهد","机构","Institut"],
     ["Jobs","الوظائف","职位","Kerja"],["Pricing","الأسعار","价格","Harga"],["Blog","المدونة","博客","Blog"],
-    ["Become a tutor","كن معلمًا","成为教师","Jadi tutor"],["Log in","تسجيل الدخول","登录","Log masuk"],["Sign up","إنشاء حساب","注册","Daftar"],
+    ["Become a tutor","كن معلمًا","成为教师","Jadi tutor"],["Log in","تسجيل الدخول","登录","Log masuk"],["Register","إنشاء حساب","注册","Daftar"],
     ["Menu","القائمة","菜单","Menu"],["Payments","المدفوعات","付款","Pembayaran"],["Help centre","مركز المساعدة","帮助中心","Pusat bantuan"],
     ["Trust & safety","الثقة والسلامة","信任与安全","Kepercayaan & keselamatan"],["How it works","كيف يعمل","运作方式","Cara ia berfungsi"],
     ["Post a requirement","انشر طلبًا","发布需求","Hantar keperluan"],["Overview","نظرة عامة","概览","Gambaran keseluruhan"],
@@ -9920,7 +10021,7 @@ var __lerestaCanCap42c = __lerestaCanCap42c || function (roleStr, cap) {
   "Balas keperluan sebenar"
  ],
  [
-  "Sign up and submit documents",
+  "Register and submit documents",
   "سجّل وأرسل المستندات",
   "注册并提交文件",
   "Daftar dan hantar dokumen"

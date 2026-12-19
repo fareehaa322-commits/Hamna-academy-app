@@ -12302,7 +12302,7 @@ try {
   ["Policies — ChooseMyTutor","پالیسیاں — ChooseMyTutor","السياسات — ChooseMyTutor","政策 — ChooseMyTutor","Dasar — ChooseMyTutor"],
   ["Log in — ChooseMyTutor","لاگ اِن — ChooseMyTutor","تسجيل الدخول — ChooseMyTutor","登录 — ChooseMyTutor","Log masuk — ChooseMyTutor"],
   ["How ranking works — ChooseMyTutor","درجہ بندی کیسے ہوتی ہے — ChooseMyTutor","كيف يعمل الترتيب — ChooseMyTutor","排名方式 — ChooseMyTutor","Cara kedudukan berfungsi — ChooseMyTutor"],
-  ["Sign up — ChooseMyTutor","سائن اپ — ChooseMyTutor","إنشاء حساب — ChooseMyTutor","注册 — ChooseMyTutor","Daftar — ChooseMyTutor"],
+  ["Register — ChooseMyTutor","سائن اپ — ChooseMyTutor","إنشاء حساب — ChooseMyTutor","注册 — ChooseMyTutor","Daftar — ChooseMyTutor"],
   ["Job detail — ChooseMyTutor","کام کی تفصیل — ChooseMyTutor","تفاصيل المهمة — ChooseMyTutor","需求详情 — ChooseMyTutor","Butiran kerja — ChooseMyTutor"],
   ["Resource store — ChooseMyTutor","وسیلہ اسٹور — ChooseMyTutor","متجر الموارد — ChooseMyTutor","资源商店 — ChooseMyTutor","Kedai sumber — ChooseMyTutor"],
   ["About ChooseMyTutor","ChooseMyTutor کے بارے میں","حول ChooseMyTutor","关于 ChooseMyTutor","Tentang ChooseMyTutor"],
