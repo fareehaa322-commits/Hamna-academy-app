@@ -136,25 +136,31 @@ async function renderWizard(host){
    '<div id="cmt-cv-preview"></div>') )+
   obPanel(2,card(t("identity"),
    "<p>"+esc(t("ocrNote"))+"</p>"+
-   sel("cmt-id-kind","Document",[["id_front","Government ID — front"],["id_back","Government ID — back"],["live_selfie","Live selfie"]],"id_front")+
+   "<p><b>Live scanning only</b> — file upload is not available for identity. Scan your ID with the camera, then do the live face scan below on this same step.</p>"+
+   sel("cmt-id-kind","Document",[["id_front","Government ID — front"],["id_back","Government ID — back"]],"id_front")+
    '<div style="position:relative;max-width:520px"><video id="cmt-scan-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000"></video>'+
    '<div id="cmt-scan-guide" style="display:none;position:absolute;inset:12% 6%;border:3px dashed #fff;border-radius:12px;pointer-events:none"></div></div>'+
    "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp.</p>"+
    btn("cmt-scan-start","Open camera")+btn("cmt-scan-capture","Capture scan")+btn("cmt-scan-stop","Close camera")+
    '<div id="cmt-scan-quality"></div><canvas id="cmt-scan-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
-   btn("cmt-scan-upload","Upload captured scan")+
-   field("cmt-id-file","…or upload PDF / image (max 10 MB)","file","","accept=\"image/jpeg,image/png,image/webp,application/pdf\"")+
-   btn("cmt-id-upload","Upload file & queue scan")+
+   "<h3>Live face scan (same step)</h3>"+
+   "<p>Open the front camera, keep your whole face inside the oval, good light, no sunglasses/hat covering the face. If your face is not visible or not clear, retake here — upload stays locked until the face check passes. This is a presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
+   '<div style="position:relative;max-width:420px"><video id="cmt-face-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000;transform:scaleX(-1)"></video>'+
+   '<div id="cmt-face-guide" style="display:none;position:absolute;inset:8% 22%;border:3px dashed #fff;border-radius:50%;pointer-events:none"></div></div>'+
+   btn("cmt-face-start","Open face camera")+btn("cmt-face-capture","Capture face")+btn("cmt-face-retake","Retake face")+
+   '<div id="cmt-face-quality"></div><canvas id="cmt-face-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
+   '<button id="cmt-scan-upload" type="button" class="btn" disabled style="margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px;opacity:.45">Upload ID scan + face scan</button>'+
+   '<p id="cmt-scan-lock">Upload unlocks after a clear ID scan and a clear live face scan.</p>'+
    (myScans.length?"<h3>Scan queue</h3><ul>"+myScans.map(function(x){return "<li>"+esc(String(x.created_at).slice(0,10))+" — "+pill(x.status)+(x.quality_score!=null?" · quality "+esc(x.quality_score):"")+((x.quality_flags||[]).length?" · "+esc(x.quality_flags.join(", ")):"")+"</li>";}).join("")+"</ul>":"")) )+
   obPanel(3,card(t("certificates"),
-   "<p>Each declared subject needs its minimum approved certificates (default 2, admin may set 3). Upload 2–3 separate files, or one combined PDF — a combined PDF counts as one document, so register it once per subject it proves and note the page in the title.</p>"+
+   "<p>Submit certificates as <b>PDF</b> — minimum <b>1–2 certificates, as available</b> (one PDF per certificate, or one combined PDF). Each declared subject needs its minimum approved certificates; register a combined PDF once per subject it proves and note the page in the title.</p>"+
    (progress?"<ul>"+progress+"</ul>":"<p>No declared subjects yet — add subjects in your profile first.</p>")+
    sel("cmt-cert-subject","Subject",subs.map(function(x){return [x.slug,x.name];}),"")+
    field("cmt-cert-title","Certificate title","text","")+
    field("cmt-cert-issuer","Issuer","text","")+
    field("cmt-cert-issued","Issued on","date","")+field("cmt-cert-expires","Expires on (if any)","date","")+
-   field("cmt-cert-files","Certificate file(s) — PDF or image, select multiple for separate certificates","file","","accept=\"image/jpeg,image/png,image/webp,application/pdf\" multiple")+
-   btn("cmt-cert-upload","Upload & register certificate(s)")+
+   field("cmt-cert-files","Certificate PDF(s) — submit 1–2 PDFs, as available","file","","accept=\"application/pdf,.pdf\" multiple")+
+   btn("cmt-cert-upload","Submit certificate PDF(s)")+
    (myCerts.length?"<ul>"+myCerts.map(function(x){return "<li>"+esc(x.subject_slug)+" — "+esc(x.title||"certificate")+" "+pill(x.status)+(x.review_reason?" ("+esc(x.review_reason)+")":"")+"</li>";}).join("")+"</ul>":"")) )+
   obPanel(4,card(t("intro_video"),
    "<p><b>Target 30–60 seconds.</b> Script: “Assalamu alaikum / Hello, I am [name]. I teach [subjects] to [levels]. My experience is [years]. In my lessons students will [outcome]. I teach online in [languages]. Book a trial lesson with me.” Look at the camera, quiet room, face well lit.</p>"+
@@ -223,7 +229,35 @@ function assessmentHtml(steps){
 
 function on(id,fn){var e=document.getElementById(id);if(e)e.onclick=function(){Promise.resolve().then(fn).catch(function(err){msg("cmt-ob-msg",err.message||String(err));});};}
 function refreshWizard(){var host=document.getElementById("cmt-ob-wizard");if(host)renderWizard(host).catch(function(e){msg("cmt-ob-msg",e.message);});}
-var capturedBlob=null,capturedQuality=null,videoBlob=null,videoMeta=null,cvBlob=null,recorder=null,recChunks=[],recStarted=0,recTimer=null;
+var capturedBlob=null,capturedQuality=null,faceBlob=null,faceQuality=null,faceOk=false,idOk=false,videoBlob=null,videoMeta=null,cvBlob=null,recorder=null,recChunks=[],recStarted=0,recTimer=null;
+async function faceCheck(canvas){
+ var q=qualityOf(canvas);
+ if(q.flags.length)return {ok:false,quality:q,reason:"Picture is not clear ("+q.flags.join(", ").replace(/_/g," ")+"). Face the light, hold steady and retake."};
+ if(window.FaceDetector){try{
+   var faces=await new FaceDetector({fastMode:false,maxDetectedFaces:3}).detect(canvas);
+   if(!faces||!faces.length)return {ok:false,quality:q,reason:"No face visible. Keep your whole face inside the oval and retake."};
+   var b=faces[0].boundingBox;
+   if(b.width<canvas.width*0.15||b.height<canvas.height*0.15)return {ok:false,quality:q,reason:"Face is too small/far. Move closer so your face fills the oval and retake."};
+   return {ok:true,quality:q,reason:"Face visible and clear."};
+ }catch(e){/* fall through to device heuristic */}}
+ /* fallback where FaceDetector is unavailable: skin-tone presence in the centre oval + clarity; manual review still decides */
+ var w=Math.min(canvas.width,240),h=Math.max(1,Math.round(canvas.height*w/canvas.width));
+ var tmp=document.createElement("canvas");tmp.width=w;tmp.height=h;var x=tmp.getContext("2d");x.drawImage(canvas,0,0,w,h);
+ var d=x.getImageData(0,0,w,h).data,skin=0,total=0;
+ for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){var dx=(xx-w/2)/(w*0.28),dy=(yy-h/2)/(h*0.42);if(dx*dx+dy*dy>1)continue;total++;
+  var i=(yy*w+xx)*4,r=d[i],g=d[i+1],bl=d[i+2];
+  if(r>95&&g>40&&bl>20&&r>g&&r>bl&&Math.abs(r-g)>15&&(Math.max(r,g,bl)-Math.min(r,g,bl))>15)skin++;}
+ var ratio=total?skin/total:0;
+ if(ratio<0.08)return {ok:false,quality:q,reason:"Face not visible in the oval. Centre your face, improve light and retake."};
+ return {ok:true,quality:q,reason:"Face visible and clear (device check; reviewer confirms manually)."};
+}
+function scanLockUpdate(){
+ var b=document.getElementById("cmt-scan-upload"),lock=document.getElementById("cmt-scan-lock");
+ var ready=!!(idOk&&capturedBlob&&faceOk&&faceBlob);
+ if(b){b.disabled=!ready;b.style.opacity=ready?"1":".45";}
+ if(lock)lock.textContent=ready?"ID scan and face scan are clear — you can upload now.":
+   ("Upload unlocks after "+(!idOk?"a clear ID scan":"")+( !idOk&&!faceOk?" and ":"")+(!faceOk?"a clear live face scan":"")+".");
+}
 function wireWizard(s,myCerts){
  /* CV */
  on("cmt-cv-make",async function(){
@@ -263,28 +297,50 @@ function wireWizard(s,myCerts){
    canvas.width=Math.round(sw);canvas.height=Math.round(sh);
    canvas.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
    canvas.style.display="block";capturedQuality=qualityOf(canvas);
-   document.getElementById("cmt-scan-quality").innerHTML="<p>Quality check (on this device): score <b>"+capturedQuality.score+"/100</b> · brightness "+capturedQuality.brightness+" · sharpness "+capturedQuality.blur_variance+
-     (capturedQuality.flags.length?" · <b>"+esc(capturedQuality.flags.join(", ").replace(/_/g," "))+"</b> — retake if text is not sharp.":" · looks usable.")+"</p>";
-   capturedBlob=await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);});});
+   idOk=!capturedQuality.flags.length;
+   document.getElementById("cmt-scan-quality").innerHTML="<p>ID quality check (on this device): score <b>"+capturedQuality.score+"/100</b> · brightness "+capturedQuality.brightness+" · sharpness "+capturedQuality.blur_variance+
+     (idOk?" · <b>clear scan ✓</b>":" · <b>"+esc(capturedQuality.flags.join(", ").replace(/_/g," "))+"</b> — not clear, retake the scan on this step.")+"</p>";
+   capturedBlob=idOk?await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);}):null;
+   scanLockUpdate();});
+ /* live face scan (same step) */
+ on("cmt-face-start",async function(){
+   var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+   streams.push(stream);var v=document.getElementById("cmt-face-video");
+   v.srcObject=stream;v.style.display="block";document.getElementById("cmt-face-guide").style.display="block";
+   await v.play();});
+ on("cmt-face-retake",function(){faceBlob=null;faceOk=false;faceQuality=null;
+   var c=document.getElementById("cmt-face-canvas");if(c)c.style.display="none";
+   var q=document.getElementById("cmt-face-quality");if(q)q.innerHTML="<p>Retake: keep your whole face inside the oval, then Capture face again.</p>";
+   scanLockUpdate();});
+ on("cmt-face-capture",async function(){
+   var v=document.getElementById("cmt-face-video");
+   if(!v||!v.videoWidth)throw new Error("Open the face camera first.");
+   var canvas=document.getElementById("cmt-face-canvas");
+   canvas.width=v.videoWidth;canvas.height=v.videoHeight;
+   canvas.getContext("2d").drawImage(v,0,0,canvas.width,canvas.height);
+   canvas.style.display="block";
+   var chk=await faceCheck(canvas);faceQuality=chk.quality;faceOk=chk.ok;
+   document.getElementById("cmt-face-quality").innerHTML="<p>Face check (on this device): <b>"+(faceOk?"face visible and clear ✓":"face not clear — retake on this step")+"</b> · "+esc(chk.reason)+" Quality score "+faceQuality.score+"/100.</p>";
+   faceBlob=faceOk?await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);}):null;
+   scanLockUpdate();});
  on("cmt-scan-upload",async function(){
-   if(!capturedBlob)throw new Error("Capture a scan first.");
+   if(!idOk||!capturedBlob)throw new Error("Capture a clear ID scan first — retake if it is not clear.");
+   if(!faceOk||!faceBlob)throw new Error("Complete the live face scan first — retake until your face is visible and clear.");
    var f=new File([capturedBlob],"id-scan.jpg",{type:"image/jpeg"});
    var path=await upload("tuvio-verification",f);var doc=await saveDoc(val("cmt-id-kind")||"id_front",path);
    var scan=await rpc("tuvio_document_scan_request",{p_document:doc.id});
-   stopStreams();msg("cmt-ob-msg","Scan uploaded and queued ("+scan.status+"). "+t("ocrNote"),true);refreshWizard();});
- on("cmt-id-upload",async function(){
-   var input=document.getElementById("cmt-id-file");var f=input&&input.files&&input.files[0];
-   if(!f)throw new Error("Choose a PDF or image file first.");
-   if(f.size>10485760)throw new Error("File is too big — maximum 10 MB.");
-   var path=await upload("tuvio-verification",f);var doc=await saveDoc(val("cmt-id-kind")||"id_front",path);
-   var scan=await rpc("tuvio_document_scan_request",{p_document:doc.id});
-   msg("cmt-ob-msg","Document uploaded and scan queued ("+scan.status+").",true);refreshWizard();});
+   var ff=new File([faceBlob],"live-face-scan.jpg",{type:"image/jpeg"});
+   var fpath=await upload("tuvio-verification",ff);var fdoc=await saveDoc("live_selfie",fpath);
+   await rpc("tuvio_document_scan_request",{p_document:fdoc.id}).catch(function(){});
+   stopStreams();msg("cmt-ob-msg","ID scan + live face scan uploaded and queued ("+scan.status+"). "+t("ocrNote"),true);refreshWizard();});
  /* certificates */
  on("cmt-cert-upload",async function(){
    var input=document.getElementById("cmt-cert-files");var files=input?Array.prototype.slice.call(input.files||[]):[];
-   if(!files.length)throw new Error("Choose certificate file(s) first.");
+   if(!files.length)throw new Error("Choose at least 1 certificate PDF (1–2, as available).");
+   if(files.length>2)throw new Error("Submit 1–2 certificate PDFs at a time, as available.");
    var slug=val("cmt-cert-subject");if(!slug)throw new Error("Choose the subject this certificate proves.");
    for(var i=0;i<files.length;i++){var f=files[i];
+     if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf")throw new Error(f.name+" is not a PDF — certificates are submitted as PDF only.");
      if(f.size>10485760)throw new Error(f.name+" is too big — maximum 10 MB.");
      var path=await upload("tuvio-verification",f);var doc=await saveDoc("certificate",path);
      await rpc("tuvio_certificate_register",{p_document:doc.id,p_subject_slug:slug,
