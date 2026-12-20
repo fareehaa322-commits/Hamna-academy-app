@@ -184,7 +184,6 @@
     }
   }
 
-
     /* Logged-in dashboard: one menu system — same link+label in header,
        drawer, sidebar and bottom-nav shows once (first container wins). */
     if (role && /^\/(overview|dashboard|admin|hr|finance|support|staff|super-admin|learner|tutor|institute|company|moderator|verification|ceo)(\/|$)/.test(location.pathname)) {
@@ -291,7 +290,7 @@
     "support-tickets": "support", metrics: "reports", decisions: "approvals",
     users: "students", tutors: "teachers", institutes: "academies",
     bookings: "classes", analytics: "reports", audit: "audit", settings: "settings" };
-  var CEO_OLD_ROUTE = { "/staff": "/ceo/staff", "/support-manager": "/ceo/support",
+  var CEO_OLD_ROUTE = { "/support-manager": "/ceo/support", /* /staff stays: real Staff Management linked from the portal */
     "/moderator": "/ceo/complaints", "/verification": "/ceo/approvals",
     "/admin": "/ceo", "/super-admin": "/ceo", "/hr": "/ceo/staff",
     "/finance": "/ceo/finance" };
@@ -351,5 +350,5 @@
   var iv = setInterval(function () { schedule(); if (roleDone) clearInterval(iv); }, 2000);
   setTimeout(function () { clearInterval(iv); }, 30000);
   window.CMTRoleClean = { humanize: humanize, cleanText: cleanText,
-    version: "20261220roleclean3", role: function () { return role; } };
+    version: "20261220roleclean4", role: function () { return role; } };
 })();
