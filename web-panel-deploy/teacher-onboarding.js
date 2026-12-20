@@ -189,7 +189,7 @@ async function renderWizard(host){
   '<div class="cmt-ob-dots">'+steps.map(function(st,idx){var d=(st.satisfied||["approved","complete","waived","submitted"].indexOf(st.status)>=0)?"1":"0";return '<span data-done="'+d+'" title="'+esc(STEP_LABEL[st.step_key]||st.step_key)+'">'+(idx+1)+"</span>";}).join("")+"</div>"+
   "<p>"+esc(t("payOff"))+"</p>"+
   obPanel(1,card(t("profile"),
-   "<p>Fill your legal name, country, experience and subjects below, then Save details. Missing: <b>"+esc((s.missing||[]).join(", ")||"none")+"</b></p>"+
+   "<p>Fill your legal name, country, experience and subjects below, then Save details. Missing: <b>"+esc((s.missing||[]).map(function(x){return String(x).replace(/_/g," ");}).join(", ")||"none")+"</b></p>"+
    '<p><a href="/tutor/profile">Edit tutor profile & photo</a> · <a href="/tutor/documents">Documents page</a></p>'+
    "<h3>Start with your CV</h3><p><b>Upload your CV first</b> (PDF, DOCX or TXT). We read it in your browser and auto-fill your name, phone, email, experience, subjects and education below. Check everything, fill anything still missing manually, then Save details.</p>"+
    field("cmt-cv-file","Upload CV (PDF / DOCX / TXT, max 10 MB)","file","","accept=\".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain\"")+
