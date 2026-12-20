@@ -2,6 +2,8 @@
    verification & appeals, management controls. Payments OFF. */
 (function(){
 "use strict";
+(function(){if(document.getElementById("cmt-onboard-mobile-fix"))return;var st=document.createElement("style");st.id="cmt-onboard-mobile-fix";st.textContent="@media(max-width:640px){main{padding-bottom:96px!important}footer{position:relative!important;clear:both!important;margin-top:24px!important}.card{box-sizing:border-box!important;max-width:100%!important;overflow-wrap:break-word}input,select,textarea{box-sizing:border-box!important;max-width:100%!important;font-size:16px!important}h1{font-size:28px!important;line-height:1.15!important}.wrap{box-sizing:border-box!important;max-width:100%!important;padding-left:14px!important;padding-right:14px!important}}";document.head.appendChild(st);})();
+
 if(window.__cmtTeacherLoaded)return; window.__cmtTeacherLoaded=true;
 var db=function(){return window.TuvioAPI&&window.TuvioAPI.browserClient?window.TuvioAPI.browserClient():null;};
 var rpc=async function(n,a){var c=db();if(!c)throw new Error("not_configured");var r=await c.rpc(n,a||{});if(r.error)throw new Error(r.error.message);return r.data;};
@@ -210,7 +212,7 @@ async function mountAdmin(el){
 var MOUNTS={"/tutor/onboarding":mountOnboarding,"/tutor/blue-tick":mountBlueTick,
   "/tutor/bank":mountBank,"/tutor/earnings":mountEarnings,"/tutor/trust":mountTrust,
   "/admin/teacher-portal":mountAdmin};
-var mounting="";
+var mounting="",mountedPath="";
 async function tick(){
   var path=location.pathname.replace(/\/$/,"")||"/";
   // nav injection for teachers/staff
@@ -223,11 +225,12 @@ async function tick(){
      (path.indexOf("/tutor/")===0||path==="/jobs"||path==="/bookings"||path==="/credits")){
     if(path!=="/tutor/onboarding"){history.replaceState(null,"","/tutor/onboarding");path="/tutor/onboarding";}
   }
-  if(ROUTES[path]&&mounting!==path){
+  if(!ROUTES[path])mountedPath="";
+  if(ROUTES[path]&&mounting!==path&&mountedPath!==path){
     mounting=path;var el=mainEl();if(!el){mounting="";return;}
-    el.innerHTML=shell("Loading…","<p>Loading…</p>");
-    try{await MOUNTS[path](el);}catch(e){
-      el.innerHTML=shell("Teacher portal","<p>"+esc(e.message)+"</p><p>Please sign in with a teacher account.</p>");}
+    if(!el.querySelector("#tp-msg"))el.innerHTML=shell("Teacher onboarding","<p>Loading…</p>");
+    try{await MOUNTS[path](el);mountedPath=path;}catch(e){
+      el.innerHTML=shell("Teacher portal","<p>"+esc(e.message)+"</p><p>Please sign in with a teacher account.</p>");mountedPath=path;}
     mounting="";
   }
 }
