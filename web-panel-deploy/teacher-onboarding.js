@@ -83,7 +83,9 @@ function makeCvPdf(lines){var content="BT /F1 20 Tf 56 780 Td "+pdfEscape(lines[
 
 /* ---------- wizard ---------- */
 var wizardBusy=false,streams=[];
-function stopStreams(){streams.forEach(function(s){try{s.getTracks().forEach(function(tr){tr.stop();});}catch(e){}});streams=[];}
+function stopStreams(){if(typeof stopAuto==="function")stopAuto();streams.forEach(function(s){try{s.getTracks().forEach(function(tr){tr.stop();});}catch(e){}});streams=[];}
+function stopVideoStream(v){if(!v||!v.srcObject)return;try{v.srcObject.getTracks().forEach(function(tr){tr.stop();});}catch(e){}
+ streams=streams.filter(function(x){return x!==v.srcObject;});v.srcObject=null;}
 
 var OB_KEYS=["profile","identity","certificates","intro_video","assessment","bank","final_review"];
 var obStep=1,obWarned=0;
@@ -136,21 +138,21 @@ async function renderWizard(host){
    '<div id="cmt-cv-preview"></div>') )+
   obPanel(2,card(t("identity"),
    "<p>"+esc(t("ocrNote"))+"</p>"+
-   "<p><b>Live scanning only</b> — file upload is not available for identity. Scan your ID with the camera, then do the live face scan below on this same step.</p>"+
+   "<p><b>Live scanning only, automatic capture</b> — no file upload and no capture button. Hold your ID inside the guide: when the card is in place, steady and clear, it captures itself. Then do the live face scan below on this same step — it also captures itself when your face is visible and clear. Both then upload and queue for review automatically.</p>"+
    sel("cmt-id-kind","Document",[["id_front","Government ID — front"],["id_back","Government ID — back"]],"id_front")+
    '<div style="position:relative;max-width:520px"><video id="cmt-scan-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000"></video>'+
    '<div id="cmt-scan-guide" style="display:none;position:absolute;inset:12% 6%;border:3px dashed #fff;border-radius:12px;pointer-events:none"></div></div>'+
-   "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp.</p>"+
-   btn("cmt-scan-start","Open camera")+btn("cmt-scan-capture","Capture scan")+btn("cmt-scan-stop","Close camera")+
+   "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp. <b>Hold steady — capture is automatic.</b></p>"+
+   btn("cmt-scan-start","Open camera")+btn("cmt-scan-retake","Retake scan")+btn("cmt-scan-stop","Close camera")+
    '<div id="cmt-scan-quality"></div><canvas id="cmt-scan-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
    "<h3>Live face scan (same step)</h3>"+
-   "<p>Open the front camera, keep your whole face inside the oval, good light, no sunglasses/hat covering the face. If your face is not visible or not clear, retake here — upload stays locked until the face check passes. This is a presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
+   "<p>Open the front camera, keep your whole face inside the oval, good light, no sunglasses/hat covering the face. <b>Hold steady — capture is automatic</b> when your face is visible and clear. This is a presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
    '<div style="position:relative;max-width:420px"><video id="cmt-face-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000;transform:scaleX(-1)"></video>'+
    '<div id="cmt-face-guide" style="display:none;position:absolute;inset:8% 22%;border:3px dashed #fff;border-radius:50%;pointer-events:none"></div></div>'+
-   btn("cmt-face-start","Open face camera")+btn("cmt-face-capture","Capture face")+btn("cmt-face-retake","Retake face")+
+   btn("cmt-face-start","Open face camera")+btn("cmt-face-retake","Retake face")+
    '<div id="cmt-face-quality"></div><canvas id="cmt-face-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
-   '<button id="cmt-scan-upload" type="button" class="btn" disabled style="margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px;opacity:.45">Upload ID scan + face scan</button>'+
-   '<p id="cmt-scan-lock">Upload unlocks after a clear ID scan and a clear live face scan.</p>'+
+   '<button id="cmt-scan-upload" type="button" class="btn" style="display:none;margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px">Retry upload</button>'+
+   '<p id="cmt-scan-lock">Waiting for automatic ID scan and face scan — upload and review queue happen automatically.</p>'+
    (myScans.length?"<h3>Scan queue</h3><ul>"+myScans.map(function(x){return "<li>"+esc(String(x.created_at).slice(0,10))+" — "+pill(x.status)+(x.quality_score!=null?" · quality "+esc(x.quality_score):"")+((x.quality_flags||[]).length?" · "+esc(x.quality_flags.join(", ")):"")+"</li>";}).join("")+"</ul>":"")) )+
   obPanel(3,card(t("certificates"),
    "<p>Submit certificates as <b>PDF</b> — minimum <b>1–2 certificates, as available</b> (one PDF per certificate, or one combined PDF). Each declared subject needs its minimum approved certificates; register a combined PDF once per subject it proves and note the page in the title.</p>"+
@@ -225,7 +227,7 @@ function assessmentHtml(steps){
 
 function on(id,fn){var e=document.getElementById(id);if(e)e.onclick=function(){Promise.resolve().then(fn).catch(function(err){msg("cmt-ob-msg",err.message||String(err));});};}
 function refreshWizard(){var host=document.getElementById("cmt-ob-wizard");if(host)renderWizard(host).catch(function(e){msg("cmt-ob-msg",e.message);});}
-var capturedBlob=null,capturedQuality=null,faceBlob=null,faceQuality=null,faceOk=false,idOk=false,videoBlob=null,videoMeta=null,cvBlob=null,recorder=null,recChunks=[],recStarted=0,recTimer=null;
+var capturedBlob=null,capturedQuality=null,faceBlob=null,faceQuality=null,faceOk=false,idOk=false,autoTimers={},autoUploading=false,autoUploaded=false,videoBlob=null,videoMeta=null,cvBlob=null,recorder=null,recChunks=[],recStarted=0,recTimer=null;
 async function faceCheck(canvas){
  var q=qualityOf(canvas);
  if(q.flags.length)return {ok:false,quality:q,reason:"Picture is not clear ("+q.flags.join(", ").replace(/_/g," ")+"). Face the light, hold steady and retake."};
@@ -248,11 +250,41 @@ async function faceCheck(canvas){
  return {ok:true,quality:q,reason:"Face visible and clear (device check; reviewer confirms manually)."};
 }
 function scanLockUpdate(){
- var b=document.getElementById("cmt-scan-upload"),lock=document.getElementById("cmt-scan-lock");
- var ready=!!(idOk&&capturedBlob&&faceOk&&faceBlob);
- if(b){b.disabled=!ready;b.style.opacity=ready?"1":".45";}
- if(lock)lock.textContent=ready?"ID scan and face scan are clear — you can upload now.":
-   ("Upload unlocks after "+(!idOk?"a clear ID scan":"")+( !idOk&&!faceOk?" and ":"")+(!faceOk?"a clear live face scan":"")+".");
+ var lock=document.getElementById("cmt-scan-lock");
+ if(lock&&!autoUploading&&!autoUploaded)lock.textContent=(idOk&&faceOk)?
+   "Both scans captured — uploading and queuing automatically…":
+   ("Automatic capture: "+(idOk?"ID scan captured ✓":"waiting for a clear, steady ID card in the guide")+" · "+
+    (faceOk?"face scan captured ✓":"waiting for a visible, clear face")+".");
+}
+function stopAuto(kind){Object.keys(autoTimers).forEach(function(k){
+ if(kind&&k!==kind)return;clearInterval(autoTimers[k]);delete autoTimers[k];});}
+/* small grayscale signature for stability (frame-to-frame difference) */
+function frameSig(canvas){var w=64,h=Math.max(1,Math.round(canvas.height*64/canvas.width));
+ var tmp=document.createElement("canvas");tmp.width=w;tmp.height=h;var x=tmp.getContext("2d");
+ x.drawImage(canvas,0,0,w,h);var d=x.getImageData(0,0,w,h).data,sig=new Float32Array(w*h);
+ for(var i=0;i<w*h;i++)sig[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];return sig;}
+function sigDiff(a,b){if(!a||!b||a.length!==b.length)return 999;var t=0;
+ for(var i=0;i<a.length;i++)t+=Math.abs(a[i]-b[i]);return t/a.length;}
+async function maybeAutoUpload(){
+ if(autoUploading||autoUploaded||!idOk||!capturedBlob||!faceOk||!faceBlob)return;
+ autoUploading=true;scanLockUpdate();
+ var lock=document.getElementById("cmt-scan-lock");
+ if(lock)lock.textContent="Both scans captured — uploading and queuing for review automatically…";
+ try{
+  var f=new File([capturedBlob],"id-scan.jpg",{type:"image/jpeg"});
+  var path=await upload("tuvio-verification",f);var doc=await saveDoc(val("cmt-id-kind")||"id_front",path);
+  var scan=await rpc("tuvio_document_scan_request",{p_document:doc.id});
+  var ff=new File([faceBlob],"live-face-scan.jpg",{type:"image/jpeg"});
+  var fpath=await upload("tuvio-verification",ff);var fdoc=await saveDoc("live_selfie",fpath);
+  await rpc("tuvio_document_scan_request",{p_document:fdoc.id}).catch(function(){});
+  autoUploaded=true;autoUploading=false;
+  if(lock)lock.textContent="ID scan + live face scan uploaded and queued for review ("+scan.status+").";
+  msg("cmt-ob-msg","ID scan + live face scan captured automatically, uploaded and queued ("+scan.status+"). "+t("ocrNote"),true);
+  refreshWizard();
+ }catch(e){autoUploading=false;
+  var b=document.getElementById("cmt-scan-upload");if(b)b.style.display="";
+  if(lock)lock.textContent="Automatic upload failed: "+(e.message||e)+" — tap Retry upload.";
+ }
 }
 function wireWizard(s,myCerts){
  /* CV */
@@ -275,60 +307,106 @@ function wireWizard(s,myCerts){
    var f=new File([cvBlob],"choosemytutor-cv.pdf",{type:"application/pdf"});
    var path=await upload("tuvio-verification",f);await saveDoc("cv",path);
    msg("cmt-ob-msg","CV uploaded for review.",true);refreshWizard();});
- /* identity camera scan */
+ /* identity camera scan: AUTOMATIC capture when card in guide, steady, clear */
+ function autoIdLoop(){
+  stopAuto("id");var prev=null,steady=0,busy=false;
+  var status=function(txt){var e=document.getElementById("cmt-scan-quality");if(e)e.innerHTML="<p>"+txt+"</p>";};
+  status("Camera open — fit the whole card inside the dashed guide and hold steady. Capture is automatic.");
+  autoTimers.id=setInterval(async function(){
+   if(busy||idOk)return;busy=true;
+   try{
+    var v=document.getElementById("cmt-scan-video");
+    if(!v||!v.videoWidth){busy=false;return;}
+    var probe=document.createElement("canvas");
+    var sx=v.videoWidth*0.06,sy=v.videoHeight*0.12,sw=v.videoWidth*0.88,sh=v.videoHeight*0.76;
+    probe.width=Math.round(sw);probe.height=Math.round(sh);
+    probe.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,probe.width,probe.height);
+    var q=qualityOf(probe),sig=frameSig(probe),diff=sigDiff(prev,sig);prev=sig;
+    /* card present+clear: no quality flags, enough detail/edges (text), good brightness */
+    var clear=!q.flags.length&&q.blur_variance>=120&&q.score>=70;
+    if(!clear){steady=0;
+     status(q.flags.length?("Not clear yet ("+esc(q.flags.join(", ").replace(/_/g," "))+" ) — adjust light/angle, keep the whole card in the guide."):
+       "Card not detected clearly yet — fill the guide with the card, avoid glare, keep text sharp.");
+     busy=false;return;}
+    if(diff>7){steady=0;status("Card detected ✓ — hold steady…");busy=false;return;}
+    steady++;
+    if(steady<3){status("Card detected ✓ — hold steady… ("+steady+"/3)");busy=false;return;}
+    /* capture automatically */
+    stopAuto("id");
+    var canvas=document.getElementById("cmt-scan-canvas");
+    canvas.width=probe.width;canvas.height=probe.height;
+    canvas.getContext("2d").drawImage(probe,0,0);canvas.style.display="block";
+    capturedQuality=q;idOk=true;
+    capturedBlob=await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);});
+    status("<b>Captured automatically ✓</b> ID quality score <b>"+q.score+"/100</b> · brightness "+q.brightness+" · sharpness "+q.blur_variance+".");
+    stopVideoStream(v);v.style.display="none";
+    var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";
+    scanLockUpdate();maybeAutoUpload();
+   }catch(e){/* keep trying */}
+   busy=false;
+  },450);
+ }
  on("cmt-scan-start",async function(){
+   capturedBlob=null;idOk=false;autoUploaded=false;
    var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
    streams.push(stream);var v=document.getElementById("cmt-scan-video");
    v.srcObject=stream;v.style.display="block";document.getElementById("cmt-scan-guide").style.display="block";
-   await v.play();});
- on("cmt-scan-stop",function(){stopStreams();
-   var v=document.getElementById("cmt-scan-video");if(v)v.style.display="none";
-   var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";});
- on("cmt-scan-capture",async function(){
+   await v.play();autoIdLoop();scanLockUpdate();});
+ on("cmt-scan-retake",async function(){
+   stopAuto("id");capturedBlob=null;capturedQuality=null;idOk=false;autoUploaded=false;
+   var c=document.getElementById("cmt-scan-canvas");if(c)c.style.display="none";
    var v=document.getElementById("cmt-scan-video");
-   if(!v||!v.videoWidth)throw new Error("Open the camera first.");
-   var canvas=document.getElementById("cmt-scan-canvas");
-   /* crop to guide area: inset 12% top/bottom, 6% sides */
-   var sx=v.videoWidth*0.06,sy=v.videoHeight*0.12,sw=v.videoWidth*0.88,sh=v.videoHeight*0.76;
-   canvas.width=Math.round(sw);canvas.height=Math.round(sh);
-   canvas.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-   canvas.style.display="block";capturedQuality=qualityOf(canvas);
-   idOk=!capturedQuality.flags.length;
-   document.getElementById("cmt-scan-quality").innerHTML="<p>ID quality check (on this device): score <b>"+capturedQuality.score+"/100</b> · brightness "+capturedQuality.brightness+" · sharpness "+capturedQuality.blur_variance+
-     (idOk?" · <b>clear scan ✓</b>":" · <b>"+esc(capturedQuality.flags.join(", ").replace(/_/g," "))+"</b> — not clear, retake the scan on this step.")+"</p>";
-   capturedBlob=idOk?await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);}):null;
+   if(v&&v.srcObject){autoIdLoop();}
+   else{document.getElementById("cmt-scan-start").click();}
    scanLockUpdate();});
- /* live face scan (same step) */
+ on("cmt-scan-stop",function(){stopAuto("id");
+   var v=document.getElementById("cmt-scan-video");stopVideoStream(v);if(v)v.style.display="none";
+   var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";});
+ /* live face scan: AUTOMATIC capture when face visible, steady, clear */
+ function autoFaceLoop(){
+  stopAuto("face");var prev=null,steady=0,busy=false;
+  var status=function(txt){var e=document.getElementById("cmt-face-quality");if(e)e.innerHTML="<p>"+txt+"</p>";};
+  status("Face camera open — keep your whole face inside the oval and hold steady. Capture is automatic.");
+  autoTimers.face=setInterval(async function(){
+   if(busy||faceOk)return;busy=true;
+   try{
+    var v=document.getElementById("cmt-face-video");
+    if(!v||!v.videoWidth){busy=false;return;}
+    var probe=document.createElement("canvas");
+    probe.width=v.videoWidth;probe.height=v.videoHeight;
+    probe.getContext("2d").drawImage(v,0,0,probe.width,probe.height);
+    var chk=await faceCheck(probe),sig=frameSig(probe),diff=sigDiff(prev,sig);prev=sig;
+    if(!chk.ok){steady=0;status(esc(chk.reason));busy=false;return;}
+    if(diff>9){steady=0;status("Face visible ✓ — hold steady…");busy=false;return;}
+    steady++;
+    if(steady<2){status("Face visible ✓ — hold steady… ("+steady+"/2)");busy=false;return;}
+    stopAuto("face");
+    var canvas=document.getElementById("cmt-face-canvas");
+    canvas.width=probe.width;canvas.height=probe.height;
+    canvas.getContext("2d").drawImage(probe,0,0);canvas.style.display="block";
+    faceQuality=chk.quality;faceOk=true;
+    faceBlob=await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);});
+    status("<b>Captured automatically ✓</b> Face visible and clear. Quality score "+faceQuality.score+"/100.");
+    stopVideoStream(v);v.style.display="none";
+    var g=document.getElementById("cmt-face-guide");if(g)g.style.display="none";
+    scanLockUpdate();maybeAutoUpload();
+   }catch(e){/* keep trying */}
+   busy=false;
+  },550);
+ }
  on("cmt-face-start",async function(){
+   faceBlob=null;faceOk=false;autoUploaded=false;
    var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
    streams.push(stream);var v=document.getElementById("cmt-face-video");
    v.srcObject=stream;v.style.display="block";document.getElementById("cmt-face-guide").style.display="block";
-   await v.play();});
- on("cmt-face-retake",function(){faceBlob=null;faceOk=false;faceQuality=null;
+   await v.play();autoFaceLoop();scanLockUpdate();});
+ on("cmt-face-retake",function(){stopAuto("face");faceBlob=null;faceOk=false;faceQuality=null;autoUploaded=false;
    var c=document.getElementById("cmt-face-canvas");if(c)c.style.display="none";
-   var q=document.getElementById("cmt-face-quality");if(q)q.innerHTML="<p>Retake: keep your whole face inside the oval, then Capture face again.</p>";
-   scanLockUpdate();});
- on("cmt-face-capture",async function(){
    var v=document.getElementById("cmt-face-video");
-   if(!v||!v.videoWidth)throw new Error("Open the face camera first.");
-   var canvas=document.getElementById("cmt-face-canvas");
-   canvas.width=v.videoWidth;canvas.height=v.videoHeight;
-   canvas.getContext("2d").drawImage(v,0,0,canvas.width,canvas.height);
-   canvas.style.display="block";
-   var chk=await faceCheck(canvas);faceQuality=chk.quality;faceOk=chk.ok;
-   document.getElementById("cmt-face-quality").innerHTML="<p>Face check (on this device): <b>"+(faceOk?"face visible and clear ✓":"face not clear — retake on this step")+"</b> · "+esc(chk.reason)+" Quality score "+faceQuality.score+"/100.</p>";
-   faceBlob=faceOk?await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);}):null;
+   if(v&&v.srcObject){autoFaceLoop();}
+   else{document.getElementById("cmt-face-start").click();}
    scanLockUpdate();});
- on("cmt-scan-upload",async function(){
-   if(!idOk||!capturedBlob)throw new Error("Capture a clear ID scan first — retake if it is not clear.");
-   if(!faceOk||!faceBlob)throw new Error("Complete the live face scan first — retake until your face is visible and clear.");
-   var f=new File([capturedBlob],"id-scan.jpg",{type:"image/jpeg"});
-   var path=await upload("tuvio-verification",f);var doc=await saveDoc(val("cmt-id-kind")||"id_front",path);
-   var scan=await rpc("tuvio_document_scan_request",{p_document:doc.id});
-   var ff=new File([faceBlob],"live-face-scan.jpg",{type:"image/jpeg"});
-   var fpath=await upload("tuvio-verification",ff);var fdoc=await saveDoc("live_selfie",fpath);
-   await rpc("tuvio_document_scan_request",{p_document:fdoc.id}).catch(function(){});
-   stopStreams();msg("cmt-ob-msg","ID scan + live face scan uploaded and queued ("+scan.status+"). "+t("ocrNote"),true);refreshWizard();});
+ on("cmt-scan-upload",function(){autoUploaded=false;maybeAutoUpload();});
  /* certificates */
  on("cmt-cert-upload",async function(){
    var input=document.getElementById("cmt-cert-files");var files=input?Array.prototype.slice.call(input.files||[]):[];
@@ -705,7 +783,7 @@ async function tick(){
     var main=document.getElementById("main")||document.querySelector("main");
     if(main&&main.textContent.indexOf("Teacher onboarding")>=0){
       wizardBusy=true;var host=document.createElement("div");host.id="cmt-ob-wizard";
-      host.innerHTML="<p>Loading 8-step onboarding…</p>";
+      host.innerHTML="<p>Loading 7-step onboarding…</p>";
       (main.querySelector(".wrap")||main).appendChild(host);
       renderWizard(host).catch(function(e){host.innerHTML="<p>"+esc(e.message)+"</p>";})
         .then(function(){wizardBusy=false;});}}
