@@ -8,7 +8,10 @@
    Supabase client: window.TuvioAPI.browserClient() (same pattern as
    staff.js), falling back to a client built from TUVIO_CONFIG which
    shares the persisted session in localStorage.
-   Labels are English for now — i18n for this portal is incomplete.
+   i18n: EN/UR/AR/ZH/MS via the site language mechanism
+   (localStorage leresta-ui-lang, fallback tuvio-lang; only the
+   selected language renders; brand ChooseMyTutor untranslated).
+   Exports: CSV, Excel (.xls SpreadsheetML, client-side, no CDN), Print/PDF.
    Action verbs sent to RPCs (backend must accept these):
      tuvio_ceo_user_action: suspend | restore | approve | reject |
        blue_tick_grant | blue_tick_remove | edit (p_reason = JSON {name,country})
@@ -40,12 +43,12 @@
   function fmtDate(v) {
     if (!v) return "—";
     var d = new Date(v);
-    return isNaN(d) ? String(v) : d.toLocaleString();
+    return isNaN(d) ? String(v) : d.toLocaleString(CP_LOCALE);
   }
   function fmtVal(v) {
     if (v == null || v === "") return "—";
-    if (typeof v === "boolean") return v ? "Yes" : "No";
-    if (typeof v === "number") return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    if (typeof v === "boolean") return T(v ? "Yes" : "No");
+    if (typeof v === "number") return v.toLocaleString(CP_LOCALE, { maximumFractionDigits: 2 });
     if (Array.isArray(v)) return v.map(fmtVal).join(", ") || "—";
     if (typeof v === "object") return JSON.stringify(v);
     var s = String(v);
@@ -53,7 +56,7 @@
     return s;
   }
   function money(v) {
-    return v == null || v === "" ? "—" : "$" + Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return v == null || v === "" ? "—" : "$" + Number(v).toLocaleString(CP_LOCALE, { maximumFractionDigits: 2 });
   }
   function label(k) {
     return String(k).replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
@@ -121,9 +124,9 @@
   }
   async function rpc(name, args) {
     var c = client();
-    if (!c) throw new Error("Site is not configured yet.");
+    if (!c) throw new Error(T("Site is not configured yet."));
     var r = await c.rpc(name, args || {});
-    if (r && r.error) throw new Error(r.error.message || "Request failed");
+    if (r && r.error) throw new Error(r.error.message || T("Request failed"));
     return r ? r.data : null;
   }
   function isMfaError(e) {
@@ -156,6 +159,414 @@
     student: ["students", "learner"], teacher: ["tutor", "teachers", "tutors"],
     academy: ["academies", "institute", "institutes"], company: ["companies", "organisation", "organization"]
   };
+
+  /* ---------------- i18n (site language mechanism) ----------------
+     Selected language: localStorage "leresta-ui-lang" (primary, set by the
+     header/drawer selector, switching reloads the page), falling back to
+     "tuvio-lang" — same order as batchb-auth.js / phase43e.js. Only the
+     selected language is rendered; default English. Brand ChooseMyTutor
+     is never translated. Rows: [EN, UR, AR, ZH, MS] like the site corpus.
+     User/DB content (names, emails, stored text) is shown as entered. */
+  var CP_LANGS = ["en", "ur", "ar", "zh", "ms"];
+  var CP_LANG = (function () {
+    var l = "en";
+    try { l = localStorage.getItem("leresta-ui-lang") || localStorage.getItem("tuvio-lang") || "en"; }
+    catch (e) { /* storage unavailable: English */ }
+    return CP_LANGS.indexOf(l) >= 0 ? l : "en";
+  })();
+  var CP_LOCALE = { en: "en", ur: "ur-PK", ar: "ar", zh: "zh-CN", ms: "ms-MY" }[CP_LANG];
+  var CP_ROWS = [
+    /* sidebar sections (18) */
+    ["Dashboard", "ڈیش بورڈ", "لوحة التحكم", "仪表盘", "Papan pemuka"],
+    ["Approvals & Verification", "منظوریاں اور تصدیق", "الموافقات والتحقق", "审批与验证", "Kelulusan & Pengesahan"],
+    ["Students", "طلبہ", "الطلاب", "学生", "Pelajar"],
+    ["Teachers", "اساتذہ", "المعلمون", "教师", "Guru"],
+    ["Academies", "اکیڈمیاں", "الأكاديميات", "学院", "Akademi"],
+    ["Companies", "کمپنیاں", "الشركات", "公司", "Syarikat"],
+    ["Staff & Permissions", "عملہ اور اجازتیں", "الموظفون والأذونات", "员工与权限", "Kakitangan & Kebenaran"],
+    ["Student Requirements", "طلبہ کی ضروریات", "متطلبات الطلاب", "学生需求", "Keperluan Pelajar"],
+    ["Courses", "کورسز", "الدورات", "课程", "Kursus"],
+    ["Classes & Bookings", "کلاسز اور بکنگز", "الحصص والحجوزات", "课程与预订", "Kelas & Tempahan"],
+    ["Finance", "مالیات", "المالية", "财务", "Kewangan"],
+    ["Live Support", "لائیو سپورٹ", "الدعم المباشر", "在线支持", "Sokongan Langsung"],
+    ["Complaints & Disputes", "شکایات اور تنازعات", "الشكاوى والنزاعات", "投诉与纠纷", "Aduan & Pertikaian"],
+    ["Suspensions & Appeals", "معطلیاں اور اپیلیں", "الإيقافات والطعون", "停用与申诉", "Penggantungan & Rayuan"],
+    ["Marketing & Ads", "مارکیٹنگ اور اشتہارات", "التسويق والإعلانات", "营销与广告", "Pemasaran & Iklan"],
+    ["Reports & Analytics", "رپورٹس اور تجزیات", "التقارير والتحليلات", "报告与分析", "Laporan & Analitik"],
+    ["Audit Logs", "آڈٹ لاگز", "سجلات التدقيق", "审计日志", "Log Audit"],
+    ["Platform Settings", "پلیٹ فارم ترتیبات", "إعدادات المنصة", "平台设置", "Tetapan Platform"],
+    /* shell / top bar / exports */
+    ["CEO menu", "CEO مینیو", "قائمة الرئيس التنفيذي", "CEO 菜单", "Menu CEO"],
+    ["CEO Portal", "CEO پورٹل", "بوابة الرئيس التنفيذي", "CEO 门户", "Portal CEO"],
+    ["ChooseMyTutor control room", "ChooseMyTutor کنٹرول روم", "غرفة تحكم ChooseMyTutor", "ChooseMyTutor 控制室", "Bilik kawalan ChooseMyTutor"],
+    ["CEO portal", "CEO پورٹل", "بوابة الرئيس التنفيذي", "CEO 门户", "Portal CEO"],
+    ["Notifications", "اطلاعات", "الإشعارات", "通知", "Pemberitahuan"],
+    ["Refresh", "تازہ کریں", "تحديث", "刷新", "Muat semula"],
+    ["Export CSV", "CSV برآمد کریں", "تصدير CSV", "导出 CSV", "Eksport CSV"],
+    ["Export Excel", "Excel برآمد کریں", "تصدير Excel", "导出 Excel", "Eksport Excel"],
+    ["Print / PDF", "پرنٹ / PDF", "طباعة / PDF", "打印 / PDF", "Cetak / PDF"],
+    ["Loading notifications…", "اطلاعات لوڈ ہو رہی ہیں…", "جارٍ تحميل الإشعارات…", "正在加载通知…", "Memuatkan pemberitahuan…"],
+    ["No notifications.", "کوئی اطلاع نہیں۔", "لا توجد إشعارات.", "没有通知。", "Tiada pemberitahuan."],
+    ["Loading…", "لوڈ ہو رہا ہے…", "جارٍ التحميل…", "加载中…", "Memuatkan…"],
+    ["No records.", "کوئی ریکارڈ نہیں۔", "لا توجد سجلات.", "没有记录。", "Tiada rekod."],
+    ["Records", "ریکارڈز", "السجلات", "记录", "Rekod"],
+    ["Actions", "اقدامات", "الإجراءات", "操作", "Tindakan"],
+    ["Yes", "ہاں", "نعم", "是", "Ya"],
+    ["No", "نہیں", "لا", "否", "Tidak"],
+    ["Close", "بند کریں", "إغلاق", "关闭", "Tutup"],
+    ["Confirm", "تصدیق کریں", "تأكيد", "确认", "Sahkan"],
+    ["Cancel", "منسوخ کریں", "إلغاء", "取消", "Batal"],
+    ["Apply", "لاگو کریں", "تطبيق", "应用", "Guna"],
+    ["Save", "محفوظ کریں", "حفظ", "保存", "Simpan"],
+    ["Reason", "وجہ", "السبب", "原因", "Sebab"],
+    ["(required, recorded in audit log)", "(لازمی، آڈٹ لاگ میں درج ہوگی)", "(مطلوب، يُسجَّل في سجل التدقيق)", "（必填，将记入审计日志）", "(wajib, direkod dalam log audit)"],
+    ["(optional)", "(اختیاری)", "(اختياري)", "（可选）", "(pilihan)"],
+    ["Please write a reason first.", "پہلے وجہ لکھیں۔", "يرجى كتابة السبب أولاً.", "请先填写原因。", "Sila tulis sebab dahulu."],
+    /* auth gates */
+    ["Please sign in", "براہ کرم سائن ان کریں", "يرجى تسجيل الدخول", "请登录", "Sila log masuk"],
+    ["This is the CEO area. Sign in with the CEO account to continue. No portal data is shown before sign-in.",
+      "یہ CEO کا حصہ ہے۔ جاری رکھنے کے لیے CEO اکاؤنٹ سے سائن ان کریں۔ سائن ان سے پہلے پورٹل کا کوئی ڈیٹا نہیں دکھایا جاتا۔",
+      "هذه منطقة الرئيس التنفيذي. سجّل الدخول بحساب الرئيس التنفيذي للمتابعة. لا تُعرض أي بيانات للبوابة قبل تسجيل الدخول.",
+      "这是 CEO 区域。请使用 CEO 账户登录后继续。登录前不显示任何门户数据。",
+      "Ini kawasan CEO. Log masuk dengan akaun CEO untuk meneruskan. Tiada data portal ditunjukkan sebelum log masuk."],
+    ["Sign in", "سائن ان کریں", "تسجيل الدخول", "登录", "Log masuk"],
+    ["No access", "رسائی نہیں", "لا يوجد وصول", "无访问权限", "Tiada akses"],
+    ["Your account{role} does not have CEO portal access. Only the CEO (and Super Admin) can open this area.",
+      "آپ کے اکاؤنٹ{role} کو CEO پورٹل تک رسائی نہیں۔ صرف CEO (اور Super Admin) یہ حصہ کھول سکتے ہیں۔",
+      "حسابك{role} ليس له وصول إلى بوابة الرئيس التنفيذي. الرئيس التنفيذي فقط (والمشرف الأعلى) يمكنه فتح هذه المنطقة.",
+      "您的账户{role}没有 CEO 门户访问权限。只有 CEO（和超级管理员）可以打开此区域。",
+      "Akaun anda{role} tiada akses portal CEO. Hanya CEO (dan Super Admin) boleh membuka kawasan ini."],
+    ["Go to my dashboard", "میرے ڈیش بورڈ پر جائیں", "الانتقال إلى لوحة التحكم الخاصة بي", "前往我的仪表盘", "Pergi ke papan pemuka saya"],
+    ["Authenticator (MFA) required", "Authenticator (MFA) درکار ہے", "المصادقة (MFA) مطلوبة", "需要身份验证器 (MFA)", "Pengesah (MFA) diperlukan"],
+    ["CEO approvals and portal data stay locked until an authenticator app is enrolled and verified for this account. This is a security rule — nothing is broken.",
+      "CEO منظوریاں اور پورٹل ڈیٹا اس وقت تک بند رہیں گے جب تک اس اکاؤنٹ کے لیے authenticator ایپ درج اور تصدیق شدہ نہ ہو۔ یہ حفاظتی اصول ہے — کچھ خراب نہیں۔",
+      "تبقى موافقات الرئيس التنفيذي وبيانات البوابة مقفلة حتى يتم تسجيل تطبيق مصادقة والتحقق منه لهذا الحساب. هذه قاعدة أمنية — لا شيء معطّل.",
+      "在为此账户注册并验证身份验证器应用之前，CEO 审批和门户数据将保持锁定。这是安全规则——并非故障。",
+      "Kelulusan CEO dan data portal kekal dikunci sehingga aplikasi pengesah didaftarkan dan disahkan untuk akaun ini. Ini peraturan keselamatan — tiada apa yang rosak."],
+    ["Next step:", "اگلا قدم:", "الخطوة التالية:", "下一步：", "Langkah seterusnya:"],
+    ["open Settings, enrol the authenticator, enter the 6-digit code, then come back here and press Refresh.",
+      "ترتیبات کھولیں، authenticator درج کریں، 6 ہندسوں کا کوڈ درج کریں، پھر یہاں واپس آ کر تازہ کریں دبائیں۔",
+      "افتح الإعدادات، سجّل المصادقة، أدخل الرمز المكوّن من 6 أرقام، ثم عد إلى هنا واضغط تحديث.",
+      "打开设置，注册身份验证器，输入 6 位验证码，然后回到此处点击刷新。",
+      "buka Tetapan, daftarkan pengesah, masukkan kod 6 digit, kemudian kembali ke sini dan tekan Muat semula."],
+    ["Open Settings to enrol authenticator", "authenticator درج کرنے کے لیے ترتیبات کھولیں", "افتح الإعدادات لتسجيل المصادقة", "打开设置注册身份验证器", "Buka Tetapan untuk mendaftar pengesah"],
+    ["I have verified — Refresh", "میں نے تصدیق کر لی — تازہ کریں", "لقد تحققت — تحديث", "我已验证 — 刷新", "Saya telah sahkan — Muat semula"],
+    ["Checking sign-in…", "سائن ان جانچا جا رہا ہے…", "جارٍ التحقق من تسجيل الدخول…", "正在检查登录…", "Menyemak log masuk…"],
+    ["Could not open CEO portal", "CEO پورٹل نہیں کھل سکا", "تعذر فتح بوابة الرئيس التنفيذي", "无法打开 CEO 门户", "Tidak dapat membuka portal CEO"],
+    ["Site is not configured yet.", "سائٹ ابھی ترتیب نہیں دی گئی۔", "لم يتم تكوين الموقع بعد.", "网站尚未配置。", "Tapak belum dikonfigurasikan."],
+    ["Request failed", "درخواست ناکام ہوئی", "فشل الطلب", "请求失败", "Permintaan gagal"],
+    /* dashboard */
+    ["Period", "مدت", "الفترة", "期间", "Tempoh"],
+    ["Last {days} days", "پچھلے {days} دن", "آخر {days} يومًا", "最近 {days} 天", "{days} hari lepas"],
+    ["Signed in as {who} ({role}) · last {days} days. Click a card to open that section.",
+      "{who} ({role}) کے طور پر سائن ان · پچھلے {days} دن۔ سیکشن کھولنے کے لیے کارڈ پر کلک کریں۔",
+      "تم تسجيل الدخول باسم {who} ({role}) · آخر {days} يومًا. انقر على بطاقة لفتح ذلك القسم.",
+      "已以 {who} ({role}) 登录 · 最近 {days} 天。点击卡片打开该部分。",
+      "Log masuk sebagai {who} ({role}) · {days} hari lepas. Klik kad untuk membuka bahagian itu."],
+    ["No headline numbers returned yet.", "ابھی کوئی اہم اعداد واپس نہیں آئے۔", "لم تُرجع أي أرقام رئيسية بعد.", "尚未返回主要数据。", "Tiada angka utama dipulangkan lagi."],
+    ["Activity", "سرگرمی", "النشاط", "活动", "Aktiviti"],
+    ["Activity chart", "سرگرمی چارٹ", "مخطط النشاط", "活动图表", "Carta aktiviti"],
+    ["peak", "زیادہ سے زیادہ", "الذروة", "峰值", "puncak"],
+    ["Urgent — needs attention", "فوری — توجہ درکار ہے", "عاجل — يحتاج إلى انتباه", "紧急 — 需要关注", "Segera — perlu perhatian"],
+    ["Nothing urgent right now.", "اس وقت کچھ فوری نہیں۔", "لا شيء عاجل الآن.", "目前没有紧急事项。", "Tiada perkara segera sekarang."],
+    ["Recent activity", "حالیہ سرگرمی", "النشاط الأخير", "最近活动", "Aktiviti terkini"],
+    ["No recent activity returned.", "کوئی حالیہ سرگرمی واپس نہیں آئی۔", "لم يُرجع أي نشاط أخير.", "未返回最近活动。", "Tiada aktiviti terkini dipulangkan."],
+    /* users list + actions */
+    ["Search name / email / ID", "نام / ای میل / ID تلاش کریں", "ابحث بالاسم / البريد / الرقم", "搜索姓名 / 邮箱 / ID", "Cari nama / e-mel / ID"],
+    ["Search…", "تلاش کریں…", "ابحث…", "搜索…", "Cari…"],
+    ["Status", "حیثیت", "الحالة", "状态", "Status"],
+    ["All statuses", "تمام حیثیتیں", "كل الحالات", "所有状态", "Semua status"],
+    ["Country", "ملک", "الدولة", "国家", "Negara"],
+    ["No matching records.", "کوئی ملتا جلتا ریکارڈ نہیں۔", "لا توجد سجلات مطابقة.", "没有匹配的记录。", "Tiada rekod sepadan."],
+    ["View", "دیکھیں", "عرض", "查看", "Lihat"],
+    ["Restore", "بحال کریں", "استعادة", "恢复", "Pulihkan"],
+    ["Suspend", "معطل کریں", "إيقاف", "停用", "Gantung"],
+    ["Approve", "منظور کریں", "موافقة", "批准", "Luluskan"],
+    ["Reject", "مسترد کریں", "رفض", "拒绝", "Tolak"],
+    ["Blue tick", "نیلا ٹک", "العلامة الزرقاء", "蓝色认证标记", "Tanda biru"],
+    ["Remove blue tick", "نیلا ٹک ہٹائیں", "إزالة العلامة الزرقاء", "移除蓝色认证标记", "Buang tanda biru"],
+    ["View as", "اس کے طور پر دیکھیں", "العرض باسم", "以此身份查看", "Lihat sebagai"],
+    ["Password reset", "پاس ورڈ دوبارہ ترتیب", "إعادة تعيين كلمة المرور", "重置密码", "Set semula kata laluan"],
+    ["Suspend {name}", "{name} کو معطل کریں", "إيقاف {name}", "停用 {name}", "Gantung {name}"],
+    ["Restore {name}", "{name} کو بحال کریں", "استعادة {name}", "恢复 {name}", "Pulihkan {name}"],
+    ["Approve {name}", "{name} کو منظور کریں", "الموافقة على {name}", "批准 {name}", "Luluskan {name}"],
+    ["Reject {name}", "{name} کو مسترد کریں", "رفض {name}", "拒绝 {name}", "Tolak {name}"],
+    ["Give blue tick to {name}", "{name} کو نیلا ٹک دیں", "منح العلامة الزرقاء لـ {name}", "为 {name} 授予蓝色认证标记", "Beri tanda biru kepada {name}"],
+    ["Remove blue tick from {name}", "{name} سے نیلا ٹک ہٹائیں", "إزالة العلامة الزرقاء من {name}", "移除 {name} 的蓝色认证标记", "Buang tanda biru daripada {name}"],
+    ["They will lose access until restored.", "بحالی تک ان کی رسائی ختم رہے گی۔", "سيفقدون الوصول حتى تتم استعادتهم.", "在恢复之前他们将失去访问权限。", "Mereka akan kehilangan akses sehingga dipulihkan."],
+    ["Blue tick is completely free and means identity/qualification verified by Admin/Super Admin/CEO.",
+      "نیلا ٹک مکمل مفت ہے اور اس کا مطلب ہے شناخت/اہلیت Admin/Super Admin/CEO سے تصدیق شدہ ہے۔",
+      "العلامة الزرقاء مجانية تمامًا وتعني أن الهوية/المؤهلات موثقة من المشرف/المشرف الأعلى/الرئيس التنفيذي.",
+      "蓝色认证标记完全免费，表示身份/资质已由管理员/超级管理员/CEO 验证。",
+      "Tanda biru adalah percuma sepenuhnya dan bermakna identiti/kelayakan disahkan oleh Admin/Super Admin/CEO."],
+    ["The verified blue tick will be removed.", "تصدیق شدہ نیلا ٹک ہٹا دیا جائے گا۔", "ستتم إزالة العلامة الزرقاء الموثقة.", "已验证的蓝色认证标记将被移除。", "Tanda biru yang disahkan akan dibuang."],
+    ["Done: {title}.", "ہو گیا: {title}۔", "تم: {title}.", "完成：{title}。", "Selesai: {title}."],
+    ["Send password reset to {name}", "{name} کو پاس ورڈ دوبارہ ترتیب بھیجیں", "إرسال إعادة تعيين كلمة المرور إلى {name}", "向 {name} 发送密码重置", "Hantar set semula kata laluan kepada {name}"],
+    ["A reset link will be emailed to {email}. You never see or set their password. The request is audit-logged.",
+      "دوبارہ ترتیب کا لنک {email} پر ای میل کیا جائے گا۔ آپ ان کا پاس ورڈ کبھی نہیں دیکھتے یا مقرر کرتے۔ درخواست آڈٹ لاگ میں درج ہوتی ہے۔",
+      "سيُرسل رابط إعادة التعيين إلى {email}. أنت لا ترى كلمة مرورهم أو تعيّنها أبدًا. الطلب مسجل في سجل التدقيق.",
+      "重置链接将发送到 {email}。您永远不会看到或设置他们的密码。该请求会记入审计日志。",
+      "Pautan set semula akan diemelkan ke {email}. Anda tidak pernah melihat atau menetapkan kata laluan mereka. Permintaan direkod dalam log audit."],
+    ["No email on this record — cannot send a reset link.", "اس ریکارڈ پر ای میل نہیں — دوبارہ ترتیب کا لنک نہیں بھیجا جا سکتا۔", "لا يوجد بريد في هذا السجل — لا يمكن إرسال رابط إعادة التعيين.", "此记录没有邮箱——无法发送重置链接。", "Tiada e-mel pada rekod ini — tidak dapat menghantar pautan set semula."],
+    ["Password reset email sent to {email}.", "پاس ورڈ دوبارہ ترتیب کی ای میل {email} پر بھیج دی گئی۔", "تم إرسال بريد إعادة تعيين كلمة المرور إلى {email}.", "密码重置邮件已发送至 {email}。", "E-mel set semula kata laluan dihantar ke {email}."],
+    /* user detail / edit */
+    ["Viewing as (read-only): {name}", "اس کے طور پر دیکھ رہے ہیں (صرف پڑھنا): {name}", "العرض باسم (للقراءة فقط): {name}", "以此身份查看（只读）：{name}", "Melihat sebagai (baca sahaja): {name}"],
+    ["Loading full record…", "مکمل ریکارڈ لوڈ ہو رہا ہے…", "جارٍ تحميل السجل الكامل…", "正在加载完整记录…", "Memuatkan rekod penuh…"],
+    ["Read-only view-as summary. No changes can be made here.", "صرف پڑھنے والا خلاصہ۔ یہاں کوئی تبدیلی نہیں کی جا سکتی۔", "ملخص العرض باسم للقراءة فقط. لا يمكن إجراء تغييرات هنا.", "只读查看摘要。此处无法进行更改。", "Ringkasan lihat-sebagai baca sahaja. Tiada perubahan boleh dibuat di sini."],
+    ["Edit basic details", "بنیادی تفصیلات میں ترمیم", "تعديل التفاصيل الأساسية", "编辑基本信息", "Sunting butiran asas"],
+    ["Name", "نام", "الاسم", "姓名", "Nama"],
+    ["Save edit", "ترمیم محفوظ کریں", "حفظ التعديل", "保存修改", "Simpan suntingan"],
+    ["Saved through the CEO user-action RPC and audit-logged.", "CEO صارف اقدام RPC کے ذریعے محفوظ اور آڈٹ لاگ میں درج۔", "يُحفظ عبر RPC إجراء مستخدم الرئيس التنفيذي ويُسجل في التدقيق.", "通过 CEO 用户操作 RPC 保存并记入审计日志。", "Disimpan melalui RPC tindakan pengguna CEO dan direkod dalam audit."],
+    ["Details updated for {name}.", "{name} کی تفصیلات تازہ ہو گئیں۔", "تم تحديث تفاصيل {name}.", "已更新 {name} 的信息。", "Butiran dikemas kini untuk {name}."],
+    /* view-as */
+    ["Viewing as {name} — read-only. Changes are disabled.", "{name} کے طور پر دیکھ رہے ہیں — صرف پڑھنا۔ تبدیلیاں بند ہیں۔", "العرض باسم {name} — للقراءة فقط. التغييرات معطلة.", "以 {name} 身份查看 — 只读。更改已禁用。", "Melihat sebagai {name} — baca sahaja. Perubahan dilumpuhkan."],
+    ["Exit view-as", "دیکھنا ختم کریں", "الخروج من العرض باسم", "退出以此身份查看", "Keluar lihat-sebagai"],
+    ["View as {name}", "{name} کے طور پر دیکھیں", "العرض باسم {name}", "以 {name} 身份查看", "Lihat sebagai {name}"],
+    ["You will see a read-only summary of this account. The session and reason are recorded in the audit log.",
+      "آپ اس اکاؤنٹ کا صرف پڑھنے والا خلاصہ دیکھیں گے۔ سیشن اور وجہ آڈٹ لاگ میں درج ہوتے ہیں۔",
+      "سترى ملخصًا للقراءة فقط لهذا الحساب. تُسجل الجلسة والسبب في سجل التدقيق.",
+      "您将看到此账户的只读摘要。会话和原因会记入审计日志。",
+      "Anda akan melihat ringkasan baca sahaja akaun ini. Sesi dan sebab direkod dalam log audit."],
+    ["View-as started for {name} (read-only).", "{name} کے لیے دیکھنا شروع (صرف پڑھنا)۔", "بدأ العرض باسم {name} (للقراءة فقط).", "已开始以 {name} 身份查看（只读）。", "Lihat-sebagai dimulakan untuk {name} (baca sahaja)."],
+    ["View-as ended.", "دیکھنا ختم ہو گیا۔", "انتهى العرض باسم.", "已结束以此身份查看。", "Lihat-sebagai tamat."],
+    ["Exit the current view-as session first.", "پہلے موجودہ دیکھنے کا سیشن ختم کریں۔", "اخرج من جلسة العرض باسم الحالية أولاً.", "请先退出当前的以此身份查看会话。", "Keluar sesi lihat-sebagai semasa dahulu."],
+    ["View-as is read-only. Exit view-as before making changes.", "دیکھنا صرف پڑھنے کے لیے ہے۔ تبدیلی سے پہلے دیکھنا ختم کریں۔", "العرض باسم للقراءة فقط. اخرج منه قبل إجراء تغييرات.", "以此身份查看为只读。进行更改前请先退出。", "Lihat-sebagai adalah baca sahaja. Keluar sebelum membuat perubahan."],
+    /* approvals */
+    ["Documents and providers waiting for a decision. Approve, reject, or ask for resubmission — every decision needs a reason and is audit-logged. Blue tick is free; verification is by Admin/Super Admin/CEO only.",
+      "فیصلے کے منتظر دستاویزات اور فراہم کنندگان۔ منظور کریں، مسترد کریں یا دوبارہ جمع کرانے کو کہیں — ہر فیصلے کے لیے وجہ لازم اور آڈٹ لاگ میں درج ہوتی ہے۔ نیلا ٹک مفت ہے؛ تصدیق صرف Admin/Super Admin/CEO کرتے ہیں۔",
+      "المستندات ومقدمو الخدمة بانتظار قرار. وافق أو ارفض أو اطلب إعادة الإرسال — كل قرار يحتاج إلى سبب ويُسجل في التدقيق. العلامة الزرقاء مجانية؛ التحقق من المشرف/المشرف الأعلى/الرئيس التنفيذي فقط.",
+      "等待决定的文件和提供者。批准、拒绝或要求重新提交——每个决定都需要原因并记入审计日志。蓝色认证标记免费；仅由管理员/超级管理员/CEO 验证。",
+      "Dokumen dan penyedia menunggu keputusan. Luluskan, tolak, atau minta penghantaran semula — setiap keputusan memerlukan sebab dan direkod dalam audit. Tanda biru percuma; pengesahan oleh Admin/Super Admin/CEO sahaja."],
+    ["Waiting for decision", "فیصلے کے منتظر", "بانتظار القرار", "等待决定", "Menunggu keputusan"],
+    ["Nothing waiting for approval.", "منظوری کے لیے کچھ منتظر نہیں۔", "لا شيء بانتظار الموافقة.", "没有等待审批的事项。", "Tiada apa menunggu kelulusan."],
+    ["Showing the provider approval queue.", "فراہم کنندہ منظوری قطار دکھائی جا رہی ہے۔", "عرض قائمة موافقة مقدمي الخدمة.", "正在显示提供者审批队列。", "Menunjukkan barisan kelulusan penyedia."],
+    ["Ask resubmit", "دوبارہ جمع کرانے کو کہیں", "طلب إعادة الإرسال", "要求重新提交", "Minta hantar semula"],
+    ["They will be asked to upload this document again.", "ان سے یہ دستاویز دوبارہ اپ لوڈ کرنے کو کہا جائے گا۔", "سيُطلب منهم رفع هذا المستند مرة أخرى.", "将要求他们重新上传此文件。", "Mereka akan diminta memuat naik dokumen ini semula."],
+    ["Decision saved: {decision} for {who}.", "فیصلہ محفوظ: {who} کے لیے {decision}۔", "تم حفظ القرار: {decision} لـ {who}.", "决定已保存：{who} — {decision}。", "Keputusan disimpan: {decision} untuk {who}."],
+    /* staff */
+    ["Create staff, tick permissions and manage roles in", "عملہ بنائیں، اجازتوں پر نشان لگائیں اور کردار سنبھالیں:", "أنشئ الموظفين وحدد الأذونات وأدر الأدوار في", "创建员工、勾选权限并管理角色：", "Cipta kakitangan, tanda kebenaran dan urus peranan di"],
+    ["Staff Management", "عملہ انتظام", "إدارة الموظفين", "员工管理", "Pengurusan Kakitangan"],
+    ["Assign and track staff tasks below.", "نیچے عملے کے کام تفویض کریں اور نگرانی کریں۔", "عيّن مهام الموظفين وتتبعها أدناه.", "在下方分配和跟踪员工任务。", "Tugaskan dan jejak tugasan kakitangan di bawah."],
+    ["Staff", "عملہ", "الموظفون", "员工", "Kakitangan"],
+    ["Pending invites", "زیر التوا دعوتیں", "الدعوات المعلقة", "待处理邀请", "Jemputan belum selesai"],
+    ["No staff yet beyond the owner.", "مالک کے علاوہ ابھی کوئی عملہ نہیں۔", "لا يوجد موظفون بعد بخلاف المالك.", "除所有者外尚无员工。", "Tiada kakitangan lagi selain pemilik."],
+    ["Manage staff & permissions", "عملہ اور اجازتیں سنبھالیں", "إدارة الموظفين والأذونات", "管理员工与权限", "Urus kakitangan & kebenaran"],
+    ["Assign a task", "کام تفویض کریں", "تعيين مهمة", "分配任务", "Tugaskan tugasan"],
+    ["Assignee", "تفویض شدہ", "المُسند إليه", "受派人", "Penerima tugasan"],
+    ["No staff to assign yet", "ابھی تفویض کے لیے عملہ نہیں", "لا يوجد موظفون للإسناد بعد", "尚无可分配的员工", "Tiada kakitangan untuk ditugaskan lagi"],
+    ["Title", "عنوان", "العنوان", "标题", "Tajuk"],
+    ["Task title", "کام کا عنوان", "عنوان المهمة", "任务标题", "Tajuk tugasan"],
+    ["Detail", "تفصیل", "التفاصيل", "详情", "Butiran"],
+    ["What needs doing?", "کیا کرنا ہے؟", "ما الذي يجب فعله؟", "需要做什么？", "Apa yang perlu dibuat?"],
+    ["Create task", "کام بنائیں", "إنشاء مهمة", "创建任务", "Cipta tugasan"],
+    ["Staff tasks", "عملے کے کام", "مهام الموظفين", "员工任务", "Tugasan kakitangan"],
+    ["No staff tasks yet.", "ابھی عملے کے کام نہیں۔", "لا توجد مهام موظفين بعد.", "尚无员工任务。", "Tiada tugasan kakitangan lagi."],
+    ["Write a task title first.", "پہلے کام کا عنوان لکھیں۔", "اكتب عنوان المهمة أولاً.", "请先填写任务标题。", "Tulis tajuk tugasan dahulu."],
+    ["Task created.", "کام بن گیا۔", "تم إنشاء المهمة.", "任务已创建。", "Tugasan dicipta."],
+    /* generic / derived section notes */
+    ["Support tickets queue. Ticket replies and assignment live in Support Manager (/support-manager).",
+      "سپورٹ ٹکٹ قطار۔ ٹکٹ جوابات اور تفویض Support Manager (/support-manager) میں ہیں۔",
+      "قائمة تذاكر الدعم. ردود التذاكر والإسناد في مدير الدعم (/support-manager).",
+      "支持工单队列。工单回复和分配在支持经理 (/support-manager) 中。",
+      "Barisan tiket sokongan. Balasan tiket dan tugasan berada di Pengurus Sokongan (/support-manager)."],
+    ["Complaints and disputes. Complaint numbers start at 101; acknowledgement target 24–48 hours.",
+      "شکایات اور تنازعات۔ شکایت نمبر 101 سے شروع؛ رسید کا ہدف 24–48 گھنٹے۔",
+      "الشكاوى والنزاعات. تبدأ أرقام الشكاوى من 101؛ هدف الإقرار 24–48 ساعة.",
+      "投诉与纠纷。投诉编号从 101 开始；确认目标为 24–48 小时。",
+      "Aduan dan pertikaian. Nombor aduan bermula 101; sasaran pengakuan 24–48 jam."],
+    ["Payments are OFF until Stripe verification and final approval. Only succeeded charges count as collected; listed prices and invoices are record-only, not money received. Teacher sets own fee; platform commission is 15%.",
+      "Stripe تصدیق اور حتمی منظوری تک ادائیگیاں بند ہیں۔ صرف کامیاب چارجز وصول شدہ شمار ہوتے ہیں؛ درج قیمتیں اور رسیدیں صرف ریکارڈ ہیں، موصول رقم نہیں۔ استاد اپنی فیس مقرر کرتا ہے؛ پلیٹ فارم کمیشن 15% ہے۔",
+      "المدفوعات متوقفة حتى تحقق Stripe والموافقة النهائية. الرسوم الناجحة فقط تُحسب محصلة؛ الأسعار والفواتير المدرجة للسجل فقط، ليست مالاً مستلمًا. المعلم يحدد رسومه؛ عمولة المنصة 15%.",
+      "在 Stripe 验证和最终批准之前，付款处于关闭状态。只有成功的收费才算已收取；所列价格和发票仅为记录，并非已收到的款项。教师自定费用；平台佣金为 15%。",
+      "Pembayaran DIMATIKAN sehingga pengesahan Stripe dan kelulusan akhir. Hanya caj berjaya dikira dikutip; harga dan invois tersenarai adalah rekod sahaja, bukan wang diterima. Guru menetapkan yuran sendiri; komisen platform 15%."],
+    ["Marketing and advertising overview.", "مارکیٹنگ اور اشتہارات کا جائزہ۔", "نظرة عامة على التسويق والإعلانات.", "营销与广告概览。", "Gambaran keseluruhan pemasaran dan pengiklanan."],
+    ["Platform reports for the selected period. Export CSV, Excel or Print / PDF for sharing.",
+      "منتخب مدت کی پلیٹ فارم رپورٹس۔ اشتراک کے لیے CSV، Excel برآمد کریں یا پرنٹ / PDF کریں۔",
+      "تقارير المنصة للفترة المحددة. صدّر CSV أو Excel أو اطبع / PDF للمشاركة.",
+      "所选期间的平台报告。导出 CSV、Excel 或打印 / PDF 以便分享。",
+      "Laporan platform untuk tempoh dipilih. Eksport CSV, Excel atau Cetak / PDF untuk perkongsian."],
+    ["Student requirements posted on the platform (from reports/overview data).",
+      "پلیٹ فارم پر درج طلبہ کی ضروریات (رپورٹس/جائزہ ڈیٹا سے)۔",
+      "متطلبات الطلاب المنشورة على المنصة (من بيانات التقارير/النظرة العامة).",
+      "平台上发布的学生需求（来自报告/概览数据）。",
+      "Keperluan pelajar disiarkan di platform (daripada data laporan/gambaran)."],
+    ["Courses listed by teachers and institutes (from reports/overview data).",
+      "اساتذہ اور اداروں کے درج کورسز (رپورٹس/جائزہ ڈیٹا سے)۔",
+      "الدورات المدرجة من المعلمين والمعاهد (من بيانات التقارير/النظرة العامة).",
+      "教师和机构列出的课程（来自报告/概览数据）。",
+      "Kursus disenaraikan oleh guru dan institut (daripada data laporan/gambaran)."],
+    ["Classes, bookings and enrollments (from reports/overview data).",
+      "کلاسز، بکنگز اور داخلے (رپورٹس/جائزہ ڈیٹا سے)۔",
+      "الحصص والحجوزات والتسجيلات (من بيانات التقارير/النظرة العامة).",
+      "课程、预订和报名（来自报告/概览数据）。",
+      "Kelas, tempahan dan pendaftaran (daripada data laporan/gambaran)."],
+    ["Trend", "رجحان", "الاتجاه", "趋势", "Trend"],
+    ["No records returned yet.", "ابھی کوئی ریکارڈ واپس نہیں آیا۔", "لم تُرجع أي سجلات بعد.", "尚未返回记录。", "Tiada rekod dipulangkan lagi."],
+    ["No {title} rows returned yet — counts above are from the overview.",
+      "ابھی {title} کی کوئی قطار واپس نہیں آئی — اوپر کے اعداد جائزے سے ہیں۔",
+      "لم تُرجع أي صفوف {title} بعد — الأعداد أعلاه من النظرة العامة.",
+      "尚未返回 {title} 行 — 上方数字来自概览。",
+      "Tiada baris {title} dipulangkan lagi — kiraan di atas daripada gambaran keseluruhan."],
+    /* suspensions / audit / settings */
+    ["Suspended accounts across all kinds, plus appeals from complaints data. Restore reinstates access and is audit-logged.",
+      "تمام اقسام کے معطل اکاؤنٹس، نیز شکایات ڈیٹا سے اپیلیں۔ بحالی سے رسائی واپس ملتی ہے اور آڈٹ لاگ میں درج ہوتی ہے۔",
+      "الحسابات الموقوفة من كل الأنواع، إضافة إلى الطعون من بيانات الشكاوى. الاستعادة تعيد الوصول وتُسجل في التدقيق.",
+      "所有类型的停用账户，以及来自投诉数据的申诉。恢复将重新授予访问权限并记入审计日志。",
+      "Akaun digantung merentas semua jenis, serta rayuan daripada data aduan. Pulihkan mengembalikan akses dan direkod dalam audit."],
+    ["Suspended accounts", "معطل اکاؤنٹس", "الحسابات الموقوفة", "已停用账户", "Akaun digantung"],
+    ["No suspended accounts.", "کوئی معطل اکاؤنٹ نہیں۔", "لا توجد حسابات موقوفة.", "没有已停用账户。", "Tiada akaun digantung."],
+    ["Appeals", "اپیلیں", "الطعون", "申诉", "Rayuan"],
+    ["No appeals returned.", "کوئی اپیل واپس نہیں آئی۔", "لم تُرجع أي طعون.", "未返回申诉。", "Tiada rayuan dipulangkan."],
+    ["Show", "دکھائیں", "عرض", "显示", "Tunjuk"],
+    ["Immutable record of staff and CEO actions, including view-as sessions and password-reset requests.",
+      "عملے اور CEO اقدامات کا ناقابل تبدیل ریکارڈ، بشمول دیکھنے کے سیشن اور پاس ورڈ دوبارہ ترتیب درخواستیں۔",
+      "سجل غير قابل للتغيير لإجراءات الموظفين والرئيس التنفيذي، بما في ذلك جلسات العرض باسم وطلبات إعادة تعيين كلمة المرور.",
+      "员工和 CEO 操作的不可变记录，包括以此身份查看会话和密码重置请求。",
+      "Rekod tidak boleh ubah tindakan kakitangan dan CEO, termasuk sesi lihat-sebagai dan permintaan set semula kata laluan."],
+    ["Audit entries", "آڈٹ اندراجات", "إدخالات التدقيق", "审计条目", "Entri audit"],
+    ["No audit entries returned.", "کوئی آڈٹ اندراج واپس نہیں آیا۔", "لم تُرجع أي إدخالات تدقيق.", "未返回审计条目。", "Tiada entri audit dipulangkan."],
+    ["Grouped platform settings. Values are JSON — edit carefully, then Save. Every save is audit-logged. Money/pricing changes should be confirmed before saving.",
+      "گروپ شدہ پلیٹ فارم ترتیبات۔ اقدار JSON ہیں — احتیاط سے ترمیم کریں، پھر محفوظ کریں۔ ہر محفوظ آڈٹ لاگ میں درج ہوتا ہے۔ رقم/قیمت تبدیلیاں محفوظ کرنے سے پہلے تصدیق کریں۔",
+      "إعدادات منصة مجمعة. القيم JSON — عدّل بحذر ثم احفظ. كل حفظ يُسجل في التدقيق. يجب تأكيد تغييرات المال/التسعير قبل الحفظ.",
+      "分组的平台设置。值为 JSON——请谨慎编辑，然后保存。每次保存都会记入审计日志。金额/定价更改应在保存前确认。",
+      "Tetapan platform berkumpulan. Nilai ialah JSON — sunting berhati-hati, kemudian Simpan. Setiap simpan direkod dalam audit. Perubahan wang/harga patut disahkan sebelum menyimpan."],
+    ["No settings returned yet.", "ابھی کوئی ترتیبات واپس نہیں آئیں۔", "لم تُرجع أي إعدادات بعد.", "尚未返回设置。", "Tiada tetapan dipulangkan lagi."],
+    ["Save {key}", "{key} محفوظ کریں", "حفظ {key}", "保存 {key}", "Simpan {key}"],
+    ["Save setting {key}", "ترتیب {key} محفوظ کریں", "حفظ الإعداد {key}", "保存设置 {key}", "Simpan tetapan {key}"],
+    ["New value: {value}", "نئی قدر: {value}", "القيمة الجديدة: {value}", "新值：{value}", "Nilai baharu: {value}"],
+    ["Setting saved: {key}.", "ترتیب محفوظ: {key}۔", "تم حفظ الإعداد: {key}.", "设置已保存：{key}。", "Tetapan disimpan: {key}."],
+    /* statuses / roles / enum values */
+    ["Active", "فعال", "نشط", "活跃", "Aktif"],
+    ["Pending", "زیر التوا", "قيد الانتظار", "待处理", "Belum selesai"],
+    ["Approved", "منظور شدہ", "تمت الموافقة", "已批准", "Diluluskan"],
+    ["Suspended", "معطل", "موقوف", "已停用", "Digantung"],
+    ["Rejected", "مسترد", "مرفوض", "已拒绝", "Ditolak"],
+    ["Banned", "پابندی شدہ", "محظور", "已封禁", "Disekat"],
+    ["Changes Required", "تبدیلیاں درکار", "التغييرات مطلوبة", "需要修改", "Perubahan diperlukan"],
+    ["Open", "کھلا", "مفتوح", "开放", "Terbuka"],
+    ["Closed", "بند", "مغلق", "已关闭", "Ditutup"],
+    ["In Progress", "جاری", "قيد التنفيذ", "进行中", "Dalam proses"],
+    ["Resolved", "حل شدہ", "تم الحل", "已解决", "Diselesaikan"],
+    ["Completed", "مکمل", "مكتمل", "已完成", "Selesai"],
+    ["Cancelled", "منسوخ", "ملغي", "已取消", "Dibatalkan"],
+    ["Canceled", "منسوخ", "ملغي", "已取消", "Dibatalkan"],
+    ["Paid", "ادا شدہ", "مدفوع", "已付款", "Dibayar"],
+    ["Unpaid", "غیر ادا شدہ", "غير مدفوع", "未付款", "Belum dibayar"],
+    ["Failed", "ناکام", "فشل", "失败", "Gagal"],
+    ["Succeeded", "کامیاب", "نجح", "成功", "Berjaya"],
+    ["Refunded", "واپس شدہ", "تم الاسترداد", "已退款", "Dibayar balik"],
+    ["Draft", "مسودہ", "مسودة", "草稿", "Draf"],
+    ["Published", "شائع شدہ", "منشور", "已发布", "Disiarkan"],
+    ["Verified", "تصدیق شدہ", "موثق", "已验证", "Disahkan"],
+    ["Unverified", "غیر تصدیق شدہ", "غير موثق", "未验证", "Belum disahkan"],
+    ["Expired", "ختم شدہ", "منتهي", "已过期", "Tamat tempoh"],
+    ["Trial", "آزمائشی", "تجريبي", "试用", "Percubaan"],
+    ["Free", "مفت", "مجاني", "免费", "Percuma"],
+    ["Premium", "پریمیم", "المميز", "高级", "Premium"],
+    ["New", "نیا", "جديد", "新建", "Baharu"],
+    ["Student", "طالب علم", "طالب", "学生", "Pelajar"],
+    ["Teacher", "استاد", "معلم", "教师", "Guru"],
+    ["Academy", "اکیڈمی", "أكاديمية", "学院", "Akademi"],
+    ["Company", "کمپنی", "شركة", "公司", "Syarikat"],
+    ["Ceo", "CEO", "الرئيس التنفيذي", "CEO", "CEO"],
+    ["Super Admin", "Super Admin", "المشرف الأعلى", "超级管理员", "Super Admin"],
+    ["Admin", "Admin", "المشرف", "管理员", "Admin"],
+    /* common column / stat labels */
+    ["Email", "ای میل", "البريد الإلكتروني", "邮箱", "E-mel"],
+    ["Role", "کردار", "الدور", "角色", "Peranan"],
+    ["Kind", "قسم", "النوع", "类型", "Jenis"],
+    ["Type", "قسم", "النوع", "类型", "Jenis"],
+    ["Subject", "مضمون", "المادة", "科目", "Subjek"],
+    ["Reference", "حوالہ", "المرجع", "参考编号", "Rujukan"],
+    ["Ticket Number", "ٹکٹ نمبر", "رقم التذكرة", "工单编号", "Nombor tiket"],
+    ["Complaint Number", "شکایت نمبر", "رقم الشكوى", "投诉编号", "Nombor aduan"],
+    ["Display Name", "ظاہری نام", "اسم العرض", "显示名称", "Nama paparan"],
+    ["Full Name", "مکمل نام", "الاسم الكامل", "全名", "Nama penuh"],
+    ["Country Code", "ملک کوڈ", "رمز الدولة", "国家代码", "Kod negara"],
+    ["Created At", "بنایا گیا", "تاريخ الإنشاء", "创建时间", "Dicipta pada"],
+    ["Updated At", "تازہ کیا گیا", "تاريخ التحديث", "更新时间", "Dikemas kini pada"],
+    ["Date", "تاریخ", "التاريخ", "日期", "Tarikh"],
+    ["Amount", "رقم", "المبلغ", "金额", "Jumlah"],
+    ["Total", "کل", "المجموع", "总计", "Jumlah keseluruhan"],
+    ["Description", "تفصیل", "الوصف", "描述", "Penerangan"],
+    ["Action", "اقدام", "الإجراء", "操作", "Tindakan"],
+    ["Decision", "فیصلہ", "القرار", "决定", "Keputusan"],
+    ["Document Type", "دستاویز کی قسم", "نوع المستند", "文件类型", "Jenis dokumen"],
+    ["Document", "دستاویز", "المستند", "文件", "Dokumen"],
+    ["Documents", "دستاویزات", "المستندات", "文件", "Dokumen"],
+    ["Providers", "فراہم کنندگان", "مقدمو الخدمة", "提供者", "Penyedia"],
+    ["Queue", "قطار", "القائمة", "队列", "Barisan"],
+    ["Items", "اشیاء", "العناصر", "项目", "Item"],
+    ["Rows", "قطاریں", "الصفوف", "行", "Baris"],
+    ["Users", "صارفین", "المستخدمون", "用户", "Pengguna"],
+    ["Tutors", "استاد", "المعلمون", "导师", "Tutor"],
+    ["Institutes", "ادارے", "المعاهد", "机构", "Institut"],
+    ["Requirements", "ضروریات", "المتطلبات", "需求", "Keperluan"],
+    ["Bookings", "بکنگز", "الحجوزات", "预订", "Tempahan"],
+    ["Classes", "کلاسز", "الحصص", "课程", "Kelas"],
+    ["Complaints", "شکایات", "الشكاوى", "投诉", "Aduan"],
+    ["Tickets", "ٹکٹ", "التذاكر", "工单", "Tiket"],
+    ["Campaigns", "مہمات", "الحملات", "活动", "Kempen"],
+    ["Transactions", "لین دین", "المعاملات", "交易", "Transaksi"],
+    ["Payments", "ادائیگیاں", "المدفوعات", "付款", "Pembayaran"],
+    ["Invoices", "رسیدیں", "الفواتير", "发票", "Invois"],
+    ["Payouts", "ادائیگیاں", "المدفوعات الصادرة", "支出", "Bayaran keluar"],
+    ["Revenue", "آمدنی", "الإيرادات", "收入", "Hasil"],
+    ["Commission", "کمیشن", "العمولة", "佣金", "Komisen"],
+    ["Refund", "واپسی", "الاسترداد", "退款", "Bayaran balik"],
+    ["Refunds", "واپسیاں", "المبالغ المستردة", "退款", "Bayaran balik"],
+    ["Balance", "بیلنس", "الرصيد", "余额", "Baki"],
+    ["Count", "تعداد", "العدد", "数量", "Bilangan"],
+    ["Summary", "خلاصہ", "الملخص", "摘要", "Ringkasan"],
+    ["Key", "کلید", "المفتاح", "键", "Kunci"],
+    ["Value", "قدر", "القيمة", "值", "Nilai"],
+    ["Group", "گروپ", "المجموعة", "组", "Kumpulan"],
+    ["Category", "زمرہ", "الفئة", "类别", "Kategori"],
+    ["Section", "سیکشن", "القسم", "部分", "Bahagian"],
+    ["Setting", "ترتیب", "الإعداد", "设置", "Tetapan"],
+    ["Settings", "ترتیبات", "الإعدادات", "设置", "Tetapan"],
+    ["Priority", "ترجیح", "الأولوية", "优先级", "Keutamaan"],
+    ["Urgent", "فوری", "عاجل", "紧急", "Segera"],
+    ["Alerts", "انتباہات", "التنبيهات", "提醒", "Amaran"],
+    ["Recent", "حالیہ", "الأخير", "最近", "Terkini"],
+    ["Daily", "روزانہ", "يومي", "每日", "Harian"],
+    ["Monthly", "ماہانہ", "شهري", "每月", "Bulanan"],
+    ["Series", "سلسلہ", "السلسلة", "系列", "Siri"],
+    ["By Day", "دن کے مطابق", "حسب اليوم", "按天", "Mengikut hari"],
+    ["By Month", "مہینے کے مطابق", "حسب الشهر", "按月", "Mengikut bulan"]
+  ];
+  var CP_DICT = {};
+  CP_ROWS.forEach(function (r) { CP_DICT[r[0]] = r; });
+  function T(en) {
+    if (CP_LANG === "en" || en == null) return en;
+    var r = CP_DICT[en];
+    return r ? r[CP_LANGS.indexOf(CP_LANG)] : en;
+  }
+  function TF(en, vars) {
+    var s = T(en);
+    Object.keys(vars || {}).forEach(function (k) {
+      s = s.split("{" + k + "}").join(vars[k] == null ? "" : String(vars[k]));
+    });
+    return s;
+  }
+  /* DB status/role/enum value -> selected language (unknown values as-is). */
+  function TStatus(v) {
+    if (v == null || typeof v === "object") return v;
+    var en = String(v).replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    return T(en) !== en || CP_DICT[en] ? T(en) : String(v);
+  }
+  /* Column/stat label from a snake_case key, translated when known;
+     unknown DB-derived labels fall back to word-by-word, then English. */
+  function tLabel(k) {
+    var en = label(k);
+    if (CP_LANG === "en" || CP_DICT[en]) return T(en);
+    return en.split(" ").map(function (w) { return T(w); }).join(" ");
+  }
+  function tSection(slug) {
+    for (var i = 0; i < SECTIONS.length; i++)
+      if (SECTIONS[i][0] === slug) return T(SECTIONS[i][1]);
+    return T(slug);
+  }
 
   var S = {
     section: "dashboard", days: 30, user: null, profile: null, role: "",
@@ -228,14 +639,14 @@
   }
   function shellHtml(inner) {
     return CSS + '<div id="cp-viewas"></div><div class="cp-layout">' +
-      '<div class="cp-side" id="cp-side"><button class="cp-btn cp-burger" id="cp-burger" aria-expanded="false">☰ CEO menu</button>' +
-      "<h2>CEO Portal</h2><p class=\"cp-sub\">ChooseMyTutor control room</p>" +
-      '<div class="cp-nav" role="navigation" aria-label="CEO portal">' +
+      '<div class="cp-side" id="cp-side"><button class="cp-btn cp-burger" id="cp-burger" aria-expanded="false">☰ ' + esc(T("CEO menu")) + '</button>' +
+      "<h2>" + esc(T("CEO Portal")) + "</h2><p class=\"cp-sub\">" + esc(T("ChooseMyTutor control room")) + "</p>" +
+      '<div class="cp-nav" role="navigation" aria-label="' + esc(T("CEO portal")) + '">' +
       SECTIONS.map(function (s) {
         return '<button type="button" data-cp-section="' + s[0] + '"' +
-          (S.section === s[0] ? ' aria-current="page"' : "") + ">" + esc(s[1]) + "</button>";
+          (S.section === s[0] ? ' aria-current="page"' : "") + ">" + esc(T(s[1])) + "</button>";
       }).join("") + "</div>" +
-      '<p class="cp-sub" style="margin-top:12px">Labels are English for now; portal translations are incomplete.</p></div>' +
+      "</div>" +
       '<div class="cp-main"><div id="cp-msg" class="cp-msg" aria-live="polite"></div>' +
       '<div id="cp-body">' + inner + "</div></div></div>" +
       '<div id="cp-modal-root"></div>';
@@ -243,7 +654,8 @@
   function paintShell(inner) {
     var main = document.getElementById("main");
     if (!main) return false;
-    main.innerHTML = '<div id="cp-root">' + shellHtml(inner) + "</div>";
+    main.innerHTML = '<div id="cp-root" lang="' + CP_LANG + '" dir="' +
+      (CP_LANG === "ur" || CP_LANG === "ar" ? "rtl" : "ltr") + '">' + shellHtml(inner) + "</div>";
     bindShell();
     paintViewAs();
     return true;
@@ -279,9 +691,9 @@
   function topBar(title, toolsHtml) {
     return '<div class="cp-top"><h1>' + esc(title) + '</h1><div class="cp-tools">' +
       (toolsHtml || "") +
-      '<button class="cp-btn cp-btn-sm" id="cp-bell" type="button">Notifications' +
+      '<button class="cp-btn cp-btn-sm" id="cp-bell" type="button">' + esc(T("Notifications")) +
       (S.notifications.length ? " (" + S.notifications.length + ")" : "") + "</button>" +
-      '<button class="cp-btn cp-btn-sm" id="cp-refresh" type="button">Refresh</button></div></div>' +
+      '<button class="cp-btn cp-btn-sm" id="cp-refresh" type="button">' + esc(T("Refresh")) + "</button></div></div>" +
       '<div id="cp-notif"></div>';
   }
   function bindTopBar() {
@@ -293,36 +705,51 @@
   async function toggleNotifications() {
     var box = document.getElementById("cp-notif"); if (!box) return;
     if (box.innerHTML) { box.innerHTML = ""; return; }
-    box.innerHTML = '<div class="cp-panel">Loading notifications…</div>';
+    box.innerHTML = '<div class="cp-panel">' + esc(T("Loading notifications…")) + "</div>";
     try {
       var data = await rpc("tuvio_ceo_notifications");
       S.notifications = findRows(data, ["notifications", "items", "alerts", "rows"]);
-      box.innerHTML = '<div class="cp-panel"><h3>Notifications</h3>' +
-        (S.notifications.length ? genericTable(S.notifications) : '<p class="cp-muted">No notifications.</p>') + "</div>";
+      box.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Notifications")) + "</h3>" +
+        (S.notifications.length ? genericTable(S.notifications) : '<p class="cp-muted">' + esc(T("No notifications.")) + "</p>") + "</div>";
       var b = document.getElementById("cp-bell");
-      if (b) b.textContent = "Notifications" + (S.notifications.length ? " (" + S.notifications.length + ")" : "");
+      if (b) b.textContent = T("Notifications") + (S.notifications.length ? " (" + S.notifications.length + ")" : "");
     } catch (e) { box.innerHTML = ""; errMsg(e); }
   }
   function exportTools(name) {
-    return '<button class="cp-btn cp-btn-sm" type="button" data-cp-csv="' + esc(name) + '">Export CSV</button>' +
-      '<button class="cp-btn cp-btn-sm" type="button" data-cp-print="1">Print / PDF</button>';
+    return '<button class="cp-btn cp-btn-sm" type="button" data-cp-csv="' + esc(name) + '">' + esc(T("Export CSV")) + "</button>" +
+      '<button class="cp-btn cp-btn-sm" type="button" data-cp-excel="' + esc(name) + '">' + esc(T("Export Excel")) + "</button>" +
+      '<button class="cp-btn cp-btn-sm" type="button" data-cp-print="1">' + esc(T("Print / PDF")) + "</button>";
   }
   function bindExports(rows, name) {
     var r = root(); if (!r) return;
     r.querySelectorAll("[data-cp-csv]").forEach(function (b) {
       b.addEventListener("click", function () { downloadCsv(name || b.dataset.cpCsv, rows); });
     });
+    r.querySelectorAll("[data-cp-excel]").forEach(function (b) {
+      b.addEventListener("click", function () { downloadExcel(name || b.dataset.cpExcel, rows); });
+    });
     r.querySelectorAll("[data-cp-print]").forEach(function (b) {
       b.addEventListener("click", function () { window.print(); });
     });
   }
-  function downloadCsv(name, rows) {
-    rows = asArr(rows);
+  function exportCols(rows) {
     var cols = [];
     rows.forEach(function (row) {
       if (isObj(row)) Object.keys(row).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); });
     });
-    if (!cols.length) cols = ["value"];
+    return cols.length ? cols : ["value"];
+  }
+  function downloadBlob(name, ext, content, type) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type: type }));
+    a.download = "ceo-" + String(name || "export").replace(/[^a-z0-9-]+/gi, "-") + "-" +
+      new Date().toISOString().slice(0, 10) + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function downloadCsv(name, rows) {
+    rows = asArr(rows);
+    var cols = exportCols(rows);
     var q = function (v) {
       var s = v == null ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
       return '"' + s.replace(/"/g, '""') + '"';
@@ -330,12 +757,57 @@
     var csv = cols.map(q).join(",") + "\n" + rows.map(function (row) {
       return cols.map(function (c) { return q(isObj(row) ? row[c] : row); }).join(",");
     }).join("\n");
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-    a.download = "ceo-" + String(name || "export").replace(/[^a-z0-9-]+/gi, "-") + "-" +
-      new Date().toISOString().slice(0, 10) + ".csv";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    downloadBlob(name, ".csv", "\ufeff" + csv, "text/csv;charset=utf-8");
+  }
+  /* Real Excel file, generated client-side with no external library/CDN:
+     SpreadsheetML 2003 (.xls) — Excel/LibreOffice/Sheets open it natively
+     with typed cells (Number/Boolean/DateTime/String), a bold header row
+     and frozen panes. String cells are typed String (never formulas);
+     a leading =/+/-/@ is additionally apostrophe-guarded. */
+  function excelCell(v) {
+    if (v == null || v === "") return "<Cell><Data ss:Type=\"String\"></Data></Cell>";
+    if (typeof v === "number" && isFinite(v))
+      return '<Cell><Data ss:Type="Number">' + v + "</Data></Cell>";
+    if (typeof v === "boolean")
+      return '<Cell><Data ss:Type="Boolean">' + (v ? 1 : 0) + "</Data></Cell>";
+    var s = typeof v === "object" ? JSON.stringify(v) : String(v);
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s)) {
+      var d = new Date(s);
+      if (!isNaN(d)) return '<Cell ss:StyleID="cpDate"><Data ss:Type="DateTime">' +
+        d.toISOString().replace(/\.\d{3}Z$/, "") + "</Data></Cell>";
+    }
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return '<Cell><Data ss:Type="String">' + esc(s) + "</Data></Cell>";
+  }
+  function buildExcelXml(name, rows) {
+    rows = asArr(rows);
+    var cols = exportCols(rows);
+    var sheet = String(name || "Export").replace(/[\\/?*\[\]:]/g, " ").slice(0, 31) || "Export";
+    var head = "<Row>" + cols.map(function (c) {
+      return '<Cell ss:StyleID="cpHead"><Data ss:Type="String">' + esc(tLabel(c)) + "</Data></Cell>";
+    }).join("") + "</Row>";
+    var body = rows.map(function (row) {
+      return "<Row>" + cols.map(function (c) {
+        return excelCell(isObj(row) ? row[c] : row);
+      }).join("") + "</Row>";
+    }).join("");
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<?mso-application progid="Excel.Sheet"?>\n' +
+      '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
+      'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+      "<Styles>" +
+      '<Style ss:ID="cpHead"><Font ss:Bold="1"/><Interior ss:Color="#D9E2F3" ss:Pattern="Solid"/></Style>' +
+      '<Style ss:ID="cpDate"><NumberFormat ss:Format="yyyy-mm-dd hh:mm"/></Style>' +
+      "</Styles>" +
+      '<Worksheet ss:Name="' + esc(sheet) + '"><Table>' + head + body + "</Table>" +
+      '<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">' +
+      "<FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal>" +
+      "<TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane>" +
+      "</WorksheetOptions></Worksheet></Workbook>";
+  }
+  function downloadExcel(name, rows) {
+    downloadBlob(name, ".xls", "\ufeff" + buildExcelXml(name, rows),
+      "application/vnd.ms-excel;charset=utf-8");
   }
 
   /* ---------------- generic table / detail ---------------- */
@@ -359,7 +831,7 @@
   function genericTable(rows, opts) {
     opts = opts || {};
     rows = asArr(rows);
-    if (!rows.length) return '<p class="cp-muted">' + esc(opts.empty || "No records.") + "</p>";
+    if (!rows.length) return '<p class="cp-muted">' + esc(opts.empty || T("No records.")) + "</p>";
     if (!isObj(rows[0])) {
       return '<div class="cp-scroll"><table class="cp-table"><tbody>' + rows.map(function (r) {
         return "<tr><td>" + esc(fmtVal(r)) + "</td></tr>";
@@ -367,13 +839,13 @@
     }
     var cols = columnsFor(rows, opts.maxCols);
     return '<div class="cp-scroll"><table class="cp-table"><thead><tr>' +
-      cols.map(function (c) { return "<th>" + esc(label(c)) + "</th>"; }).join("") +
-      (opts.actions ? "<th>Actions</th>" : "") + "</tr></thead><tbody>" +
+      cols.map(function (c) { return "<th>" + esc(tLabel(c)) + "</th>"; }).join("") +
+      (opts.actions ? "<th>" + esc(T("Actions")) + "</th>" : "") + "</tr></thead><tbody>" +
       rows.map(function (row, i) {
         return "<tr>" + cols.map(function (c) {
           var v = row[c];
           if (/status|state|decision/i.test(c) && v != null && typeof v !== "object")
-            return '<td><span class="cp-pill">' + esc(fmtVal(v)) + "</span></td>";
+            return '<td><span class="cp-pill">' + esc(TStatus(v)) + "</span></td>";
           if (/amount|price|fee|total|revenue|commission|payout|refund|balance/i.test(c) && typeof v === "number")
             return "<td>" + esc(money(v)) + "</td>";
           return "<td>" + esc(fmtVal(v)) + "</td>";
@@ -385,7 +857,8 @@
     return '<dl class="cp-kv">' + Object.keys(obj).filter(function (k) {
       return !Array.isArray(obj[k]) && !isObj(obj[k]);
     }).map(function (k) {
-      return "<dt>" + esc(label(k)) + "</dt><dd>" + esc(fmtVal(obj[k])) + "</dd>";
+      return "<dt>" + esc(tLabel(k)) + "</dt><dd>" +
+        esc(/status|state|decision|role|kind|type/i.test(k) ? TStatus(obj[k]) : fmtVal(obj[k])) + "</dd>";
     }).join("") + "</dl>";
   }
   function sectionsHtml(data, skipNames) {
@@ -393,7 +866,10 @@
       return !skipNames || skipNames.indexOf(s.name) < 0;
     });
     return secs.map(function (s) {
-      return '<div class="cp-panel"><h3>' + esc(s.name) + ' <span class="cp-muted cp-small">(' +
+      return '<div class="cp-panel"><h3>' + esc(T(s.name) !== s.name ? T(s.name) :
+        s.name.split(" — ").map(function (part) {
+          return part.split(" ").map(function (w) { return T(w); }).join(" ");
+        }).join(" — ")) + ' <span class="cp-muted cp-small">(' +
         s.rows.length + ")</span></h3>" + genericTable(s.rows) + "</div>";
     }).join("");
   }
@@ -402,7 +878,7 @@
     if (!stats.length) return "";
     return '<div class="cp-grid">' + stats.map(function (s) {
       var target = linkFor && linkFor(s);
-      var inner = "<span>" + esc(s.label) + "</span><b>" +
+      var inner = "<span>" + esc(tLabel(s.label)) + "</span><b>" +
         esc(/amount|revenue|commission|payout|refund|collected|pending|balance/i.test(s.label) ? money(s.value) : fmtVal(s.value)) + "</b>";
       return target
         ? '<button type="button" class="cp-card" data-cp-goto="' + esc(target) + '">' + inner + "</button>"
@@ -421,7 +897,7 @@
     var host = document.getElementById("cp-modal-root"); if (!host) return null;
     host.innerHTML = '<div class="cp-overlay" id="cp-overlay"><div class="cp-modal" role="dialog" aria-modal="true" aria-label="' +
       esc(title) + '"><div class="cp-row" style="justify-content:space-between"><h3 class="cp-narrow">' + esc(title) +
-      '</h3><button class="cp-btn cp-btn-sm cp-narrow" id="cp-modal-close" type="button">Close</button></div>' +
+      '</h3><button class="cp-btn cp-btn-sm cp-narrow" id="cp-modal-close" type="button">' + esc(T("Close")) + "</button></div>" +
       '<div id="cp-modal-body">' + html + "</div></div></div>";
     var close = function () { host.innerHTML = ""; document.removeEventListener("keydown", onKey); };
     var onKey = function (e) { if (e.key === "Escape") close(); };
@@ -437,17 +913,17 @@
     return new Promise(function (resolve) {
       var m = openModal(title,
         (hint ? '<p class="cp-muted">' + esc(hint) + "</p>" : "") +
-        '<label>Reason' + (requireReason ? " (required, recorded in audit log)" : " (optional)") +
+        "<label>" + esc(T("Reason")) + esc(T(requireReason ? " (required, recorded in audit log)" : " (optional)")) +
         '<textarea class="cp-textarea" id="cp-reason" style="font-family:inherit"></textarea></label>' +
         '<p id="cp-reason-err" class="cp-muted"></p>' +
-        '<div class="cp-row" style="margin-top:12px"><button class="cp-btn cp-btn-primary" id="cp-reason-ok" type="button">Confirm</button>' +
-        '<button class="cp-btn" id="cp-reason-cancel" type="button">Cancel</button></div>');
+        '<div class="cp-row" style="margin-top:12px"><button class="cp-btn cp-btn-primary" id="cp-reason-ok" type="button">' + esc(T("Confirm")) + "</button>" +
+        '<button class="cp-btn" id="cp-reason-cancel" type="button">' + esc(T("Cancel")) + "</button></div>");
       if (!m) { resolve(null); return; }
       document.getElementById("cp-reason-cancel").addEventListener("click", function () { m.close(); resolve(null); });
       document.getElementById("cp-reason-ok").addEventListener("click", function () {
         var v = document.getElementById("cp-reason").value.trim();
         if (requireReason && !v) {
-          document.getElementById("cp-reason-err").textContent = "Please write a reason first.";
+          document.getElementById("cp-reason-err").textContent = T("Please write a reason first.");
           return;
         }
         m.close(); resolve(v);
@@ -457,33 +933,31 @@
   }
   function guardViewAs() {
     if (!S.viewAs) return false;
-    errMsg(new Error("View-as is read-only. Exit view-as before making changes."));
+    errMsg(new Error(T("View-as is read-only. Exit view-as before making changes.")));
     return true;
   }
 
   /* ---------------- auth gates (no data before these pass) ---------------- */
   function renderSignIn() {
-    paintShell('<div class="cp-panel"><h3>Please sign in</h3>' +
-      "<p>This is the CEO area. Sign in with the CEO account to continue. " +
-      "No portal data is shown before sign-in.</p>" +
-      '<p><a class="cp-btn cp-btn-primary" href="/login">Sign in</a></p></div>');
+    paintShell('<div class="cp-panel"><h3>' + esc(T("Please sign in")) + "</h3><p>" +
+      esc(T("This is the CEO area. Sign in with the CEO account to continue. No portal data is shown before sign-in.")) + "</p>" +
+      '<p><a class="cp-btn cp-btn-primary" href="/login">' + esc(T("Sign in")) + "</a></p></div>");
   }
   function renderDenied(role) {
-    paintShell('<div class="cp-panel"><h3>No access</h3>' +
-      "<p>Your account" + (role ? " (" + esc(label(role)) + ")" : "") +
-      " does not have CEO portal access. Only the CEO (and Super Admin) can open this area.</p>" +
-      '<p><a class="cp-btn" href="/dashboard">Go to my dashboard</a></p></div>');
+    paintShell('<div class="cp-panel"><h3>' + esc(T("No access")) + "</h3><p>" +
+      esc(TF("Your account{role} does not have CEO portal access. Only the CEO (and Super Admin) can open this area.",
+        { role: role ? " (" + TStatus(role) + ")" : "" })) + "</p>" +
+      '<p><a class="cp-btn" href="/dashboard">' + esc(T("Go to my dashboard")) + "</a></p></div>");
   }
   function renderMfa(e) {
     var b = bodyEl(); if (!b) return;
-    b.innerHTML = '<div class="cp-panel"><h3>Authenticator (MFA) required</h3>' +
-      "<p>CEO approvals and portal data stay locked until an authenticator app is " +
-      "enrolled and verified for this account. This is a security rule — nothing is broken.</p>" +
+    b.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Authenticator (MFA) required")) + "</h3><p>" +
+      esc(T("CEO approvals and portal data stay locked until an authenticator app is enrolled and verified for this account. This is a security rule — nothing is broken.")) + "</p>" +
       (e ? '<p class="cp-muted cp-small">' + esc(e.message || String(e)) + "</p>" : "") +
-      "<p><strong>Next step:</strong> open Settings, enrol the authenticator, enter the " +
-      "6-digit code, then come back here and press Refresh.</p>" +
-      '<p><a class="cp-btn cp-btn-primary" href="/settings">Open Settings to enrol authenticator</a> ' +
-      '<button class="cp-btn" id="cp-mfa-retry" type="button">I have verified — Refresh</button></p></div>';
+      "<p><strong>" + esc(T("Next step:")) + "</strong> " +
+      esc(T("open Settings, enrol the authenticator, enter the 6-digit code, then come back here and press Refresh.")) + "</p>" +
+      '<p><a class="cp-btn cp-btn-primary" href="/settings">' + esc(T("Open Settings to enrol authenticator")) + "</a> " +
+      '<button class="cp-btn" id="cp-mfa-retry" type="button">' + esc(T("I have verified — Refresh")) + "</button></p></div>";
     var r = document.getElementById("cp-mfa-retry");
     if (r) r.addEventListener("click", loadSection);
   }
@@ -525,24 +999,25 @@
   function paintViewAs() {
     var host = document.getElementById("cp-viewas"); if (!host) return;
     if (!S.viewAs) { host.innerHTML = ""; return; }
-    host.innerHTML = '<div class="cp-banner" role="alert"><span>Viewing as ' +
-      esc(S.viewAs.name || S.viewAs.userId) + " — read-only. Changes are disabled.</span>" +
-      '<button class="cp-btn cp-btn-sm" id="cp-viewas-exit" type="button">Exit view-as</button></div>';
+    host.innerHTML = '<div class="cp-banner" role="alert"><span>' +
+      esc(TF("Viewing as {name} — read-only. Changes are disabled.",
+        { name: S.viewAs.name || S.viewAs.userId })) + "</span>" +
+      '<button class="cp-btn cp-btn-sm" id="cp-viewas-exit" type="button">' + esc(T("Exit view-as")) + "</button></div>";
     document.getElementById("cp-viewas-exit").addEventListener("click", exitViewAs);
   }
   async function startViewAs(row) {
-    if (S.viewAs) { errMsg(new Error("Exit the current view-as session first.")); return; }
+    if (S.viewAs) { errMsg(new Error(T("Exit the current view-as session first."))); return; }
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || uid;
-    var reason = await askReason("View as " + name,
-      "You will see a read-only summary of this account. The session and reason are recorded in the audit log.", true);
+    var reason = await askReason(TF("View as {name}", { name: name }),
+      T("You will see a read-only summary of this account. The session and reason are recorded in the audit log."), true);
     if (reason == null) return;
     try {
       var res = await rpc("tuvio_ceo_view_as_start", { p_user_id: uid, p_reason: reason });
       var session = isObj(res) ? pick(res, ["session", "session_id", "id", "view_as_session"]) : res;
       S.viewAs = { session: session, userId: uid, name: name };
       paintViewAs();
-      okMsg("View-as started for " + name + " (read-only).");
+      okMsg(TF("View-as started for {name} (read-only).", { name: name }));
       await showUserDetail(row, true);
     } catch (e) { errMsg(e); }
   }
@@ -552,7 +1027,7 @@
     S.viewAs = null; paintViewAs();
     try {
       if (session != null) await rpc("tuvio_ceo_view_as_end", { p_session: session });
-      okMsg("View-as ended.");
+      okMsg(T("View-as ended."));
     } catch (e) { errMsg(e); }
   }
 
@@ -581,9 +1056,9 @@
     var line = pts.map(function (p, i) {
       return (pad + i * bw + bw / 2).toFixed(1) + "," + (H - pad - (H - pad * 2) * p.v / max).toFixed(1);
     }).join(" ");
-    return '<svg class="cp-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Activity chart">' +
+    return '<svg class="cp-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(T("Activity chart")) + '">' +
       bars + '<polyline points="' + line + '" fill="none" stroke="var(--cp-amber)" stroke-width="2.5"/>' +
-      '<text x="' + pad + '" y="16">peak ' + esc(max) + "</text>" +
+      '<text x="' + pad + '" y="16">' + esc(T("peak")) + " " + esc(max) + "</text>" +
       '<text x="' + pad + '" y="' + (H - 6) + '">' + esc(pts[0].t) + "</text>" +
       '<text x="' + (W - pad) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(pts[pts.length - 1].t) + "</text></svg>";
   }
@@ -604,12 +1079,13 @@
   }
   async function loadDashboard() {
     var b = bodyEl();
-    b.innerHTML = topBar("Dashboard",
-      '<label class="cp-small">Period <select class="cp-select" id="cp-days" style="width:auto;display:inline-block">' +
+    b.innerHTML = topBar(T("Dashboard"),
+      '<label class="cp-small">' + esc(T("Period")) + ' <select class="cp-select" id="cp-days" style="width:auto;display:inline-block">' +
       [7, 30, 90, 365].map(function (d) {
-        return '<option value="' + d + '"' + (S.days === d ? " selected" : "") + ">Last " + d + " days</option>";
+        return '<option value="' + d + '"' + (S.days === d ? " selected" : "") + ">" +
+          esc(TF("Last {days} days", { days: d })) + "</option>";
       }).join("") + "</select></label>" + exportTools("dashboard")) +
-      '<div id="cp-dash"><p class="cp-muted">Loading…</p></div>';
+      '<div id="cp-dash"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     document.getElementById("cp-days").addEventListener("change", function (e) {
       S.days = Number(e.target.value); loadDashboard();
@@ -627,24 +1103,25 @@
     var recent = findRows(data, ["recent", "recent_activity", "activity", "latest", "recent_users"]);
     var series = findRows(data, ["daily", "daily_activity", "series", "trend", "by_day", "registrations_by_day"]);
     var html = "";
-    if (S.profile) html += '<p class="cp-muted">Signed in as ' +
-      esc(S.profile.display_name || S.profile.email || S.user.email || "") +
-      " (" + esc(label(S.role)) + ") · last " + S.days + " days. Click a card to open that section.</p>";
+    if (S.profile) html += '<p class="cp-muted">' + esc(TF(
+      "Signed in as {who} ({role}) · last {days} days. Click a card to open that section.",
+      { who: S.profile.display_name || S.profile.email || S.user.email || "",
+        role: TStatus(S.role), days: S.days })) + "</p>";
     html += statCards(data, cardLink) ||
-      '<p class="cp-muted">No headline numbers returned yet.</p>';
-    if (series.length) html += '<div class="cp-panel"><h3>Activity</h3>' + chartSvg(series) + "</div>";
-    html += '<div class="cp-panel"><h3>Urgent — needs attention</h3>' +
+      '<p class="cp-muted">' + esc(T("No headline numbers returned yet.")) + "</p>";
+    if (series.length) html += '<div class="cp-panel"><h3>' + esc(T("Activity")) + "</h3>" + chartSvg(series) + "</div>";
+    html += '<div class="cp-panel"><h3>' + esc(T("Urgent — needs attention")) + "</h3>" +
       (urgent.length ? genericTable(urgent)
         : S.notifications.length ? genericTable(S.notifications.slice(0, 10))
-        : '<p class="cp-muted">Nothing urgent right now.</p>') + "</div>";
-    html += '<div class="cp-panel"><h3>Recent activity</h3>' +
-      (recent.length ? genericTable(recent) : '<p class="cp-muted">No recent activity returned.</p>') + "</div>";
+        : '<p class="cp-muted">' + esc(T("Nothing urgent right now.")) + "</p>") + "</div>";
+    html += '<div class="cp-panel"><h3>' + esc(T("Recent activity")) + "</h3>" +
+      (recent.length ? genericTable(recent) : '<p class="cp-muted">' + esc(T("No recent activity returned.")) + "</p>") + "</div>";
     html += sectionsHtml(data, ["Urgent", "Alerts", "Recent", "Recent Activity", "Activity",
       "Daily", "Daily Activity", "Series", "Trend", "By Day", "Notifications"]);
     document.getElementById("cp-dash").innerHTML = html;
     bindGoto();
     var bell = document.getElementById("cp-bell");
-    if (bell) bell.textContent = "Notifications" + (S.notifications.length ? " (" + S.notifications.length + ")" : "");
+    if (bell) bell.textContent = T("Notifications") + (S.notifications.length ? " (" + S.notifications.length + ")" : "");
     bindExports(recent.length ? recent : urgent, "dashboard");
   }
 
@@ -675,30 +1152,32 @@
     };
     var status = String(row.status || row.account_status || "").toLowerCase();
     var tick = row.blue_tick || row.is_blue_tick || row.verified_blue_tick;
-    return btn("view", "View") +
-      (status === "suspended" || status === "banned" ? btn("restore", "Restore")
-        : btn("suspend", "Suspend", "cp-btn-danger")) +
-      (status === "pending" ? btn("approve", "Approve") + btn("reject", "Reject", "cp-btn-danger") : "") +
-      btn(tick ? "blue_tick_remove" : "blue_tick_grant", tick ? "Remove blue tick" : "Blue tick") +
-      btn("view_as", "View as") + btn("password_reset", "Password reset");
+    return btn("view", esc(T("View"))) +
+      (status === "suspended" || status === "banned" ? btn("restore", esc(T("Restore")))
+        : btn("suspend", esc(T("Suspend")), "cp-btn-danger")) +
+      (status === "pending" ? btn("approve", esc(T("Approve"))) + btn("reject", esc(T("Reject")), "cp-btn-danger") : "") +
+      btn(tick ? "blue_tick_remove" : "blue_tick_grant", esc(T(tick ? "Remove blue tick" : "Blue tick"))) +
+      btn("view_as", esc(T("View as"))) + btn("password_reset", esc(T("Password reset")));
   }
   async function loadUsers(section) {
     var kind = USER_KIND[section];
-    var title = SECTIONS.filter(function (s) { return s[0] === section; })[0][1];
+    var title = tSection(section);
     var b = bodyEl();
     b.innerHTML = topBar(title, exportTools(section)) +
       '<div class="cp-panel"><div class="cp-row">' +
-      '<span><label class="cp-small">Search name / email / ID<input class="cp-input" id="cp-q" type="search" placeholder="Search…"></label></span>' +
-      '<span><label class="cp-small">Status<select class="cp-select" id="cp-status">' +
-      '<option value="">All statuses</option><option>active</option><option>pending</option>' +
-      "<option>approved</option><option>suspended</option><option>rejected</option></select></label></span>" +
-      '<span><label class="cp-small">Country<input class="cp-input" id="cp-country" placeholder="e.g. PK, GB, US"></label></span>' +
-      '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-apply" type="button">Apply</button></span>' +
-      '</div></div><div id="cp-list"><p class="cp-muted">Loading…</p></div>';
+      '<span><label class="cp-small">' + esc(T("Search name / email / ID")) + '<input class="cp-input" id="cp-q" type="search" placeholder="' + esc(T("Search…")) + '"></label></span>' +
+      '<span><label class="cp-small">' + esc(T("Status")) + '<select class="cp-select" id="cp-status">' +
+      '<option value="">' + esc(T("All statuses")) + "</option>" +
+      ["active", "pending", "approved", "suspended", "rejected"].map(function (st) {
+        return '<option value="' + st + '">' + esc(TStatus(st)) + "</option>";
+      }).join("") + "</select></label></span>" +
+      '<span><label class="cp-small">' + esc(T("Country")) + '<input class="cp-input" id="cp-country" placeholder="e.g. PK, GB, US"></label></span>' +
+      '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-apply" type="button">' + esc(T("Apply")) + "</button></span>" +
+      '</div></div><div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
       var list = document.getElementById("cp-list");
-      list.innerHTML = '<p class="cp-muted">Loading…</p>';
+      list.innerHTML = '<p class="cp-muted">' + esc(T("Loading…")) + "</p>";
       try {
         var rows = await fetchUsers(kind,
           document.getElementById("cp-q").value.trim(),
@@ -707,7 +1186,7 @@
         S.currentRows = rows;
         list.innerHTML = '<div class="cp-panel"><h3>' + esc(title) +
           ' <span class="cp-muted cp-small">(' + rows.length + ")</span></h3>" +
-          genericTable(rows, { actions: userActions, empty: "No " + title.toLowerCase() + " match." }) + "</div>";
+          genericTable(rows, { actions: userActions, empty: T("No matching records.") }) + "</div>";
         bindUserActions(rows, run);
         bindExports(rows, section);
       } catch (e) { list.innerHTML = ""; errMsg(e); }
@@ -738,9 +1217,9 @@
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || uid;
     if (action === "password_reset") {
-      if (!row.email) { errMsg(new Error("No email on this record — cannot send a reset link.")); return; }
-      var reason = await askReason("Send password reset to " + name,
-        "A reset link will be emailed to " + row.email + ". You never see or set their password. The request is audit-logged.", true);
+      if (!row.email) { errMsg(new Error(T("No email on this record — cannot send a reset link."))); return; }
+      var reason = await askReason(TF("Send password reset to {name}", { name: name }),
+        TF("A reset link will be emailed to {email}. You never see or set their password. The request is audit-logged.", { email: row.email }), true);
       if (reason == null) return;
       try {
         await rpc("tuvio_ceo_password_reset_log", { p_user_id: uid, p_reason: reason });
@@ -748,35 +1227,35 @@
         var res = await c.auth.resetPasswordForEmail(row.email,
           { redirectTo: location.origin + "/login" });
         if (res && res.error) throw new Error(res.error.message);
-        okMsg("Password reset email sent to " + row.email + ".");
+        okMsg(TF("Password reset email sent to {email}.", { email: row.email }));
       } catch (e) { errMsg(e); }
       return;
     }
     var titles = {
-      suspend: "Suspend " + name, restore: "Restore " + name,
-      approve: "Approve " + name, reject: "Reject " + name,
-      blue_tick_grant: "Give blue tick to " + name,
-      blue_tick_remove: "Remove blue tick from " + name
+      suspend: TF("Suspend {name}", { name: name }), restore: TF("Restore {name}", { name: name }),
+      approve: TF("Approve {name}", { name: name }), reject: TF("Reject {name}", { name: name }),
+      blue_tick_grant: TF("Give blue tick to {name}", { name: name }),
+      blue_tick_remove: TF("Remove blue tick from {name}", { name: name })
     };
     var hints = {
-      suspend: "They will lose access until restored.",
-      blue_tick_grant: "Blue tick is completely free and means identity/qualification verified by Admin/Super Admin/CEO.",
-      blue_tick_remove: "The verified blue tick will be removed."
+      suspend: T("They will lose access until restored."),
+      blue_tick_grant: T("Blue tick is completely free and means identity/qualification verified by Admin/Super Admin/CEO."),
+      blue_tick_remove: T("The verified blue tick will be removed.")
     };
     var reason2 = await askReason(titles[action] || action, hints[action] || "",
       action === "suspend" || action === "reject");
     if (reason2 == null) return;
     try {
       await rpc("tuvio_ceo_user_action", { p_user_id: uid, p_action: action, p_reason: reason2 || null });
-      okMsg("Done: " + (titles[action] || action) + ".");
+      okMsg(TF("Done: {title}.", { title: titles[action] || action }));
       if (reload) reload();
     } catch (e) { errMsg(e); }
   }
   async function showUserDetail(row, readOnly) {
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || uid;
-    var m = openModal((readOnly ? "Viewing as (read-only): " : "") + name,
-      '<p class="cp-muted">Loading full record…</p>');
+    var m = openModal(readOnly ? TF("Viewing as (read-only): {name}", { name: name }) : name,
+      '<p class="cp-muted">' + esc(T("Loading full record…")) + "</p>");
     if (!m) return;
     var detail = row;
     try {
@@ -785,17 +1264,17 @@
       if (isObj(data) && detail !== data) detail = Object.assign({}, detail, {});
       var extra = isObj(data) ? data : {};
       m.body.innerHTML =
-        (readOnly ? '<p class="cp-note">Read-only view-as summary. No changes can be made here.</p>' : "") +
+        (readOnly ? '<p class="cp-note">' + esc(T("Read-only view-as summary. No changes can be made here.")) + "</p>" : "") +
         kvHtml(detail) +
         sectionsHtml(extra, []) +
         (readOnly ? "" :
-          '<div class="cp-panel"><h3>Edit basic details</h3><div class="cp-row">' +
-          '<span><label class="cp-small">Name<input class="cp-input" id="cp-edit-name" value="' +
+          '<div class="cp-panel"><h3>' + esc(T("Edit basic details")) + '</h3><div class="cp-row">' +
+          '<span><label class="cp-small">' + esc(T("Name")) + '<input class="cp-input" id="cp-edit-name" value="' +
           esc(detail.display_name || detail.full_name || detail.name || "") + '"></label></span>' +
-          '<span><label class="cp-small">Country<input class="cp-input" id="cp-edit-country" value="' +
+          '<span><label class="cp-small">' + esc(T("Country")) + '<input class="cp-input" id="cp-edit-country" value="' +
           esc(detail.country || detail.country_code || "") + '"></label></span>' +
-          '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-edit-save" type="button">Save edit</button></span>' +
-          "</div><p class=\"cp-muted cp-small\">Saved through the CEO user-action RPC and audit-logged.</p></div>" +
+          '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-edit-save" type="button">' + esc(T("Save edit")) + "</button></span>" +
+          '</div><p class="cp-muted cp-small">' + esc(T("Saved through the CEO user-action RPC and audit-logged.")) + "</p></div>" +
           '<div class="cp-row">' + userActions(Object.assign({}, row, detail), 0) + "</div>");
       if (!readOnly) {
         m.body.querySelectorAll("[data-cp-user]").forEach(function (btn) {
@@ -817,7 +1296,7 @@
                 country: document.getElementById("cp-edit-country").value.trim()
               })
             });
-            m.close(); okMsg("Details updated for " + name + "."); loadSection();
+            m.close(); okMsg(TF("Details updated for {name}.", { name: name })); loadSection();
           } catch (e) { save.disabled = false; errMsg(e); }
         });
       }
@@ -830,15 +1309,13 @@
   /* ---------------- approvals & verification ---------------- */
   async function loadApprovals() {
     var b = bodyEl();
-    b.innerHTML = topBar("Approvals & Verification", exportTools("approvals")) +
-      '<p class="cp-muted">Documents and providers waiting for a decision. ' +
-      "Approve, reject, or ask for resubmission — every decision needs a reason and is audit-logged. " +
-      "Blue tick is free; verification is by Admin/Super Admin/CEO only.</p>" +
-      '<div id="cp-list"><p class="cp-muted">Loading…</p></div>';
+    b.innerHTML = topBar(T("Approvals & Verification"), exportTools("approvals")) +
+      '<p class="cp-muted">' + esc(T("Documents and providers waiting for a decision. Approve, reject, or ask for resubmission — every decision needs a reason and is audit-logged. Blue tick is free; verification is by Admin/Super Admin/CEO only.")) + "</p>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
       var list = document.getElementById("cp-list");
-      list.innerHTML = '<p class="cp-muted">Loading…</p>';
+      list.innerHTML = '<p class="cp-muted">' + esc(T("Loading…")) + "</p>";
       try {
         var data = await rpc("tuvio_ceo_approvals");
         var rows = findRows(data, ["documents", "pending_documents", "approvals", "queue", "items", "rows", "providers"]);
@@ -848,22 +1325,22 @@
           try {
             var q = await rpc("tuvio_ceo_provider_approval_queue");
             rows = findRows(q, ["providers", "queue", "items", "rows", "pending"]);
-            if (rows.length) extraHtml = '<p class="cp-muted cp-small">Showing the provider approval queue.</p>';
+            if (rows.length) extraHtml = '<p class="cp-muted cp-small">' + esc(T("Showing the provider approval queue.")) + "</p>";
           } catch (e) { if (isMfaError(e)) throw e; }
         }
         S.currentRows = rows;
         list.innerHTML = extraHtml + statCards(data) +
-          '<div class="cp-panel"><h3>Waiting for decision <span class="cp-muted cp-small">(' +
+          '<div class="cp-panel"><h3>' + esc(T("Waiting for decision")) + ' <span class="cp-muted cp-small">(' +
           rows.length + ")</span></h3>" +
           genericTable(rows, {
-            empty: "Nothing waiting for approval.",
+            empty: T("Nothing waiting for approval."),
             actions: function (row, i) {
               var dis = S.viewAs ? " disabled" : "";
               return ["approved", "rejected", "changes_required"].map(function (d) {
                 return '<button type="button" class="cp-btn cp-btn-sm' +
-                  (d === "reject" ? " cp-btn-danger" : d === "approve" ? " cp-btn-primary" : "") +
+                  (d === "rejected" ? " cp-btn-danger" : d === "approved" ? " cp-btn-primary" : "") +
                   '" data-cp-doc="' + d + '" data-idx="' + i + '"' + dis + ">" +
-                  (d === "changes_required" ? "Ask resubmit" : label(d)) + "</button>";
+                  esc(d === "changes_required" ? T("Ask resubmit") : TStatus(d)) + "</button>";
               }).join("");
             }
           }) + "</div>" + sectionsHtml(data, ["Documents", "Pending Documents", "Approvals", "Queue", "Items", "Rows", "Providers"]);
@@ -875,15 +1352,15 @@
             var docId = row.document_id || row.id || row.document;
             var who = row.display_name || row.full_name || row.name || row.email ||
               row.document_type || row.type || docId;
-            var reason = await askReason(label(decision) + " — " + who,
-              decision === "changes_required" ? "They will be asked to upload this document again." : "",
-              decision !== "approve");
+            var reason = await askReason(TStatus(decision) + " — " + who,
+              decision === "changes_required" ? T("They will be asked to upload this document again.") : "",
+              decision !== "approved");
             if (reason == null) return;
             try {
               await rpc("tuvio_ceo_document_decide", {
                 p_document: docId, p_decision: decision, p_reason: reason || null
               });
-              okMsg("Decision saved: " + decision + " for " + who + ".");
+              okMsg(TF("Decision saved: {decision} for {who}.", { decision: TStatus(decision), who: who }));
               run();
             } catch (e) { errMsg(e); }
           });
@@ -897,10 +1374,10 @@
   /* ---------------- staff & permissions ---------------- */
   async function loadStaff() {
     var b = bodyEl();
-    b.innerHTML = topBar("Staff & Permissions", exportTools("staff")) +
-      '<p class="cp-muted">Create staff, tick permissions and manage roles in ' +
-      '<a href="/staff">Staff Management</a>. Assign and track staff tasks below.</p>' +
-      '<div id="cp-list"><p class="cp-muted">Loading…</p></div>';
+    b.innerHTML = topBar(T("Staff & Permissions"), exportTools("staff")) +
+      '<p class="cp-muted">' + esc(T("Create staff, tick permissions and manage roles in")) + " " +
+      '<a href="/staff">' + esc(T("Staff Management")) + "</a>. " + esc(T("Assign and track staff tasks below.")) + "</p>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
       var list = document.getElementById("cp-list");
@@ -917,27 +1394,27 @@
         var assignees = staff.map(function (s) {
           var id = s.id || s.user_id || s.profile_id || s.email;
           return '<option value="' + esc(id) + '">' +
-            esc((s.display_name || s.email || id) + " (" + label(s.staff_role || s.role || "staff") + ")") + "</option>";
+            esc((s.display_name || s.email || id) + " (" + TStatus(s.staff_role || s.role || "staff") + ")") + "</option>";
         }).join("");
         list.innerHTML =
-          '<div class="cp-panel"><h3>Staff <span class="cp-muted cp-small">(' + staff.length + ")</span></h3>" +
-          genericTable(staff, { empty: "No staff yet beyond the owner." }) +
-          (invites.length ? "<h3 style=\"margin-top:14px\">Pending invites</h3>" + genericTable(invites) : "") +
-          '<p style="margin-top:12px"><a class="cp-btn cp-btn-primary" href="/staff">Manage staff &amp; permissions</a></p></div>' +
-          '<div class="cp-panel"><h3>Assign a task</h3><div class="cp-row">' +
-          '<span><label class="cp-small">Assignee<select class="cp-select" id="cp-task-assignee">' +
-          (assignees || '<option value="">No staff to assign yet</option>') + "</select></label></span>" +
-          '<span><label class="cp-small">Title<input class="cp-input" id="cp-task-title" placeholder="Task title"></label></span>' +
-          "</div><label class=\"cp-small\">Detail<textarea class=\"cp-textarea\" id=\"cp-task-detail\" style=\"font-family:inherit\" placeholder=\"What needs doing?\"></textarea></label>" +
+          '<div class="cp-panel"><h3>' + esc(T("Staff")) + ' <span class="cp-muted cp-small">(' + staff.length + ")</span></h3>" +
+          genericTable(staff, { empty: T("No staff yet beyond the owner.") }) +
+          (invites.length ? '<h3 style="margin-top:14px">' + esc(T("Pending invites")) + "</h3>" + genericTable(invites) : "") +
+          '<p style="margin-top:12px"><a class="cp-btn cp-btn-primary" href="/staff">' + esc(T("Manage staff & permissions")) + "</a></p></div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Assign a task")) + '</h3><div class="cp-row">' +
+          '<span><label class="cp-small">' + esc(T("Assignee")) + '<select class="cp-select" id="cp-task-assignee">' +
+          (assignees || '<option value="">' + esc(T("No staff to assign yet")) + "</option>") + "</select></label></span>" +
+          '<span><label class="cp-small">' + esc(T("Title")) + '<input class="cp-input" id="cp-task-title" placeholder="' + esc(T("Task title")) + '"></label></span>' +
+          '</div><label class="cp-small">' + esc(T("Detail")) + '<textarea class="cp-textarea" id="cp-task-detail" style="font-family:inherit" placeholder="' + esc(T("What needs doing?")) + '"></textarea></label>' +
           '<p><button class="cp-btn cp-btn-primary" id="cp-task-create" type="button"' +
-          (S.viewAs || !staff.length ? " disabled" : "") + ">Create task</button></p></div>" +
-          '<div class="cp-panel"><h3>Staff tasks <span class="cp-muted cp-small">(' + tasks.length + ")</span></h3>" +
-          genericTable(tasks, { empty: "No staff tasks yet." }) + "</div>";
+          (S.viewAs || !staff.length ? " disabled" : "") + ">" + esc(T("Create task")) + "</button></p></div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Staff tasks")) + ' <span class="cp-muted cp-small">(' + tasks.length + ")</span></h3>" +
+          genericTable(tasks, { empty: T("No staff tasks yet.") }) + "</div>";
         var create = document.getElementById("cp-task-create");
         if (create) create.addEventListener("click", async function () {
           if (guardViewAs()) return;
           var title = document.getElementById("cp-task-title").value.trim();
-          if (!title) { errMsg(new Error("Write a task title first.")); return; }
+          if (!title) { errMsg(new Error(T("Write a task title first."))); return; }
           create.disabled = true;
           try {
             await rpc("tuvio_ceo_staff_task_create", {
@@ -945,7 +1422,7 @@
               p_title: title,
               p_detail: document.getElementById("cp-task-detail").value.trim() || null
             });
-            okMsg("Task created."); run();
+            okMsg(T("Task created.")); run();
           } catch (e) { create.disabled = false; errMsg(e); }
         });
         bindExports(staff, "staff");
@@ -970,17 +1447,18 @@
       note: "Marketing and advertising overview." },
     reports: { title: "Reports & Analytics", rpc: "tuvio_ceo_reports", days: true,
       keys: ["rows", "items", "report", "breakdown"],
-      note: "Platform reports for the selected period. Export CSV or Print / PDF for sharing." }
+      note: "Platform reports for the selected period. Export CSV, Excel or Print / PDF for sharing." }
   };
   async function loadGeneric(section) {
     var cfg = GENERIC[section];
     var b = bodyEl();
-    b.innerHTML = topBar(cfg.title,
-      (cfg.days ? '<label class="cp-small">Period <select class="cp-select" id="cp-days" style="width:auto;display:inline-block">' +
+    b.innerHTML = topBar(T(cfg.title),
+      (cfg.days ? '<label class="cp-small">' + esc(T("Period")) + ' <select class="cp-select" id="cp-days" style="width:auto;display:inline-block">' +
         [7, 30, 90, 365].map(function (d) {
-          return '<option value="' + d + '"' + (S.days === d ? " selected" : "") + ">Last " + d + " days</option>";
+          return '<option value="' + d + '"' + (S.days === d ? " selected" : "") + ">" +
+            esc(TF("Last {days} days", { days: d })) + "</option>";
         }).join("") + "</select></label>" : "") + exportTools(section)) +
-      '<p class="cp-muted">' + esc(cfg.note) + '</p><div id="cp-list"><p class="cp-muted">Loading…</p></div>';
+      '<p class="cp-muted">' + esc(T(cfg.note)) + '</p><div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var daysSel = document.getElementById("cp-days");
     if (daysSel) daysSel.addEventListener("change", function (e) {
@@ -994,11 +1472,11 @@
       var series = findRows(data, ["daily", "daily_activity", "series", "trend", "by_day", "by_month", "monthly"]);
       document.getElementById("cp-list").innerHTML =
         statCards(data, cardLink) +
-        (series.length ? '<div class="cp-panel"><h3>Trend</h3>' + chartSvg(series) + "</div>" : "") +
-        (rows.length ? '<div class="cp-panel"><h3>Records <span class="cp-muted cp-small">(' +
+        (series.length ? '<div class="cp-panel"><h3>' + esc(T("Trend")) + "</h3>" + chartSvg(series) + "</div>" : "") +
+        (rows.length ? '<div class="cp-panel"><h3>' + esc(T("Records")) + ' <span class="cp-muted cp-small">(' +
           rows.length + ")</span></h3>" + genericTable(rows) + "</div>" : "") +
         sectionsHtml(data, []) ||
-        '<p class="cp-muted">No records returned yet.</p>';
+        '<p class="cp-muted">' + esc(T("No records returned yet.")) + "</p>";
       bindGoto();
       bindExports(rows.length ? rows : statLeaves(data, 50), section);
     } catch (e) {
@@ -1022,8 +1500,8 @@
   async function loadDerived(section) {
     var cfg = DERIVED[section];
     var b = bodyEl();
-    b.innerHTML = topBar(cfg.title, exportTools(section)) +
-      '<p class="cp-muted">' + esc(cfg.note) + '</p><div id="cp-list"><p class="cp-muted">Loading…</p></div>';
+    b.innerHTML = topBar(T(cfg.title), exportTools(section)) +
+      '<p class="cp-muted">' + esc(T(cfg.note)) + '</p><div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     try {
       var rows = [], data = null;
@@ -1038,9 +1516,9 @@
       S.currentRows = rows;
       document.getElementById("cp-list").innerHTML =
         statCards(data, cardLink) +
-        '<div class="cp-panel"><h3>' + esc(cfg.title) +
+        '<div class="cp-panel"><h3>' + esc(T(cfg.title)) +
         ' <span class="cp-muted cp-small">(' + rows.length + ")</span></h3>" +
-        genericTable(rows, { empty: "No " + cfg.title.toLowerCase() + " rows returned yet — counts above are from the overview." }) +
+        genericTable(rows, { empty: TF("No {title} rows returned yet — counts above are from the overview.", { title: T(cfg.title) }) }) +
         "</div>";
       bindGoto();
       bindExports(rows, section);
@@ -1053,9 +1531,8 @@
   /* ---------------- suspensions & appeals ---------------- */
   async function loadSuspensions() {
     var b = bodyEl();
-    b.innerHTML = topBar("Suspensions & Appeals", exportTools("suspensions")) +
-      '<p class="cp-muted">Suspended accounts across all kinds, plus appeals from complaints data. ' +
-      "Restore reinstates access and is audit-logged.</p>" +
+    b.innerHTML = topBar(T("Suspensions & Appeals"), exportTools("suspensions")) +
+      '<p class="cp-muted">' + esc(T("Suspended accounts across all kinds, plus appeals from complaints data. Restore reinstates access and is audit-logged.")) + "</p>" +
       '<div id="cp-list"><p class="cp-muted">Loading…</p></div>';
     bindTopBar();
     var run = async function () {
@@ -1076,11 +1553,11 @@
         } catch (e) { if (isMfaError(e)) throw e; }
         S.currentRows = all;
         list.innerHTML =
-          '<div class="cp-panel"><h3>Suspended accounts <span class="cp-muted cp-small">(' +
+          '<div class="cp-panel"><h3>' + esc(T("Suspended accounts")) + ' <span class="cp-muted cp-small">(' +
           all.length + ")</span></h3>" +
-          genericTable(all, { actions: userActions, empty: "No suspended accounts." }) + "</div>" +
-          '<div class="cp-panel"><h3>Appeals <span class="cp-muted cp-small">(' + appeals.length + ")</span></h3>" +
-          genericTable(appeals, { empty: "No appeals returned." }) + "</div>";
+          genericTable(all, { actions: userActions, empty: T("No suspended accounts.") }) + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Appeals")) + ' <span class="cp-muted cp-small">(' + appeals.length + ")</span></h3>" +
+          genericTable(appeals, { empty: T("No appeals returned.") }) + "</div>";
         bindUserActions(all, run);
         bindExports(all, "suspensions");
       } catch (e) { list.innerHTML = ""; errMsg(e); }
@@ -1091,25 +1568,25 @@
   /* ---------------- audit logs ---------------- */
   async function loadAudit() {
     var b = bodyEl();
-    b.innerHTML = topBar("Audit Logs",
-      '<label class="cp-small">Show <select class="cp-select" id="cp-limit" style="width:auto;display:inline-block">' +
+    b.innerHTML = topBar(T("Audit Logs"),
+      '<label class="cp-small">' + esc(T("Show")) + ' <select class="cp-select" id="cp-limit" style="width:auto;display:inline-block">' +
       [50, 100, 250, 500].map(function (n) {
         return '<option value="' + n + '"' + (n === 100 ? " selected" : "") + ">" + n + "</option>";
       }).join("") + "</select></label>" + exportTools("audit-logs")) +
-      '<p class="cp-muted">Immutable record of staff and CEO actions, including view-as sessions and password-reset requests.</p>' +
+      '<p class="cp-muted">' + esc(T("Immutable record of staff and CEO actions, including view-as sessions and password-reset requests.")) + "</p>" +
       '<div id="cp-list"><p class="cp-muted">Loading…</p></div>';
     bindTopBar();
     var run = async function () {
       var list = document.getElementById("cp-list");
-      list.innerHTML = '<p class="cp-muted">Loading…</p>';
+      list.innerHTML = '<p class="cp-muted">' + esc(T("Loading…")) + "</p>";
       try {
         var data = await rpc("tuvio_ceo_audit_list",
           { p_limit: Number(document.getElementById("cp-limit").value) });
         var rows = findRows(data, ["logs", "audit", "entries", "items", "rows"]);
         S.currentRows = rows;
-        list.innerHTML = '<div class="cp-panel"><h3>Audit entries <span class="cp-muted cp-small">(' +
+        list.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Audit entries")) + ' <span class="cp-muted cp-small">(' +
           rows.length + ")</span></h3>" +
-          genericTable(rows, { maxCols: 9, empty: "No audit entries returned." }) + "</div>";
+          genericTable(rows, { maxCols: 9, empty: T("No audit entries returned.") }) + "</div>";
         bindExports(rows, "audit-logs");
       } catch (e) { list.innerHTML = ""; errMsg(e); }
     };
@@ -1131,9 +1608,8 @@
   }
   async function loadSettings() {
     var b = bodyEl();
-    b.innerHTML = topBar("Platform Settings", exportTools("settings")) +
-      '<p class="cp-muted">Grouped platform settings. Values are JSON — edit carefully, ' +
-      "then Save. Every save is audit-logged. Money/pricing changes should be confirmed before saving.</p>" +
+    b.innerHTML = topBar(T("Platform Settings"), exportTools("settings")) +
+      '<p class="cp-muted">' + esc(T("Grouped platform settings. Values are JSON — edit carefully, then Save. Every save is audit-logged. Money/pricing changes should be confirmed before saving.")) + "</p>" +
       '<div id="cp-list"><p class="cp-muted">Loading…</p></div>';
     bindTopBar();
     var run = async function () {
@@ -1143,7 +1619,7 @@
         var rows = settingRows(data);
         S.currentRows = rows;
         if (!rows.length) {
-          list.innerHTML = '<div class="cp-panel"><p class="cp-muted">No settings returned yet.</p></div>';
+          list.innerHTML = '<div class="cp-panel"><p class="cp-muted">' + esc(T("No settings returned yet.")) + "</p></div>";
           return;
         }
         var groups = {};
@@ -1154,7 +1630,7 @@
           (groups[group] = groups[group] || []).push({ row: r, key: key, idx: i });
         });
         list.innerHTML = Object.keys(groups).sort().map(function (g) {
-          return '<div class="cp-panel"><h3>' + esc(label(g)) + "</h3>" +
+          return '<div class="cp-panel"><h3>' + esc(tLabel(g)) + "</h3>" +
             groups[g].map(function (item) {
               var v = pick(item.row, ["value", "setting_value", "val"]);
               var text = typeof v === "string" ? v : JSON.stringify(v, null, 2);
@@ -1163,7 +1639,7 @@
                 '<textarea class="cp-textarea" id="cp-setting-' + item.idx + '">' + esc(text == null ? "" : text) +
                 '</textarea></label><p><button class="cp-btn cp-btn-primary cp-btn-sm" type="button" data-cp-save-setting="' +
                 item.idx + '" data-key="' + esc(item.key) + '"' + (S.viewAs ? " disabled" : "") +
-                ">Save " + esc(item.key) + "</button></p></div>";
+                ">" + esc(TF("Save {key}", { key: item.key })) + "</button></p></div>";
             }).join("") + "</div>";
         }).join("");
         list.querySelectorAll("[data-cp-save-setting]").forEach(function (btn) {
@@ -1173,13 +1649,13 @@
             var raw = ta.value.trim(), value;
             try { value = JSON.parse(raw); }
             catch (e) { value = raw; /* plain string value */ }
-            var reason = await askReason("Save setting " + btn.dataset.key,
-              "New value: " + (typeof value === "string" ? value : JSON.stringify(value)), false);
+            var reason = await askReason(TF("Save setting {key}", { key: btn.dataset.key }),
+              TF("New value: {value}", { value: typeof value === "string" ? value : JSON.stringify(value) }), false);
             if (reason == null) return;
             btn.disabled = true;
             try {
               await rpc("tuvio_ceo_settings_save", { p_key: btn.dataset.key, p_value: value });
-              okMsg("Setting saved: " + btn.dataset.key + ".");
+              okMsg(TF("Setting saved: {key}.", { key: btn.dataset.key }));
               run();
             } catch (e) { btn.disabled = false; errMsg(e); }
           });
@@ -1214,7 +1690,7 @@
     if (document.getElementById("cp-root")) { cleanupStrays(); return; }
     booting = true;
     S.section = sectionFromPath();
-    paintShell('<p class="cp-muted">Checking sign-in…</p>');
+    paintShell('<p class="cp-muted">' + esc(T("Checking sign-in…")) + "</p>");
     try {
       if (await checkAuth()) {
         /* Re-paint so nav reflects the section, then load it. */
@@ -1223,7 +1699,7 @@
         loadSection();
       }
     } catch (e) {
-      paintShell('<div class="cp-panel"><h3>Could not open CEO portal</h3><p>' +
+      paintShell('<div class="cp-panel"><h3>' + esc(T("Could not open CEO portal")) + "</h3><p>" +
         esc(e && e.message ? e.message : String(e)) + "</p></div>");
     }
     booting = false;
@@ -1266,5 +1742,11 @@
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", boot);
   else boot();
-  window.CMTCeoPortal = { sections: SECTIONS.map(function (s) { return s[0]; }) };
+  window.CMTCeoPortal = {
+    sections: SECTIONS.map(function (s) { return s[0]; }),
+    lang: CP_LANG, t: T, tf: TF, tStatus: TStatus, tLabel: tLabel,
+    translationRows: CP_ROWS.length,
+    buildExcelXml: buildExcelXml, downloadExcel: downloadExcel,
+    downloadCsv: downloadCsv, exportTools: exportTools
+  };
 })();
