@@ -350,7 +350,12 @@
       cur.lastPath = p;
       var d = await fetchState(!!force);
       var state = blockedState(d);
-      if (state && !allowedHere(p)) showPending(d, state);
+      /* Simplify Registration 2026-12-20: dashboard opens immediately
+         after email verification. Pending providers see the Continue
+         Setup banner (simplify.js); only a suspended account is blocked.
+         Unapproved providers stay unpublished and cannot take bookings
+         (backend guards). */
+      if (state === "suspended" && !allowedHere(p)) showPending(d, state);
       else removePending();
       if (p === "/ceo") {
         if (pathChanged) queue.rendered = false;
