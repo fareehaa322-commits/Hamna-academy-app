@@ -24,7 +24,10 @@
    Action verbs sent to RPCs (backend must accept these):
      tuvio_ceo_user_action: suspend | restore | approve | reject |
        blue_tick_grant | blue_tick_remove | edit (p_reason = JSON {name,country})
-     tuvio_ceo_document_decide: approve | reject | resubmit            */
+     tuvio_ceo_document_decide: approved | rejected | changes_required
+     (backend also accepts approve/reject/changes_requested aliases).
+     Modals STACK (confirm opens above review/viewer, never replaces
+     them) so a decision returns to the same list with the new badge. */
 (function () {
   if (window.__cmtCeoPortalLoaded) return;
   window.__cmtCeoPortalLoaded = true;
@@ -136,6 +139,8 @@
     entity: "Area", action: "Action", detail: "Details",
     created_at: "Date", updated_at: "Last Updated", decided_at: "Decided On",
     expires_at: "Expires", display_name: "Name", full_name: "Name",
+    government_id: "Government ID", national_id: "Government ID",
+    identity_document: "Government ID",
     id_front: "Government ID (Front)", id_back: "Government ID (Back)",
     owner_id_front: "Owner Government ID (Front)",
     owner_id_back: "Owner Government ID (Back)",
@@ -891,7 +896,8 @@
   var S = {
     section: "dashboard", days: 30, user: null, profile: null, role: "",
     viewAs: null, navOpen: null, bareShell: false, /* hamburger sidebar state; null = by screen width */
-    notifications: [], urgentPending: [], urgentCount: 0, unreadCount: 0, currentRows: [], busy: false
+    notifications: [], urgentPending: [], urgentCount: 0, unreadCount: 0, currentRows: [], busy: false,
+    decidedDocs: [] /* documents decided this session: stay visible with badge + View */
   };
   function sectionFromPath() {
     var path = location.pathname;
@@ -971,6 +977,17 @@
     ".cp-doc-stage{background:rgba(2,6,20,.55);border:1px solid var(--cp-line);border-radius:12px;padding:10px;text-align:center;overflow:auto;max-height:70vh}" +
     ".cp-doc-stage img{max-width:100%;height:auto;border-radius:8px}.cp-doc-stage iframe{width:100%;height:62vh;border:0;background:#fff}" +
     ".cp-doc-stage video{max-width:100%}" +
+    ".cp-pill-approved{background:#16a34a;border-color:#16a34a;color:#fff;font-weight:700}" +
+    ".cp-pill-rejected{background:#e11d48;border-color:#e11d48;color:#fff;font-weight:700}" +
+    ".cp-compact{border-bottom:1px solid var(--cp-line);padding:8px 0}" +
+    ".cp-compact-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}" +
+    ".cp-compact-head b{font-size:.98rem}.cp-compact-head .cp-mail{color:var(--cp-muted);font-size:.85rem;word-break:break-all}" +
+    ".cp-docline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}" +
+    ".cp-docline .cp-doc-kind{font-weight:600;font-size:.92rem}" +
+    ".cp-docline .cp-btn{flex:0 1 auto;padding:4px 12px}" +
+    ".cp-toast{position:fixed;left:12px;right:12px;bottom:14px;z-index:400;max-width:560px;margin:0 auto;" +
+    "background:#14532d;color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.45)}" +
+    ".cp-toast.cp-toast-err{background:#7f1d1d}" +
     ".cp-va-layout{display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:start}" +
     ".cp-va-side{border:1px solid var(--cp-line);border-radius:14px;padding:12px;background:var(--cp-surface)}" +
     ".cp-va-side div{padding:8px 10px;border-radius:10px}.cp-va-side div[aria-current=page]{background:var(--cp-accent);color:var(--cp-on-accent);font-weight:700}" +
@@ -985,10 +1002,31 @@
   function root() { return document.getElementById("cp-root"); }
   function bodyEl() { return document.getElementById("cp-body"); }
   function msg(html) { var m = document.getElementById("cp-msg"); if (m) m.innerHTML = html || ""; }
-  function okMsg(t) { msg('<p class="cp-note" role="status">' + esc(t) + "</p>"); }
+  /* Fixed toast: visible wherever the CEO is scrolled / inside a modal.
+     The old top-of-page note was off-screen on phones, so a saved (or
+     failed) decision looked like nothing had happened. */
+  function toast(t, isErr) {
+    var old = document.getElementById("cp-toast"); if (old) old.remove();
+    var el = document.createElement("div");
+    el.id = "cp-toast"; el.className = "cp-toast" + (isErr ? " cp-toast-err" : "");
+    el.setAttribute("role", isErr ? "alert" : "status");
+    el.textContent = t;
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, isErr ? 9000 : 6500);
+    el.addEventListener("click", function () { el.remove(); });
+  }
+  function okMsg(t) { msg('<p class="cp-note" role="status">' + esc(t) + "</p>"); toast(t, false); }
   function errMsg(e) {
     if (isMfaError(e)) { renderMfa(e); return; }
-    msg('<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>");
+    var t = plainError(e);
+    msg('<p class="cp-note" role="alert">' + esc(t) + "</p>"); toast(t, true);
+  }
+  /* Status badge: Approved gets a clear green tick, Rejected red. */
+  function statusPill(status) {
+    var st = String(status || "");
+    var cls = st === "approved" ? " cp-pill-approved" : st === "rejected" ? " cp-pill-rejected" : "";
+    var label = st === "approved" ? "Approved \u2713" : TStatus(st);
+    return '<span class="cp-pill' + cls + '">' + esc(label) + "</span>";
   }
   function navIsOpen() {
     if (S.navOpen != null) return S.navOpen;
@@ -1361,20 +1399,37 @@
   }
 
   /* ---------------- modal ---------------- */
+  /* Modals STACK: a confirm dialog opens ABOVE the Review Documents /
+     viewer modal and closing it returns to that same modal. The old
+     single-host replace destroyed the review list on Approve, so the
+     CEO landed back on the page with no sign the decision had saved. */
+  var modalSeq = 0;
   function openModal(title, html) {
     var host = document.getElementById("cp-modal-root"); if (!host) return null;
-    host.innerHTML = '<div class="cp-overlay" id="cp-overlay"><div class="cp-modal" role="dialog" aria-modal="true" aria-label="' +
+    var wrap = document.createElement("div");
+    wrap.innerHTML = '<div class="cp-overlay"><div class="cp-modal" role="dialog" aria-modal="true" aria-label="' +
       esc(title) + '"><div class="cp-row" style="justify-content:space-between"><h3 class="cp-narrow">' + esc(title) +
-      '</h3><button class="cp-btn cp-btn-sm cp-narrow" id="cp-modal-close" type="button">' + esc(T("Close")) + "</button></div>" +
-      '<div id="cp-modal-body">' + html + "</div></div></div>";
-    var close = function () { host.innerHTML = ""; document.removeEventListener("keydown", onKey); };
-    var onKey = function (e) { if (e.key === "Escape") close(); };
+      '</h3><button class="cp-btn cp-btn-sm cp-narrow" data-cp-modal-close="1" type="button">' + esc(T("Close")) + "</button></div>" +
+      '<div class="cp-modal-body">' + html + "</div></div></div>";
+    var overlay = wrap.firstChild;
+    overlay.style.zIndex = String(200 + (++modalSeq) * 10);
+    host.appendChild(overlay);
+    var closed = false;
+    var close = function () {
+      if (closed) return; closed = true;
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      document.removeEventListener("keydown", onKey);
+    };
+    var onKey = function (e) {
+      if (e.key !== "Escape") return;
+      /* only the top-most modal answers Escape */
+      var all = host.querySelectorAll(".cp-overlay");
+      if (all.length && all[all.length - 1] === overlay) close();
+    };
     document.addEventListener("keydown", onKey);
-    document.getElementById("cp-modal-close").addEventListener("click", close);
-    document.getElementById("cp-overlay").addEventListener("click", function (e) {
-      if (e.target.id === "cp-overlay") close();
-    });
-    return { body: document.getElementById("cp-modal-body"), close: close };
+    overlay.querySelector("[data-cp-modal-close]").addEventListener("click", close);
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
+    return { body: overlay.querySelector(".cp-modal-body"), close: close, overlay: overlay };
   }
   /* Reason prompt modal; resolves to the reason string or null if cancelled. */
   function askReason(title, hint, requireReason) {
@@ -1387,16 +1442,16 @@
         '<div class="cp-row" style="margin-top:12px"><button class="cp-btn cp-btn-primary" id="cp-reason-ok" type="button">' + esc(T("Confirm")) + "</button>" +
         '<button class="cp-btn" id="cp-reason-cancel" type="button">' + esc(T("Cancel")) + "</button></div>");
       if (!m) { resolve(null); return; }
-      document.getElementById("cp-reason-cancel").addEventListener("click", function () { m.close(); resolve(null); });
-      document.getElementById("cp-reason-ok").addEventListener("click", function () {
-        var v = document.getElementById("cp-reason").value.trim();
+      m.body.querySelector("#cp-reason-cancel").addEventListener("click", function () { m.close(); resolve(null); });
+      m.body.querySelector("#cp-reason-ok").addEventListener("click", function () {
+        var v = m.body.querySelector("#cp-reason").value.trim();
         if (requireReason && !v) {
-          document.getElementById("cp-reason-err").textContent = T("Please write a reason first.");
+          m.body.querySelector("#cp-reason-err").textContent = T("Please write a reason first.");
           return;
         }
         m.close(); resolve(v);
       });
-      var ta = document.getElementById("cp-reason"); if (ta) ta.focus();
+      var ta = m.body.querySelector("#cp-reason"); if (ta) ta.focus();
     });
   }
   function guardViewAs() {
@@ -2067,6 +2122,25 @@
   /* Review Documents for one Teacher/Student/Academy/Company account:
      every submitted document, view in the viewer, approve / ask
      resubmit / reject with a reason (existing guarded RPC). */
+  /* Compact document line: kind + status badge, then small actions.
+     View is ALWAYS shown (approved documents stay re-checkable);
+     Approve disappears once approved, Reject once rejected. */
+  function docLineHtml(d, viewAttr, decideAttr, idx) {
+    var hist = "Submitted " + fmtDate(d.created_at) +
+      (d.updated_at && d.updated_at !== d.created_at ? " \u00b7 Decided " + fmtDate(d.updated_at) : "") +
+      (d.review_reason ? " \u00b7 " + d.review_reason : "");
+    return '<div class="cp-docline"><span class="cp-doc-kind">' +
+      esc(plainLabel(d.kind || "document")) + "</span>" + statusPill(d.status || "") +
+      '<button type="button" class="cp-btn cp-btn-sm" ' + viewAttr + '="' + idx + '">View document</button>' +
+      (S.viewAs ? "" :
+        (d.status !== "approved"
+          ? '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" ' + decideAttr + '="approved" data-idx="' + idx + '">Approve</button>' : "") +
+        (d.status !== "changes_required"
+          ? '<button type="button" class="cp-btn cp-btn-sm" ' + decideAttr + '="changes_required" data-idx="' + idx + '">Ask resubmit</button>' : "") +
+        (d.status !== "rejected"
+          ? '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" ' + decideAttr + '="rejected" data-idx="' + idx + '">Reject</button>' : "")) +
+      '<span class="cp-muted cp-small" style="flex:1 1 100%">' + esc(hist) + "</span></div>";
+  }
   async function reviewDocuments(row, reload) {
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || "Account";
@@ -2082,22 +2156,14 @@
             '<p class="cp-muted">No documents submitted yet. Blue Tick can be assigned only after an approved government ID and an approved qualification certificate or CV.</p>';
           return;
         }
-        m.body.innerHTML = '<p>Blue Tick status: ' + blueTickPill(row) + "</p>" +
-          '<p class="cp-muted">Check each document, then Approve, Ask resubmit or Reject. Every decision needs a reason where shown and is recorded. After the government ID and qualification/CV are approved, use Assign Blue Tick on the management page.</p>' +
-          docs.map(function (d, di) {
-            return '<div class="cp-setting"><span class="cp-setting-name"><strong>' +
-              esc(plainLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' +
-              esc(TStatus(d.status || "")) + '</span><div class="cp-muted cp-small">Submitted ' +
-              esc(fmtDate(d.created_at)) +
-              (d.review_reason ? " · " + esc(d.review_reason) : "") + "</div></span>" +
-              '<span class="cp-row" style="flex:1 1 260px">' +
-              '<button type="button" class="cp-btn cp-btn-sm" data-cp-rd-view="' + di + '">View document</button>' +
-              (S.viewAs ? "" :
-                '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-rd="approved" data-idx="' + di + '">Approve</button>' +
-                '<button type="button" class="cp-btn cp-btn-sm" data-cp-rd="changes_required" data-idx="' + di + '">Ask resubmit</button>' +
-                '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" data-cp-rd="rejected" data-idx="' + di + '">Reject</button>') +
-              "</span></div>";
-          }).join("");
+        m.body.innerHTML =
+          '<div class="cp-compact-head"><b>' + esc(name) + "</b>" +
+          (row.email ? '<span class="cp-mail">' + esc(row.email) + "</span>" : "") +
+          "<span>Blue Tick: " + blueTickPill(row) + "</span></div>" +
+          '<p class="cp-muted cp-small">View each document, then Approve, Ask resubmit or Reject. ' +
+          "Approved documents stay here with an Approved \u2713 badge and can be viewed again any time. " +
+          "After the government ID and qualification/CV are approved, use Assign Blue Tick on the management page.</p>" +
+          docs.map(function (d, di) { return docLineHtml(d, "data-cp-rd-view", "data-cp-rd", di); }).join("");
         m.body.querySelectorAll("[data-cp-rd-view]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             openDocViewer(docs[Number(btn.dataset.cpRdView)], docs,
@@ -2137,8 +2203,8 @@
           ? '<div class="cp-panel"><h3>' + esc(T("Documents")) + "</h3>" +
             asArr(extra.documents).map(function (d, di) {
               return '<div class="cp-setting"><span class="cp-setting-name"><strong>' +
-                esc(tLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' +
-                esc(TStatus(d.status || "")) + '</span><div class="cp-muted cp-small">' +
+                esc(tLabel(d.kind || "document")) + "</strong> " + statusPill(d.status || "") +
+                '<div class="cp-muted cp-small">' +
                 esc(fmtDate(d.created_at)) + "</div></span>" +
                 '<button type="button" class="cp-btn cp-btn-sm" data-cp-detail-doc="' + di + '">' +
                 esc(T("View document")) + "</button></div>";
@@ -2206,11 +2272,11 @@
         esc(confirmText || T("Confirm")) + '</button>' +
         '<button class="cp-btn" id="cp-confirm-cancel" type="button">' + esc(T("Cancel")) + "</button></div>");
       if (!m) { resolve(null); return; }
-      document.getElementById("cp-confirm-cancel").addEventListener("click", function () { m.close(); resolve(null); });
-      document.getElementById("cp-confirm-ok").addEventListener("click", function () {
-        var v = document.getElementById("cp-confirm-reason").value.trim();
+      m.body.querySelector("#cp-confirm-cancel").addEventListener("click", function () { m.close(); resolve(null); });
+      m.body.querySelector("#cp-confirm-ok").addEventListener("click", function () {
+        var v = m.body.querySelector("#cp-confirm-reason").value.trim();
         if (requireReason && !v) {
-          document.getElementById("cp-confirm-err").textContent = T("Please write a reason first.");
+          m.body.querySelector("#cp-confirm-err").textContent = T("Please write a reason first.");
           return;
         }
         m.close(); resolve(v);
@@ -2265,7 +2331,7 @@
       var d = siblings[idx];
       m.body.innerHTML =
         '<div class="cp-row" style="justify-content:space-between"><span class="cp-narrow"><strong>' +
-        esc(tLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' + esc(TStatus(d.status || "")) + "</span></span>" +
+        esc(tLabel(d.kind || "document")) + "</strong> " + statusPill(d.status || "") + "</span>" +
         '<span class="cp-narrow cp-muted cp-small">' + (idx + 1) + " / " + siblings.length + " · " +
         esc(fmtDate(d.created_at)) + "</span></div>" +
         (d.display_name || d.owner_name ? '<p class="cp-muted cp-small">' + esc(d.display_name || d.owner_name) +
@@ -2280,29 +2346,35 @@
         '<button class="cp-btn cp-btn-sm cp-narrow" id="cp-doc-zout" type="button">−</button>' +
         '<button class="cp-btn cp-btn-sm cp-narrow" id="cp-doc-zin" type="button">+</button>' +
         '<span class="cp-narrow cp-muted cp-small">' + esc(T("View only — download is not available.")) + "</span></div>" +
+        (d.status === "approved"
+          ? '<p class="cp-note" role="status">Approved \u2713 — this document is approved. You can view it again any time from Review Documents.</p>' : "") +
         (onDecide && !S.viewAs
-          ? '<div class="cp-row" style="margin-top:10px">' +
-            '<button class="cp-btn cp-btn-primary cp-narrow" data-cp-viewer-decide="approved" type="button">' + esc(T("Approve")) + "</button>" +
-            '<button class="cp-btn cp-narrow" data-cp-viewer-decide="changes_required" type="button">' + esc(T("Ask resubmit")) + "</button>" +
-            '<button class="cp-btn cp-btn-danger cp-narrow" data-cp-viewer-decide="rejected" type="button">' + esc(T("Reject")) + "</button></div>"
+          ? '<div class="cp-docline" style="margin-top:10px">' +
+            (d.status !== "approved" ? '<button class="cp-btn cp-btn-sm cp-btn-primary" data-cp-viewer-decide="approved" type="button">Approve</button>' : "") +
+            (d.status !== "changes_required" ? '<button class="cp-btn cp-btn-sm" data-cp-viewer-decide="changes_required" type="button">Ask resubmit</button>' : "") +
+            (d.status !== "rejected" ? '<button class="cp-btn cp-btn-sm cp-btn-danger" data-cp-viewer-decide="rejected" type="button">Reject</button>' : "") +
+            "</div>"
           : "");
-      var prev = document.getElementById("cp-doc-prev"), next = document.getElementById("cp-doc-next");
+      var prev = m.body.querySelector("#cp-doc-prev"), next = m.body.querySelector("#cp-doc-next");
       if (prev) prev.addEventListener("click", function () { idx--; zoom = 100; render(); });
       if (next) next.addEventListener("click", function () { idx++; zoom = 100; render(); });
-      var zin = document.getElementById("cp-doc-zin"), zout = document.getElementById("cp-doc-zout");
+      var zin = m.body.querySelector("#cp-doc-zin"), zout = m.body.querySelector("#cp-doc-zout");
       var applyZoom = function () {
-        var img = document.getElementById("cp-doc-img");
+        var img = m.body.querySelector("#cp-doc-img");
         if (img) img.style.width = zoom + "%";
       };
       if (zin) zin.addEventListener("click", function () { zoom = Math.min(300, zoom + 25); applyZoom(); });
       if (zout) zout.addEventListener("click", function () { zoom = Math.max(40, zoom - 25); applyZoom(); });
       m.body.querySelectorAll("[data-cp-viewer-decide]").forEach(function (b) {
         b.addEventListener("click", async function () {
+          b.disabled = true;
           var done = await onDecide(d, b.dataset.cpViewerDecide);
-          if (done) m.close();
+          /* Stay in the viewer and show the new badge in place — the old
+             code closed everything, so approval looked like it vanished. */
+          if (done) render(); else b.disabled = false;
         });
       });
-      var stage = document.getElementById("cp-doc-stage");
+      var stage = m.body.querySelector("#cp-doc-stage");
       try {
         var got = await docSignedUrl(d);
         var path = got.path.toLowerCase();
@@ -2323,20 +2395,44 @@
   }
   async function decideDocument(doc, decision, reload) {
     if (guardViewAs()) return false;
+    if (!doc || !doc.id) { errMsg(new Error("This document record is missing its reference. Refresh the page and try again.")); return false; }
     var who = doc.display_name || doc.owner_name || doc.email || tLabel(doc.kind || "document");
-    var reason = await confirmModal(TStatus(decision) + " — " + who,
-      '<p class="cp-muted">' + esc(TF("Document: {kind}. This decision is audit-logged and the user is notified.",
-        { kind: tLabel(doc.kind || "document") })) + "</p>",
-      TStatus(decision), decision !== "approved");
+    var kind = plainLabel(doc.kind || "document");
+    var verb = decision === "approved" ? "Approve" : decision === "rejected" ? "Reject" : "Ask resubmit";
+    var reason = await confirmModal(verb + " document \u2014 " + who,
+      '<p class="cp-muted">Document: ' + esc(kind) + " for " + esc(who) +
+      ". This decision is saved, recorded, and the user is notified.</p>",
+      decision === "approved" ? "Yes, approve" : decision === "rejected" ? "Yes, reject" : "Yes, ask resubmit",
+      decision !== "approved");
     if (reason == null) return false;
     try {
-      await rpc("tuvio_ceo_document_decide", {
+      var saved = await rpc("tuvio_ceo_document_decide", {
         p_document: doc.id, p_decision: decision, p_reason: reason || null
       });
-      okMsg(TF("Decision saved: {decision} for {who}.", { decision: TStatus(decision), who: who }));
-      if (reload) reload();
+      /* Verify the backend really saved the status we asked for before
+         telling the CEO it worked. */
+      if (isObj(saved) && saved.status && saved.status !== decision)
+        throw new Error("The decision did not save (status is still " + plainLabel(saved.status) + "). Please try again.");
+      doc.status = decision;
+      if (isObj(saved)) {
+        if (saved.review_reason != null) doc.review_reason = saved.review_reason;
+        if (saved.updated_at) doc.updated_at = saved.updated_at;
+      }
+      if (reason) doc.review_reason = reason;
+      /* Keep it visible in Approvals with its badge + View button. */
+      S.decidedDocs = S.decidedDocs.filter(function (x) { return x.id !== doc.id; });
+      S.decidedDocs.unshift(Object.assign({}, doc));
+      okMsg(decision === "approved"
+        ? "Approved \u2713 \u2014 " + kind + " for " + who + " is approved and saved."
+        : decision === "rejected"
+          ? "Rejected \u2014 " + kind + " for " + who + " is saved as rejected."
+          : "Saved \u2014 " + who + " was asked to resubmit the " + kind + ".");
+      if (reload) { try { reload(); } catch (e2) { /* decision already saved */ } }
       return true;
-    } catch (e) { errMsg(e); return false; }
+    } catch (e) {
+      errMsg(new Error("Not saved: " + plainError(e)));
+      return false;
+    }
   }
   /* Final approval for a teacher or academy/company. CEO uses the
      CEO-only provider decision RPC; Super Admin uses the admin review
@@ -2376,7 +2472,7 @@
     var reason = await confirmModal(
       TF(decision === "approved" ? "Final approval — {name}" : decision === "rejected" ? "Reject — {name}" : "Ask changes — {name}",
         { name: name }),
-      checklist, TStatus(decision), decision !== "approved");
+      checklist, decision === "approved" ? "Yes, final approve" : decision === "rejected" ? "Yes, reject" : "Yes, ask changes", decision !== "approved");
     if (reason == null) return false;
     try {
       if (S.role === "ceo") {
@@ -2407,7 +2503,7 @@
   async function loadApprovals() {
     var b = bodyEl();
     b.innerHTML = topBar(T("Approvals & Verification"), exportTools("approvals")) +
-      '<p class="cp-muted">' + esc(T("Final approval is separate from document decisions: check each document in the viewer, decide the documents, then give the final approval. Every decision needs a reason where shown and is audit-logged. Blue tick is free; verification is by Admin/Super Admin/CEO only.")) + "</p>" +
+      '<p class="cp-muted cp-small">First decide each document (Approve shows an Approved \u2713 badge and stays viewable), then give the final approval. Blue Tick is free.</p>' +
       '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
@@ -2453,51 +2549,76 @@
           }).join("") + readinessHtml(row) +
             (isTestRow(row) ? ' <span class="cp-badge-test">TEST</span>' : "");
         };
-        var providerTable = function (rows, kind) {
-          return genericTable(rows, {
-            maxCols: 7,
-            empty: T("Nothing waiting for approval."),
-            actions: function (row, i) {
-              return '<button type="button" class="cp-btn cp-btn-sm" data-cp-provider-docs="' + kind +
-                '" data-idx="' + i + '">' + esc(T("View documents")) + "</button>" + finalBtns(kind, i, row);
-            }
+        /* Compact rows (owner order): line 1 name + email, line 2
+           documents / actions. No wide tables, no big blocks. */
+        var decided = S.decidedDocs.filter(function (d) {
+          return !docs.some(function (x) { return x.id === d.id; });
+        });
+        var allDocs = docs.concat(decided);
+        var headHtml = function (name, email, extra) {
+          return '<div class="cp-compact-head"><b>' + esc(name || "Account") + "</b>" +
+            (email ? '<span class="cp-mail">' + esc(email) + "</span>" : "") + (extra || "") + "</div>";
+        };
+        var providerRows = function (rows, kind) {
+          if (!rows.length) return '<p class="cp-muted">' + esc(T("Nothing waiting for approval.")) + "</p>";
+          return rows.map(function (row, i) {
+            var name = row.display_name || row.name || row.owner_name || row.email;
+            var email = row.email || row.owner_email;
+            var counts = [];
+            if (row.pending_documents != null) counts.push(row.pending_documents + " waiting");
+            if (row.approved_documents != null) counts.push(row.approved_documents + " approved");
+            return '<div class="cp-compact">' +
+              headHtml(name, email, statusPill(row.approval_status || "pending") +
+                (isTestRow(row) ? ' <span class="cp-badge-test">TEST</span>' : "")) +
+              '<div class="cp-docline">' +
+              (counts.length ? '<span class="cp-muted cp-small">Documents: ' + esc(counts.join(" \u00b7 ")) + "</span>" : "") +
+              '<button type="button" class="cp-btn cp-btn-sm" data-cp-provider-docs="' + kind +
+              '" data-idx="' + i + '">View documents</button>' + finalBtns(kind, i, row) +
+              "</div></div>";
+          }).join("");
+        };
+        var groupedDocs = function (listDocs, offset) {
+          var groups = [], byUser = {};
+          listDocs.forEach(function (d, i) {
+            var key = d.user_id || d.email || ("doc" + i);
+            if (!byUser[key]) { byUser[key] = { doc: d, items: [] }; groups.push(byUser[key]); }
+            byUser[key].items.push({ d: d, idx: offset + i });
           });
+          return groups.map(function (g) {
+            return '<div class="cp-compact">' +
+              headHtml(g.doc.display_name || g.doc.owner_name || g.doc.email, g.doc.email,
+                (isTestRow(g.doc) ? ' <span class="cp-badge-test">TEST</span>' : "")) +
+              g.items.map(function (it) {
+                return docLineHtml(it.d, "data-cp-doc-view", "data-cp-doc", it.idx);
+              }).join("") + "</div>";
+          }).join("");
         };
         list.innerHTML = statCards(data) +
+          '<div class="cp-panel"><h3>Documents waiting' +
+          ' <span class="cp-muted cp-small">(' + docs.length + ")</span></h3>" +
+          (docs.length ? groupedDocs(docs, 0)
+            : '<p class="cp-muted">No documents waiting. Approved documents can be viewed again from Review Documents on the Teachers page.</p>') +
+          (decided.length
+            ? '<h3 style="margin-top:14px">Decided just now \u2014 still viewable</h3>' + groupedDocs(decided, docs.length)
+            : "") + "</div>" +
           '<div class="cp-panel"><h3>' + esc(T("Teachers — final approval")) +
           ' <span class="cp-muted cp-small">(' + teachers.length + ")</span></h3>" +
-          providerTable(teachers, "teacher") + "</div>" +
+          providerRows(teachers, "teacher") + "</div>" +
           '<div class="cp-panel"><h3>' + esc(T("Academies & companies — final approval")) +
           ' <span class="cp-muted cp-small">(' + orgs.length + ")</span></h3>" +
-          providerTable(orgs, "institute") + "</div>" +
-          '<div class="cp-panel"><h3>' + esc(T("Documents waiting")) +
-          ' <span class="cp-muted cp-small">(' + docs.length + ")</span></h3>" +
-          genericTable(docs, {
-            maxCols: 7, empty: T("Nothing waiting for approval."),
-            actions: function (row, i) {
-              return '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-doc-view="' + i + '">' +
-                esc(T("View document")) + "</button>" +
-                ["approved", "changes_required", "rejected"].map(function (d) {
-                  return '<button type="button" class="cp-btn cp-btn-sm' +
-                    (d === "rejected" ? " cp-btn-danger" : "") + '" data-cp-doc="' + d +
-                    '" data-idx="' + i + '"' + dis + ">" +
-                    esc(d === "changes_required" ? T("Ask resubmit") : TStatus(d)) + "</button>";
-                }).join("");
-            }
-          }) + "</div>" +
+          providerRows(orgs, "institute") + "</div>" +
           '<div class="cp-panel"><h3>' + esc(T("Blue tick requests (free)")) +
           ' <span class="cp-muted cp-small">(' + ticks.length + ")</span></h3>" +
-          genericTable(ticks, {
-            maxCols: 7, empty: T("No blue-tick requests waiting."),
-            actions: function (row, i) {
-              return '<button type="button" class="cp-btn cp-btn-sm" data-cp-tick-docs="' + i + '">' +
-                esc(T("View documents")) + "</button>" +
-                '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-tick="grant" data-idx="' + i + '"' + dis + ">" +
-                esc(T("Assign Blue Tick")) + "</button>" +
-                '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" data-cp-tick="remove" data-idx="' + i + '"' + dis + ">" +
-                esc(T("Reject")) + "</button>";
-            }
-          }) + "</div>";
+          (ticks.length ? ticks.map(function (row, i) {
+            return '<div class="cp-compact">' +
+              headHtml(row.display_name || row.email, row.email, statusPill(row.status || "pending")) +
+              '<div class="cp-docline">' +
+              '<button type="button" class="cp-btn cp-btn-sm" data-cp-tick-docs="' + i + '">View documents</button>' +
+              '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-tick="grant" data-idx="' + i + '"' + dis + ">Assign Blue Tick</button>" +
+              '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" data-cp-tick="remove" data-idx="' + i + '"' + dis + ">Reject</button>" +
+              "</div></div>";
+          }).join("") : '<p class="cp-muted">' + esc(T("No blue-tick requests waiting.")) + "</p>") +
+          "</div>";
         var openUserDocs = async function (userId, decide) {
           try {
             var userDocs = await fetchUserDocuments(userId);
@@ -2517,19 +2638,19 @@
         list.querySelectorAll("[data-cp-provider-docs]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var row = (btn.dataset.cpProviderDocs === "teacher" ? teachers : orgs)[Number(btn.dataset.idx)];
-            openUserDocs(row.user_id || row.owner_id, true);
+            reviewDocuments(Object.assign({}, row, { id: row.user_id || row.owner_id }), run);
           });
         });
         list.querySelectorAll("[data-cp-doc-view]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            var doc = docs[Number(btn.dataset.cpDocView)];
-            openDocViewer(doc, docs.filter(function (d) { return d.user_id === doc.user_id; }),
+            var doc = allDocs[Number(btn.dataset.cpDocView)];
+            openDocViewer(doc, allDocs.filter(function (d) { return d.user_id === doc.user_id; }),
               function (d, dec) { return decideDocument(d, dec, run); });
           });
         });
         list.querySelectorAll("[data-cp-doc]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            decideDocument(docs[Number(btn.dataset.idx)], btn.dataset.cpDoc, run);
+            decideDocument(allDocs[Number(btn.dataset.idx)], btn.dataset.cpDoc, run);
           });
         });
         list.querySelectorAll("[data-cp-tick-docs]").forEach(function (btn) {
