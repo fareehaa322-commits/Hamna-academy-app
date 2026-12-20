@@ -184,6 +184,19 @@
     }
   }
 
+
+    /* Logged-in dashboard: one menu system — same link+label in header,
+       drawer, sidebar and bottom-nav shows once (first container wins). */
+    if (role && /^\/(overview|dashboard|admin|hr|finance|support|staff|super-admin|learner|tutor|institute|company|moderator|verification|ceo)(\/|$)/.test(location.pathname)) {
+      var gseen = {};
+      navLinks().forEach(function (a) {
+        if (a.hasAttribute("data-cmt-dup-hidden") || a.closest("#cmt-org-nav,#ceo-nav-links,.cp-nav")) return;
+        var k = linkKey(a);
+        if (!k.split("|")[1]) return;
+        if (gseen[k]) hideEl(a, "data-cmt-dup-hidden"); else gseen[k] = 1;
+      });
+    }
+
   /* ---------- role-only menus ---------- */
   var STAFF_PUBLIC = ["/find", "/tutors", "/jobs", "/courses", "/feed", "/pricing",
     "/post", "/institutes", "/learner", "/tutor", "/institute", "/my-enrollments",
@@ -278,7 +291,7 @@
     "support-tickets": "support", metrics: "reports", decisions: "approvals",
     users: "students", tutors: "teachers", institutes: "academies",
     bookings: "classes", analytics: "reports", audit: "audit", settings: "settings" };
-  var CEO_OLD_ROUTE = { "/support-manager": "/ceo/support", /* /staff stays: real Staff Management linked from the portal */
+  var CEO_OLD_ROUTE = { "/staff": "/ceo/staff", "/support-manager": "/ceo/support",
     "/moderator": "/ceo/complaints", "/verification": "/ceo/approvals",
     "/admin": "/ceo", "/super-admin": "/ceo", "/hr": "/ceo/staff",
     "/finance": "/ceo/finance" };
