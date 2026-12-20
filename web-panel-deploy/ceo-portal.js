@@ -1,6 +1,7 @@
 "use strict";
 /* ChooseMyTutor CEO Portal (2026-12-20) — standalone last script.
-   Activates ONLY on /ceo and /ceo/* : waits for the existing app to load,
+   Dormant off the CEO route; boots on /ceo, /ceo/* and the SPA hash
+   route #/ceo the moment login navigates there (no refresh needed),
    then replaces #main content with the CEO portal. No other route is
    touched. Backend: tuvio_ceo_* RPCs (server RPC/RLS + MFA is the real
    gate; refusals are shown as-is, no privileged data is fetched or shown
@@ -23,9 +24,23 @@
   /* ---------------- route guard ---------------- */
   function isCeoRoute() {
     var p = location.pathname.replace(/\/+$/, "") || "/";
-    return p === "/ceo" || p.indexOf("/ceo/") === 0;
+    if (p === "/ceo" || p.indexOf("/ceo/") === 0) return true;
+    /* Login navigates in the SPA via hash (#/ceo) without a page reload:
+       treat that as the CEO route too, so the new portal opens at once
+       with no manual refresh. */
+    var h = (location.hash || "").replace(/^#\/?/, "").replace(/\/+$/, "");
+    return h === "ceo" || h.indexOf("ceo/") === 0;
   }
-  if (!isCeoRoute()) return;
+  function normalizeCeoUrl() {
+    var h = (location.hash || "").replace(/^#\/?/, "").replace(/\/+$/, "");
+    if ((h === "ceo" || h.indexOf("ceo/") === 0) &&
+        location.pathname.replace(/\/+$/, "") !== "/" + h) {
+      try { history.replaceState({ cp: h }, "", "/" + h); } catch (e) { /* keep hash route */ }
+    }
+  }
+  /* NOTE: no early return on non-CEO routes. The script is loaded on the
+     login page too; it stays dormant there and boots the moment login
+     navigates to /ceo (see the route watcher at the bottom). */
 
   /* ---------------- utils ---------------- */
   var esc = function (v) {
@@ -50,13 +65,25 @@
     if (typeof v === "boolean") return T(v ? "Yes" : "No");
     if (typeof v === "number") return v.toLocaleString(CP_LOCALE, { maximumFractionDigits: 2 });
     if (Array.isArray(v)) return v.map(fmtVal).join(", ") || "—";
-    if (typeof v === "object") return JSON.stringify(v);
+    if (typeof v === "object")
+      return Object.keys(v).map(function (k) { return label(k) + ": " + fmtVal(v[k]); }).join(" · ");
     var s = String(v);
     if (/^\d{4}-\d{2}-\d{2}[T ]/.test(s)) return fmtDate(s);
     return s;
   }
   function money(v) {
     return v == null || v === "" ? "—" : "$" + Number(v).toLocaleString(CP_LOCALE, { maximumFractionDigits: 2 });
+  }
+  function isTestRow(row) {
+    if (!isObj(row)) return false;
+    var hay = [row.email, row.display_name, row.full_name, row.name, row.owner_email]
+      .filter(Boolean).join(" ").toLowerCase();
+    return /(^|[^a-z])(test|demo|sample|fake|dummy)([^a-z]|$)/.test(hay) ||
+      /@(example|test|demo)\./.test(hay) || /\.(test|example|invalid)$/.test(hay.trim());
+  }
+  function isMoneyLabel(text) {
+    return /revenue|commission|amount|balance|collected|payout|refund|price|fee|earnings|income/i.test(text) &&
+      !/count|pending|number|total users|registrations/i.test(text);
   }
   function label(k) {
     return String(k).replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
@@ -96,7 +123,7 @@
       if (!isObj(o) || depth > 2 || out.length >= (max || 12)) return;
       Object.keys(o).forEach(function (k) {
         var v = o[k], name = prefix ? prefix + " " + k : k;
-        if (typeof v === "number" && !seen[name]) { seen[name] = 1; out.push({ label: label(name), value: v, key: k }); }
+        if (typeof v === "number" && !seen[name] && k !== "days") { seen[name] = 1; out.push({ label: label(name), value: v, key: k }); }
         else if (isObj(v) && /summary|total|count|stat|overview|financial|finance/i.test(k)) walk(v, k, depth + 1);
       });
     }
@@ -425,11 +452,6 @@
       "Rekod tidak boleh ubah tindakan kakitangan dan CEO, termasuk sesi lihat-sebagai dan permintaan set semula kata laluan."],
     ["Audit entries", "آڈٹ اندراجات", "إدخالات التدقيق", "审计条目", "Entri audit"],
     ["No audit entries returned.", "کوئی آڈٹ اندراج واپس نہیں آیا۔", "لم تُرجع أي إدخالات تدقيق.", "未返回审计条目。", "Tiada entri audit dipulangkan."],
-    ["Grouped platform settings. Values are JSON — edit carefully, then Save. Every save is audit-logged. Money/pricing changes should be confirmed before saving.",
-      "گروپ شدہ پلیٹ فارم ترتیبات۔ اقدار JSON ہیں — احتیاط سے ترمیم کریں، پھر محفوظ کریں۔ ہر محفوظ آڈٹ لاگ میں درج ہوتا ہے۔ رقم/قیمت تبدیلیاں محفوظ کرنے سے پہلے تصدیق کریں۔",
-      "إعدادات منصة مجمعة. القيم JSON — عدّل بحذر ثم احفظ. كل حفظ يُسجل في التدقيق. يجب تأكيد تغييرات المال/التسعير قبل الحفظ.",
-      "分组的平台设置。值为 JSON——请谨慎编辑，然后保存。每次保存都会记入审计日志。金额/定价更改应在保存前确认。",
-      "Tetapan platform berkumpulan. Nilai ialah JSON — sunting berhati-hati, kemudian Simpan. Setiap simpan direkod dalam audit. Perubahan wang/harga patut disahkan sebelum menyimpan."],
     ["No settings returned yet.", "ابھی کوئی ترتیبات واپس نہیں آئیں۔", "لم تُرجع أي إعدادات بعد.", "尚未返回设置。", "Tiada tetapan dipulangkan lagi."],
     ["Save {key}", "{key} محفوظ کریں", "حفظ {key}", "保存 {key}", "Simpan {key}"],
     ["Save setting {key}", "ترتیب {key} محفوظ کریں", "حفظ الإعداد {key}", "保存设置 {key}", "Simpan tetapan {key}"],
@@ -533,7 +555,134 @@
     ["Monthly", "ماہانہ", "شهري", "每月", "Bulanan"],
     ["Series", "سلسلہ", "السلسلة", "系列", "Siri"],
     ["By Day", "دن کے مطابق", "حسب اليوم", "按天", "Mengikut hari"],
-    ["By Month", "مہینے کے مطابق", "حسب الشهر", "按月", "Mengikut bulan"]
+    ["By Month", "مہینے کے مطابق", "حسب الشهر", "按月", "Mengikut bulan"],
+    /* CEO audit frontend additions (2026-12-20) */
+    ["Academies & companies — final approval", "اکیڈمیاں اور کمپنیاں — حتمی منظوری", "الأكاديميات والشركات — الموافقة النهائية", "学院与公司——最终审批", "Akademi & syarikat — kelulusan akhir"],
+    ["Account", "اکاؤنٹ", "الحساب", "账户", "Akaun"],
+    ["Active restrictions", "فعال پابندیاں", "القيود النشطة", "有效限制", "Sekatan aktif"],
+    ["Ad campaigns", "اشتہاری مہمات", "الحملات الإعلانية", "广告活动", "Kempen iklan"],
+    ["Ad campaigns are record-only while payments are OFF: budgets are credits, ranking weight is 0, and a paid placement never counts as Verified. Approve or reject pending campaigns, pause/resume/end live ones, and read real metrics.", "ادائیگیاں بند ہونے تک اشتہاری مہمات صرف ریکارڈ ہیں: بجٹ کریڈٹ ہیں، درجہ بندی کا وزن 0 ہے، اور ادا شدہ جگہ کبھی تصدیق شدہ نہیں گنی جاتی۔ زیر التواء مہمات منظور یا مسترد کریں، جاری مہمات روکیں/جاری کریں/ختم کریں، اور اصل اعداد دیکھیں۔", "الحملات الإعلانية للسجل فقط أثناء إيقاف المدفوعات: الميزانيات أرصدة، ووزن الترتيب 0، والموضع المدفوع لا يُعد موثّقًا أبدًا. وافق على الحملات المعلقة أو ارفضها، وأوقف الجارية أو استأنفها أو أنهها، واقرأ المقاييس الحقيقية.", "付款关闭期间广告活动仅作记录：预算为积分，排名权重为0，付费展示永不算作已验证。批准或拒绝待审活动，暂停/恢复/结束进行中的活动，并查看真实数据。", "Kempen iklan hanya rekod semasa pembayaran OFF: bajet ialah kredit, pemberat ranking 0, dan penempatan berbayar tidak pernah dikira Disahkan. Luluskan atau tolak kempen tertunda, jeda/sambung/tamatkan yang aktif, dan baca metrik sebenar."],
+    ["All", "تمام", "الكل", "全部", "Semua"],
+    ["All tickets", "تمام ٹکٹ", "كل التذاكر", "全部工单", "Semua tiket"],
+    ["Ask changes", "تبدیلی مانگیں", "طلب تغييرات", "要求修改", "Minta perubahan"],
+    ["Assign to", "تفویض کریں", "إسناد إلى", "分配给", "Tugaskan kepada"],
+    ["Assigned to", "تفویض شدہ", "مُسند إلى", "已分配给", "Ditugaskan kepada"],
+    ["Assignment & escalation history", "تفویض اور بڑھوتری کی تاریخ", "سجل الإسناد والتصعيد", "分配与升级历史", "Sejarah tugasan & eskalasi"],
+    ["Assignment saved.", "تفویض محفوظ ہو گئی۔", "تم حفظ الإسناد.", "分配已保存。", "Tugasan disimpan."],
+    ["Avg first response (hours)", "اوسط پہلا جواب (گھنٹے)", "متوسط أول رد (ساعات)", "平均首次响应（小时）", "Purata respons pertama (jam)"],
+    ["Blue tick requests (free)", "نیلے ٹک کی درخواستیں (مفت)", "طلبات العلامة الزرقاء (مجانية)", "蓝标申请（免费）", "Permintaan tanda biru (percuma)"],
+    ["Budget (credits)", "بجٹ (کریڈٹ)", "الميزانية (أرصدة)", "预算（积分）", "Bajet (kredit)"],
+    ["By assignee", "تفویض شدہ کے حساب سے", "حسب المُسند إليه", "按处理人", "Mengikut penerima tugasan"],
+    ["By priority", "ترجیح کے حساب سے", "حسب الأولوية", "按优先级", "Mengikut keutamaan"],
+    ["By queue", "قطار کے حساب سے", "حسب القائمة", "按队列", "Mengikut barisan"],
+    ["By status", "حالت کے حساب سے", "حسب الحالة", "按状态", "Mengikut status"],
+    ["CEO actions history", "CEO اقدامات کی تاریخ", "سجل إجراءات الرئيس التنفيذي", "CEO 操作历史", "Sejarah tindakan CEO"],
+    ["CEO support report", "CEO سپورٹ رپورٹ", "تقرير دعم الرئيس التنفيذي", "CEO 支持报告", "Laporan sokongan CEO"],
+    ["Campaigns past their end date are marked expired.", "ختم تاریخ گزرنے والی مہمات ختم شدہ نشان زد ہو جائیں گی۔", "تُعلَّم الحملات التي تجاوزت تاريخ انتهائها كمنتهية.", "超过结束日期的活动将被标记为已过期。", "Kempen melepasi tarikh tamat ditanda luput."],
+    ["Change…", "بدلیں…", "تغيير…", "更改…", "Tukar…"],
+    ["Current status", "موجودہ حالت", "الحالة الحالية", "当前状态", "Status semasa"],
+    ["Document link did not open.", "دستاویز کا لنک نہیں کھلا۔", "لم يفتح رابط المستند.", "文档链接未能打开。", "Pautan dokumen tidak dibuka."],
+    ["Document viewer", "دستاویز دیکھنے والا", "عارض المستندات", "文档查看器", "Penonton dokumen"],
+    ["Document: {kind}. This decision is audit-logged and the user is notified.", "دستاویز: {kind}۔ یہ فیصلہ آڈٹ لاگ میں درج ہوگا اور صارف کو اطلاع ملے گی۔", "المستند: {kind}. يُسجَّل هذا القرار في التدقيق ويُبلَّغ المستخدم.", "文档：{kind}。此决定将记入审计日志并通知用户。", "Dokumen: {kind}. Keputusan ini direkod dalam audit dan pengguna dimaklumkan."],
+    ["Documents approved", "منظور شدہ دستاویزات", "المستندات المعتمدة", "已批准文档", "Dokumen diluluskan"],
+    ["Documents waiting", "منتظر دستاویزات", "المستندات المنتظرة", "等待中的文档", "Dokumen menunggu"],
+    ["Done", "ہو گیا", "تم", "完成", "Selesai"],
+    ["Done.", "ہو گیا۔", "تم.", "完成。", "Selesai."],
+    ["Edit was not saved — the database refused it.", "ترمیم محفوظ نہیں ہوئی — ڈیٹا بیس نے رد کر دیا۔", "لم يُحفظ التعديل — رفضته قاعدة البيانات.", "编辑未保存——数据库拒绝了。", "Suntingan tidak disimpan — pangkalan data menolaknya."],
+    ["End campaign", "مہم ختم کریں", "إنهاء الحملة", "结束活动", "Tamatkan kempen"],
+    ["Escalate", "بڑھائیں", "تصعيد", "升级", "Eskalasi"],
+    ["Escalate to Admin", "ایڈمن کو بڑھائیں", "تصعيد إلى المشرف", "升级给管理员", "Eskalasi kepada Admin"],
+    ["Escalate to Super Admin", "سپر ایڈمن کو بڑھائیں", "تصعيد إلى المشرف الأعلى", "升级给超级管理员", "Eskalasi kepada Super Admin"],
+    ["Escalated.", "بڑھا دیا گیا۔", "تم التصعيد.", "已升级。", "Dieskalasi."],
+    ["Expire finished campaigns", "ختم شدہ مہمات ختم کریں", "إنهاء الحملات المنتهية", "过期已结束活动", "Luputkan kempen tamat"],
+    ["Final approval is separate from document decisions: check each document in the viewer, decide the documents, then give the final approval. Every decision needs a reason where shown and is audit-logged. Blue tick is free; verification is by Admin/Super Admin/CEO only.", "حتمی منظوری دستاویز فیصلوں سے الگ ہے: ہر دستاویز دیکھنے والے میں جانچیں، دستاویزات کا فیصلہ کریں، پھر حتمی منظوری دیں۔ ہر فیصلہ جہاں دکھایا گیا ہے وجہ چاہتا ہے اور آڈٹ لاگ میں درج ہوتا ہے۔ نیلا ٹک مفت ہے؛ تصدیق صرف ایڈمن/سپر ایڈمن/CEO کرتے ہیں۔", "الموافقة النهائية منفصلة عن قرارات المستندات: افحص كل مستند في العارض، وقرر بشأن المستندات، ثم امنح الموافقة النهائية. كل قرار يحتاج سببًا حيث يُطلب ويُسجَّل في التدقيق. العلامة الزرقاء مجانية؛ والتحقق من المشرف/المشرف الأعلى/الرئيس التنفيذي فقط.", "最终审批与文档决定分开：在查看器中检查每份文档，决定文档，然后给予最终批准。每个决定在需要时须填写原因并记入审计日志。蓝标免费；验证仅由管理员/超级管理员/CEO进行。", "Kelulusan akhir berasingan daripada keputusan dokumen: semak setiap dokumen dalam penonton, putuskan dokumen, kemudian beri kelulusan akhir. Setiap keputusan memerlukan sebab di mana ditunjukkan dan direkod dalam audit. Tanda biru percuma; pengesahan hanya oleh Admin/Super Admin/CEO."],
+    ["Final approval makes this account public and bookable. Check the documents first — approval is audit-logged and the user is notified.", "حتمی منظوری سے یہ اکاؤنٹ عوامی اور بکنگ کے قابل ہو جائے گا۔ پہلے دستاویزات جانچیں — منظوری آڈٹ لاگ میں درج ہوگی اور صارف کو اطلاع ملے گی۔", "الموافقة النهائية تجعل هذا الحساب عامًا وقابلًا للحجز. افحص المستندات أولًا — تُسجَّل الموافقة في التدقيق ويُبلَّغ المستخدم.", "最终批准将使此账户公开并可预订。请先检查文档——批准将记入审计日志并通知用户。", "Kelulusan akhir menjadikan akaun ini awam dan boleh ditempah. Semak dokumen dahulu — kelulusan direkod dalam audit dan pengguna dimaklumkan."],
+    ["Final approve", "حتمی منظوری دیں", "موافقة نهائية", "最终批准", "Lulus akhir"],
+    ["First response", "پہلا جواب", "أول رد", "首次响应", "Respons pertama"],
+    ["Give blue tick", "نیلا ٹک دیں", "منح العلامة الزرقاء", "给予蓝标", "Beri tanda biru"],
+    ["HR inbox", "HR ان باکس", "صندوق الموارد البشرية", "HR 收件箱", "Peti masuk HR"],
+    ["History", "تاریخ", "السجل", "历史", "Sejarah"],
+    ["I confirm: send the password reset email to {email} now.", "میں تصدیق کرتا ہوں: پاس ورڈ ری سیٹ ای میل ابھی {email} پر بھیجیں۔", "أؤكد: أرسل بريد إعادة تعيين كلمة المرور إلى {email} الآن.", "我确认：立即将密码重置邮件发送到 {email}。", "Saya sahkan: hantar e-mel set semula kata laluan ke {email} sekarang."],
+    ["Identity check", "شناخت کی جانچ", "فحص الهوية", "身份核查", "Semakan identiti"],
+    ["Kept separate from real accounts and real totals.", "اصل اکاؤنٹس اور اصل مجموعوں سے الگ رکھے گئے ہیں۔", "تُحفظ منفصلة عن الحسابات الحقيقية والمجاميع الحقيقية.", "与真实账户和真实总数分开。", "Disimpan berasingan daripada akaun sebenar dan jumlah sebenar."],
+    ["Metrics", "اعداد", "المقاييس", "数据", "Metrik"],
+    ["New status: {status}", "نئی حالت: {status}", "الحالة الجديدة: {status}", "新状态：{status}", "Status baharu: {status}"],
+    ["New tickets land in the HR inbox first. HR solves them or escalates to Admin / Super Admin. As CEO you can assign, reprioritise, reply, escalate and read the full history here.", "نئے ٹکٹ پہلے HR ان باکس میں آتے ہیں۔ HR انہیں حل کرتا ہے یا ایڈمن/سپر ایڈمن کو بڑھاتا ہے۔ CEO کے طور پر آپ یہاں تفویض، ترجیح، جواب، بڑھوتری اور پوری تاریخ دیکھ سکتے ہیں۔", "تصل التذاكر الجديدة إلى صندوق الموارد البشرية أولًا. تحلها الموارد البشرية أو تصعّدها إلى المشرف/المشرف الأعلى. بصفتك الرئيس التنفيذي يمكنك الإسناد وتغيير الأولوية والرد والتصعيد وقراءة السجل الكامل هنا.", "新工单先进入 HR 收件箱。HR 解决或升级给管理员/超级管理员。作为 CEO，您可在此分配、调整优先级、回复、升级并查看完整历史。", "Tiket baharu masuk ke peti masuk HR dahulu. HR menyelesaikannya atau eskalasi kepada Admin/Super Admin. Sebagai CEO anda boleh tugaskan, ubah keutamaan, balas, eskalasi dan baca sejarah penuh di sini."],
+    ["Next", "اگلا", "التالي", "下一个", "Seterusnya"],
+    ["No activity counts returned.", "کوئی سرگرمی گنتی نہیں ملی۔", "لم تُرجع أعداد نشاط.", "未返回活动计数。", "Tiada kiraan aktiviti dipulangkan."],
+    ["No assignment changes recorded yet.", "ابھی تفویض کی کوئی تبدیلی درج نہیں۔", "لا تغييرات إسناد مسجلة بعد.", "尚无分配变更记录。", "Tiada perubahan tugasan direkodkan lagi."],
+    ["No blue-tick requests waiting.", "نیلے ٹک کی کوئی درخواست منتظر نہیں۔", "لا طلبات علامة زرقاء منتظرة.", "没有等待中的蓝标申请。", "Tiada permintaan tanda biru menunggu."],
+    ["No campaigns in this status.", "اس حالت میں کوئی مہم نہیں۔", "لا حملات في هذه الحالة.", "此状态下没有活动。", "Tiada kempen dalam status ini."],
+    ["No documents uploaded yet.", "ابھی کوئی دستاویز اپ لوڈ نہیں ہوئی۔", "لا مستندات مرفوعة بعد.", "尚未上传文档。", "Tiada dokumen dimuat naik lagi."],
+    ["No file is attached to this document record yet.", "اس دستاویز ریکارڈ کے ساتھ ابھی کوئی فائل منسلک نہیں۔", "لا ملف مرفق بسجل المستند هذا بعد.", "此文档记录尚未附带文件。", "Tiada fail dilampirkan pada rekod dokumen ini lagi."],
+    ["No replies yet.", "ابھی کوئی جواب نہیں۔", "لا ردود بعد.", "尚无回复。", "Tiada balasan lagi."],
+    ["No test accounts found.", "کوئی ٹیسٹ اکاؤنٹ نہیں ملا۔", "لم تُوجد حسابات اختبار.", "未找到测试账户。", "Tiada akaun ujian ditemui."],
+    ["No tickets in this inbox.", "اس ان باکس میں کوئی ٹکٹ نہیں۔", "لا تذاكر في هذا الصندوق.", "此收件箱中没有工单。", "Tiada tiket dalam peti masuk ini."],
+    ["OFF", "بند", "إيقاف", "关闭", "OFF"],
+    ["OFF — locked", "بند — مقفل", "إيقاف — مقفل", "关闭——已锁定", "OFF — dikunci"],
+    ["Off", "بند", "إيقاف", "关", "Off"],
+    ["On", "چالو", "تشغيل", "开", "On"],
+    ["One value per line.", "ہر سطر میں ایک قدر۔", "قيمة واحدة في كل سطر.", "每行一个值。", "Satu nilai setiap baris."],
+    ["Open document", "دستاویز کھولیں", "فتح المستند", "打开文档", "Buka dokumen"],
+    ["Open tickets", "کھلے ٹکٹ", "التذاكر المفتوحة", "开放工单", "Tiket terbuka"],
+    ["Opened", "کھلا", "فُتح", "已打开", "Dibuka"],
+    ["Overview", "جائزہ", "نظرة عامة", "概览", "Gambaran keseluruhan"],
+    ["Password reset email sent", "پاس ورڈ ری سیٹ ای میل بھیج دی گئی", "تم إرسال بريد إعادة تعيين كلمة المرور", "密码重置邮件已发送", "E-mel set semula kata laluan dihantar"],
+    ["Password reset email was NOT sent.", "پاس ورڈ ری سیٹ ای میل نہیں بھیجی گئی۔", "لم يُرسل بريد إعادة تعيين كلمة المرور.", "密码重置邮件未发送。", "E-mel set semula kata laluan TIDAK dihantar."],
+    ["Pause", "روکیں", "إيقاف مؤقت", "暂停", "Jeda"],
+    ["Payment", "ادائیگی", "الدفع", "付款", "Pembayaran"],
+    ["Payments stay OFF until Stripe verification, testing and final owner approval.", "ادائیگیاں Stripe تصدیق، ٹیسٹنگ اور مالک کی حتمی منظوری تک بند رہیں گی۔", "تبقى المدفوعات متوقفة حتى تحقق Stripe والاختبار وموافقة المالك النهائية.", "付款在 Stripe 验证、测试和所有者最终批准之前保持关闭。", "Pembayaran kekal OFF sehingga pengesahan Stripe, ujian dan kelulusan akhir pemilik."],
+    ["Payments stay OFF until Stripe verification, testing and final owner approval. No setting here can switch payments on.", "ادائیگیاں Stripe تصدیق، ٹیسٹنگ اور مالک کی حتمی منظوری تک بند رہیں گی۔ یہاں کی کوئی ترتیب ادائیگیاں چالو نہیں کر سکتی۔", "تبقى المدفوعات متوقفة حتى تحقق Stripe والاختبار وموافقة المالك النهائية. لا إعداد هنا يمكنه تشغيل المدفوعات.", "付款在 Stripe 验证、测试和所有者最终批准之前保持关闭。此处任何设置都不能开启付款。", "Pembayaran kekal OFF sehingga pengesahan Stripe, ujian dan kelulusan akhir pemilik. Tiada tetapan di sini boleh menghidupkan pembayaran."],
+    ["Payments stay OFF. This only changes the campaign record and visibility.", "ادائیگیاں بند رہیں گی۔ اس سے صرف مہم کا ریکارڈ اور نمائش بدلتی ہے۔", "تبقى المدفوعات متوقفة. هذا يغيّر سجل الحملة وظهورها فقط.", "付款保持关闭。此操作仅更改活动记录和可见性。", "Pembayaran kekal OFF. Ini hanya mengubah rekod dan keterlihatan kempen."],
+    ["Permissions", "اجازتیں", "الأذونات", "权限", "Kebenaran"],
+    ["Previous", "پچھلا", "السابق", "上一个", "Sebelumnya"],
+    ["Priority saved.", "ترجیح محفوظ ہو گئی۔", "تم حفظ الأولوية.", "优先级已保存。", "Keutamaan disimpan."],
+    ["Qualification check", "قابلیت کی جانچ", "فحص المؤهلات", "资格核查", "Semakan kelayakan"],
+    ["Real accounts (test accounts separate)", "اصل اکاؤنٹس (ٹیسٹ اکاؤنٹس الگ)", "الحسابات الحقيقية (حسابات الاختبار منفصلة)", "真实账户（测试账户分开）", "Akaun sebenar (akaun ujian berasingan)"],
+    ["Real: {real} · Test/demo: {test}. Test accounts are listed separately and are not counted as real users here.", "اصل: {real} · ٹیسٹ/ڈیمو: {test}۔ ٹیسٹ اکاؤنٹس الگ درج ہیں اور یہاں اصل صارفین میں نہیں گنے جاتے۔", "الحقيقية: {real} · الاختبار/التجريبية: {test}. حسابات الاختبار مدرجة منفصلة ولا تُحسب مستخدمين حقيقيين هنا.", "真实：{real} · 测试/演示：{test}。测试账户单独列出，不计入此处真实用户。", "Sebenar: {real} · Ujian/demo: {test}. Akaun ujian disenaraikan berasingan dan tidak dikira pengguna sebenar di sini."],
+    ["Referral / affiliate / promotion settings", "حوالہ / ملحق / پروموشن ترتیبات", "إعدادات الإحالة/التسويق بالعمولة/الترويج", "推荐/联盟/推广设置", "Tetapan rujukan / afiliasi / promosi"],
+    ["Rejection closes this application. Write the reason the user will read.", "مسترد کرنے سے یہ درخواست بند ہو جائے گی۔ وہ وجہ لکھیں جو صارف پڑھے گا۔", "الرفض يغلق هذا الطلب. اكتب السبب الذي سيقرأه المستخدم.", "拒绝将关闭此申请。请填写用户将看到的原因。", "Penolakan menutup permohonan ini. Tulis sebab yang akan dibaca pengguna."],
+    ["Replies", "جوابات", "الردود", "回复", "Balasan"],
+    ["Reply sent.", "جواب بھیج دیا گیا۔", "تم إرسال الرد.", "回复已发送。", "Balasan dihantar."],
+    ["Reply to user", "صارف کو جواب دیں", "الرد على المستخدم", "回复用户", "Balas kepada pengguna"],
+    ["Resume", "جاری کریں", "استئناف", "恢复", "Sambung"],
+    ["Send reply", "جواب بھیجیں", "إرسال الرد", "发送回复", "Hantar balasan"],
+    ["Send reset email", "ری سیٹ ای میل بھیجیں", "إرسال بريد إعادة التعيين", "发送重置邮件", "Hantar e-mel set semula"],
+    ["Sending…", "بھیجا جا رہا ہے…", "جارٍ الإرسال…", "发送中…", "Menghantar…"],
+    ["Sent", "بھیج دیا گیا", "تم الإرسال", "已发送", "Dihantar"],
+    ["Sent at", "بھیجا گیا وقت", "أُرسل في", "发送时间", "Dihantar pada"],
+    ["Share this ticket with {role}. HR history stays attached.", "یہ ٹکٹ {role} کے ساتھ بانٹیں۔ HR تاریخ ساتھ رہے گی۔", "شارك هذه التذكرة مع {role}. يبقى سجل الموارد البشرية مرفقًا.", "将此工单共享给 {role}。HR 历史将保留。", "Kongsi tiket ini dengan {role}. Sejarah HR kekal dilampirkan."],
+    ["Spent (credits)", "خرچ (کریڈٹ)", "المنفق (أرصدة)", "已花费（积分）", "Dibelanjakan (kredit)"],
+    ["Staff account", "عملہ اکاؤنٹ", "حساب الموظفين", "员工账户", "Akaun kakitangan"],
+    ["Status saved.", "حالت محفوظ ہو گئی۔", "تم حفظ الحالة.", "状态已保存。", "Status disimpan."],
+    ["Subscriptions", "سبسکرپشنز", "الاشتراكات", "订阅", "Langganan"],
+    ["Switches, dropdowns and number boxes only — no raw code to edit. Every save asks for confirmation and is audit-logged. Money/pricing changes should be confirmed before saving.", "صرف سوئچ، ڈراپ ڈاؤن اور نمبر خانے — کوئی خام کوڈ نہیں۔ ہر محفوظ تصدیق مانگتا ہے اور آڈٹ لاگ میں درج ہوتا ہے۔ رقم/قیمت تبدیلیاں محفوظ کرنے سے پہلے تصدیق کریں۔", "مفاتيح وقوائم منسدلة وخانات أرقام فقط — لا كود خام للتحرير. كل حفظ يطلب تأكيدًا ويُسجَّل في التدقيق. يجب تأكيد تغييرات المال/التسعير قبل الحفظ.", "只有开关、下拉菜单和数字框——无需编辑原始代码。每次保存都会要求确认并记入审计日志。金额/价格更改应在保存前确认。", "Suis, menu lungsur dan kotak nombor sahaja — tiada kod mentah untuk disunting. Setiap simpan meminta pengesahan dan direkod dalam audit. Perubahan wang/harga patut disahkan sebelum menyimpan."],
+    ["Teacher profile", "استاد پروفائل", "ملف المعلم", "教师资料", "Profil guru"],
+    ["Teachers — final approval", "اساتذہ — حتمی منظوری", "المعلمون — الموافقة النهائية", "教师——最终审批", "Guru — kelulusan akhir"],
+    ["Test / demo account — kept separate from real totals.", "ٹیسٹ/ڈیمو اکاؤنٹ — اصل مجموعوں سے الگ رکھا گیا ہے۔", "حساب اختبار/تجريبي — يُحفظ منفصلًا عن المجاميع الحقيقية.", "测试/演示账户——与真实总数分开。", "Akaun ujian/demo — disimpan berasingan daripada jumlah sebenar."],
+    ["Test / demo accounts", "ٹیسٹ/ڈیمو اکاؤنٹس", "حسابات الاختبار/التجريبية", "测试/演示账户", "Akaun ujian/demo"],
+    ["They open the link in that email and set their own new password. You never see it. This request is in the audit log. If the email does not arrive, ask them to check spam, then send again.", "وہ اس ای میل کا لنک کھول کر اپنا نیا پاس ورڈ خود مقرر کریں گے۔ آپ اسے کبھی نہیں دیکھتے۔ یہ درخواست آڈٹ لاگ میں ہے۔ ای میل نہ پہنچے تو اسپام دیکھنے کو کہیں، پھر دوبارہ بھیجیں۔", "يفتحون الرابط في ذلك البريد ويعيّنون كلمة مرورهم الجديدة بأنفسهم. لا تراها أبدًا. هذا الطلب في سجل التدقيق. إذا لم يصل البريد، اطلب منهم فحص البريد المزعج ثم أرسل مجددًا.", "他们打开邮件中的链接并自行设置新密码。您永远看不到它。此请求在审计日志中。如果邮件未到达，请他们检查垃圾邮件，然后重新发送。", "Mereka membuka pautan dalam e-mel itu dan menetapkan kata laluan baharu sendiri. Anda tidak pernah melihatnya. Permintaan ini dalam log audit. Jika e-mel tidak tiba, minta mereka semak spam, kemudian hantar semula."],
+    ["They will be asked to fix and resubmit. Write exactly what must change.", "ان سے درست کر کے دوبارہ جمع کرانے کو کہا جائے گا۔ بالکل لکھیں کیا بدلنا ہے۔", "سيُطلب منهم الإصلاح وإعادة الإرسال. اكتب بالضبط ما يجب تغييره.", "将要求他们修正并重新提交。请准确写明必须更改的内容。", "Mereka akan diminta membaiki dan hantar semula. Tulis tepat apa yang mesti diubah."],
+    ["This is the {role} dashboard preview for {name}. It is read-only: buttons that would change anything are disabled, and the session is audit-logged. Exit view-as to return to the CEO portal.", "یہ {name} کے لیے {role} ڈیش بورڈ کا پیش منظر ہے۔ یہ صرف پڑھنے کے لیے ہے: تبدیلی والے بٹن بند ہیں، اور سیشن آڈٹ لاگ میں درج ہے۔ CEO پورٹل پر واپسی کے لیے view-as سے نکلیں۔", "هذه معاينة لوحة {role} لـ {name}. إنها للقراءة فقط: أزرار التغيير معطلة، والجلسة مسجلة في التدقيق. اخرج من العرض كـ للعودة إلى بوابة الرئيس التنفيذي.", "这是 {name} 的 {role} 仪表盘预览。仅供查看：会更改任何内容的按钮均已禁用，会话记入审计日志。退出以他人身份查看以返回 CEO 门户。", "Ini pratonton papan pemuka {role} untuk {name}. Ia baca sahaja: butang yang mengubah apa-apa dilumpuhkan, dan sesi direkod dalam audit. Keluar lihat-sebagai untuk kembali ke portal CEO."],
+    ["Unassigned", "غیر تفویض شدہ", "غير مُسند", "未分配", "Belum ditugaskan"],
+    ["Unread", "نہ پڑھا گیا", "غير مقروء", "未读", "Belum dibaca"],
+    ["Urgent / high", "فوری/اعلیٰ", "عاجل/عالي", "紧急/高", "Segera/tinggi"],
+    ["Urgent count includes urgent tickets, documents waiting over 24 hours, finance approvals and blue-tick requests.", "فوری گنتی میں فوری ٹکٹ، 24 گھنٹے سے زیادہ منتظر دستاویزات، مالی منظوریاں اور نیلے ٹک درخواستیں شامل ہیں۔", "يشمل عدد العاجل التذاكر العاجلة والمستندات المنتظرة أكثر من 24 ساعة والموافقات المالية وطلبات العلامة الزرقاء.", "紧急计数包括紧急工单、等待超过24小时的文档、财务审批和蓝标申请。", "Kiraan segera termasuk tiket segera, dokumen menunggu lebih 24 jam, kelulusan kewangan dan permintaan tanda biru."],
+    ["View document", "دستاویز دیکھیں", "عرض المستند", "查看文档", "Lihat dokumen"],
+    ["View documents", "دستاویزات دیکھیں", "عرض المستندات", "查看文档", "Lihat dokumen"],
+    ["View only — download is not available.", "صرف دیکھیں — ڈاؤن لوڈ دستیاب نہیں۔", "عرض فقط — التنزيل غير متاح.", "仅供查看——不可下载。", "Lihat sahaja — muat turun tidak tersedia."],
+    ["Viewing as {name} — read-only", "{name} کے طور پر دیکھ رہے ہیں — صرف پڑھیں", "العرض كـ {name} — للقراءة فقط", "以 {name} 身份查看——只读", "Melihat sebagai {name} — baca sahaja"],
+    ["Write a reply first.", "پہلے جواب لکھیں۔", "اكتب ردًا أولًا.", "请先填写回复。", "Tulis balasan dahulu."],
+    ["You will see this account's full role dashboard as a read-only preview. The session and reason are recorded in the audit log.", "آپ اس اکاؤنٹ کا مکمل کردار ڈیش بورڈ صرف پڑھنے کے پیش منظر کے طور پر دیکھیں گے۔ سیشن اور وجہ آڈٹ لاگ میں درج ہوں گے۔", "سترى لوحة دور هذا الحساب كاملة كمعاينة للقراءة فقط. تُسجَّل الجلسة والسبب في سجل التدقيق.", "您将以只读预览查看此账户的完整角色仪表盘。会话和原因将记入审计日志。", "Anda akan melihat papan pemuka peranan penuh akaun ini sebagai pratonton baca sahaja. Sesi dan sebab direkod dalam log audit."],
+    ["Your CEO sign-in carries over — no second sign-in.", "آپ کا CEO سائن ان ساتھ چلے گا — دوسرا سائن ان نہیں۔", "يستمر تسجيل دخولك كرئيس تنفيذي — لا تسجيل ثانٍ.", "您的 CEO 登录将延续——无需二次登录。", "Log masuk CEO anda dibawa bersama — tiada log masuk kedua."],
+    ["Basic details only. Role, status and approvals change through their own guarded actions.", "صرف بنیادی تفصیلات۔ کردار، حالت اور منظوریاں اپنے محفوظ اقدامات سے بدلتی ہیں۔", "التفاصيل الأساسية فقط. يتغير الدور والحالة والموافقات عبر إجراءاتها المحمية.", "仅基本信息。角色、状态和审批通过各自的受保护操作更改。", "Butiran asas sahaja. Peranan, status dan kelulusan berubah melalui tindakan terlindungnya sendiri."],
+    ["Find tutors", "اساتذہ تلاش کریں", "ابحث عن معلمين", "查找教师", "Cari guru"],
+    ["My requirements", "میری ضروریات", "متطلباتي", "我的需求", "Keperluan saya"],
+    ["My bookings", "میری بکنگز", "حجوزاتي", "我的预订", "Tempahan saya"],
+    ["Messages", "پیغامات", "الرسائل", "消息", "Mesej"],
+    ["Credits", "کریڈٹ", "الأرصدة", "积分", "Kredit"],
+    ["Find students", "طلبہ تلاش کریں", "ابحث عن طلاب", "查找学生", "Cari pelajar"],
+    ["My offers", "میری پیشکشیں", "عروضي", "我的报价", "Tawaran saya"],
   ];
   var CP_DICT = {};
   CP_ROWS.forEach(function (r) { CP_DICT[r[0]] = r; });
@@ -570,11 +719,16 @@
 
   var S = {
     section: "dashboard", days: 30, user: null, profile: null, role: "",
-    viewAs: null, /* {session, userId, name} while read-only view-as is on */
-    notifications: [], currentRows: [], busy: false
+    viewAs: null, /* {session, userId, name, prevSection} while read-only view-as is on */
+    notifications: [], urgentCount: 0, unreadCount: 0, currentRows: [], busy: false
   };
   function sectionFromPath() {
-    var slug = location.pathname.replace(/^\/ceo\/?/, "").replace(/\/+$/, "").split("/")[0];
+    var path = location.pathname;
+    if (!/^\/ceo(\/|$)/.test(path)) {
+      var h = (location.hash || "").replace(/^#\/?/, "");
+      if (/^ceo(\/|$)/.test(h)) path = "/" + h;
+    }
+    var slug = path.replace(/^\/ceo\/?/, "").replace(/\/+$/, "").split("/")[0];
     for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i][0] === slug) return slug;
     return "dashboard";
   }
@@ -608,8 +762,8 @@
     ".cp-btn-primary{background:var(--cp-accent);color:var(--cp-on-accent);border-color:transparent}" +
     ".cp-btn-danger{border-color:var(--orb-error,#ffa4b0);color:var(--orb-error,#ffa4b0)}" +
     ".cp-btn-sm{padding:5px 11px;font-size:.85rem}" +
-    ".cp-scroll{overflow-x:auto}.cp-table{width:100%;border-collapse:collapse;font-size:.92rem}" +
-    ".cp-table th,.cp-table td{text-align:start;padding:8px;border-bottom:1px solid var(--cp-line);vertical-align:top;max-width:340px;word-break:break-word}" +
+    ".cp-scroll{overflow-x:auto}.cp-table{width:100%;min-width:780px;border-collapse:collapse;font-size:.92rem}" +
+    ".cp-table th,.cp-table td{text-align:start;padding:8px;border-bottom:1px solid var(--cp-line);vertical-align:top;min-width:96px;max-width:340px;word-break:break-word}" +
     ".cp-pill{display:inline-block;padding:2px 10px;border:1px solid var(--cp-line);border-radius:999px;font-size:.8rem;white-space:nowrap}" +
     ".cp-note{border:1px solid var(--cp-amber);border-radius:12px;padding:12px;margin:12px 0}" +
     ".cp-banner{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;" +
@@ -624,6 +778,27 @@
     "@media(max-width:860px){.cp-layout{grid-template-columns:1fr}.cp-side{position:static}" +
     ".cp-burger{display:block}.cp-nav{display:none}.cp-side.cp-open .cp-nav{display:flex}" +
     ".cp-kv{grid-template-columns:1fr}.cp-table th,.cp-table td{padding:6px;font-size:.88rem}}" +
+    ".cp-badge-urgent{background:#e11d48;color:#fff;border-radius:999px;padding:1px 8px;font-size:.78rem;font-weight:800}" +
+    ".cp-badge-test{background:var(--cp-amber);color:#231400;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:800}" +
+    ".cp-urgent-panel{border-color:#e11d48}" +
+    ".cp-switch{position:relative;display:inline-block;width:52px;height:28px;flex:0 0 auto}" +
+    ".cp-switch input{opacity:0;width:0;height:0;position:absolute}" +
+    ".cp-switch span{position:absolute;inset:0;border-radius:999px;background:rgba(140,170,255,.35);transition:.2s;cursor:pointer}" +
+    ".cp-switch span:before{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;inset-inline-start:3px;transition:.2s}" +
+    ".cp-switch input:checked+span{background:#16a34a}.cp-switch input:checked+span:before{transform:translateX(24px)}" +
+    "[dir=rtl] .cp-switch input:checked+span:before{transform:translateX(-24px)}" +
+    ".cp-switch input:disabled+span{opacity:.45;cursor:not-allowed}" +
+    ".cp-setting{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--cp-line)}" +
+    ".cp-setting .cp-setting-name{flex:1 1 220px}.cp-setting .cp-setting-ctl{flex:1 1 220px;max-width:420px}" +
+    ".cp-doc-stage{background:rgba(2,6,20,.55);border:1px solid var(--cp-line);border-radius:12px;padding:10px;text-align:center;overflow:auto;max-height:70vh}" +
+    ".cp-doc-stage img{max-width:100%;height:auto;border-radius:8px}.cp-doc-stage iframe{width:100%;height:62vh;border:0;background:#fff}" +
+    ".cp-doc-stage video{max-width:100%}" +
+    ".cp-va-layout{display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:start}" +
+    ".cp-va-side{border:1px solid var(--cp-line);border-radius:14px;padding:12px;background:var(--cp-surface)}" +
+    ".cp-va-side div{padding:8px 10px;border-radius:10px}.cp-va-side div[aria-current=page]{background:var(--cp-accent);color:var(--cp-on-accent);font-weight:700}" +
+    "@media(max-width:860px){.cp-va-layout{grid-template-columns:1fr}}" +
+    ".cp-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}" +
+    ".cp-tabs button[aria-selected=true]{background:var(--cp-accent);color:var(--cp-on-accent)}" +
     "@media print{header,footer,.cp-side,.cp-tools,.cp-burger,.cp-banner,.wa-float,#bottom-nav-root{display:none!important}" +
     "#cp-root{max-width:none}.cp-layout{grid-template-columns:1fr}.cp-panel,.cp-card{break-inside:avoid}}" +
     "</style>";
@@ -692,7 +867,9 @@
     return '<div class="cp-top"><h1>' + esc(title) + '</h1><div class="cp-tools">' +
       (toolsHtml || "") +
       '<button class="cp-btn cp-btn-sm" id="cp-bell" type="button">' + esc(T("Notifications")) +
-      (S.notifications.length ? " (" + S.notifications.length + ")" : "") + "</button>" +
+      (S.unreadCount ? " (" + S.unreadCount + ")" : "") +
+      (S.urgentCount ? ' <span class="cp-badge-urgent">' + esc(T("Urgent")) + " " + S.urgentCount + "</span>" : "") +
+      "</button>" +
       '<button class="cp-btn cp-btn-sm" id="cp-refresh" type="button">' + esc(T("Refresh")) + "</button></div></div>" +
       '<div id="cp-notif"></div>';
   }
@@ -702,17 +879,70 @@
     var ref = document.getElementById("cp-refresh");
     if (ref) ref.addEventListener("click", loadSection);
   }
+  function isUrgentNotif(n) {
+    return /urgent|high|overdue|escalat|complaint|suspend|appeal/i.test(
+      [n.kind, n.title, n.priority, n.body].filter(Boolean).join(" "));
+  }
+  async function fetchNotifications() {
+    var data = await rpc("tuvio_ceo_notifications");
+    S.notifications = findRows(data, ["notifications", "items", "alerts", "rows"]);
+    var uc = isObj(data) && isObj(data.urgent_counts) ? data.urgent_counts : {};
+    S.urgentCount = Object.keys(uc).reduce(function (a, k) {
+      return a + (typeof uc[k] === "number" ? uc[k] : 0);
+    }, 0);
+    S.unreadCount = isObj(data) && typeof data.unread_count === "number"
+      ? data.unread_count
+      : S.notifications.filter(function (n) { return !n.read_at; }).length;
+    return data;
+  }
+  function bellLabel() {
+    var b = document.getElementById("cp-bell"); if (!b) return;
+    b.innerHTML = esc(T("Notifications")) +
+      (S.unreadCount ? " (" + S.unreadCount + ")" : "") +
+      (S.urgentCount ? ' <span class="cp-badge-urgent">' + esc(T("Urgent")) + " " + S.urgentCount + "</span>" : "");
+  }
+  function notifRowsHtml(rows) {
+    if (!rows.length) return '<p class="cp-muted">' + esc(T("No notifications.")) + "</p>";
+    return rows.map(function (n) {
+      var urgent = isUrgentNotif(n);
+      return '<div class="cp-setting"><div class="cp-setting-name">' +
+        (urgent ? '<span class="cp-badge-urgent">' + esc(T("Urgent")) + "</span> " : "") +
+        "<strong>" + esc(n.title || n.kind || T("Notifications")) + "</strong>" +
+        (n.read_at ? "" : ' <span class="cp-pill">' + esc(T("Unread")) + "</span>") +
+        '<div class="cp-muted cp-small">' + esc(n.body || "") + "</div>" +
+        '<div class="cp-muted cp-small">' + esc(fmtDate(n.created_at)) + "</div></div>" +
+        (n.link_hash ? '<a class="cp-btn cp-btn-sm" href="' + esc(n.link_hash) + '">' + esc(T("Open")) + "</a>" : "") +
+        "</div>";
+    }).join("");
+  }
   async function toggleNotifications() {
     var box = document.getElementById("cp-notif"); if (!box) return;
     if (box.innerHTML) { box.innerHTML = ""; return; }
     box.innerHTML = '<div class="cp-panel">' + esc(T("Loading notifications…")) + "</div>";
     try {
-      var data = await rpc("tuvio_ceo_notifications");
-      S.notifications = findRows(data, ["notifications", "items", "alerts", "rows"]);
-      box.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Notifications")) + "</h3>" +
-        (S.notifications.length ? genericTable(S.notifications) : '<p class="cp-muted">' + esc(T("No notifications.")) + "</p>") + "</div>";
-      var b = document.getElementById("cp-bell");
-      if (b) b.textContent = T("Notifications") + (S.notifications.length ? " (" + S.notifications.length + ")" : "");
+      await fetchNotifications();
+      var urgent = S.notifications.filter(isUrgentNotif);
+      var unread = S.notifications.filter(function (n) { return !n.read_at; });
+      var render = function (mode) {
+        var rows = mode === "urgent" ? urgent : mode === "unread" ? unread : S.notifications;
+        box.innerHTML = '<div class="cp-panel' + (S.urgentCount ? " cp-urgent-panel" : "") + '">' +
+          "<h3>" + esc(T("Notifications")) +
+          (S.urgentCount ? ' <span class="cp-badge-urgent">' + esc(T("Urgent")) + " " + S.urgentCount + "</span>" : "") +
+          '</h3><div class="cp-tabs" role="tablist">' +
+          [["urgent", T("Urgent") + " (" + urgent.length + ")"],
+           ["unread", T("Unread") + " (" + unread.length + ")"],
+           ["all", T("All") + " (" + S.notifications.length + ")"]].map(function (t) {
+            return '<button type="button" class="cp-btn cp-btn-sm" role="tab" data-cp-notif-tab="' + t[0] +
+              '" aria-selected="' + (mode === t[0]) + '">' + esc(t[1]) + "</button>";
+          }).join("") + "</div>" +
+          (S.urgentCount ? '<p class="cp-muted cp-small">' + esc(T("Urgent count includes urgent tickets, documents waiting over 24 hours, finance approvals and blue-tick requests.")) + "</p>" : "") +
+          notifRowsHtml(rows) + "</div>";
+        box.querySelectorAll("[data-cp-notif-tab]").forEach(function (b) {
+          b.addEventListener("click", function () { render(b.dataset.cpNotifTab); });
+        });
+      };
+      render(S.urgentCount || urgent.length ? "urgent" : "all");
+      bellLabel();
     } catch (e) { box.innerHTML = ""; errMsg(e); }
   }
   function exportTools(name) {
@@ -846,7 +1076,7 @@
           var v = row[c];
           if (/status|state|decision/i.test(c) && v != null && typeof v !== "object")
             return '<td><span class="cp-pill">' + esc(TStatus(v)) + "</span></td>";
-          if (/amount|price|fee|total|revenue|commission|payout|refund|balance/i.test(c) && typeof v === "number")
+          if (isMoneyLabel(c) && typeof v === "number")
             return "<td>" + esc(money(v)) + "</td>";
           return "<td>" + esc(fmtVal(v)) + "</td>";
         }).join("") + (opts.actions ? '<td><div class="cp-row">' + opts.actions(row, i) + "</div></td>" : "") + "</tr>";
@@ -879,7 +1109,7 @@
     return '<div class="cp-grid">' + stats.map(function (s) {
       var target = linkFor && linkFor(s);
       var inner = "<span>" + esc(tLabel(s.label)) + "</span><b>" +
-        esc(/amount|revenue|commission|payout|refund|collected|pending|balance/i.test(s.label) ? money(s.value) : fmtVal(s.value)) + "</b>";
+        esc(isMoneyLabel(s.label) ? money(s.value) : fmtVal(s.value)) + "</b>";
       return target
         ? '<button type="button" class="cp-card" data-cp-goto="' + esc(target) + '">' + inner + "</button>"
         : '<div class="cp-card">' + inner + "</div>";
@@ -1005,30 +1235,123 @@
       '<button class="cp-btn cp-btn-sm" id="cp-viewas-exit" type="button">' + esc(T("Exit view-as")) + "</button></div>";
     document.getElementById("cp-viewas-exit").addEventListener("click", exitViewAs);
   }
+  var ROLE_MENUS = {
+    learner: ["Overview", "Find tutors", "My requirements", "My bookings", "Messages", "Notifications", "Credits", "Settings"],
+    guardian: ["Overview", "Find tutors", "My requirements", "My bookings", "Messages", "Notifications", "Settings"],
+    tutor: ["Overview", "Find students", "My offers", "Classes & Bookings", "Courses", "Documents", "Messages", "Notifications", "Settings"],
+    institute: ["Overview", "Teachers", "Courses", "Classes & Bookings", "Documents", "Messages", "Notifications", "Settings"],
+    ceo: ["Dashboard", "Approvals & Verification", "Staff & Permissions", "Live Support", "Finance", "Platform Settings"],
+    super_admin: ["Dashboard", "Staff & Permissions", "Approvals & Verification", "Audit Logs", "Settings"],
+    admin: ["Overview", "Approvals & Verification", "Live Support", "Staff & Permissions", "Settings"],
+    hr: ["Overview", "Live Support", "Staff & Permissions", "Settings"],
+    finance: ["Overview", "Finance", "Reports & Analytics", "Settings"],
+    support_manager: ["Live Support", "Notifications", "Settings"],
+    content_moderator: ["Overview", "Complaints & Disputes", "Settings"],
+    verification_officer: ["Approvals & Verification", "Documents", "Settings"]
+  };
+  /* Full role-dashboard preview (read-only): the same menu, header and
+     panels that role sees, filled with this account's real record.
+     No impersonation of the auth session; every change control is off. */
+  async function renderViewAsPreview(row) {
+    var b = bodyEl(); if (!b) return;
+    var uid = row.id || row.user_id || row.profile_id;
+    var name = row.display_name || row.full_name || row.name || row.email || uid;
+    b.innerHTML = topBar(TF("Viewing as {name} — read-only", { name: name })) +
+      '<p class="cp-muted">' + esc(T("Loading full record…")) + "</p>";
+    bindTopBar();
+    var data;
+    try { data = await rpc("tuvio_ceo_user_detail", { p_user_id: uid }); }
+    catch (e) { errMsg(e); return; }
+    data = isObj(data) ? data : {};
+    var profile = isObj(data.profile) ? data.profile : row;
+    var role = profile.role || row.role || "";
+    var menu = ROLE_MENUS[role] || ROLE_MENUS.learner;
+    var counts = isObj(data.counts) ? data.counts : {};
+    var docs = asArr(data.documents);
+    var restrictions = asArr(data.active_restrictions);
+    b.innerHTML = topBar(TF("Viewing as {name} — read-only", { name: name }),
+        '<button class="cp-btn cp-btn-primary cp-btn-sm" id="cp-va-exit" type="button">' +
+        esc(T("Exit view-as")) + "</button>") +
+      '<p class="cp-note">' + esc(TF("This is the {role} dashboard preview for {name}. It is read-only: buttons that would change anything are disabled, and the session is audit-logged. Exit view-as to return to the CEO portal.",
+        { role: TStatus(role), name: name })) + "</p>" +
+      (isTestRow(row) ? '<p><span class="cp-badge-test">TEST</span> ' +
+        esc(T("Test / demo account — kept separate from real totals.")) + "</p>" : "") +
+      (restrictions.length ? '<p class="cp-note">' + esc(T("Active restrictions")) + ": " +
+        esc(restrictions.map(TStatus).join(", ")) + "</p>" : "") +
+      '<div class="cp-va-layout"><div class="cp-va-side"><h3>' + esc(name) + "</h3>" +
+      '<p class="cp-muted cp-small">' + esc(TStatus(role)) +
+      (data.email ? " · " + esc(data.email) : "") + "</p>" +
+      menu.map(function (item, i) {
+        return "<div" + (i === 0 ? ' aria-current="page"' : "") + ">" + esc(T(item)) + "</div>";
+      }).join("") + "</div>" +
+      '<div class="cp-main">' +
+      '<div class="cp-panel"><h3>' + esc(T("Overview")) + "</h3>" +
+      (Object.keys(counts).length
+        ? '<div class="cp-grid">' + Object.keys(counts).map(function (k) {
+            return '<div class="cp-card"><span>' + esc(tLabel(k)) + "</span><b>" + esc(fmtVal(counts[k])) + "</b></div>";
+          }).join("") + "</div>"
+        : '<p class="cp-muted">' + esc(T("No activity counts returned.")) + "</p>") +
+      kvHtml(profile) + "</div>" +
+      (isObj(data.tutor) ? '<div class="cp-panel"><h3>' + esc(T("Teacher profile")) + "</h3>" + kvHtml(data.tutor) + "</div>" : "") +
+      (asArr(data.institutes).length ? '<div class="cp-panel"><h3>' + esc(T("Institutes")) + "</h3>" +
+        genericTable(data.institutes, { maxCols: 6 }) + "</div>" : "") +
+      (isObj(data.staff_account) ? '<div class="cp-panel"><h3>' + esc(T("Staff account")) + "</h3>" +
+        kvHtml(data.staff_account) +
+        (asArr(data.effective_permissions).length
+          ? "<h3>" + esc(T("Permissions")) + '</h3><p>' +
+            asArr(data.effective_permissions).map(function (x) {
+              return '<span class="cp-pill">' + esc(x) + "</span>";
+            }).join(" ") + "</p>" : "") + "</div>" : "") +
+      '<div class="cp-panel"><h3>' + esc(T("Documents")) + ' <span class="cp-muted cp-small">(' + docs.length + ")</span></h3>" +
+      (docs.length ? docs.map(function (d, di) {
+        return '<div class="cp-setting"><span class="cp-setting-name"><strong>' +
+          esc(tLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' + esc(TStatus(d.status || "")) +
+          '</span><div class="cp-muted cp-small">' + esc(fmtDate(d.created_at)) + "</div></span>" +
+          '<button type="button" class="cp-btn cp-btn-sm" data-cp-va-doc="' + di + '">' +
+          esc(T("View document")) + "</button></div>";
+      }).join("") : '<p class="cp-muted">' + esc(T("No documents uploaded yet.")) + "</p>") + "</div>" +
+      (asArr(data.subscriptions).length ? '<div class="cp-panel"><h3>' + esc(T("Subscriptions")) + "</h3>" +
+        genericTable(data.subscriptions, { maxCols: 6 }) + "</div>" : "") +
+      (asArr(data.blue_tick).length ? '<div class="cp-panel"><h3>' + esc(T("Blue tick")) + "</h3>" +
+        genericTable(data.blue_tick, { maxCols: 6 }) + "</div>" : "") +
+      (asArr(data.ceo_actions).length ? '<div class="cp-panel"><h3>' + esc(T("CEO actions history")) + "</h3>" +
+        genericTable(data.ceo_actions, { maxCols: 6 }) + "</div>" : "") +
+      "</div></div>";
+    bindTopBar();
+    var exit = document.getElementById("cp-va-exit");
+    if (exit) exit.addEventListener("click", exitViewAs);
+    b.querySelectorAll("[data-cp-va-doc]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openDocViewer(docs[Number(btn.dataset.cpVaDoc)], docs, null);
+      });
+    });
+  }
   async function startViewAs(row) {
     if (S.viewAs) { errMsg(new Error(T("Exit the current view-as session first."))); return; }
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || uid;
     var reason = await askReason(TF("View as {name}", { name: name }),
-      T("You will see a read-only summary of this account. The session and reason are recorded in the audit log."), true);
+      T("You will see this account's full role dashboard as a read-only preview. The session and reason are recorded in the audit log."), true);
     if (reason == null) return;
     try {
       var res = await rpc("tuvio_ceo_view_as_start", { p_user_id: uid, p_reason: reason });
       var session = isObj(res) ? pick(res, ["session", "session_id", "id", "view_as_session"]) : res;
-      S.viewAs = { session: session, userId: uid, name: name };
+      S.viewAs = { session: session, userId: uid, name: name, prevSection: S.section };
       paintViewAs();
       okMsg(TF("View-as started for {name} (read-only).", { name: name }));
-      await showUserDetail(row, true);
+      await renderViewAsPreview(row);
     } catch (e) { errMsg(e); }
   }
   async function exitViewAs() {
     if (!S.viewAs) return;
     var session = S.viewAs.session;
+    var back = S.viewAs.prevSection || "dashboard";
     S.viewAs = null; paintViewAs();
     try {
       if (session != null) await rpc("tuvio_ceo_view_as_end", { p_session: session });
       okMsg(T("View-as ended."));
     } catch (e) { errMsg(e); }
+    go(back);
   }
 
   /* ---------------- dashboard ---------------- */
@@ -1094,12 +1417,15 @@
     try { data = await rpc("tuvio_ceo_portal_overview", { p_days: S.days }); }
     catch (e) { document.getElementById("cp-dash").innerHTML = ""; errMsg(e); return; }
     data = data || {};
-    /* Notifications power the urgent list too (best effort). */
-    try {
-      var nd = await rpc("tuvio_ceo_notifications");
-      S.notifications = findRows(nd, ["notifications", "items", "alerts", "rows"]);
-    } catch (e) { if (isMfaError(e)) { renderMfa(e); return; } }
-    var urgent = findRows(data, ["urgent", "alerts", "attention", "needs_attention"]);
+    /* Notifications power the urgent badge/list too (best effort). */
+    try { await fetchNotifications(); }
+    catch (e) { if (isMfaError(e)) { renderMfa(e); return; } }
+    var urgentObj = isObj(data.urgent) ? data.urgent : {};
+    var urgent = asArr(urgentObj.recent_urgent_tickets).concat(asArr(urgentObj.recent_reports));
+    if (!urgent.length) urgent = findRows(data, ["alerts", "attention", "needs_attention"]);
+    var urgentCounts = ["urgent_tickets", "urgent_reports", "documents_over_24h", "finance_approvals_pending"]
+      .filter(function (k) { return typeof urgentObj[k] === "number"; })
+      .map(function (k) { return { label: label(k), value: urgentObj[k], key: k }; });
     var recent = findRows(data, ["recent", "recent_activity", "activity", "latest", "recent_users"]);
     var series = findRows(data, ["daily", "daily_activity", "series", "trend", "by_day", "registrations_by_day"]);
     var html = "";
@@ -1110,19 +1436,47 @@
     html += statCards(data, cardLink) ||
       '<p class="cp-muted">' + esc(T("No headline numbers returned yet.")) + "</p>";
     if (series.length) html += '<div class="cp-panel"><h3>' + esc(T("Activity")) + "</h3>" + chartSvg(series) + "</div>";
-    html += '<div class="cp-panel"><h3>' + esc(T("Urgent — needs attention")) + "</h3>" +
+    html += '<div class="cp-panel' + (S.urgentCount ? " cp-urgent-panel" : "") + '"><h3>' +
+      esc(T("Urgent — needs attention")) +
+      (S.urgentCount ? ' <span class="cp-badge-urgent">' + S.urgentCount + "</span>" : "") + "</h3>" +
+      (urgentCounts.length ? '<div class="cp-grid">' + urgentCounts.map(function (c) {
+        return '<div class="cp-card"><span>' + esc(tLabel(c.label)) + "</span><b>" + esc(fmtVal(c.value)) + "</b></div>";
+      }).join("") + "</div>" : "") +
       (urgent.length ? genericTable(urgent)
-        : S.notifications.length ? genericTable(S.notifications.slice(0, 10))
-        : '<p class="cp-muted">' + esc(T("Nothing urgent right now.")) + "</p>") + "</div>";
+        : S.notifications.filter(isUrgentNotif).length
+          ? notifRowsHtml(S.notifications.filter(isUrgentNotif).slice(0, 10))
+          : '<p class="cp-muted">' + esc(T("Nothing urgent right now.")) + "</p>") + "</div>" +
+      '<div id="cp-test-split"></div>';
     html += '<div class="cp-panel"><h3>' + esc(T("Recent activity")) + "</h3>" +
       (recent.length ? genericTable(recent) : '<p class="cp-muted">' + esc(T("No recent activity returned.")) + "</p>") + "</div>";
     html += sectionsHtml(data, ["Urgent", "Alerts", "Recent", "Recent Activity", "Activity",
       "Daily", "Daily Activity", "Series", "Trend", "By Day", "Notifications"]);
     document.getElementById("cp-dash").innerHTML = html;
     bindGoto();
-    var bell = document.getElementById("cp-bell");
-    if (bell) bell.textContent = T("Notifications") + (S.notifications.length ? " (" + S.notifications.length + ")" : "");
+    bellLabel();
     bindExports(recent.length ? recent : urgent, "dashboard");
+    /* Test accounts are shown separately, never mixed into real totals. */
+    try {
+      var allUsers = await fetchUsers("all", "", "", "");
+      var testUsers = allUsers.filter(isTestRow);
+      var host = document.getElementById("cp-test-split");
+      if (host) {
+        var byKind = function (rows) {
+          var m = {}; rows.forEach(function (r) { var k = r.kind || r.role || "user"; m[k] = (m[k] || 0) + 1; });
+          return Object.keys(m).sort().map(function (k) {
+            return '<div class="cp-card"><span>' + esc(TStatus(k)) + "</span><b>" + m[k] + "</b></div>";
+          }).join("");
+        };
+        host.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Real accounts (test accounts separate)")) + "</h3>" +
+          '<p class="cp-muted cp-small">' + esc(TF("Real: {real} · Test/demo: {test}. Test accounts are listed separately and are not counted as real users here.",
+            { real: allUsers.length - testUsers.length, test: testUsers.length })) + "</p>" +
+          '<div class="cp-grid">' + byKind(allUsers.filter(function (r) { return !isTestRow(r); })) + "</div>" +
+          (testUsers.length
+            ? "<h3>" + esc(T("Test / demo accounts")) + ' <span class="cp-badge-test">TEST</span> (' + testUsers.length + ")</h3>" +
+              genericTable(testUsers, { maxCols: 5 })
+            : '<p class="cp-muted">' + esc(T("No test accounts found.")) + "</p>") + "</div>";
+      }
+    } catch (e) { /* best effort: headline stats already shown */ }
   }
 
   /* ---------------- users (students/teachers/academies/companies) ---------------- */
@@ -1152,10 +1506,14 @@
     };
     var status = String(row.status || row.account_status || "").toLowerCase();
     var tick = row.blue_tick || row.is_blue_tick || row.verified_blue_tick;
+    var approval = String(row.tutor_approval_status || row.institute_approval_status || "").toLowerCase();
+    var awaiting = ["submitted", "pending", "draft", "changes_requested", "changes_required"].indexOf(approval) >= 0;
     return btn("view", esc(T("View"))) +
       (status === "suspended" || status === "banned" ? btn("restore", esc(T("Restore")))
         : btn("suspend", esc(T("Suspend")), "cp-btn-danger")) +
-      (status === "pending" ? btn("approve", esc(T("Approve"))) + btn("reject", esc(T("Reject")), "cp-btn-danger") : "") +
+      (awaiting ? btn("final_approve", esc(T("Final approve")), "cp-btn-primary") +
+        btn("final_changes", esc(T("Ask changes"))) +
+        btn("final_reject", esc(T("Reject")), "cp-btn-danger") : "") +
       btn(tick ? "blue_tick_remove" : "blue_tick_grant", esc(T(tick ? "Remove blue tick" : "Blue tick"))) +
       btn("view_as", esc(T("View as"))) + btn("password_reset", esc(T("Password reset")));
   }
@@ -1184,9 +1542,18 @@
           document.getElementById("cp-status").value,
           document.getElementById("cp-country").value.trim());
         S.currentRows = rows;
+        var realRows = rows.filter(function (r) { return !isTestRow(r); });
+        var testRows = rows.filter(isTestRow);
         list.innerHTML = '<div class="cp-panel"><h3>' + esc(title) +
-          ' <span class="cp-muted cp-small">(' + rows.length + ")</span></h3>" +
-          genericTable(rows, { actions: userActions, empty: T("No matching records.") }) + "</div>";
+          ' <span class="cp-muted cp-small">(' + realRows.length + ")</span></h3>" +
+          genericTable(realRows, { actions: function (row) { return userActions(row, rows.indexOf(row)); },
+            empty: T("No matching records.") }) + "</div>" +
+          (testRows.length
+            ? '<div class="cp-panel"><h3>' + esc(T("Test / demo accounts")) +
+              ' <span class="cp-badge-test">TEST</span> <span class="cp-muted cp-small">(' + testRows.length + ")</span></h3>" +
+              '<p class="cp-muted cp-small">' + esc(T("Kept separate from real accounts and real totals.")) + "</p>" +
+              genericTable(testRows, { actions: function (row) { return userActions(row, rows.indexOf(row)); } }) + "</div>"
+            : "");
         bindUserActions(rows, run);
         bindExports(rows, section);
       } catch (e) { list.innerHTML = ""; errMsg(e); }
@@ -1216,19 +1583,72 @@
     if (action === "view_as") { startViewAs(row); return; }
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || uid;
+    if (action.indexOf("final_") === 0) {
+      var decision = action === "final_approve" ? "approved"
+        : action === "final_changes" ? "changes_requested" : "rejected";
+      if (row.tutor_approval_status != null || row.role === "tutor")
+        finalDecision("teacher", uid, row, decision, reload);
+      else
+        finalDecision("institute", row.institute_id || uid, row, decision, reload);
+      return;
+    }
     if (action === "password_reset") {
       if (!row.email) { errMsg(new Error(T("No email on this record — cannot send a reset link."))); return; }
-      var reason = await askReason(TF("Send password reset to {name}", { name: name }),
-        TF("A reset link will be emailed to {email}. You never see or set their password. The request is audit-logged.", { email: row.email }), true);
-      if (reason == null) return;
+      /* Step 1: explicit confirmation. Nothing is sent before this. */
+      var confirmed = await new Promise(function (resolve) {
+        var m = openModal(TF("Send password reset to {name}", { name: name }),
+          '<dl class="cp-kv"><dt>' + esc(T("Account")) + "</dt><dd>" + esc(name) + "</dd>" +
+          "<dt>" + esc(T("Email")) + "</dt><dd>" + esc(row.email) + "</dd></dl>" +
+          '<p class="cp-muted">' + esc(TF("A reset link will be emailed to {email}. You never see or set their password. The request is audit-logged.", { email: row.email })) + "</p>" +
+          "<label>" + esc(T("Reason")) + esc(T(" (required, recorded in audit log)")) +
+          '<textarea class="cp-textarea" id="cp-reset-reason" style="font-family:inherit"></textarea></label>' +
+          '<p><label><input type="checkbox" id="cp-reset-confirm"> ' +
+          esc(TF("I confirm: send the password reset email to {email} now.", { email: row.email })) + "</label></p>" +
+          '<p id="cp-reset-err" class="cp-muted"></p>' +
+          '<div class="cp-row"><button class="cp-btn cp-btn-primary" id="cp-reset-send" type="button" disabled>' +
+          esc(T("Send reset email")) + '</button>' +
+          '<button class="cp-btn" id="cp-reset-cancel" type="button">' + esc(T("Cancel")) + "</button></div>");
+        if (!m) { resolve(null); return; }
+        var box = document.getElementById("cp-reset-confirm");
+        var send = document.getElementById("cp-reset-send");
+        box.addEventListener("change", function () { send.disabled = !box.checked; });
+        document.getElementById("cp-reset-cancel").addEventListener("click", function () { m.close(); resolve(null); });
+        send.addEventListener("click", function () {
+          var reason = document.getElementById("cp-reset-reason").value.trim();
+          if (!reason) {
+            document.getElementById("cp-reset-err").textContent = T("Please write a reason first.");
+            return;
+          }
+          send.disabled = true;
+          send.textContent = T("Sending…");
+          resolve({ reason: reason, modal: m });
+        });
+      });
+      if (!confirmed) return;
       try {
-        await rpc("tuvio_ceo_password_reset_log", { p_user_id: uid, p_reason: reason });
+        await rpc("tuvio_ceo_password_reset_log", { p_user_id: uid, p_reason: confirmed.reason });
         var c = client();
         var res = await c.auth.resetPasswordForEmail(row.email,
           { redirectTo: location.origin + "/login" });
         if (res && res.error) throw new Error(res.error.message);
+        /* Step 2: confirmation screen — only after the email call succeeds. */
+        confirmed.modal.body.innerHTML =
+          '<p><span class="cp-pill">' + esc(T("Sent")) + "</span></p>" +
+          "<h3>" + esc(T("Password reset email sent")) + "</h3>" +
+          '<dl class="cp-kv"><dt>' + esc(T("Account")) + "</dt><dd>" + esc(name) + "</dd>" +
+          "<dt>" + esc(T("Email")) + "</dt><dd>" + esc(row.email) + "</dd>" +
+          "<dt>" + esc(T("Sent at")) + "</dt><dd>" + esc(new Date().toLocaleString(CP_LOCALE)) + "</dd></dl>" +
+          '<p class="cp-muted">' + esc(T("They open the link in that email and set their own new password. You never see it. This request is in the audit log. If the email does not arrive, ask them to check spam, then send again.")) + "</p>" +
+          '<p><button class="cp-btn cp-btn-primary" id="cp-reset-done" type="button">' + esc(T("Done")) + "</button></p>";
+        document.getElementById("cp-reset-done").addEventListener("click", confirmed.modal.close);
         okMsg(TF("Password reset email sent to {email}.", { email: row.email }));
-      } catch (e) { errMsg(e); }
+      } catch (e) {
+        confirmed.modal.body.innerHTML =
+          '<p class="cp-note" role="alert">' + esc(T("Password reset email was NOT sent.")) + " " +
+          esc(e && e.message ? e.message : String(e)) + "</p>" +
+          '<p><button class="cp-btn" id="cp-reset-done" type="button">' + esc(T("Close")) + "</button></p>";
+        document.getElementById("cp-reset-done").addEventListener("click", confirmed.modal.close);
+      }
       return;
     }
     var titles = {
@@ -1266,7 +1686,18 @@
       m.body.innerHTML =
         (readOnly ? '<p class="cp-note">' + esc(T("Read-only view-as summary. No changes can be made here.")) + "</p>" : "") +
         kvHtml(detail) +
-        sectionsHtml(extra, []) +
+        (asArr(extra.documents).length
+          ? '<div class="cp-panel"><h3>' + esc(T("Documents")) + "</h3>" +
+            asArr(extra.documents).map(function (d, di) {
+              return '<div class="cp-setting"><span class="cp-setting-name"><strong>' +
+                esc(tLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' +
+                esc(TStatus(d.status || "")) + '</span><div class="cp-muted cp-small">' +
+                esc(fmtDate(d.created_at)) + "</div></span>" +
+                '<button type="button" class="cp-btn cp-btn-sm" data-cp-detail-doc="' + di + '">' +
+                esc(T("View document")) + "</button></div>";
+            }).join("") + "</div>"
+          : "") +
+        sectionsHtml(extra, ["Documents"]) +
         (readOnly ? "" :
           '<div class="cp-panel"><h3>' + esc(T("Edit basic details")) + '</h3><div class="cp-row">' +
           '<span><label class="cp-small">' + esc(T("Name")) + '<input class="cp-input" id="cp-edit-name" value="' +
@@ -1274,8 +1705,15 @@
           '<span><label class="cp-small">' + esc(T("Country")) + '<input class="cp-input" id="cp-edit-country" value="' +
           esc(detail.country || detail.country_code || "") + '"></label></span>' +
           '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-edit-save" type="button">' + esc(T("Save edit")) + "</button></span>" +
-          '</div><p class="cp-muted cp-small">' + esc(T("Saved through the CEO user-action RPC and audit-logged.")) + "</p></div>" +
+          '</div><p class="cp-muted cp-small">' + esc(T("Basic details only. Role, status and approvals change through their own guarded actions.")) + "</p></div>" +
           '<div class="cp-row">' + userActions(Object.assign({}, row, detail), 0) + "</div>");
+      m.body.querySelectorAll("[data-cp-detail-doc]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var docs = asArr(extra.documents);
+          openDocViewer(docs[Number(btn.dataset.cpDetailDoc)], docs,
+            readOnly ? null : function (d, dec) { return decideDocument(d, dec, loadSection); });
+        });
+      });
       if (!readOnly) {
         m.body.querySelectorAll("[data-cp-user]").forEach(function (btn) {
           btn.addEventListener("click", function () {
@@ -1289,13 +1727,14 @@
           if (guardViewAs()) return;
           save.disabled = true;
           try {
-            await rpc("tuvio_ceo_user_action", {
-              p_user_id: uid, p_action: "edit",
-              p_reason: JSON.stringify({
-                name: document.getElementById("cp-edit-name").value.trim(),
-                country: document.getElementById("cp-edit-country").value.trim()
-              })
-            });
+            var c2 = client();
+            var upd = await c2.from("tuvio_profiles").update({
+              display_name: document.getElementById("cp-edit-name").value.trim(),
+              country: document.getElementById("cp-edit-country").value.trim()
+            }).eq("id", uid).select("id");
+            if (upd && upd.error) throw new Error(upd.error.message);
+            if (!upd || !upd.data || !upd.data.length)
+              throw new Error(T("Edit was not saved — the database refused it."));
             m.close(); okMsg(TF("Details updated for {name}.", { name: name })); loadSection();
           } catch (e) { save.disabled = false; errMsg(e); }
         });
@@ -1306,11 +1745,189 @@
     }
   }
 
+
+  /* ---------------- confirmation + documents viewer + final approval ---------------- */
+  function confirmModal(title, bodyHtml, confirmText, requireReason) {
+    return new Promise(function (resolve) {
+      var m = openModal(title, bodyHtml +
+        "<label>" + esc(T("Reason")) + esc(T(requireReason ? " (required, recorded in audit log)" : " (optional)")) +
+        '<textarea class="cp-textarea" id="cp-confirm-reason" style="font-family:inherit"></textarea></label>' +
+        '<p id="cp-confirm-err" class="cp-muted"></p>' +
+        '<div class="cp-row" style="margin-top:12px"><button class="cp-btn cp-btn-primary" id="cp-confirm-ok" type="button">' +
+        esc(confirmText || T("Confirm")) + '</button>' +
+        '<button class="cp-btn" id="cp-confirm-cancel" type="button">' + esc(T("Cancel")) + "</button></div>");
+      if (!m) { resolve(null); return; }
+      document.getElementById("cp-confirm-cancel").addEventListener("click", function () { m.close(); resolve(null); });
+      document.getElementById("cp-confirm-ok").addEventListener("click", function () {
+        var v = document.getElementById("cp-confirm-reason").value.trim();
+        if (requireReason && !v) {
+          document.getElementById("cp-confirm-err").textContent = T("Please write a reason first.");
+          return;
+        }
+        m.close(); resolve(v);
+      });
+    });
+  }
+  async function fetchUserDocuments(userId) {
+    var c = client(); if (!c || !userId) return [];
+    var q = await c.from("tuvio_documents")
+      .select("id,user_id,kind,status,review_reason,storage_path,created_at,updated_at")
+      .eq("user_id", userId).order("created_at", { ascending: false });
+    if (q && q.error) throw new Error(q.error.message);
+    return (q && q.data) || [];
+  }
+  async function docSignedUrl(doc) {
+    var c = client(); if (!c) throw new Error(T("Site is not configured yet."));
+    var path = doc.storage_path;
+    if (!path && doc.id) {
+      var q = await c.from("tuvio_documents").select("storage_path").eq("id", doc.id).maybeSingle();
+      if (q && q.data) path = q.data.storage_path;
+    }
+    if (!path) throw new Error(T("No file is attached to this document record yet."));
+    var r = await c.storage.from("tuvio-verification").createSignedUrl(path, 3600);
+    if (r && r.error) throw new Error(r.error.message);
+    var url = r && r.data && r.data.signedUrl;
+    if (!url) throw new Error(T("Document link did not open."));
+    return { url: url, path: path };
+  }
+  /* View-only document viewer: image / PDF / video, zoom, prev-next,
+     and the decision buttons when the caller allows deciding. */
+  async function openDocViewer(doc, siblings, onDecide) {
+    siblings = asArr(siblings).length ? siblings : [doc];
+    var idx = Math.max(0, siblings.indexOf(doc));
+    var m = openModal(T("Document viewer"), '<p class="cp-muted">' + esc(T("Loading…")) + "</p>");
+    if (!m) return;
+    var zoom = 100;
+    var render = async function () {
+      var d = siblings[idx];
+      m.body.innerHTML =
+        '<div class="cp-row" style="justify-content:space-between"><span class="cp-narrow"><strong>' +
+        esc(tLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' + esc(TStatus(d.status || "")) + "</span></span>" +
+        '<span class="cp-narrow cp-muted cp-small">' + (idx + 1) + " / " + siblings.length + " · " +
+        esc(fmtDate(d.created_at)) + "</span></div>" +
+        (d.display_name || d.owner_name ? '<p class="cp-muted cp-small">' + esc(d.display_name || d.owner_name) +
+          (d.email ? " · " + esc(d.email) : "") + "</p>" : "") +
+        (d.review_reason ? '<p class="cp-note">' + esc(d.review_reason) + "</p>" : "") +
+        '<div class="cp-doc-stage" id="cp-doc-stage"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>" +
+        '<div class="cp-row" style="margin-top:10px">' +
+        '<button class="cp-btn cp-btn-sm cp-narrow" id="cp-doc-prev" type="button"' + (idx === 0 ? " disabled" : "") + ">" + esc(T("Previous")) + "</button>" +
+        '<button class="cp-btn cp-btn-sm cp-narrow" id="cp-doc-next" type="button"' + (idx >= siblings.length - 1 ? " disabled" : "") + ">" + esc(T("Next")) + "</button>" +
+        '<button class="cp-btn cp-btn-sm cp-narrow" id="cp-doc-zout" type="button">−</button>' +
+        '<button class="cp-btn cp-btn-sm cp-narrow" id="cp-doc-zin" type="button">+</button>' +
+        '<span class="cp-narrow cp-muted cp-small">' + esc(T("View only — download is not available.")) + "</span></div>" +
+        (onDecide && !S.viewAs
+          ? '<div class="cp-row" style="margin-top:10px">' +
+            '<button class="cp-btn cp-btn-primary cp-narrow" data-cp-viewer-decide="approved" type="button">' + esc(T("Approve")) + "</button>" +
+            '<button class="cp-btn cp-narrow" data-cp-viewer-decide="changes_required" type="button">' + esc(T("Ask resubmit")) + "</button>" +
+            '<button class="cp-btn cp-btn-danger cp-narrow" data-cp-viewer-decide="rejected" type="button">' + esc(T("Reject")) + "</button></div>"
+          : "");
+      var prev = document.getElementById("cp-doc-prev"), next = document.getElementById("cp-doc-next");
+      if (prev) prev.addEventListener("click", function () { idx--; zoom = 100; render(); });
+      if (next) next.addEventListener("click", function () { idx++; zoom = 100; render(); });
+      var zin = document.getElementById("cp-doc-zin"), zout = document.getElementById("cp-doc-zout");
+      var applyZoom = function () {
+        var img = document.getElementById("cp-doc-img");
+        if (img) img.style.width = zoom + "%";
+      };
+      if (zin) zin.addEventListener("click", function () { zoom = Math.min(300, zoom + 25); applyZoom(); });
+      if (zout) zout.addEventListener("click", function () { zoom = Math.max(40, zoom - 25); applyZoom(); });
+      m.body.querySelectorAll("[data-cp-viewer-decide]").forEach(function (b) {
+        b.addEventListener("click", async function () {
+          var done = await onDecide(d, b.dataset.cpViewerDecide);
+          if (done) m.close();
+        });
+      });
+      var stage = document.getElementById("cp-doc-stage");
+      try {
+        var got = await docSignedUrl(d);
+        var path = got.path.toLowerCase();
+        if (/\.(png|jpe?g|webp|gif|bmp)$/.test(path) || /selfie|photo|image/.test(String(d.kind || "")))
+          stage.innerHTML = '<img id="cp-doc-img" alt="' + esc(tLabel(d.kind || "document")) + '" src="' + esc(got.url) + '">';
+        else if (/\.pdf$/.test(path))
+          stage.innerHTML = '<iframe title="' + esc(T("Document viewer")) + '" src="' + esc(got.url) + '"></iframe>';
+        else if (/\.(mp4|webm|mov)$/.test(path) || /video/.test(String(d.kind || "")))
+          stage.innerHTML = '<video controls playsinline src="' + esc(got.url) + '"></video>';
+        else
+          stage.innerHTML = '<p><a class="cp-btn cp-btn-primary" target="_blank" rel="noopener" href="' +
+            esc(got.url) + '">' + esc(T("Open document")) + "</a></p>";
+      } catch (e) {
+        stage.innerHTML = '<p class="cp-note" role="alert">' + esc(e.message || String(e)) + "</p>";
+      }
+    };
+    render();
+  }
+  async function decideDocument(doc, decision, reload) {
+    if (guardViewAs()) return false;
+    var who = doc.display_name || doc.owner_name || doc.email || tLabel(doc.kind || "document");
+    var reason = await confirmModal(TStatus(decision) + " — " + who,
+      '<p class="cp-muted">' + esc(TF("Document: {kind}. This decision is audit-logged and the user is notified.",
+        { kind: tLabel(doc.kind || "document") })) + "</p>",
+      TStatus(decision), decision !== "approved");
+    if (reason == null) return false;
+    try {
+      await rpc("tuvio_ceo_document_decide", {
+        p_document: doc.id, p_decision: decision, p_reason: reason || null
+      });
+      okMsg(TF("Decision saved: {decision} for {who}.", { decision: TStatus(decision), who: who }));
+      if (reload) reload();
+      return true;
+    } catch (e) { errMsg(e); return false; }
+  }
+  /* Final approval for a teacher or academy/company. CEO uses the
+     CEO-only provider decision RPC; Super Admin uses the admin review
+     RPCs. A confirmation checklist is shown before anything is saved. */
+  async function finalDecision(kind, targetId, row, decision, reload) {
+    if (guardViewAs()) return false;
+    var name = row.display_name || row.name || row.owner_name || row.email || targetId;
+    var checklist =
+      '<dl class="cp-kv">' +
+      "<dt>" + esc(T("Account")) + "</dt><dd>" + esc(name) + (row.email || row.owner_email ? " · " + esc(row.email || row.owner_email) : "") + "</dd>" +
+      "<dt>" + esc(T("Type")) + "</dt><dd>" + esc(TStatus(kind)) + "</dd>" +
+      "<dt>" + esc(T("Current status")) + "</dt><dd>" + esc(TStatus(row.approval_status || row.tutor_approval_status || row.institute_approval_status || "pending")) + "</dd>" +
+      (row.identity_check ? "<dt>" + esc(T("Identity check")) + "</dt><dd>" + esc(TStatus(row.identity_check)) + "</dd>" : "") +
+      (row.qualification_check ? "<dt>" + esc(T("Qualification check")) + "</dt><dd>" + esc(TStatus(row.qualification_check)) + "</dd>" : "") +
+      (row.pending_documents != null ? "<dt>" + esc(T("Documents waiting")) + "</dt><dd>" + esc(row.pending_documents) + "</dd>" : "") +
+      (row.approved_documents != null ? "<dt>" + esc(T("Documents approved")) + "</dt><dd>" + esc(row.approved_documents) + "</dd>" : "") +
+      "</dl>" +
+      '<p class="cp-muted">' + esc(decision === "approved"
+        ? T("Final approval makes this account public and bookable. Check the documents first — approval is audit-logged and the user is notified.")
+        : decision === "changes_requested"
+          ? T("They will be asked to fix and resubmit. Write exactly what must change.")
+          : T("Rejection closes this application. Write the reason the user will read.")) + "</p>";
+    var reason = await confirmModal(
+      TF(decision === "approved" ? "Final approval — {name}" : decision === "rejected" ? "Reject — {name}" : "Ask changes — {name}",
+        { name: name }),
+      checklist, TStatus(decision), decision !== "approved");
+    if (reason == null) return false;
+    try {
+      if (S.role === "ceo") {
+        await rpc("tuvio_ceo_provider_decide", {
+          p_target: targetId, p_kind: kind === "teacher" ? "tutor" : "institute",
+          p_decision: decision, p_reason: reason || null
+        });
+      } else if (kind === "teacher") {
+        await rpc("tuvio_admin_review_tutor", {
+          p_tutor_id: targetId, p_decision: decision, p_reason: reason || null,
+          p_identity_check: row.identity_check || "pending",
+          p_qualification_check: row.qualification_check || "pending"
+        });
+      } else {
+        await rpc("tuvio_admin_review_institute", {
+          p_institute_id: targetId, p_decision: decision, p_reason: reason || null,
+          p_verified: false
+        });
+      }
+      okMsg(TF("Decision saved: {decision} for {who}.", { decision: TStatus(decision), who: name }));
+      if (reload) reload();
+      return true;
+    } catch (e) { errMsg(e); return false; }
+  }
+
   /* ---------------- approvals & verification ---------------- */
   async function loadApprovals() {
     var b = bodyEl();
     b.innerHTML = topBar(T("Approvals & Verification"), exportTools("approvals")) +
-      '<p class="cp-muted">' + esc(T("Documents and providers waiting for a decision. Approve, reject, or ask for resubmission — every decision needs a reason and is audit-logged. Blue tick is free; verification is by Admin/Super Admin/CEO only.")) + "</p>" +
+      '<p class="cp-muted">' + esc(T("Final approval is separate from document decisions: check each document in the viewer, decide the documents, then give the final approval. Every decision needs a reason where shown and is audit-logged. Blue tick is free; verification is by Admin/Super Admin/CEO only.")) + "</p>" +
       '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
@@ -1318,54 +1935,135 @@
       list.innerHTML = '<p class="cp-muted">' + esc(T("Loading…")) + "</p>";
       try {
         var data = await rpc("tuvio_ceo_approvals");
-        var rows = findRows(data, ["documents", "pending_documents", "approvals", "queue", "items", "rows", "providers"]);
-        var extraHtml = "";
-        if (!rows.length) {
-          /* Existing provider queue as a fallback display. */
+        data = data || {};
+        var teachers = asArr(data.teachers), orgs = asArr(data.organisations),
+          docs = asArr(data.documents), ticks = asArr(data.blue_tick);
+        if (!teachers.length && !orgs.length) {
           try {
-            var q = await rpc("tuvio_ceo_provider_approval_queue");
-            rows = findRows(q, ["providers", "queue", "items", "rows", "pending"]);
-            if (rows.length) extraHtml = '<p class="cp-muted cp-small">' + esc(T("Showing the provider approval queue.")) + "</p>";
+            var q = asArr(await rpc("tuvio_ceo_provider_approval_queue"));
+            teachers = q.filter(function (x) { return x.kind === "tutor"; })
+              .map(function (x) { return Object.assign({}, x, { user_id: x.target, display_name: x.name }); });
+            orgs = q.filter(function (x) { return x.kind === "institute"; })
+              .map(function (x) { return Object.assign({}, x, { id: x.target }); });
           } catch (e) { if (isMfaError(e)) throw e; }
         }
-        S.currentRows = rows;
-        list.innerHTML = extraHtml + statCards(data) +
-          '<div class="cp-panel"><h3>' + esc(T("Waiting for decision")) + ' <span class="cp-muted cp-small">(' +
-          rows.length + ")</span></h3>" +
-          genericTable(rows, {
+        S.currentRows = docs;
+        var dis = S.viewAs ? " disabled" : "";
+        var finalBtns = function (kind, i) {
+          return ["approved", "changes_requested", "rejected"].map(function (d) {
+            return '<button type="button" class="cp-btn cp-btn-sm' +
+              (d === "approved" ? " cp-btn-primary" : d === "rejected" ? " cp-btn-danger" : "") +
+              '" data-cp-final="' + kind + ":" + d + '" data-idx="' + i + '"' + dis + ">" +
+              esc(d === "approved" ? T("Final approve") : d === "changes_requested" ? T("Ask changes") : T("Reject")) +
+              "</button>";
+          }).join("");
+        };
+        var providerTable = function (rows, kind) {
+          return genericTable(rows, {
+            maxCols: 7,
             empty: T("Nothing waiting for approval."),
             actions: function (row, i) {
-              var dis = S.viewAs ? " disabled" : "";
-              return ["approved", "rejected", "changes_required"].map(function (d) {
-                return '<button type="button" class="cp-btn cp-btn-sm' +
-                  (d === "rejected" ? " cp-btn-danger" : d === "approved" ? " cp-btn-primary" : "") +
-                  '" data-cp-doc="' + d + '" data-idx="' + i + '"' + dis + ">" +
-                  esc(d === "changes_required" ? T("Ask resubmit") : TStatus(d)) + "</button>";
-              }).join("");
+              return '<button type="button" class="cp-btn cp-btn-sm" data-cp-provider-docs="' + kind +
+                '" data-idx="' + i + '">' + esc(T("View documents")) + "</button>" + finalBtns(kind, i);
             }
-          }) + "</div>" + sectionsHtml(data, ["Documents", "Pending Documents", "Approvals", "Queue", "Items", "Rows", "Providers"]);
+          });
+        };
+        list.innerHTML = statCards(data) +
+          '<div class="cp-panel"><h3>' + esc(T("Teachers — final approval")) +
+          ' <span class="cp-muted cp-small">(' + teachers.length + ")</span></h3>" +
+          providerTable(teachers, "teacher") + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Academies & companies — final approval")) +
+          ' <span class="cp-muted cp-small">(' + orgs.length + ")</span></h3>" +
+          providerTable(orgs, "institute") + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Documents waiting")) +
+          ' <span class="cp-muted cp-small">(' + docs.length + ")</span></h3>" +
+          genericTable(docs, {
+            maxCols: 7, empty: T("Nothing waiting for approval."),
+            actions: function (row, i) {
+              return '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-doc-view="' + i + '">' +
+                esc(T("View document")) + "</button>" +
+                ["approved", "changes_required", "rejected"].map(function (d) {
+                  return '<button type="button" class="cp-btn cp-btn-sm' +
+                    (d === "rejected" ? " cp-btn-danger" : "") + '" data-cp-doc="' + d +
+                    '" data-idx="' + i + '"' + dis + ">" +
+                    esc(d === "changes_required" ? T("Ask resubmit") : TStatus(d)) + "</button>";
+                }).join("");
+            }
+          }) + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Blue tick requests (free)")) +
+          ' <span class="cp-muted cp-small">(' + ticks.length + ")</span></h3>" +
+          genericTable(ticks, {
+            maxCols: 7, empty: T("No blue-tick requests waiting."),
+            actions: function (row, i) {
+              return '<button type="button" class="cp-btn cp-btn-sm" data-cp-tick-docs="' + i + '">' +
+                esc(T("View documents")) + "</button>" +
+                '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-tick="grant" data-idx="' + i + '"' + dis + ">" +
+                esc(T("Give blue tick")) + "</button>" +
+                '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" data-cp-tick="remove" data-idx="' + i + '"' + dis + ">" +
+                esc(T("Reject")) + "</button>";
+            }
+          }) + "</div>";
+        var openUserDocs = async function (userId, decide) {
+          try {
+            var userDocs = await fetchUserDocuments(userId);
+            if (!userDocs.length) { errMsg(new Error(T("No documents uploaded yet."))); return; }
+            openDocViewer(userDocs[0], userDocs,
+              decide ? function (d, dec) { return decideDocument(d, dec, run); } : null);
+          } catch (e) { errMsg(e); }
+        };
+        list.querySelectorAll("[data-cp-final]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var parts = btn.dataset.cpFinal.split(":");
+            var row = (parts[0] === "teacher" ? teachers : orgs)[Number(btn.dataset.idx)];
+            var target = parts[0] === "teacher" ? (row.user_id || row.target) : (row.id || row.target);
+            finalDecision(parts[0], target, row, parts[1], run);
+          });
+        });
+        list.querySelectorAll("[data-cp-provider-docs]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var row = (btn.dataset.cpProviderDocs === "teacher" ? teachers : orgs)[Number(btn.dataset.idx)];
+            openUserDocs(row.user_id || row.owner_id, true);
+          });
+        });
+        list.querySelectorAll("[data-cp-doc-view]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var doc = docs[Number(btn.dataset.cpDocView)];
+            openDocViewer(doc, docs.filter(function (d) { return d.user_id === doc.user_id; }),
+              function (d, dec) { return decideDocument(d, dec, run); });
+          });
+        });
         list.querySelectorAll("[data-cp-doc]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            decideDocument(docs[Number(btn.dataset.idx)], btn.dataset.cpDoc, run);
+          });
+        });
+        list.querySelectorAll("[data-cp-tick-docs]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openUserDocs(ticks[Number(btn.dataset.cpTickDocs)].user_id, false);
+          });
+        });
+        list.querySelectorAll("[data-cp-tick]").forEach(function (btn) {
           btn.addEventListener("click", async function () {
             if (guardViewAs()) return;
-            var row = rows[Number(btn.dataset.idx)];
-            var decision = btn.dataset.cpDoc;
-            var docId = row.document_id || row.id || row.document;
-            var who = row.display_name || row.full_name || row.name || row.email ||
-              row.document_type || row.type || docId;
-            var reason = await askReason(TStatus(decision) + " — " + who,
-              decision === "changes_required" ? T("They will be asked to upload this document again.") : "",
-              decision !== "approved");
+            var row = ticks[Number(btn.dataset.idx)];
+            var grant = btn.dataset.cpTick === "grant";
+            var reason = await confirmModal(
+              TF(grant ? "Give blue tick to {name}" : "Reject blue tick — {name}",
+                { name: row.display_name || row.email || row.user_id }),
+              '<p class="cp-muted">' + esc(T("Blue tick is completely free and means identity/qualification verified by Admin/Super Admin/CEO.")) + "</p>",
+              grant ? T("Give blue tick") : T("Reject"), !grant);
             if (reason == null) return;
             try {
-              await rpc("tuvio_ceo_document_decide", {
-                p_document: docId, p_decision: decision, p_reason: reason || null
+              await rpc("tuvio_ceo_user_action", {
+                p_user_id: row.user_id,
+                p_action: grant ? "blue_tick_grant" : "blue_tick_remove",
+                p_reason: reason || null
               });
-              okMsg(TF("Decision saved: {decision} for {who}.", { decision: TStatus(decision), who: who }));
-              run();
+              okMsg(T("Done.")); run();
             } catch (e) { errMsg(e); }
           });
         });
-        bindExports(rows, "approvals");
+        bindExports(docs, "approvals");
       } catch (e) { list.innerHTML = ""; errMsg(e); }
     };
     run();
@@ -1376,9 +2074,16 @@
     var b = bodyEl();
     b.innerHTML = topBar(T("Staff & Permissions"), exportTools("staff")) +
       '<p class="cp-muted">' + esc(T("Create staff, tick permissions and manage roles in")) + " " +
-      '<a href="/staff">' + esc(T("Staff Management")) + "</a>. " + esc(T("Assign and track staff tasks below.")) + "</p>" +
+      '<a href="/staff" data-cp-staff-link="1">' + esc(T("Staff Management")) + "</a>. " +
+      esc(T("Your CEO sign-in carries over — no second sign-in.")) + " " +
+      esc(T("Assign and track staff tasks below.")) + "</p>" +
       '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
+    b.querySelectorAll("[data-cp-staff-link]").forEach(function (a) {
+      a.addEventListener("click", function () {
+        try { sessionStorage.setItem("cmt-from-ceo", "1"); } catch (e) {}
+      });
+    });
     var run = async function () {
       var list = document.getElementById("cp-list");
       try {
@@ -1400,7 +2105,7 @@
           '<div class="cp-panel"><h3>' + esc(T("Staff")) + ' <span class="cp-muted cp-small">(' + staff.length + ")</span></h3>" +
           genericTable(staff, { empty: T("No staff yet beyond the owner.") }) +
           (invites.length ? '<h3 style="margin-top:14px">' + esc(T("Pending invites")) + "</h3>" + genericTable(invites) : "") +
-          '<p style="margin-top:12px"><a class="cp-btn cp-btn-primary" href="/staff">' + esc(T("Manage staff & permissions")) + "</a></p></div>" +
+          '<p style="margin-top:12px"><a class="cp-btn cp-btn-primary" href="/staff" data-cp-staff-link="1">' + esc(T("Manage staff & permissions")) + "</a></p></div>" +
           '<div class="cp-panel"><h3>' + esc(T("Assign a task")) + '</h3><div class="cp-row">' +
           '<span><label class="cp-small">' + esc(T("Assignee")) + '<select class="cp-select" id="cp-task-assignee">' +
           (assignees || '<option value="">' + esc(T("No staff to assign yet")) + "</option>") + "</select></label></span>" +
@@ -1431,20 +2136,327 @@
     run();
   }
 
+  /* ---------------- live support: HR inbox, assignment, history, CEO report ---------------- */
+  async function loadSupport() {
+    var b = bodyEl();
+    b.innerHTML = topBar(T("Live Support"), exportTools("support")) +
+      '<p class="cp-muted">' + esc(T("New tickets land in the HR inbox first. HR solves them or escalates to Admin / Super Admin. As CEO you can assign, reprioritise, reply, escalate and read the full history here.")) + "</p>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
+    bindTopBar();
+    var mode = "hr";
+    var run = async function () {
+      var list = document.getElementById("cp-list");
+      try {
+        var data = await rpc("tuvio_ceo_support") || {};
+        var tickets = asArr(data.tickets);
+        var staff = [];
+        try {
+          var sl = await rpc("tuvio_staff_list", { p_limit: 100 });
+          staff = findRows(sl, ["staff", "rows", "items"]);
+        } catch (e) { if (isMfaError(e)) throw e; }
+        S.currentRows = tickets;
+        var open = tickets.filter(function (t) { return ["resolved", "closed", "cancelled"].indexOf(t.status) < 0; });
+        var hrInbox = open.filter(function (t) {
+          return !t.queue_stage || t.queue_stage === "hr" || t.queue_stage === "unassigned";
+        });
+        var urgent = open.filter(function (t) { return t.priority === "urgent" || t.priority === "high"; });
+        var resolved = tickets.filter(function (t) { return t.status === "resolved" || t.status === "closed"; });
+        var responded = tickets.filter(function (t) { return t.first_response_at && t.created_at; });
+        var avgFirst = responded.length
+          ? Math.round(responded.reduce(function (a, t) {
+              return a + (new Date(t.first_response_at) - new Date(t.created_at)) / 36e5;
+            }, 0) / responded.length * 10) / 10 : null;
+        var countBy = function (rows, key) {
+          var m = {}; rows.forEach(function (r) { var k = r[key] || "—"; m[k] = (m[k] || 0) + 1; });
+          return Object.keys(m).sort().map(function (k) { return { value: k, count: m[k] }; });
+        };
+        var staffName = function (id) {
+          var hit = staff.filter(function (x) { return (x.user_id || x.id) === id; })[0];
+          return hit ? (hit.display_name || hit.email || id) : (id || "—");
+        };
+        var reportCards = [
+          [T("Open tickets"), open.length], [T("HR inbox"), hrInbox.length],
+          [T("Urgent / high"), urgent.length], [T("Resolved"), resolved.length],
+          [T("Avg first response (hours)"), avgFirst == null ? "—" : avgFirst],
+          [T("Unassigned"), open.filter(function (t) { return !t.assigned_to; }).length]
+        ];
+        var visible = mode === "hr" ? hrInbox : mode === "urgent" ? urgent
+          : mode === "resolved" ? resolved : tickets;
+        var dis = S.viewAs ? " disabled" : "";
+        list.innerHTML =
+          '<div class="cp-panel"><h3>' + esc(T("CEO support report")) + '</h3><div class="cp-grid">' +
+          reportCards.map(function (c) {
+            return '<div class="cp-card"><span>' + esc(c[0]) + "</span><b>" + esc(fmtVal(c[1])) + "</b></div>";
+          }).join("") + "</div>" +
+          '<div class="cp-row"><span><h3>' + esc(T("By queue")) + "</h3>" +
+          genericTable(countBy(tickets, "queue_stage")) + "</span>" +
+          "<span><h3>" + esc(T("By status")) + "</h3>" + genericTable(countBy(tickets, "status")) + "</span>" +
+          "<span><h3>" + esc(T("By priority")) + "</h3>" + genericTable(countBy(tickets, "priority")) + "</span>" +
+          "<span><h3>" + esc(T("By assignee")) + "</h3>" +
+          genericTable(countBy(open, "assigned_to").map(function (r) {
+            return { assignee: staffName(r.value === "—" ? null : r.value), open: r.count };
+          })) + "</span></div></div>" +
+          '<div class="cp-tabs" role="tablist">' +
+          [["hr", T("HR inbox") + " (" + hrInbox.length + ")"],
+           ["urgent", T("Urgent") + " (" + urgent.length + ")"],
+           ["all", T("All tickets") + " (" + tickets.length + ")"],
+           ["resolved", T("Resolved") + " (" + resolved.length + ")"]].map(function (t) {
+            return '<button type="button" class="cp-btn cp-btn-sm" role="tab" data-cp-sup-tab="' + t[0] +
+              '" aria-selected="' + (mode === t[0]) + '">' + esc(t[1]) + "</button>";
+          }).join("") + "</div>" +
+          (visible.length ? visible.map(function (t, i) {
+            return '<div class="cp-panel"><h3>#' + esc(t.ticket_number || "") + " " + esc(t.subject || "") + " " +
+              (t.priority === "urgent" ? '<span class="cp-badge-urgent">' + esc(T("Urgent")) + "</span> " : "") +
+              '<span class="cp-pill">' + esc(TStatus(t.status || "")) + '</span> <span class="cp-pill">' +
+              esc(T("Queue")) + ": " + esc(TStatus(t.queue_stage || "hr")) + "</span></h3>" +
+              '<p class="cp-muted cp-small">' + esc(t.owner_name || "") +
+              (t.owner_email ? " · " + esc(t.owner_email) : "") + " · " + esc(fmtDate(t.created_at)) +
+              " · " + esc(T("Assigned to")) + ": " + esc(staffName(t.assigned_to)) +
+              " · " + esc(T("Replies")) + ": " + esc(t.reply_count || 0) + "</p>" +
+              "<p>" + esc(t.body || "") + "</p>" +
+              '<div class="cp-row">' +
+              '<span><label class="cp-small">' + esc(T("Assign to")) +
+              '<select class="cp-select" data-cp-sup-assign="' + i + '"' + dis + '><option value="">—</option>' +
+              staff.map(function (x) {
+                var id = x.user_id || x.id;
+                return '<option value="' + esc(id) + '"' + (t.assigned_to === id ? " selected" : "") + ">" +
+                  esc((x.display_name || x.email || id) + " (" + TStatus(x.staff_role || x.role || "staff") + ")") + "</option>";
+              }).join("") + "</select></label></span>" +
+              '<span><label class="cp-small">' + esc(T("Priority")) +
+              '<select class="cp-select" data-cp-sup-priority="' + i + '"' + dis + ">" +
+              ["low", "normal", "high", "urgent"].map(function (pr) {
+                return '<option value="' + pr + '"' + ((t.priority || "normal") === pr ? " selected" : "") + ">" +
+                  esc(TStatus(pr)) + "</option>";
+              }).join("") + "</select></label></span>" +
+              '<span><label class="cp-small">' + esc(T("Status")) +
+              '<select class="cp-select" data-cp-sup-status="' + i + '"' + dis + '><option value="">' +
+              esc(T("Change…")) + "</option>" +
+              ["open", "in_progress", "resolved", "closed"].map(function (st) {
+                return '<option value="' + st + '">' + esc(TStatus(st)) + "</option>";
+              }).join("") + "</select></label></span></div>" +
+              '<label class="cp-small">' + esc(T("Reply to user")) +
+              '<textarea class="cp-textarea" style="font-family:inherit" id="cp-sup-reply-' + i + '"></textarea></label>' +
+              '<div class="cp-row" style="margin-top:8px">' +
+              '<button type="button" class="cp-btn cp-btn-primary cp-btn-sm cp-narrow" data-cp-sup-send="' + i + '"' + dis + ">" + esc(T("Send reply")) + "</button>" +
+              '<button type="button" class="cp-btn cp-btn-sm cp-narrow" data-cp-sup-escalate="admin" data-idx="' + i + '"' + dis + ">" + esc(T("Escalate to Admin")) + "</button>" +
+              '<button type="button" class="cp-btn cp-btn-sm cp-narrow" data-cp-sup-escalate="super_admin" data-idx="' + i + '"' + dis + ">" + esc(T("Escalate to Super Admin")) + "</button>" +
+              '<button type="button" class="cp-btn cp-btn-sm cp-narrow" data-cp-sup-history="' + i + '">' + esc(T("History")) + "</button>" +
+              "</div></div>";
+          }).join("") : '<div class="cp-panel"><p class="cp-muted">' + esc(T("No tickets in this inbox.")) + "</p></div>");
+        list.querySelectorAll("[data-cp-sup-tab]").forEach(function (btn) {
+          btn.addEventListener("click", function () { mode = btn.dataset.cpSupTab; run(); });
+        });
+        var act = async function (fn, okText) {
+          if (guardViewAs()) return;
+          try { await fn(); okMsg(okText); run(); } catch (e) { errMsg(e); }
+        };
+        list.querySelectorAll("[data-cp-sup-assign]").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            var t = visible[Number(sel.dataset.cpSupAssign)];
+            act(function () {
+              return rpc("tuvio_support_assign_ticket", { p_ticket_id: t.id, p_assignee: sel.value || null });
+            }, T("Assignment saved."));
+          });
+        });
+        list.querySelectorAll("[data-cp-sup-priority]").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            var t = visible[Number(sel.dataset.cpSupPriority)];
+            act(function () {
+              return rpc("tuvio_set_ticket_priority", { p_ticket_id: t.id, p_priority: sel.value });
+            }, T("Priority saved."));
+          });
+        });
+        list.querySelectorAll("[data-cp-sup-status]").forEach(function (sel) {
+          sel.addEventListener("change", async function () {
+            if (!sel.value) return;
+            var t = visible[Number(sel.dataset.cpSupStatus)];
+            var needReason = sel.value === "resolved" || sel.value === "closed";
+            var reason = await confirmModal(T("Status") + " — #" + (t.ticket_number || ""),
+              '<p class="cp-muted">' + esc(TF("New status: {status}", { status: TStatus(sel.value) })) + "</p>",
+              T("Save"), needReason);
+            if (reason == null) { sel.value = ""; return; }
+            act(function () {
+              return rpc("tuvio_support_set_ticket_status",
+                { p_ticket_id: t.id, p_status: sel.value, p_reason: reason || null });
+            }, T("Status saved."));
+          });
+        });
+        list.querySelectorAll("[data-cp-sup-send]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var i = Number(btn.dataset.cpSupSend), t = visible[i];
+            var note = document.getElementById("cp-sup-reply-" + i).value.trim();
+            if (!note) { errMsg(new Error(T("Write a reply first."))); return; }
+            act(function () {
+              return rpc("tuvio_respond_ticket", { p_ticket_id: t.id, p_note: note });
+            }, T("Reply sent."));
+          });
+        });
+        list.querySelectorAll("[data-cp-sup-escalate]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            var t = visible[Number(btn.dataset.idx)];
+            var reason = await confirmModal(T("Escalate") + " — #" + (t.ticket_number || ""),
+              '<p class="cp-muted">' + esc(TF("Share this ticket with {role}. HR history stays attached.",
+                { role: TStatus(btn.dataset.cpSupEscalate) })) + "</p>", T("Escalate"), true);
+            if (reason == null) return;
+            act(function () {
+              return rpc("tuvio_ticket_escalate",
+                { p_ticket_id: t.id, p_to_role: btn.dataset.cpSupEscalate, p_reason: reason });
+            }, T("Escalated."));
+          });
+        });
+        list.querySelectorAll("[data-cp-sup-history]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            var t = visible[Number(btn.dataset.cpSupHistory)];
+            var m = openModal(T("History") + " — #" + (t.ticket_number || ""),
+              '<p class="cp-muted">' + esc(T("Loading…")) + "</p>");
+            if (!m) return;
+            var replies = [], audit = [];
+            try {
+              var c = client();
+              var q = await c.from("tuvio_support_ticket_replies").select("*")
+                .eq("ticket_id", t.id).order("created_at", { ascending: true });
+              if (q && !q.error) replies = q.data || [];
+            } catch (e) { /* history is best effort */ }
+            try {
+              var ad = await rpc("tuvio_ceo_audit_list", { p_limit: 500 });
+              audit = findRows(ad, ["entries", "logs", "items"]).filter(function (a) {
+                return String(a.entity_id) === String(t.id) ||
+                  JSON.stringify(a.detail || {}).indexOf(String(t.id)) >= 0;
+              });
+            } catch (e) { /* best effort */ }
+            m.body.innerHTML =
+              '<dl class="cp-kv"><dt>' + esc(T("Opened")) + "</dt><dd>" + esc(fmtDate(t.created_at)) + "</dd>" +
+              "<dt>" + esc(T("Queue")) + "</dt><dd>" + esc(TStatus(t.queue_stage || "hr")) + "</dd>" +
+              "<dt>" + esc(T("Assigned to")) + "</dt><dd>" + esc(staffName(t.assigned_to)) + "</dd>" +
+              "<dt>" + esc(T("First response")) + "</dt><dd>" + esc(fmtDate(t.first_response_at)) + "</dd>" +
+              "<dt>" + esc(T("Resolved")) + "</dt><dd>" + esc(fmtDate(t.resolved_at)) + "</dd></dl>" +
+              "<h3>" + esc(T("Replies")) + " (" + replies.length + ")</h3>" +
+              (replies.length ? replies.map(function (r) {
+                return '<div class="cp-setting"><span class="cp-setting-name">' +
+                  esc(r.body || r.note || r.message || "") +
+                  '<div class="cp-muted cp-small">' + esc(fmtDate(r.created_at)) +
+                  (r.author_id ? " · " + esc(staffName(r.author_id)) : "") + "</div></span></div>";
+              }).join("") : '<p class="cp-muted">' + esc(T("No replies yet.")) + "</p>") +
+              "<h3>" + esc(T("Assignment & escalation history")) + " (" + audit.length + ")</h3>" +
+              (audit.length ? genericTable(audit, { maxCols: 5 })
+                : '<p class="cp-muted">' + esc(T("No assignment changes recorded yet.")) + "</p>");
+          });
+        });
+        bindExports(tickets, "support");
+      } catch (e) { list.innerHTML = ""; errMsg(e); }
+    };
+    run();
+  }
+
+  /* ---------------- marketing & ads controls ---------------- */
+  async function loadMarketing() {
+    var b = bodyEl();
+    b.innerHTML = topBar(T("Marketing & Ads"), exportTools("marketing")) +
+      '<p class="cp-muted">' + esc(T("Ad campaigns are record-only while payments are OFF: budgets are credits, ranking weight is 0, and a paid placement never counts as Verified. Approve or reject pending campaigns, pause/resume/end live ones, and read real metrics.")) + "</p>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
+    bindTopBar();
+    var filter = "";
+    var run = async function () {
+      var list = document.getElementById("cp-list");
+      try {
+        var data = await rpc("tuvio_ceo_marketing") || {};
+        var campaigns = asArr(data.ad_campaigns);
+        S.currentRows = campaigns;
+        var visible = filter ? campaigns.filter(function (c) { return c.status === filter; }) : campaigns;
+        var dis = S.viewAs ? " disabled" : "";
+        var statuses = ["pending", "approved", "paused", "rejected", "ended", "expired", "draft"];
+        list.innerHTML = statCards(data, cardLink) +
+          '<div class="cp-panel"><h3>' + esc(T("Ad campaigns")) +
+          ' <span class="cp-muted cp-small">(' + visible.length + ")</span></h3>" +
+          '<div class="cp-tabs" role="tablist">' +
+          [["", T("All")]].concat(statuses.map(function (st) { return [st, TStatus(st)]; }))
+            .map(function (t) {
+              return '<button type="button" class="cp-btn cp-btn-sm" role="tab" data-cp-ad-filter="' + t[0] +
+                '" aria-selected="' + (filter === t[0]) + '">' + esc(t[1]) + "</button>";
+            }).join("") + "</div>" +
+          (visible.length ? visible.map(function (c, i) {
+            return '<div class="cp-setting"><span class="cp-setting-name"><strong>' + esc(c.title || c.id) +
+              '</strong> <span class="cp-pill">' + esc(TStatus(c.status || "")) + "</span>" +
+              '<div class="cp-muted cp-small">' + esc(TStatus(c.target_type || "")) + " · " +
+              esc(fmtDate(c.starts_at)) + " → " + esc(fmtDate(c.ends_at)) + " · " +
+              esc(T("Budget (credits)")) + ": " + esc(fmtVal(c.budget_credits)) + " · " +
+              esc(T("Spent (credits)")) + ": " + esc(fmtVal(c.spent_credits)) + " · " +
+              esc(T("Payment")) + ": " + esc(TStatus(c.payment_status || "record only")) + "</div></span>" +
+              '<span class="cp-row" style="flex:0 1 auto">' +
+              (c.status === "pending"
+                ? '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary cp-narrow" data-cp-ad="approve" data-idx="' + i + '"' + dis + ">" + esc(T("Approve")) + "</button>" +
+                  '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger cp-narrow" data-cp-ad="reject" data-idx="' + i + '"' + dis + ">" + esc(T("Reject")) + "</button>"
+                : "") +
+              (c.status === "approved"
+                ? '<button type="button" class="cp-btn cp-btn-sm cp-narrow" data-cp-ad="pause" data-idx="' + i + '"' + dis + ">" + esc(T("Pause")) + "</button>" : "") +
+              (c.status === "paused"
+                ? '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary cp-narrow" data-cp-ad="resume" data-idx="' + i + '"' + dis + ">" + esc(T("Resume")) + "</button>" : "") +
+              (["pending", "approved", "paused"].indexOf(c.status) >= 0
+                ? '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger cp-narrow" data-cp-ad="end" data-idx="' + i + '"' + dis + ">" + esc(T("End campaign")) + "</button>" : "") +
+              '<button type="button" class="cp-btn cp-btn-sm cp-narrow" data-cp-ad="metrics" data-idx="' + i + '">' + esc(T("Metrics")) + "</button>" +
+              "</span></div>";
+          }).join("") : '<p class="cp-muted">' + esc(T("No campaigns in this status.")) + "</p>") +
+          '<p style="margin-top:12px"><button type="button" class="cp-btn cp-btn-sm" id="cp-ad-expire"' + dis + ">" +
+          esc(T("Expire finished campaigns")) + "</button> " +
+          '<button type="button" class="cp-btn cp-btn-sm" data-cp-goto="settings">' +
+          esc(T("Referral / affiliate / promotion settings")) + "</button></p></div>" +
+          sectionsHtml(data, ["Ad Campaigns"]);
+        bindGoto();
+        list.querySelectorAll("[data-cp-ad-filter]").forEach(function (btn) {
+          btn.addEventListener("click", function () { filter = btn.dataset.cpAdFilter; run(); });
+        });
+        list.querySelectorAll("[data-cp-ad]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            var c = visible[Number(btn.dataset.idx)], actName = btn.dataset.cpAd;
+            if (actName === "metrics") {
+              var m = openModal(T("Metrics") + " — " + (c.title || ""), '<p class="cp-muted">' + esc(T("Loading…")) + "</p>");
+              if (!m) return;
+              try {
+                var metrics = await rpc("tuvio_ad_campaign_metrics", { p_campaign_id: c.id });
+                m.body.innerHTML = isObj(metrics) ? kvHtml(metrics) +
+                  sectionsHtml(metrics, []) : "<p>" + esc(fmtVal(metrics)) + "</p>";
+              } catch (e) { m.body.innerHTML = '<p class="cp-note">' + esc(e.message || String(e)) + "</p>"; }
+              return;
+            }
+            if (guardViewAs()) return;
+            var reason = await confirmModal(TStatus(actName) + " — " + (c.title || ""),
+              '<p class="cp-muted">' + esc(T("Payments stay OFF. This only changes the campaign record and visibility.")) + "</p>",
+              TStatus(actName), actName === "reject");
+            if (reason == null) return;
+            try {
+              if (actName === "approve" || actName === "reject")
+                await rpc("tuvio_ad_review_campaign",
+                  { p_campaign_id: c.id, p_approve: actName === "approve", p_reason: reason || null });
+              else
+                await rpc("tuvio_ad_set_campaign_status", { p_campaign_id: c.id, p_action: actName });
+              okMsg(T("Done.")); run();
+            } catch (e) { errMsg(e); }
+          });
+        });
+        var expire = document.getElementById("cp-ad-expire");
+        if (expire) expire.addEventListener("click", async function () {
+          if (guardViewAs()) return;
+          var reason = await confirmModal(T("Expire finished campaigns"),
+            '<p class="cp-muted">' + esc(T("Campaigns past their end date are marked expired.")) + "</p>",
+            T("Confirm"), false);
+          if (reason == null) return;
+          try { await rpc("tuvio_ad_expire_campaigns"); okMsg(T("Done.")); run(); }
+          catch (e) { errMsg(e); }
+        });
+        bindExports(campaigns, "marketing");
+      } catch (e) { list.innerHTML = ""; errMsg(e); }
+    };
+    run();
+  }
+
   /* ---------------- generic RPC sections ---------------- */
   var GENERIC = {
-    support: { title: "Live Support", rpc: "tuvio_ceo_support",
-      keys: ["tickets", "support", "items", "rows", "queue"],
-      note: "Support tickets queue. Ticket replies and assignment live in Support Manager (/support-manager)." },
     complaints: { title: "Complaints & Disputes", rpc: "tuvio_ceo_complaints",
       keys: ["complaints", "disputes", "items", "rows"],
       note: "Complaints and disputes. Complaint numbers start at 101; acknowledgement target 24–48 hours." },
     finance: { title: "Finance", rpc: "tuvio_ceo_finance",
       keys: ["transactions", "payments", "invoices", "payouts", "items", "rows"],
       note: "Payments are OFF until Stripe verification and final approval. Only succeeded charges count as collected; listed prices and invoices are record-only, not money received. Teacher sets own fee; platform commission is 15%." },
-    marketing: { title: "Marketing & Ads", rpc: "tuvio_ceo_marketing",
-      keys: ["campaigns", "ads", "items", "rows", "channels"],
-      note: "Marketing and advertising overview." },
     reports: { title: "Reports & Analytics", rpc: "tuvio_ceo_reports", days: true,
       keys: ["rows", "items", "report", "breakdown"],
       note: "Platform reports for the selected period. Export CSV, Excel or Print / PDF for sharing." }
@@ -1606,11 +2618,83 @@
     }
     return [];
   }
+  var SETTING_ENUMS = [
+    [/status|state/i, ["off", "on", "enabled", "disabled", "active", "inactive", "draft", "live", "pending"]],
+    [/mode/i, ["auto", "manual", "off", "on"]],
+    [/language|locale/i, ["en", "ur", "ar", "zh", "ms"]],
+    [/currency/i, ["USD", "GBP", "PKR", "EUR", "AED"]],
+    [/provider|gateway/i, ["stripe", "manual", "none"]],
+    [/level|tier/i, ["low", "normal", "high", "urgent"]],
+    [/visibility/i, ["public", "private", "staff_only"]]
+  ];
+  function settingFields(value, path, out) {
+    if (isObj(value)) {
+      var keys = Object.keys(value);
+      if (!keys.length) { out.push({ path: path, value: "", type: "text" }); return out; }
+      keys.forEach(function (k) { settingFields(value[k], path.concat(k), out); });
+      return out;
+    }
+    if (Array.isArray(value)) { out.push({ path: path, value: value, type: "list" }); return out; }
+    if (typeof value === "boolean") { out.push({ path: path, value: value, type: "switch" }); return out; }
+    if (typeof value === "number") { out.push({ path: path, value: value, type: "number" }); return out; }
+    out.push({ path: path, value: value == null ? "" : String(value), type: "text" });
+    return out;
+  }
+  function settingControl(settingKey, field, id) {
+    var leaf = field.path.length ? field.path[field.path.length - 1] : settingKey;
+    var fullKey = [settingKey].concat(field.path).join(".");
+    var paymentsLocked = /payments?_enabled|payouts?_enabled|blue_tick_fee/i.test(fullKey) ||
+      (settingKey === "payments_status" && /status/i.test(leaf));
+    var labelHtml = '<span class="cp-setting-name"><strong>' + esc(tLabel(leaf)) + "</strong>" +
+      '<div class="cp-muted cp-small">' + esc(fullKey) + "</div></span>";
+    var ctl;
+    if (field.type === "switch") {
+      ctl = '<label class="cp-switch"><input type="checkbox" id="' + id + '" data-cp-field="' + id + '"' +
+        (field.value && !paymentsLocked ? " checked" : "") + (paymentsLocked || S.viewAs ? " disabled" : "") +
+        '><span></span></label> <span class="cp-small" id="' + id + '-state">' +
+        esc(paymentsLocked ? T("OFF — locked") : field.value ? T("On") : T("Off")) + "</span>" +
+        (paymentsLocked ? '<div class="cp-muted cp-small">' +
+          esc(T("Payments stay OFF until Stripe verification, testing and final owner approval.")) + "</div>" : "");
+    } else if (field.type === "number") {
+      ctl = '<input class="cp-input" type="number" step="any" id="' + id + '" data-cp-field="' + id +
+        '" value="' + esc(field.value) + '"' + (S.viewAs ? " disabled" : "") + ">";
+    } else if (field.type === "list") {
+      ctl = '<textarea class="cp-textarea" style="font-family:inherit" id="' + id + '" data-cp-field="' + id +
+        '"' + (S.viewAs ? " disabled" : "") + ">" +
+        esc(field.value.map(function (v) { return isObj(v) ? fmtVal(v) : String(v); }).join("\n")) +
+        '</textarea><div class="cp-muted cp-small">' + esc(T("One value per line.")) + "</div>";
+    } else {
+      var options = null;
+      for (var i = 0; i < SETTING_ENUMS.length; i++)
+        if (SETTING_ENUMS[i][0].test(leaf) && SETTING_ENUMS[i][1].indexOf(field.value) >= 0)
+          options = SETTING_ENUMS[i][1];
+      if (/^(true|false)$/i.test(field.value)) {
+        ctl = '<label class="cp-switch"><input type="checkbox" id="' + id + '" data-cp-field="' + id +
+          '" data-cp-bool-string="1"' + (/true/i.test(field.value) ? " checked" : "") +
+          (S.viewAs ? " disabled" : "") + '><span></span></label> <span class="cp-small" id="' + id + '-state">' +
+          esc(/true/i.test(field.value) ? T("On") : T("Off")) + "</span>";
+      } else if (options) {
+        ctl = '<select class="cp-select" id="' + id + '" data-cp-field="' + id + '"' +
+          (paymentsLocked || S.viewAs ? " disabled" : "") + ">" +
+          options.map(function (o) {
+            return '<option value="' + esc(o) + '"' + (o === field.value ? " selected" : "") + ">" +
+              esc(TStatus(o)) + "</option>";
+          }).join("") + "</select>" +
+          (paymentsLocked ? '<div class="cp-muted cp-small">' +
+            esc(T("Payments stay OFF until Stripe verification, testing and final owner approval.")) + "</div>" : "");
+      } else {
+        ctl = '<input class="cp-input" type="text" id="' + id + '" data-cp-field="' + id +
+          '" value="' + esc(field.value) + '"' + (S.viewAs ? " disabled" : "") + ">";
+      }
+    }
+    return '<div class="cp-setting">' + labelHtml +
+      '<span class="cp-setting-ctl">' + ctl + "</span></div>";
+  }
   async function loadSettings() {
     var b = bodyEl();
     b.innerHTML = topBar(T("Platform Settings"), exportTools("settings")) +
-      '<p class="cp-muted">' + esc(T("Grouped platform settings. Values are JSON — edit carefully, then Save. Every save is audit-logged. Money/pricing changes should be confirmed before saving.")) + "</p>" +
-      '<div id="cp-list"><p class="cp-muted">Loading…</p></div>';
+      '<p class="cp-muted">' + esc(T("Switches, dropdowns and number boxes only — no raw code to edit. Every save asks for confirmation and is audit-logged. Money/pricing changes should be confirmed before saving.")) + "</p>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
       var list = document.getElementById("cp-list");
@@ -1629,33 +2713,73 @@
             (key.indexOf(".") > 0 ? key.split(".")[0] : key.split("_")[0]);
           (groups[group] = groups[group] || []).push({ row: r, key: key, idx: i });
         });
-        list.innerHTML = Object.keys(groups).sort().map(function (g) {
-          return '<div class="cp-panel"><h3>' + esc(tLabel(g)) + "</h3>" +
-            groups[g].map(function (item) {
-              var v = pick(item.row, ["value", "setting_value", "val"]);
-              var text = typeof v === "string" ? v : JSON.stringify(v, null, 2);
-              return '<div style="margin-bottom:14px"><label class="cp-small"><strong>' + esc(item.key) + "</strong>" +
-                (item.row.description ? ' <span class="cp-muted">— ' + esc(item.row.description) + "</span>" : "") +
-                '<textarea class="cp-textarea" id="cp-setting-' + item.idx + '">' + esc(text == null ? "" : text) +
-                '</textarea></label><p><button class="cp-btn cp-btn-primary cp-btn-sm" type="button" data-cp-save-setting="' +
-                item.idx + '" data-key="' + esc(item.key) + '"' + (S.viewAs ? " disabled" : "") +
-                ">" + esc(TF("Save {key}", { key: item.key })) + "</button></p></div>";
-            }).join("") + "</div>";
-        }).join("");
+        var fieldMeta = {}; /* fieldId -> {settingIdx, field} */
+        list.innerHTML =
+          '<div class="cp-panel cp-urgent-panel"><h3>' + esc(T("Payments")) + ": " +
+          '<span class="cp-badge-urgent">' + esc(T("OFF")) + "</span></h3>" +
+          '<p class="cp-muted">' + esc(T("Payments stay OFF until Stripe verification, testing and final owner approval. No setting here can switch payments on.")) + "</p></div>" +
+          Object.keys(groups).sort().map(function (g) {
+            return '<div class="cp-panel"><h3>' + esc(tLabel(g)) + "</h3>" +
+              groups[g].map(function (item) {
+                var v = pick(item.row, ["value", "setting_value", "val"]);
+                var fields = settingFields(v, [], []);
+                return "<h3>" + esc(tLabel(item.key)) +
+                  ' <span class="cp-muted cp-small">' + esc(item.key) + "</span></h3>" +
+                  (item.row.description ? '<p class="cp-muted cp-small">' + esc(item.row.description) + "</p>" : "") +
+                  fields.map(function (field, fi) {
+                    var id = "cp-setting-" + item.idx + "-" + fi;
+                    fieldMeta[id] = { settingIdx: item.idx, field: field };
+                    return settingControl(item.key, field, id);
+                  }).join("") +
+                  '<p><button class="cp-btn cp-btn-primary cp-btn-sm" type="button" data-cp-save-setting="' +
+                  item.idx + '" data-key="' + esc(item.key) + '"' + (S.viewAs ? " disabled" : "") +
+                  ">" + esc(TF("Save {key}", { key: tLabel(item.key) })) + "</button></p>";
+              }).join("") + "</div>";
+          }).join("");
+        list.querySelectorAll('input[type="checkbox"][data-cp-field]').forEach(function (box) {
+          box.addEventListener("change", function () {
+            var st = document.getElementById(box.id + "-state");
+            if (st) st.textContent = box.checked ? T("On") : T("Off");
+          });
+        });
         list.querySelectorAll("[data-cp-save-setting]").forEach(function (btn) {
           btn.addEventListener("click", async function () {
             if (guardViewAs()) return;
-            var ta = document.getElementById("cp-setting-" + btn.dataset.cpSaveSetting);
-            var raw = ta.value.trim(), value;
-            try { value = JSON.parse(raw); }
-            catch (e) { value = raw; /* plain string value */ }
-            var reason = await askReason(TF("Save setting {key}", { key: btn.dataset.key }),
-              TF("New value: {value}", { value: typeof value === "string" ? value : JSON.stringify(value) }), false);
+            var idx = Number(btn.dataset.cpSaveSetting);
+            var original = pick(rows[idx], ["value", "setting_value", "val"]);
+            var value = isObj(original) ? {} : null;
+            var summary = [];
+            Object.keys(fieldMeta).filter(function (id) {
+              return fieldMeta[id].settingIdx === idx;
+            }).forEach(function (id) {
+              var field = fieldMeta[id].field;
+              var el = document.getElementById(id);
+              var v;
+              if (field.type === "switch") v = el.checked;
+              else if (field.type === "number") v = el.value === "" ? 0 : Number(el.value);
+              else if (field.type === "list")
+                v = el.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+              else if (el.dataset.cpBoolString) v = el.checked ? "true" : "false";
+              else v = el.value;
+              summary.push(tLabel(field.path.length ? field.path[field.path.length - 1] : btn.dataset.key) +
+                ": " + (typeof v === "boolean" ? (v ? T("On") : T("Off")) : fmtVal(v)));
+              if (!field.path.length) { value = v; return; }
+              var cursor = value;
+              field.path.forEach(function (part, pi) {
+                if (pi === field.path.length - 1) cursor[part] = v;
+                else { cursor[part] = isObj(cursor[part]) ? cursor[part] : {}; cursor = cursor[part]; }
+              });
+            });
+            var reason = await confirmModal(TF("Save setting {key}", { key: tLabel(btn.dataset.key) }),
+              '<div class="cp-panel">' + summary.map(function (line) {
+                return "<div>" + esc(line) + "</div>";
+              }).join("") + "</div>",
+              T("Save"), false);
             if (reason == null) return;
             btn.disabled = true;
             try {
               await rpc("tuvio_ceo_settings_save", { p_key: btn.dataset.key, p_value: value });
-              okMsg(TF("Setting saved: {key}.", { key: btn.dataset.key }));
+              okMsg(TF("Setting saved: {key}.", { key: tLabel(btn.dataset.key) }));
               run();
             } catch (e) { btn.disabled = false; errMsg(e); }
           });
@@ -1675,6 +2799,8 @@
     else if (s === "approvals") loadApprovals();
     else if (USER_KIND[s]) loadUsers(s);
     else if (s === "staff") loadStaff();
+    else if (s === "support") loadSupport();
+    else if (s === "marketing") loadMarketing();
     else if (GENERIC[s]) loadGeneric(s);
     else if (DERIVED[s]) loadDerived(s);
     else if (s === "suspensions") loadSuspensions();
@@ -1689,6 +2815,7 @@
     if (!main) return;
     if (document.getElementById("cp-root")) { cleanupStrays(); return; }
     booting = true;
+    normalizeCeoUrl();
     S.section = sectionFromPath();
     paintShell('<p class="cp-muted">' + esc(T("Checking sign-in…")) + "</p>");
     try {
@@ -1707,41 +2834,54 @@
   /* The existing app (staff.js etc.) may append its own CEO boxes into
      #main after we replace it — remove anything that is not the portal. */
   function cleanupStrays() {
+    if (!document.getElementById("cp-root")) return;
+    /* Old CEO boxes from ceo-clean / staff / admin-modules must never
+       sit beside the new portal. */
+    ["ceo-clean", "st-ceo-overview", "st-ceo-staff", "cmt-ticket-flow"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.remove();
+    });
     var main = document.getElementById("main");
-    if (!main || !document.getElementById("cp-root")) return;
+    if (!main) return;
     Array.prototype.slice.call(main.children).forEach(function (child) {
       if (child.id !== "cp-root") child.remove();
     });
   }
-  /* Wait for the existing app to load/render, then take over #main.
-     Poll briefly + observe for SPA re-renders that replace #main. */
-  var tries = 0;
-  var poll = setInterval(function () {
-    tries++;
-    if (!isCeoRoute() || tries > 60) { clearInterval(poll); return; }
-    if (document.getElementById("cp-root")) { cleanupStrays(); return; }
+  /* Route watcher: this script loads on every page (including /login)
+     and stays dormant off the CEO route. The moment login navigates
+     the SPA to #/ceo or /ceo — no page reload, no manual refresh —
+     it normalizes the URL and boots the new portal. It also re-boots
+     if the SPA re-renders #main and wipes the portal. */
+  var lastRouteWasCeo = false;
+  function routeTick() {
+    var onCeo = isCeoRoute();
+    if (!onCeo) { lastRouteWasCeo = false; return; }
+    normalizeCeoUrl();
+    if (document.getElementById("cp-root")) { cleanupStrays(); lastRouteWasCeo = true; return; }
     var main = document.getElementById("main");
-    var appReady = window.TuvioFunctional || (main && main.textContent.trim().length > 0 && tries > 4);
-    if (main && appReady) boot();
-  }, 400);
+    if (!main) return;
+    var appReady = window.TuvioFunctional ||
+      main.textContent.trim().length > 0 || !lastRouteWasCeo;
+    if (appReady) boot();
+    lastRouteWasCeo = true;
+  }
+  setInterval(routeTick, 500);
   var debounce = null;
   new MutationObserver(function () {
     clearTimeout(debounce);
-    debounce = setTimeout(function () {
-      if (!isCeoRoute()) return;
-      if (document.getElementById("cp-root")) cleanupStrays();
-      else boot();
-    }, 250);
-  }).observe(document.body, { childList: true, subtree: false });
+    debounce = setTimeout(routeTick, 200);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("hashchange", routeTick);
   window.addEventListener("popstate", function () {
     if (!isCeoRoute()) return;
+    normalizeCeoUrl();
     S.section = sectionFromPath();
-    if (document.getElementById("cp-root") && S.user) { markNav(); loadSection(); }
-    else boot();
+    if (document.getElementById("cp-root") && S.user && !S.viewAs) { markNav(); loadSection(); }
+    else routeTick();
   });
   if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+    document.addEventListener("DOMContentLoaded", routeTick);
+  else routeTick();
   window.CMTCeoPortal = {
     sections: SECTIONS.map(function (s) { return s[0]; }),
     lang: CP_LANG, t: T, tf: TF, tStatus: TStatus, tLabel: tLabel,

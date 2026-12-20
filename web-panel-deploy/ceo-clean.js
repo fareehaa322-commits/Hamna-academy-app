@@ -5,11 +5,11 @@ var STAFF=["ceo","super_admin","admin","hr","finance","support_manager","content
 var HIDE=/find tutors|find students|find jobs|post requirement|post a|search|jobs|courses|feed|tutors|institutes|pricing|subscription|credits|advertise|blog|how it works/i;
 var CEO_LINKS=[
  ["CEO Control Room","/ceo"],
- ["Approvals","/ceo#approvals"],
- ["Documents check","/verification"],
- ["Support tickets","/support-manager"],
- ["Staff","/staff"],
- ["Business overview","/ceo#overview"],
+ ["Approvals","/ceo/approvals"],
+ ["Documents check","/ceo/approvals"],
+ ["Support tickets","/ceo/support"],
+ ["Staff","/ceo/staff"],
+ ["Business overview","/ceo/reports"],
  ["Settings","/settings"]
 ];
 var CEO_OK_HREF=/^\/ceo(\b|#|\?|\/)|^\/verification\b|^\/support-manager\b|^\/staff\b|^\/settings\b|^\/staff-accept\b/;
@@ -40,15 +40,7 @@ function cleanCeo(){
 }
 function cleanStaff(){document.querySelectorAll("nav a,aside a,header a,[class*='drawer'] a,[class*='sidebar'] a").forEach(function(a){var t=(a.textContent||"").trim();var h=a.getAttribute("href")||"";if(HIDE.test(t)||/^\/(find|tutors|jobs|courses|feed|institutes|pricing|post)/.test(h)){var li=a.closest("li")||a;li.style.display="none";}});}
 function card(title,desc,href,btn){return '<div style="border:1px solid var(--border,#334);border-radius:16px;padding:18px"><h3 style="margin:0 0 6px">'+title+'</h3><p style="margin:0 0 12px;opacity:.85">'+desc+'</p><a href="'+href+'" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#06b6d4;color:#04202b;font-weight:700;text-decoration:none">'+btn+'</a></div>';}
-function ceoPanel(){if(role!=="ceo"||location.pathname.replace(/\/$/,"")!=="/ceo")return;if(document.getElementById("ceo-clean"))return;var main=document.querySelector("main")||document.body;var d=document.createElement("section");d.id="ceo-clean";d.style.cssText="max-width:1100px;margin:16px auto;padding:0 16px";
-d.innerHTML='<h2>CEO Control Room</h2><p>Yahan sirf backend nazar aayega: kya ho raha hai, kis ki approval baqi hai, documents, aur support/live chat.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px">'
-+card("Approvals — Pending providers","Teacher / Academy / Company ki approval yahan CEO karega.","/ceo#approvals","Approvals dekhein")
-+card("Documents check","Identity, qualification aur academy/company documents.","/verification","Documents check karein")
-+card("Support tickets / Live chat","Jis ki support ticket lagi hai, us ki chat yahan milegi.","/support-manager","Support / Live chat")
-+card("Create Admin / Staff","Naam, email, role chunein, invite link milega.","/staff?create=admin","＋ Create Admin")
-+card("Staff aur permissions","Tamam staff aur permissions manage karein.","/staff","Staff manage karein")
-+card("Business overview","Registrations, bookings, courses aur paiso ki report.","/ceo#overview","Overview dekhein")
-+'</div>';main.prepend(d);}
+function ceoPanel(){var old=document.getElementById("ceo-clean");if(old)old.remove();/* new CEO portal owns /ceo */}
 function staffCreate(){if(location.pathname.replace(/\/$/,"")!=="/staff")return;var q=new URLSearchParams(location.search);if(!q.get("create"))return;var n=0;var iv=setInterval(function(){n++;var done=false;document.querySelectorAll("select").forEach(function(s){for(var i=0;i<s.options.length;i++){if(s.options[i].value===q.get("create")){s.value=q.get("create");s.dispatchEvent(new Event("change",{bubbles:true}));done=true;}}});if(done||n>20)clearInterval(iv);},500);}
 async function run(){await getRole();if(!role||STAFF.indexOf(role)<0)return;if(role==="ceo"){cleanCeo();ceoPanel();}else cleanStaff();staffCreate();}
 var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(run,250);}).observe(document.documentElement,{childList:true,subtree:true});

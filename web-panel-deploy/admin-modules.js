@@ -34,7 +34,8 @@ function gateNav(){
 /* ---------- 2. Ticket flow panel (HR first -> Admin/Super -> Solved) ---------- */
 function ticketPanel(){
   var path=location.pathname;
-  if(!/^\/(support|support-manager|hr|admin|ceo|super-admin)(\/|$)/.test(path))return;
+  if(/^\/ceo(\/|$)/.test(path))return; /* new CEO portal has its own Live Support section */
+  if(!/^\/(support|support-manager|hr|admin|super-admin)(\/|$)/.test(path))return;
   if(document.getElementById("cmt-ticket-flow"))return;
   if(!me.role||["hr","admin","super_admin","ceo","support_manager"].indexOf(me.role)<0)return;
   var host=document.querySelector("main")||document.body;

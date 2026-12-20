@@ -53,6 +53,32 @@
     var legacy = state().permissions || [];
     return legacy.indexOf("*") >= 0;
   }
+  /* Session carry-over: arriving from the CEO portal (or any signed-in
+     page) must not bounce to a second sign-in just because the app is
+     still restoring its session. Wait for restore, then fall back to
+     the persisted Supabase session + profile before deciding. */
+  async function ensureSession() {
+    var st = state();
+    if (st.user && st.profile) return true;
+    try {
+      if (st.ready) await Promise.race([st.ready,
+        new Promise(function (r) { setTimeout(r, 8000); })]);
+    } catch (e) { /* fall through to direct session check */ }
+    st = state();
+    if (st.user && st.profile) return true;
+    try {
+      var c = db(); if (!c) return !!st.user;
+      var sess = await c.auth.getSession();
+      var u = sess && sess.data && sess.data.session && sess.data.session.user;
+      if (!u) return false;
+      if (!st.user) st.user = u;
+      if (!st.profile) {
+        var q = await c.from("tuvio_profiles").select("*").eq("id", u.id).maybeSingle();
+        if (q && q.data) st.profile = q.data;
+      }
+      return true;
+    } catch (e) { return !!state().user; }
+  }
   function needLogin(el) {
     if (state().user) return false;
     el.innerHTML = '<div class="list-card"><h3>' + esc(tt("Please sign in", "براہ کرم سائن ان کریں")) + '</h3><p>' +
@@ -117,7 +143,16 @@
     var mods = {};
     try { mods = await catalogue(); } catch (e) { /* form still works without catalogue */ }
     var isCeo = r === "ceo";
+    var fromCeo = false;
+    try { fromCeo = sessionStorage.getItem("cmt-from-ceo") === "1"; } catch (e) {}
     el.innerHTML = style +
+      (fromCeo || isCeo
+        ? '<p><a class="btn btn-ghost btn-sm" href="/ceo">← ' +
+          esc(tt("Back to CEO Portal", "CEO پورٹل پر واپس")) + "</a> " +
+          '<span class="fn-meta">' + esc(tt("Signed in as ", "سائن ان: ") +
+            ((state().profile && (state().profile.display_name || state().profile.email)) ||
+             (state().user && state().user.email) || "")) + "</span></p>"
+        : "") +
       '<div id="st-msg" aria-live="polite"></div>' +
       '<div class="list-card"><h3>' + esc(tt("Staff members", "اسٹاف ممبرز")) + '</h3><div id="st-list">' + esc(tt("Loading…", "لوڈ ہو رہا ہے…")) + "</div></div>" +
       '<div class="list-card"><h3>' + esc(tt("Invite staff member", "اسٹاف ممبر کو دعوت دیں")) + "</h3>" +
@@ -855,9 +890,11 @@
       await origAfter(page);
       tick();
       staffLanding(page);
-      if (page === "ceo") { try { await mountCeoExtra(); } catch (e) {} }
+      /* The new CEO portal (ceo-portal.js) owns /ceo entirely; the old
+         overview/staff boxes are no longer injected beside it. */
       if (!ROUTES[page]) return;
       var el = document.querySelector("#fn-main"); if (!el) return;
+      await ensureSession();
       try { await ROUTES[page][2](el); } catch (e) { el.innerHTML = errHtml(e); }
     };
   }
