@@ -9,9 +9,17 @@
    Supabase client: window.TuvioAPI.browserClient() (same pattern as
    staff.js), falling back to a client built from TUVIO_CONFIG which
    shares the persisted session in localStorage.
-   i18n: EN/UR/AR/ZH/MS via the site language mechanism
-   (localStorage leresta-ui-lang, fallback tuvio-lang; only the
-   selected language renders; brand ChooseMyTutor untranslated).
+   Language: CEO portal is English only, permanently (owner order
+   2026-12-20). It ignores the site language selection; the stored
+   site language is never changed, so every other page/user keeps
+   their selected language. index.html also forces English for the
+   site chrome on /ceo only.
+   Plain language: Reports/Audit/Settings (and every generic table)
+   show plain English labels only — no raw keys, JSON or IDs.
+   Blue Tick: Verified/Unverified status, Assign/Remove with a
+   required reason, history and Review Documents on the Teacher,
+   Student, Academy and Company management pages. Free; assigned
+   only by Admin/Super Admin/CEO after document review.
    Exports: CSV, Excel (.xls SpreadsheetML, client-side, no CDN), Print/PDF.
    Action verbs sent to RPCs (backend must accept these):
      tuvio_ceo_user_action: suspend | restore | approve | reject |
@@ -60,17 +68,7 @@
     var d = new Date(v);
     return isNaN(d) ? String(v) : d.toLocaleString(CP_LOCALE);
   }
-  function fmtVal(v) {
-    if (v == null || v === "") return "—";
-    if (typeof v === "boolean") return T(v ? "Yes" : "No");
-    if (typeof v === "number") return v.toLocaleString(CP_LOCALE, { maximumFractionDigits: 2 });
-    if (Array.isArray(v)) return v.map(fmtVal).join(", ") || "—";
-    if (typeof v === "object")
-      return Object.keys(v).map(function (k) { return label(k) + ": " + fmtVal(v[k]); }).join(" · ");
-    var s = String(v);
-    if (/^\d{4}-\d{2}-\d{2}[T ]/.test(s)) return fmtDate(s);
-    return s;
-  }
+  function fmtVal(v, key) { return plainValue(v, key); }
   function money(v) {
     return v == null || v === "" ? "—" : "$" + Number(v).toLocaleString(CP_LOCALE, { maximumFractionDigits: 2 });
   }
@@ -90,6 +88,152 @@
   }
   function label(k) {
     return String(k).replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+  /* ---------- plain language (no raw keys / JSON / IDs visible) ---------- */
+  var PLAIN_LABELS = {
+    commission_percent: "Marketplace Commission",
+    payments_enabled: "Payment Status",
+    verification_fee_enabled: "Verification Fee",
+    "teacher_onboarding.submit": "Teacher Application Submitted",
+    "ceo.view_as_start": "Account Preview Opened",
+    business_settings: "Business Settings",
+    staff_mfa_enforced: "Staff Two-Factor Authentication",
+    payouts_enabled: "Payout Status",
+    blue_tick_fee_enabled: "Blue Tick Fee",
+    blue_tick_fee_collection: "Blue Tick Fee Collection",
+    blue_tick: "Blue Tick",
+    blue_tick_grant: "Blue Tick Assigned",
+    blue_tick_remove: "Blue Tick Removed",
+    "ceo.user_action": "Account Action",
+    "ceo.settings_save": "Setting Changed",
+    "ceo.view_as_end": "Account Preview Closed",
+    "ceo.set_test_flag": "Test Account Flag Changed",
+    "ceo.password_reset_log": "Password Reset Requested",
+    "ceo.password_reset_confirm": "Password Reset Updated",
+    "ceo.final_approval": "Final Approval Decision",
+    "ceo.document_decide": "Document Decision",
+    "ceo.document_view": "Document Viewed",
+    "ceo.support_assign": "Support Ticket Assigned",
+    "ceo.marketing_control": "Marketing Controls Changed",
+    "ceo.ad_action": "Advert Action",
+    tuvio_profiles: "Account", tuvio_settings: "Settings",
+    tuvio_documents: "Document", tuvio_blue_tick_applications: "Blue Tick",
+    tuvio_institutes: "Academy / Company", tuvio_tutor_profiles: "Teacher Profile",
+    tuvio_courses: "Course", tuvio_bookings: "Booking",
+    tuvio_payments: "Payment", tuvio_support_tickets: "Support Ticket",
+    tuvio_complaints: "Complaint", tuvio_audit_logs: "Audit Log",
+    c: "Count", cnt: "Count", revenue_succeeded: "Revenue Received",
+    commission_succeeded: "Commission Received",
+    users_by_country: "Users by Country",
+    requirements_by_subject: "Requirements by Subject",
+    bookings_by_status_in_period: "Bookings by Status",
+    pending_documents: "Documents Waiting",
+    approved_documents: "Documents Approved",
+    identity_check: "Identity Check", qualification_check: "Qualification Check",
+    tutor_approval_status: "Teacher Approval", institute_approval_status: "Academy / Company Approval",
+    institute_verified: "Academy / Company Verified",
+    actor_name: "Done By", actor_role: "Role", actor_email: "Email",
+    entity: "Area", action: "Action", detail: "Details",
+    created_at: "Date", updated_at: "Last Updated", decided_at: "Decided On",
+    expires_at: "Expires", display_name: "Name", full_name: "Name",
+    id_front: "Government ID (Front)", id_back: "Government ID (Back)",
+    owner_id_front: "Owner Government ID (Front)",
+    owner_id_back: "Owner Government ID (Back)",
+    selfie: "Live Selfie", liveness: "Live Selfie",
+    certificate: "Qualification Certificate", cv: "CV",
+    intro_video: "Intro Video", profile_photo: "Profile Photo",
+    qualification_certificate: "Qualification Certificate",
+    changes_required: "Resubmission Asked", changes_requested: "Changes Asked",
+    under_review: "Under Review", staff_only: "Staff Only",
+    super_admin: "Super Admin", support_manager: "Support Manager",
+    content_moderator: "Content Moderator", verification_officer: "Verification Officer",
+    learner: "Student", tutor: "Teacher", institute: "Academy / Company",
+    teacher: "Teacher", student: "Student", academy: "Academy", company: "Company",
+    active: "Active", pending: "Pending", approved: "Approved", suspended: "Suspended",
+    rejected: "Rejected", submitted: "Submitted", revoked: "Revoked", checked: "Checked",
+    organisation: "Academy / Company", organization: "Academy / Company"
+  };
+  var PLAIN_TOKENS = { mfa: "Two-Factor Authentication", ceo: "CEO", cv: "CV",
+    id: "", uuid: "", rpc: "", json: "", tuvio: "", percent: "(%)",
+    pct: "(%)", amt: "Amount", qty: "Quantity" };
+  function isIdKey(k) {
+    return /^(id|uuid|uid|public_id|password|token|secret|storage_path|bucket)$/i.test(String(k)) ||
+      /(_id|_uuid|_uid)$/i.test(String(k));
+  }
+  function isUuid(v) {
+    return typeof v === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+  }
+  function plainLabel(k) {
+    if (k == null) return "";
+    var key = String(k).trim();
+    if (PLAIN_LABELS[key]) return PLAIN_LABELS[key];
+    var leaf = key.split(".").pop();
+    if (PLAIN_LABELS[leaf]) return PLAIN_LABELS[leaf];
+    /* dotted action like teacher_onboarding.submit -> plain words */
+    return key.split(".").map(function (part) {
+      if (PLAIN_LABELS[part]) return PLAIN_LABELS[part];
+      return part.split("_").map(function (w) {
+        var lw = w.toLowerCase();
+        if (PLAIN_TOKENS[lw] != null) return PLAIN_TOKENS[lw];
+        return w.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      }).filter(Boolean).join(" ");
+    }).filter(Boolean).join(" — ");
+  }
+  function plainValue(v, key) {
+    if (v == null || v === "") return "—";
+    if (key === "blue_tick" || key === "is_blue_tick" || key === "verified_blue_tick")
+      return v ? "Verified" : "Unverified";
+    if (typeof v === "boolean") {
+      if (/payments_enabled|payouts_enabled/.test(String(key || ""))) return v ? "On" : "Off";
+      return v ? "Yes" : "No";
+    }
+    if (typeof v === "number")
+      return v.toLocaleString("en", { maximumFractionDigits: 2 }) +
+        (/_percent$|_pct$/.test(String(key || "")) ? "%" : "");
+    if (Array.isArray(v))
+      return v.map(function (x) { return plainValue(x, key); })
+        .filter(function (x) { return x !== "—"; }).join(", ") || "—";
+    if (typeof v === "object") {
+      var parts = Object.keys(v).filter(function (k) {
+        return !isIdKey(k) && !isUuid(v[k]) && v[k] != null && v[k] !== "";
+      }).map(function (k) { return plainLabel(k) + ": " + plainValue(v[k], k); });
+      return parts.join(" · ") || "—";
+    }
+    var str = String(v);
+    if (isUuid(str)) return "—";
+    if (PLAIN_LABELS[str]) return PLAIN_LABELS[str];
+    if (/^\d{4}-\d{2}-\d{2}[T ]/.test(str)) return fmtDate(str);
+    /* raw key / action / entity / enum values -> plain words */
+    if (/^[a-z0-9]+([._][a-z0-9]+)+$/i.test(str) || /^tuvio_[a-z_]+$/i.test(str))
+      return plainLabel(str);
+    return str;
+  }
+  /* Backend errors -> plain English (strip technical codes). */
+  function plainError(e) {
+    var m = String(e && e.message ? e.message : e || "Request failed");
+    if (/identity_not_verified/i.test(m))
+      return "Blue Tick cannot be assigned yet: an approved government ID is required first. Open Review Documents, approve the ID, then assign.";
+    if (/qualification_not_verified/i.test(m))
+      return "Blue Tick cannot be assigned yet: an approved qualification certificate or CV is required first. Open Review Documents, approve it, then assign.";
+    if (/payments_enable_refused|payments.*stay OFF/i.test(m))
+      return "Payments stay OFF until Stripe verification, testing and final owner approval. This cannot be switched on here.";
+    if (/reason required/i.test(m)) return "Please write a reason first (at least 3 characters).";
+    if (/ceo_self_action_denied|own account/i.test(m))
+      return "You cannot do this action on your own CEO account.";
+    if (/last_ceo_protected/i.test(m)) return "The last active CEO account cannot be suspended or banned.";
+    if (/ceo_portal_denied/i.test(m)) return "Your role does not allow this action.";
+    if (/final_approval_not_ready/i.test(m))
+      return "Final approval is blocked until the missing items are complete. Decide the documents first, or ask for changes.";
+    /* drop a leading technical_code: prefix, humanise snake_case words */
+    m = m.replace(/^[a-z][a-z0-9_]*:\s*/i, "");
+    m = m.replace(/\b[a-z]+(_[a-z]+)+\b/g, function (w) { return plainLabel(w); });
+    return m;
+  }
+  function blueTickPill(row) {
+    var on = !!(row && (row.blue_tick || row.is_blue_tick || row.verified_blue_tick));
+    return '<span class="cp-pill ' + (on ? "cp-pill-verified" : "cp-pill-unverified") + '">' +
+      (on ? "✔ Verified" : "Unverified") + "</span>";
   }
   /* First array found under any of `keys` (top level or one level deep),
      else every array-valued section of the object as {name, rows}. */
@@ -111,10 +255,10 @@
     if (!isObj(data)) return [];
     var out = [];
     Object.keys(data).forEach(function (k) {
-      if (Array.isArray(data[k]) && data[k].length) out.push({ name: label(k), rows: data[k] });
+      if (Array.isArray(data[k]) && data[k].length) out.push({ name: plainLabel(k), rows: data[k] });
       else if (isObj(data[k])) Object.keys(data[k]).forEach(function (k2) {
         if (Array.isArray(data[k][k2]) && data[k][k2].length)
-          out.push({ name: label(k) + " — " + label(k2), rows: data[k][k2] });
+          out.push({ name: plainLabel(k) + " — " + plainLabel(k2), rows: data[k][k2] });
       });
     });
     return out;
@@ -126,7 +270,7 @@
       if (!isObj(o) || depth > 2 || out.length >= (max || 12)) return;
       Object.keys(o).forEach(function (k) {
         var v = o[k], name = prefix ? prefix + " " + k : k;
-        if (typeof v === "number" && !seen[name] && k !== "days") { seen[name] = 1; out.push({ label: label(name), value: v, key: k }); }
+        if (typeof v === "number" && !seen[name] && k !== "days") { seen[name] = 1; out.push({ label: plainLabel(k), value: v, key: k }); }
         else if (isObj(v) && !/_test$|counts_total|urgent_pending/.test(k) &&
           /summary|total|count|stat|overview|financial|finance/i.test(k)) walk(v, k, depth + 1);
       });
@@ -191,21 +335,16 @@
     academy: ["academies", "institute", "institutes"], company: ["companies", "organisation", "organization"]
   };
 
-  /* ---------------- i18n (site language mechanism) ----------------
-     Selected language: localStorage "leresta-ui-lang" (primary, set by the
-     header/drawer selector, switching reloads the page), falling back to
-     "tuvio-lang" — same order as batchb-auth.js / phase43e.js. Only the
-     selected language is rendered; default English. Brand ChooseMyTutor
-     is never translated. Rows: [EN, UR, AR, ZH, MS] like the site corpus.
+  /* ---------------- language: English only, permanently ----------------
+     Owner order 2026-12-20: the CEO portal is always English, whatever
+     language is selected on the site. The stored site language
+     (leresta-ui-lang / tuvio-lang) is never read for the portal and
+     never changed, so other pages and other users keep their language.
+     index.html forces English for the site chrome on /ceo only.
      User/DB content (names, emails, stored text) is shown as entered. */
   var CP_LANGS = ["en", "ur", "ar", "zh", "ms"];
-  var CP_LANG = (function () {
-    var l = "en";
-    try { l = localStorage.getItem("leresta-ui-lang") || localStorage.getItem("tuvio-lang") || "en"; }
-    catch (e) { /* storage unavailable: English */ }
-    return CP_LANGS.indexOf(l) >= 0 ? l : "en";
-  })();
-  var CP_LOCALE = { en: "en", ur: "ur-PK", ar: "ar", zh: "zh-CN", ms: "ms-MY" }[CP_LANG];
+  var CP_LANG = "en";
+  var CP_LOCALE = "en";
   var CP_ROWS = [
     /* sidebar sections (18) */
     ["Dashboard", "ڈیش بورڈ", "لوحة التحكم", "仪表盘", "Papan pemuka"],
@@ -449,7 +588,7 @@
     ["Appeals", "اپیلیں", "الطعون", "申诉", "Rayuan"],
     ["No appeals returned.", "کوئی اپیل واپس نہیں آئی۔", "لم تُرجع أي طعون.", "未返回申诉。", "Tiada rayuan dipulangkan."],
     ["Show", "دکھائیں", "عرض", "显示", "Tunjuk"],
-    ["Immutable record of staff and CEO actions, including view-as sessions and password-reset requests.",
+    ["Permanent record of staff and CEO actions in plain words, including account previews and password-reset requests.",
       "عملے اور CEO اقدامات کا ناقابل تبدیل ریکارڈ، بشمول دیکھنے کے سیشن اور پاس ورڈ دوبارہ ترتیب درخواستیں۔",
       "سجل غير قابل للتغيير لإجراءات الموظفين والرئيس التنفيذي، بما في ذلك جلسات العرض باسم وطلبات إعادة تعيين كلمة المرور.",
       "员工和 CEO 操作的不可变记录，包括以此身份查看会话和密码重置请求。",
@@ -738,16 +877,11 @@
   /* DB status/role/enum value -> selected language (unknown values as-is). */
   function TStatus(v) {
     if (v == null || typeof v === "object") return v;
-    var en = String(v).replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-    return T(en) !== en || CP_DICT[en] ? T(en) : String(v);
+    return plainLabel(String(v));
   }
   /* Column/stat label from a snake_case key, translated when known;
      unknown DB-derived labels fall back to word-by-word, then English. */
-  function tLabel(k) {
-    var en = label(k);
-    if (CP_LANG === "en" || CP_DICT[en]) return T(en);
-    return en.split(" ").map(function (w) { return T(w); }).join(" ");
-  }
+  function tLabel(k) { return plainLabel(k); }
   function tSection(slug) {
     for (var i = 0; i < SECTIONS.length; i++)
       if (SECTIONS[i][0] === slug) return T(SECTIONS[i][1]);
@@ -756,7 +890,7 @@
 
   var S = {
     section: "dashboard", days: 30, user: null, profile: null, role: "",
-    viewAs: null, /* {session, userId, name, prevSection} while read-only view-as is on */
+    viewAs: null, navOpen: null, bareShell: false, /* hamburger sidebar state; null = by screen width */
     notifications: [], urgentPending: [], urgentCount: 0, unreadCount: 0, currentRows: [], busy: false
   };
   function sectionFromPath() {
@@ -782,7 +916,11 @@
     ".cp-nav button{text-align:start;background:none;border:0;color:inherit;padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;font-size:.93rem}" +
     ".cp-nav button:hover{background:rgba(140,170,255,.14)}" +
     ".cp-nav button[aria-current=page]{background:var(--cp-accent);color:var(--cp-on-accent);font-weight:700}" +
-    ".cp-burger{display:none;width:100%;margin-bottom:8px}" +
+    ".cp-burger{display:inline-block}" +
+    ".cp-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}" +
+    ".cp-toolbar h2{font-size:1.05rem;margin:0}" +
+    ".cp-layout.cp-nav-closed{grid-template-columns:1fr}" +
+    ".cp-layout.cp-nav-closed .cp-side{display:none}" +
     ".cp-main{min-width:0}.cp-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}" +
     ".cp-top h1{font-size:1.45rem;margin:0}.cp-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}" +
     ".cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin:12px 0}" +
@@ -800,8 +938,12 @@
     ".cp-btn-danger{border-color:var(--orb-error,#ffa4b0);color:var(--orb-error,#ffa4b0)}" +
     ".cp-btn-sm{padding:5px 11px;font-size:.85rem}" +
     ".cp-scroll{overflow-x:auto}.cp-table{width:100%;min-width:780px;border-collapse:collapse;font-size:.92rem}" +
-    ".cp-table th,.cp-table td{text-align:start;padding:8px;border-bottom:1px solid var(--cp-line);vertical-align:top;min-width:96px;max-width:340px;word-break:break-word}" +
+    ".cp-table th,.cp-table td{text-align:start;padding:8px;border-bottom:1px solid var(--cp-line);vertical-align:top;min-width:70px;max-width:300px;word-break:break-word}" +
+    ".cp-table td .cp-row>*{flex:0 1 auto}" +
+    ".cp-modal .cp-table{min-width:0;font-size:.88rem}" +
     ".cp-pill{display:inline-block;padding:2px 10px;border:1px solid var(--cp-line);border-radius:999px;font-size:.8rem;white-space:nowrap}" +
+    ".cp-pill-verified{background:#1d9bf0;border-color:#1d9bf0;color:#fff;font-weight:700}" +
+    ".cp-pill-unverified{color:var(--cp-muted)}" +
     ".cp-note{border:1px solid var(--cp-amber);border-radius:12px;padding:12px;margin:12px 0}" +
     ".cp-banner{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;" +
     "background:var(--cp-amber);color:#231400;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:700}" +
@@ -813,7 +955,6 @@
     ".cp-msg{margin:10px 0}.cp-msg:empty{display:none}" +
     ".cp-chart{width:100%;height:auto;display:block}.cp-chart text{fill:var(--cp-muted);font-size:11px}" +
     "@media(max-width:860px){.cp-layout{grid-template-columns:1fr}.cp-side{position:static}" +
-    ".cp-burger{display:block}.cp-nav{display:none}.cp-side.cp-open .cp-nav{display:flex}" +
     ".cp-kv{grid-template-columns:1fr}.cp-table th,.cp-table td{padding:6px;font-size:.88rem}}" +
     ".cp-badge-urgent{background:#e11d48;color:#fff;border-radius:999px;padding:1px 8px;font-size:.78rem;font-weight:800}" +
     ".cp-badge-test{background:var(--cp-amber);color:#231400;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:800}" +
@@ -847,11 +988,28 @@
   function okMsg(t) { msg('<p class="cp-note" role="status">' + esc(t) + "</p>"); }
   function errMsg(e) {
     if (isMfaError(e)) { renderMfa(e); return; }
-    msg('<p class="cp-note" role="alert">' + esc(e && e.message ? e.message : String(e)) + "</p>");
+    msg('<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>");
+  }
+  function navIsOpen() {
+    if (S.navOpen != null) return S.navOpen;
+    return !(window.matchMedia && window.matchMedia("(max-width:860px)").matches);
   }
   function shellHtml(inner) {
-    return CSS + '<div id="cp-viewas"></div><div class="cp-layout">' +
-      '<div class="cp-side" id="cp-side"><button class="cp-btn cp-burger" id="cp-burger" aria-expanded="false">☰ ' + esc(T("CEO menu")) + '</button>' +
+    /* ONE unified dashboard nav: this sidebar is the only CEO menu.
+       Old site/drawer CEO links are removed by ceo-clean.js. */
+    if (S.bareShell)
+      return CSS + '<div id="cp-viewas"></div><div class="cp-main">' +
+        '<div id="cp-msg" class="cp-msg" aria-live="polite"></div>' +
+        '<div id="cp-body">' + inner + "</div></div>" +
+        '<div id="cp-modal-root"></div>';
+    return CSS + '<div id="cp-viewas"></div>' +
+      '<div class="cp-toolbar"><button class="cp-btn cp-burger" id="cp-burger" type="button" ' +
+      'aria-expanded="' + (navIsOpen() ? "true" : "false") + '" aria-controls="cp-side" ' +
+      'aria-label="Open or close the CEO menu">☰ ' + esc(T("CEO menu")) + "</button>" +
+      "<h2>" + esc(T("CEO Portal")) + '</h2><span class="cp-muted cp-small">' +
+      esc(T("ChooseMyTutor control room")) + "</span></div>" +
+      '<div class="cp-layout' + (navIsOpen() ? "" : " cp-nav-closed") + '" id="cp-layout">' +
+      '<div class="cp-side" id="cp-side">' +
       "<h2>" + esc(T("CEO Portal")) + "</h2><p class=\"cp-sub\">" + esc(T("ChooseMyTutor control room")) + "</p>" +
       '<div class="cp-nav" role="navigation" aria-label="' + esc(T("CEO portal")) + '">' +
       SECTIONS.map(function (s) {
@@ -866,8 +1024,9 @@
   function paintShell(inner) {
     var main = document.getElementById("main");
     if (!main) return false;
-    main.innerHTML = '<div id="cp-root" lang="' + CP_LANG + '" dir="' +
-      (CP_LANG === "ur" || CP_LANG === "ar" ? "rtl" : "ltr") + '">' + shellHtml(inner) + "</div>";
+    document.documentElement.lang = "en";
+    document.documentElement.dir = "ltr";
+    main.innerHTML = '<div id="cp-root" lang="en" dir="ltr">' + shellHtml(inner) + "</div>";
     bindShell();
     paintViewAs();
     return true;
@@ -879,9 +1038,10 @@
     });
     var burger = document.getElementById("cp-burger");
     if (burger) burger.addEventListener("click", function () {
-      var side = document.getElementById("cp-side");
-      var open = side.classList.toggle("cp-open");
-      burger.setAttribute("aria-expanded", open ? "true" : "false");
+      S.navOpen = !navIsOpen();
+      var layout = document.getElementById("cp-layout");
+      if (layout) layout.classList.toggle("cp-nav-closed", !S.navOpen);
+      burger.setAttribute("aria-expanded", S.navOpen ? "true" : "false");
     });
   }
   function markNav() {
@@ -890,8 +1050,14 @@
       if (b.dataset.cpSection === S.section) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
-    var side = document.getElementById("cp-side");
-    if (side) side.classList.remove("cp-open");
+    /* On a phone, choosing a section closes the hamburger sidebar. */
+    if (window.matchMedia && window.matchMedia("(max-width:860px)").matches) {
+      S.navOpen = false;
+      var layout = document.getElementById("cp-layout");
+      if (layout) layout.classList.add("cp-nav-closed");
+      var burger = document.getElementById("cp-burger");
+      if (burger) burger.setAttribute("aria-expanded", "false");
+    }
   }
   function go(section) {
     S.section = section;
@@ -1029,7 +1195,9 @@
   function exportCols(rows) {
     var cols = [];
     rows.forEach(function (row) {
-      if (isObj(row)) Object.keys(row).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); });
+      if (isObj(row)) Object.keys(row).forEach(function (k) {
+        if (!isIdKey(k) && cols.indexOf(k) < 0) cols.push(k);
+      });
     });
     return cols.length ? cols : ["value"];
   }
@@ -1044,12 +1212,13 @@
   function downloadCsv(name, rows) {
     rows = asArr(rows);
     var cols = exportCols(rows);
-    var q = function (v) {
-      var s = v == null ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
+    var q = function (v, k) {
+      var s = v == null ? "" : plainValue(v, k);
+      if (s === "—") s = "";
       return '"' + s.replace(/"/g, '""') + '"';
     };
-    var csv = cols.map(q).join(",") + "\n" + rows.map(function (row) {
-      return cols.map(function (c) { return q(isObj(row) ? row[c] : row); }).join(",");
+    var csv = cols.map(function (c) { return q(plainLabel(c)); }).join(",") + "\n" + rows.map(function (row) {
+      return cols.map(function (c) { return q(isObj(row) ? row[c] : row, c); }).join(",");
     }).join("\n");
     downloadBlob(name, ".csv", "\ufeff" + csv, "text/csv;charset=utf-8");
   }
@@ -1064,7 +1233,7 @@
       return '<Cell><Data ss:Type="Number">' + v + "</Data></Cell>";
     if (typeof v === "boolean")
       return '<Cell><Data ss:Type="Boolean">' + (v ? 1 : 0) + "</Data></Cell>";
-    var s = typeof v === "object" ? JSON.stringify(v) : String(v);
+    var s = plainValue(v); if (s === "—") s = "";
     if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s)) {
       var d = new Date(s);
       if (!isNaN(d)) return '<Cell ss:StyleID="cpDate"><Data ss:Type="DateTime">' +
@@ -1105,17 +1274,20 @@
   }
 
   /* ---------------- generic table / detail ---------------- */
-  var HIDE_COLS = /^(id|user_id|profile_id|auth_id|password|token|secret)$/i;
+  var HIDE_COLS = null; /* isIdKey() decides */
   var FIRST_COLS = ["display_name", "full_name", "name", "title", "subject", "email", "reference",
-    "ticket_number", "complaint_number", "status", "role", "kind", "country", "country_code",
+    "ticket_number", "complaint_number", "kind", "role", "status", "blue_tick",
+    "pending_documents", "country", "country_code",
     "created_at", "updated_at", "amount", "total"];
   function columnsFor(rows, max) {
     var cols = [];
     rows.forEach(function (row) {
       if (isObj(row)) Object.keys(row).forEach(function (k) {
-        if (!HIDE_COLS.test(k) && cols.indexOf(k) < 0) cols.push(k);
+        if (!isIdKey(k) && cols.indexOf(k) < 0) cols.push(k);
       });
     });
+    if (cols.indexOf("kind") >= 0) cols = cols.filter(function (c) { return c !== "role"; });
+    if (cols.indexOf("country") >= 0) cols = cols.filter(function (c) { return c !== "country_code"; });
     cols.sort(function (a, b) {
       var ia = FIRST_COLS.indexOf(a), ib = FIRST_COLS.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
@@ -1138,21 +1310,26 @@
       rows.map(function (row, i) {
         return "<tr>" + cols.map(function (c) {
           var v = row[c];
+          if (c === "blue_tick" || c === "is_blue_tick" || c === "verified_blue_tick")
+            return "<td>" + blueTickPill(row) + "</td>";
           if (/status|state|decision/i.test(c) && v != null && typeof v !== "object")
             return '<td><span class="cp-pill">' + esc(TStatus(v)) + "</span></td>";
           if (isMoneyLabel(c) && typeof v === "number")
             return "<td>" + esc(money(v)) + "</td>";
-          return "<td>" + esc(fmtVal(v)) + "</td>";
+          return "<td>" + esc(fmtVal(v, c)) + "</td>";
         }).join("") + (opts.actions ? '<td><div class="cp-row">' + opts.actions(row, i) + "</div></td>" : "") + "</tr>";
       }).join("") + "</tbody></table></div>";
   }
   function kvHtml(obj) {
     if (!isObj(obj)) return "<p>" + esc(fmtVal(obj)) + "</p>";
     return '<dl class="cp-kv">' + Object.keys(obj).filter(function (k) {
-      return !Array.isArray(obj[k]) && !isObj(obj[k]);
+      return !isIdKey(k) && !Array.isArray(obj[k]) && !isObj(obj[k]) && !isUuid(obj[k]);
     }).map(function (k) {
+      if (k === "blue_tick" || k === "is_blue_tick" || k === "verified_blue_tick")
+        return "<dt>" + esc(tLabel(k)) + "</dt><dd>" + blueTickPill(obj) + "</dd>";
       return "<dt>" + esc(tLabel(k)) + "</dt><dd>" +
-        esc(/status|state|decision|role|kind|type/i.test(k) ? TStatus(obj[k]) : fmtVal(obj[k])) + "</dd>";
+        esc(/status|state|decision|role|kind|type/i.test(k) && obj[k] != null
+          ? TStatus(obj[k]) : fmtVal(obj[k], k)) + "</dd>";
     }).join("") + "</dl>";
   }
   function sectionsHtml(data, skipNames) {
@@ -1160,10 +1337,7 @@
       return !skipNames || skipNames.indexOf(s.name) < 0;
     });
     return secs.map(function (s) {
-      return '<div class="cp-panel"><h3>' + esc(T(s.name) !== s.name ? T(s.name) :
-        s.name.split(" — ").map(function (part) {
-          return part.split(" ").map(function (w) { return T(w); }).join(" ");
-        }).join(" — ")) + ' <span class="cp-muted cp-small">(' +
+      return '<div class="cp-panel"><h3>' + esc(s.name) + ' <span class="cp-muted cp-small">(' +
         s.rows.length + ")</span></h3>" + genericTable(s.rows) + "</div>";
     }).join("");
   }
@@ -1172,8 +1346,8 @@
     if (!stats.length) return "";
     return '<div class="cp-grid">' + stats.map(function (s) {
       var target = linkFor && linkFor(s);
-      var inner = "<span>" + esc(tLabel(s.label)) + "</span><b>" +
-        esc(isMoneyLabel(s.label) ? money(s.value) : fmtVal(s.value)) + "</b>";
+      var inner = "<span>" + esc(s.label) + "</span><b>" +
+        esc(isMoneyLabel(s.label) ? money(s.value) : fmtVal(s.value, s.key)) + "</b>";
       return target
         ? '<button type="button" class="cp-card" data-cp-goto="' + esc(target) + '">' + inner + "</button>"
         : '<div class="cp-card">' + inner + "</div>";
@@ -1233,11 +1407,13 @@
 
   /* ---------------- auth gates (no data before these pass) ---------------- */
   function renderSignIn() {
+    S.bareShell = true;
     paintShell('<div class="cp-panel"><h3>' + esc(T("Please sign in")) + "</h3><p>" +
       esc(T("This is the CEO area. Sign in with the CEO account to continue. No portal data is shown before sign-in.")) + "</p>" +
       '<p><a class="cp-btn cp-btn-primary" href="/login">' + esc(T("Sign in")) + "</a></p></div>");
   }
   function renderDenied(role) {
+    S.bareShell = true;
     paintShell('<div class="cp-panel"><h3>' + esc(T("No access")) + "</h3><p>" +
       esc(TF("Your account{role} does not have CEO portal access. Only the CEO (and Super Admin) can open this area.",
         { role: role ? " (" + TStatus(role) + ")" : "" })) + "</p>" +
@@ -1247,10 +1423,10 @@
     var b = bodyEl(); if (!b) return;
     b.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Authenticator (MFA) required")) + "</h3><p>" +
       esc(T("CEO approvals and portal data stay locked until an authenticator app is enrolled and verified for this account. This is a security rule — nothing is broken.")) + "</p>" +
-      (e ? '<p class="cp-muted cp-small">' + esc(e.message || String(e)) + "</p>" : "") +
+      (e ? '<p class="cp-muted cp-small">' + esc(plainError(e)) + "</p>" : "") +
       "<p><strong>" + esc(T("Next step:")) + "</strong> " +
       esc(T("open Settings, enrol the authenticator, enter the 6-digit code, then come back here and press Refresh.")) + "</p>" +
-      '<p><a class="cp-btn cp-btn-primary" href="/settings">' + esc(T("Open Settings to enrol authenticator")) + "</a> " +
+      '<p><a class="cp-btn cp-btn-primary" href="/settings?authenticator=1">' + esc(T("Open Settings to enrol authenticator")) + "</a> " +
       '<button class="cp-btn" id="cp-mfa-retry" type="button">' + esc(T("I have verified — Refresh")) + "</button></p></div>";
     var r = document.getElementById("cp-mfa-retry");
     if (r) r.addEventListener("click", loadSection);
@@ -1286,6 +1462,7 @@
     S.profile = profile;
     S.role = (profile && profile.role) || "";
     if (S.role !== "ceo" && S.role !== "super_admin") { renderDenied(S.role); return false; }
+    S.bareShell = false;
     return true;
   }
 
@@ -1624,21 +1801,27 @@
   }
   function userActions(row, i) {
     var dis = S.viewAs ? " disabled" : "";
-    var btn = function (act, txt, cls) {
+    var btn = function (act, txt, cls, always) {
       return '<button type="button" class="cp-btn cp-btn-sm ' + (cls || "") + '" data-cp-user="' +
-        act + '" data-idx="' + i + '"' + dis + ">" + txt + "</button>";
+        act + '" data-idx="' + i + '"' + (always ? "" : dis) + ">" + txt + "</button>";
     };
     var status = String(row.status || row.account_status || "").toLowerCase();
     var tick = row.blue_tick || row.is_blue_tick || row.verified_blue_tick;
     var approval = String(row.tutor_approval_status || row.institute_approval_status || "").toLowerCase();
     var awaiting = ["submitted", "pending", "draft", "changes_requested", "changes_required"].indexOf(approval) >= 0;
-    return btn("view", esc(T("View"))) +
+    var waiting = Number(row.pending_documents || 0);
+    return btn("view", esc(T("View")), "", true) +
+      btn("review_documents",
+        esc(T("Review Documents")) + (waiting ? " (" + waiting + " waiting)" : ""), "", true) +
+      btn(tick ? "blue_tick_remove" : "blue_tick_grant",
+        esc(tick ? "Remove Blue Tick" : "Assign Blue Tick"),
+        tick ? "cp-btn-danger" : "cp-btn-primary") +
+      btn("blue_tick_history", esc(T("Blue Tick History")), "", true) +
       (status === "suspended" || status === "banned" ? btn("restore", esc(T("Restore")))
         : btn("suspend", esc(T("Suspend")), "cp-btn-danger")) +
       (awaiting ? btn("final_approve", esc(T("Final approve")), "cp-btn-primary") +
         btn("final_changes", esc(T("Ask changes"))) +
         btn("final_reject", esc(T("Reject")), "cp-btn-danger") : "") +
-      btn(tick ? "blue_tick_remove" : "blue_tick_grant", esc(T(tick ? "Remove blue tick" : "Blue tick"))) +
       btn("view_as", esc(T("View as"))) + btn("password_reset", esc(T("Password reset")));
   }
   async function loadUsers(section) {
@@ -1654,6 +1837,10 @@
         return '<option value="' + st + '">' + esc(TStatus(st)) + "</option>";
       }).join("") + "</select></label></span>" +
       '<span><label class="cp-small">' + esc(T("Country")) + '<input class="cp-input" id="cp-country" placeholder="e.g. PK, GB, US"></label></span>' +
+      '<span><label class="cp-small">Blue Tick<select class="cp-select" id="cp-tick">' +
+      '<option value="">All — Verified and Unverified</option>' +
+      '<option value="verified">Verified only</option>' +
+      '<option value="unverified">Unverified only</option></select></label></span>' +
       '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-apply" type="button">' + esc(T("Apply")) + "</button></span>" +
       '</div></div><div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
@@ -1666,17 +1853,31 @@
           document.getElementById("cp-status").value,
           document.getElementById("cp-country").value.trim());
         S.currentRows = rows;
-        var realRows = rows.filter(function (r) { return !isTestRow(r); });
-        var testRows = rows.filter(isTestRow);
+        var tickFilter = document.getElementById("cp-tick").value;
+        var tickOk = function (r) {
+          var on = !!(r.blue_tick || r.is_blue_tick || r.verified_blue_tick);
+          return !tickFilter || (tickFilter === "verified") === on;
+        };
+        var realRows = rows.filter(function (r) { return !isTestRow(r) && tickOk(r); });
+        var testRows = rows.filter(function (r) { return isTestRow(r) && tickOk(r); });
+        var realAll = rows.filter(function (r) { return !isTestRow(r); });
+        var verifiedCount = realAll.filter(function (r) {
+          return !!(r.blue_tick || r.is_blue_tick || r.verified_blue_tick);
+        }).length;
         list.innerHTML = '<div class="cp-panel"><h3>' + esc(title) +
           ' <span class="cp-muted cp-small">(' + realRows.length + ")</span></h3>" +
-          genericTable(realRows, { actions: function (row) { return userActions(row, rows.indexOf(row)); },
+          '<p class="cp-muted">Blue Tick: <strong>' + verifiedCount + " Verified</strong> · <strong>" +
+          (realAll.length - verifiedCount) + " Unverified</strong>. " +
+          "Blue Tick is completely free. It is assigned or removed only by Admin, Super Admin or CEO, " +
+          "with a reason, after reviewing documents.</p>" +
+          genericTable(realRows, { maxCols: 8,
+            actions: function (row) { return userActions(row, rows.indexOf(row)); },
             empty: T("No matching records.") }) + "</div>" +
           (testRows.length
             ? '<div class="cp-panel"><h3>' + esc(T("Test / demo accounts")) +
               ' <span class="cp-badge-test">TEST</span> <span class="cp-muted cp-small">(' + testRows.length + ")</span></h3>" +
               '<p class="cp-muted cp-small">' + esc(T("Kept separate from real accounts and real totals.")) + "</p>" +
-              genericTable(testRows, { actions: function (row) { return userActions(row, rows.indexOf(row)); } }) + "</div>"
+              genericTable(testRows, { maxCols: 8, actions: function (row) { return userActions(row, rows.indexOf(row)); } }) + "</div>"
             : "");
         bindUserActions(rows, run);
         bindExports(rows, section);
@@ -1687,7 +1888,7 @@
     document.getElementById("cp-q").addEventListener("input", function () {
       clearTimeout(debounce); debounce = setTimeout(run, 450);
     });
-    ["cp-status"].forEach(function (id) {
+    ["cp-status", "cp-tick"].forEach(function (id) {
       document.getElementById(id).addEventListener("change", run);
     });
     run();
@@ -1703,6 +1904,8 @@
   async function handleUserAction(action, row, reload) {
     if (!row) return;
     if (action === "view") { showUserDetail(row, false); return; }
+    if (action === "review_documents") { reviewDocuments(row, reload); return; }
+    if (action === "blue_tick_history") { showBlueTickHistory(row); return; }
     if (guardViewAs()) return;
     if (action === "view_as") { startViewAs(row); return; }
     var uid = row.id || row.user_id || row.profile_id;
@@ -1791,7 +1994,7 @@
         }
         confirmed.modal.body.innerHTML =
           '<p class="cp-note" role="alert">' + esc(T("Password reset email was NOT sent.")) + " " +
-          esc(e && e.message ? e.message : String(e)) + "</p>" +
+          esc(plainError(e)) + "</p>" +
           '<p><button class="cp-btn" id="cp-reset-done" type="button">' + esc(T("Close")) + "</button></p>";
         document.getElementById("cp-reset-done").addEventListener("click", confirmed.modal.close);
       }
@@ -1800,22 +2003,120 @@
     var titles = {
       suspend: TF("Suspend {name}", { name: name }), restore: TF("Restore {name}", { name: name }),
       approve: TF("Approve {name}", { name: name }), reject: TF("Reject {name}", { name: name }),
-      blue_tick_grant: TF("Give blue tick to {name}", { name: name }),
-      blue_tick_remove: TF("Remove blue tick from {name}", { name: name })
+      blue_tick_grant: TF("Assign Blue Tick to {name}", { name: name }),
+      blue_tick_remove: TF("Remove Blue Tick from {name}", { name: name })
     };
     var hints = {
       suspend: T("They will lose access until restored."),
-      blue_tick_grant: T("Blue tick is completely free and means identity/qualification verified by Admin/Super Admin/CEO."),
-      blue_tick_remove: T("The verified blue tick will be removed.")
+      blue_tick_grant: T("Blue Tick is completely free and means identity and qualification were verified by Admin, Super Admin or CEO. An approved government ID and an approved qualification certificate or CV are required first — check Review Documents. Write the reason; it is saved in the Blue Tick history."),
+      blue_tick_remove: T("The Verified Blue Tick will be removed and the account will show Unverified. Write the reason; it is saved in the Blue Tick history.")
     };
     var reason2 = await askReason(titles[action] || action, hints[action] || "",
-      action === "suspend" || action === "reject");
+      ["suspend", "reject", "blue_tick_grant", "blue_tick_remove"].indexOf(action) >= 0);
     if (reason2 == null) return;
     try {
       await rpc("tuvio_ceo_user_action", { p_user_id: uid, p_action: action, p_reason: reason2 || null });
-      okMsg(TF("Done: {title}.", { title: titles[action] || action }));
+      okMsg(action === "blue_tick_grant" ? TF("{name} is now Verified (Blue Tick assigned).", { name: name })
+        : action === "blue_tick_remove" ? TF("{name} is now Unverified (Blue Tick removed).", { name: name })
+        : TF("Done: {title}.", { title: titles[action] || action }));
       if (reload) reload();
     } catch (e) { errMsg(e); }
+  }
+  function blueTickHistoryHtml(data, row) {
+    var apps = asArr(data && data.blue_tick);
+    var actions = asArr(data && data.ceo_actions).filter(function (a) {
+      return a.action === "blue_tick_grant" || a.action === "blue_tick_remove";
+    });
+    var current = apps.filter(function (a) { return a.status === "approved"; })[0] || apps[0];
+    var on = !!(row && (row.blue_tick || row.is_blue_tick || row.verified_blue_tick)) ||
+      !!(current && current.status === "approved" &&
+        (!current.expires_at || new Date(current.expires_at) > new Date()));
+    var events = actions.map(function (a) {
+      return { when: a.created_at, what: plainLabel(a.action), reason: a.reason };
+    });
+    apps.forEach(function (a) {
+      events.push({ when: a.decided_at || a.updated_at || a.created_at,
+        what: "Blue Tick application — " + plainLabel(a.status || "pending"),
+        reason: a.reason });
+    });
+    events.sort(function (x, y) { return String(y.when || "").localeCompare(String(x.when || "")); });
+    return '<p>Current status: ' + blueTickPill({ blue_tick: on }) + "</p>" +
+      (current && current.expires_at
+        ? '<p class="cp-muted cp-small">Verified until ' + esc(fmtDate(current.expires_at)) + ".</p>" : "") +
+      (events.length
+        ? '<div class="cp-scroll"><table class="cp-table"><thead><tr><th>Date</th><th>Change</th><th>Reason</th></tr></thead><tbody>' +
+          events.map(function (e) {
+            return "<tr><td>" + esc(fmtDate(e.when)) + "</td><td>" + esc(e.what) +
+              "</td><td>" + esc(e.reason || "—") + "</td></tr>";
+          }).join("") + "</tbody></table></div>"
+        : '<p class="cp-muted">No Blue Tick history yet. Assign or remove actions, with their reasons, will appear here.</p>');
+  }
+  async function showBlueTickHistory(row) {
+    var uid = row.id || row.user_id || row.profile_id;
+    var name = row.display_name || row.full_name || row.name || row.email || "Account";
+    var m = openModal("Blue Tick History — " + name,
+      '<p class="cp-muted">' + esc(T("Loading…")) + "</p>");
+    if (!m) return;
+    try {
+      var data = await rpc("tuvio_ceo_user_detail", { p_user_id: uid });
+      m.body.innerHTML = blueTickHistoryHtml(isObj(data) ? data : {}, row);
+    } catch (e) {
+      m.body.innerHTML = '<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>";
+    }
+  }
+  /* Review Documents for one Teacher/Student/Academy/Company account:
+     every submitted document, view in the viewer, approve / ask
+     resubmit / reject with a reason (existing guarded RPC). */
+  async function reviewDocuments(row, reload) {
+    var uid = row.id || row.user_id || row.profile_id;
+    var name = row.display_name || row.full_name || row.name || row.email || "Account";
+    var m = openModal("Review Documents — " + name,
+      '<p class="cp-muted">' + esc(T("Loading…")) + "</p>");
+    if (!m) return;
+    var render = async function () {
+      try {
+        var data = await rpc("tuvio_ceo_user_detail", { p_user_id: uid });
+        var docs = asArr(isObj(data) ? data.documents : []);
+        if (!docs.length) {
+          m.body.innerHTML = '<p>Blue Tick status: ' + blueTickPill(row) + "</p>" +
+            '<p class="cp-muted">No documents submitted yet. Blue Tick can be assigned only after an approved government ID and an approved qualification certificate or CV.</p>';
+          return;
+        }
+        m.body.innerHTML = '<p>Blue Tick status: ' + blueTickPill(row) + "</p>" +
+          '<p class="cp-muted">Check each document, then Approve, Ask resubmit or Reject. Every decision needs a reason where shown and is recorded. After the government ID and qualification/CV are approved, use Assign Blue Tick on the management page.</p>' +
+          docs.map(function (d, di) {
+            return '<div class="cp-setting"><span class="cp-setting-name"><strong>' +
+              esc(plainLabel(d.kind || "document")) + '</strong> <span class="cp-pill">' +
+              esc(TStatus(d.status || "")) + '</span><div class="cp-muted cp-small">Submitted ' +
+              esc(fmtDate(d.created_at)) +
+              (d.review_reason ? " · " + esc(d.review_reason) : "") + "</div></span>" +
+              '<span class="cp-row" style="flex:1 1 260px">' +
+              '<button type="button" class="cp-btn cp-btn-sm" data-cp-rd-view="' + di + '">View document</button>' +
+              (S.viewAs ? "" :
+                '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-rd="approved" data-idx="' + di + '">Approve</button>' +
+                '<button type="button" class="cp-btn cp-btn-sm" data-cp-rd="changes_required" data-idx="' + di + '">Ask resubmit</button>' +
+                '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" data-cp-rd="rejected" data-idx="' + di + '">Reject</button>') +
+              "</span></div>";
+          }).join("");
+        m.body.querySelectorAll("[data-cp-rd-view]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openDocViewer(docs[Number(btn.dataset.cpRdView)], docs,
+              S.viewAs ? null : function (d, dec) {
+                return decideDocument(d, dec, function () { render(); if (reload) reload(); });
+              });
+          });
+        });
+        m.body.querySelectorAll("[data-cp-rd]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            var done = await decideDocument(docs[Number(btn.dataset.idx)], btn.dataset.cpRd, null);
+            if (done) { render(); if (reload) reload(); }
+          });
+        });
+      } catch (e) {
+        m.body.innerHTML = '<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>";
+      }
+    };
+    render();
   }
   async function showUserDetail(row, readOnly) {
     var uid = row.id || row.user_id || row.profile_id;
@@ -1843,7 +2144,9 @@
                 esc(T("View document")) + "</button></div>";
             }).join("") + "</div>"
           : "") +
-        sectionsHtml(extra, ["Documents"]) +
+        '<div class="cp-panel"><h3>Blue Tick</h3>' + blueTickHistoryHtml(extra, row) + "</div>" +
+        sectionsHtml(extra, ["Documents", "Blue Tick", "Ceo Actions", "Documents Viewer",
+          "Password Reset Requests", "Effective Permissions"]) +
         (readOnly ? "" :
           '<div class="cp-panel"><h3>' + esc(T("Edit basic details")) + '</h3><div class="cp-row">' +
           '<span><label class="cp-small">' + esc(T("Name")) + '<input class="cp-input" id="cp-edit-name" value="' +
@@ -2013,7 +2316,7 @@
           stage.innerHTML = '<p><a class="cp-btn cp-btn-primary" target="_blank" rel="noopener" href="' +
             esc(got.url) + '">' + esc(T("Open document")) + "</a></p>";
       } catch (e) {
-        stage.innerHTML = '<p class="cp-note" role="alert">' + esc(e.message || String(e)) + "</p>";
+        stage.innerHTML = '<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>";
       }
     };
     render();
@@ -2190,7 +2493,7 @@
               return '<button type="button" class="cp-btn cp-btn-sm" data-cp-tick-docs="' + i + '">' +
                 esc(T("View documents")) + "</button>" +
                 '<button type="button" class="cp-btn cp-btn-sm cp-btn-primary" data-cp-tick="grant" data-idx="' + i + '"' + dis + ">" +
-                esc(T("Give blue tick")) + "</button>" +
+                esc(T("Assign Blue Tick")) + "</button>" +
                 '<button type="button" class="cp-btn cp-btn-sm cp-btn-danger" data-cp-tick="remove" data-idx="' + i + '"' + dis + ">" +
                 esc(T("Reject")) + "</button>";
             }
@@ -2240,10 +2543,10 @@
             var row = ticks[Number(btn.dataset.idx)];
             var grant = btn.dataset.cpTick === "grant";
             var reason = await confirmModal(
-              TF(grant ? "Give blue tick to {name}" : "Reject blue tick — {name}",
+              TF(grant ? "Assign Blue Tick to {name}" : "Reject Blue Tick — {name}",
                 { name: row.display_name || row.email || row.user_id }),
-              '<p class="cp-muted">' + esc(T("Blue tick is completely free and means identity/qualification verified by Admin/Super Admin/CEO.")) + "</p>",
-              grant ? T("Give blue tick") : T("Reject"), !grant);
+              '<p class="cp-muted">' + esc(T("Blue Tick is completely free and means identity and qualification were verified by Admin, Super Admin or CEO. Write the reason; it is saved in the Blue Tick history.")) + "</p>",
+              grant ? T("Assign Blue Tick") : T("Reject"), true);
             if (reason == null) return;
             try {
               await rpc("tuvio_ceo_user_action", {
@@ -2251,7 +2554,7 @@
                 p_action: grant ? "blue_tick_grant" : "blue_tick_remove",
                 p_reason: reason || null
               });
-              okMsg(T("Done.")); run();
+              okMsg(grant ? T("Blue Tick assigned — account is now Verified.") : T("Blue Tick request rejected.")); run();
             } catch (e) { errMsg(e); }
           });
         });
@@ -2774,7 +3077,7 @@
                 var metrics = await rpc("tuvio_ad_campaign_metrics", { p_campaign_id: c.id });
                 m.body.innerHTML = isObj(metrics) ? kvHtml(metrics) +
                   sectionsHtml(metrics, []) : "<p>" + esc(fmtVal(metrics)) + "</p>";
-              } catch (e) { m.body.innerHTML = '<p class="cp-note">' + esc(e.message || String(e)) + "</p>"; }
+              } catch (e) { m.body.innerHTML = '<p class="cp-note">' + esc(plainError(e)) + "</p>"; }
               return;
             }
             if (guardViewAs()) return;
@@ -2839,8 +3142,21 @@
       var rows = findRows(data, cfg.keys);
       S.currentRows = rows;
       var series = findRows(data, ["daily", "daily_activity", "series", "trend", "by_day", "by_month", "monthly"]);
+      var plainSummary = "";
+      if (section === "reports") {
+        var ov = isObj(data.overview) ? data.overview : {};
+        var bits = [];
+        if (data.payments_enabled != null)
+          bits.push("Payment Status: <strong>" + (data.payments_enabled ? "On" : "Off") + "</strong>");
+        if (ov.commission_percent != null)
+          bits.push("Marketplace Commission: <strong>" + esc(fmtVal(ov.commission_percent, "commission_percent")) + "</strong>");
+        if (ov.verification_fee_enabled != null)
+          bits.push("Verification Fee: <strong>" + (ov.verification_fee_enabled ? "On" : "Off — Blue Tick is free") + "</strong>");
+        if (bits.length)
+          plainSummary = '<div class="cp-panel"><p>' + bits.join(" · ") + "</p></div>";
+      }
       document.getElementById("cp-list").innerHTML =
-        statCards(data, cardLink) +
+        plainSummary + statCards(data, cardLink) +
         (series.length ? '<div class="cp-panel"><h3>' + esc(T("Trend")) + "</h3>" + chartSvg(series) + "</div>" : "") +
         (rows.length ? '<div class="cp-panel"><h3>' + esc(T("Records")) + ' <span class="cp-muted cp-small">(' +
           rows.length + ")</span></h3>" + genericTable(rows) + "</div>" : "") +
@@ -2881,8 +3197,21 @@
         rows = findRows(data, cfg.keys);
       }
       S.currentRows = rows;
+      var plainSummary = "";
+      if (section === "reports") {
+        var ov = isObj(data.overview) ? data.overview : {};
+        var bits = [];
+        if (data.payments_enabled != null)
+          bits.push("Payment Status: <strong>" + (data.payments_enabled ? "On" : "Off") + "</strong>");
+        if (ov.commission_percent != null)
+          bits.push("Marketplace Commission: <strong>" + esc(fmtVal(ov.commission_percent, "commission_percent")) + "</strong>");
+        if (ov.verification_fee_enabled != null)
+          bits.push("Verification Fee: <strong>" + (ov.verification_fee_enabled ? "On" : "Off — Blue Tick is free") + "</strong>");
+        if (bits.length)
+          plainSummary = '<div class="cp-panel"><p>' + bits.join(" · ") + "</p></div>";
+      }
       document.getElementById("cp-list").innerHTML =
-        statCards(data, cardLink) +
+        plainSummary + statCards(data, cardLink) +
         '<div class="cp-panel"><h3>' + esc(T(cfg.title)) +
         ' <span class="cp-muted cp-small">(' + rows.length + ")</span></h3>" +
         genericTable(rows, { empty: TF("No {title} rows returned yet — counts above are from the overview.", { title: T(cfg.title) }) }) +
@@ -2950,11 +3279,32 @@
         var data = await rpc("tuvio_ceo_audit_list",
           { p_limit: Number(document.getElementById("cp-limit").value) });
         var rows = findRows(data, ["logs", "audit", "entries", "items", "rows"]);
-        S.currentRows = rows;
+        /* Plain English only: no record numbers, account numbers or raw detail. */
+        var plainRows = rows.map(function (r) {
+          return {
+            when: r.created_at,
+            done_by: r.actor_name || r.actor_email || "System",
+            role: plainLabel(r.actor_role || ""),
+            action: plainLabel(r.action || ""),
+            area: plainLabel(r.entity || ""),
+            details: plainValue(r.detail, "detail")
+          };
+        });
+        S.currentRows = plainRows;
         list.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Audit entries")) + ' <span class="cp-muted cp-small">(' +
           rows.length + ")</span></h3>" +
-          genericTable(rows, { maxCols: 9, empty: T("No audit entries returned.") }) + "</div>";
-        bindExports(rows, "audit-logs");
+          (plainRows.length
+            ? '<div class="cp-scroll"><table class="cp-table"><thead><tr>' +
+              ["When", "Done By", "Role", "Action", "Area", "Details"].map(function (h) {
+                return "<th>" + h + "</th>";
+              }).join("") + "</tr></thead><tbody>" +
+              plainRows.map(function (r) {
+                return "<tr><td>" + esc(fmtDate(r.when)) + "</td><td>" + esc(r.done_by) +
+                  "</td><td>" + esc(r.role || "—") + "</td><td>" + esc(r.action) +
+                  "</td><td>" + esc(r.area || "—") + "</td><td>" + esc(r.details) + "</td></tr>";
+              }).join("") + "</tbody></table></div>"
+            : '<p class="cp-muted">' + esc(T("No audit entries returned.")) + "</p>") + "</div>";
+        bindExports(plainRows, "audit-logs");
       } catch (e) { list.innerHTML = ""; errMsg(e); }
     };
     document.getElementById("cp-limit").addEventListener("change", run);
@@ -2992,7 +3342,12 @@
     if (Array.isArray(value)) { out.push({ path: path, value: value, type: "list" }); return out; }
     if (typeof value === "boolean") { out.push({ path: path, value: value, type: "switch" }); return out; }
     if (typeof value === "number") { out.push({ path: path, value: value, type: "number" }); return out; }
-    out.push({ path: path, value: value == null ? "" : String(value), type: "text" });
+    var text = value == null ? "" : String(value);
+    if (/^\s*[\{\[]/.test(text)) {
+      try { return settingFields(JSON.parse(text), path, out); }
+      catch (e) { out.push({ path: path, value: text, type: "readonly" }); return out; }
+    }
+    out.push({ path: path, value: text, type: "text" });
     return out;
   }
   function settingControl(settingKey, field, id) {
@@ -3000,8 +3355,9 @@
     var fullKey = [settingKey].concat(field.path).join(".");
     var paymentsLocked = /payments?_enabled|payouts?_enabled|blue_tick_fee/i.test(fullKey) ||
       (settingKey === "payments_status" && /status/i.test(leaf));
-    var labelHtml = '<span class="cp-setting-name"><strong>' + esc(tLabel(leaf)) + "</strong>" +
-      '<div class="cp-muted cp-small">' + esc(fullKey) + "</div></span>";
+    var labelHtml = '<span class="cp-setting-name"><strong>' +
+      esc(plainLabel(fullKey) !== plainLabel(leaf) && field.path.length
+        ? plainLabel(leaf) : plainLabel(fullKey)) + "</strong></span>";
     var ctl;
     if (field.type === "switch") {
       ctl = '<label class="cp-switch"><input type="checkbox" id="' + id + '" data-cp-field="' + id + '"' +
@@ -3018,6 +3374,9 @@
         '"' + (S.viewAs ? " disabled" : "") + ">" +
         esc(field.value.map(function (v) { return isObj(v) ? fmtVal(v) : String(v); }).join("\n")) +
         '</textarea><div class="cp-muted cp-small">' + esc(T("One value per line.")) + "</div>";
+    } else if (field.type === "readonly") {
+      ctl = '<span class="cp-small">' + esc(plainValue(field.value)) + "</span>" +
+        '<div class="cp-muted cp-small">' + esc(T("Managed by the system — shown in plain words.")) + "</div>";
     } else {
       var options = null;
       for (var i = 0; i < SETTING_ENUMS.length; i++)
@@ -3033,7 +3392,7 @@
           (paymentsLocked || S.viewAs ? " disabled" : "") + ">" +
           options.map(function (o) {
             return '<option value="' + esc(o) + '"' + (o === field.value ? " selected" : "") + ">" +
-              esc(TStatus(o)) + "</option>";
+              esc(plainLabel(o)) + "</option>";
           }).join("") + "</select>" +
           (paymentsLocked ? '<div class="cp-muted cp-small">' +
             esc(T("Payments stay OFF until Stripe verification, testing and final owner approval.")) + "</div>" : "");
@@ -3064,8 +3423,7 @@
         var groups = {};
         rows.forEach(function (r, i) {
           var key = String(r.key || r.name || r.setting_key || ("setting_" + i));
-          var group = r.group || r.category || r.section ||
-            (key.indexOf(".") > 0 ? key.split(".")[0] : key.split("_")[0]);
+          var group = r.group || r.category || r.section || key;
           (groups[group] = groups[group] || []).push({ row: r, key: key, idx: i });
         });
         var fieldMeta = {}; /* fieldId -> {settingIdx, field} */
@@ -3078,9 +3436,10 @@
               groups[g].map(function (item) {
                 var v = pick(item.row, ["value", "setting_value", "val"]);
                 var fields = settingFields(v, [], []);
-                return "<h3>" + esc(tLabel(item.key)) +
-                  ' <span class="cp-muted cp-small">' + esc(item.key) + "</span></h3>" +
-                  (item.row.description ? '<p class="cp-muted cp-small">' + esc(item.row.description) + "</p>" : "") +
+                return (plainLabel(item.key) !== plainLabel(g)
+                  ? "<h3>" + esc(plainLabel(item.key)) + "</h3>" : "") +
+                  (item.row.description && !/[_\{\}]/.test(item.row.description)
+                    ? '<p class="cp-muted cp-small">' + esc(item.row.description) + "</p>" : "") +
                   fields.map(function (field, fi) {
                     var id = "cp-setting-" + item.idx + "-" + fi;
                     fieldMeta[id] = { settingIdx: item.idx, field: field };
@@ -3088,7 +3447,7 @@
                   }).join("") +
                   '<p><button class="cp-btn cp-btn-primary cp-btn-sm" type="button" data-cp-save-setting="' +
                   item.idx + '" data-key="' + esc(item.key) + '"' + (S.viewAs ? " disabled" : "") +
-                  ">" + esc(TF("Save {key}", { key: tLabel(item.key) })) + "</button></p>";
+                  ">" + esc(TF("Save {key}", { key: plainLabel(item.key) })) + "</button></p>";
               }).join("") + "</div>";
           }).join("");
         list.querySelectorAll('input[type="checkbox"][data-cp-field]').forEach(function (box) {
@@ -3110,13 +3469,15 @@
               var field = fieldMeta[id].field;
               var el = document.getElementById(id);
               var v;
-              if (field.type === "switch") v = el.checked;
+              if (!el && field.type !== "readonly") return;
+              if (field.type === "readonly") v = field.value;
+              else if (field.type === "switch") v = el.checked;
               else if (field.type === "number") v = el.value === "" ? 0 : Number(el.value);
               else if (field.type === "list")
                 v = el.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
               else if (el.dataset.cpBoolString) v = el.checked ? "true" : "false";
               else v = el.value;
-              summary.push(tLabel(field.path.length ? field.path[field.path.length - 1] : btn.dataset.key) +
+              summary.push(plainLabel(field.path.length ? field.path[field.path.length - 1] : btn.dataset.key) +
                 ": " + (typeof v === "boolean" ? (v ? T("On") : T("Off")) : fmtVal(v)));
               if (!field.path.length) { value = v; return; }
               var cursor = value;
@@ -3125,7 +3486,7 @@
                 else { cursor[part] = isObj(cursor[part]) ? cursor[part] : {}; cursor = cursor[part]; }
               });
             });
-            var reason = await confirmModal(TF("Save setting {key}", { key: tLabel(btn.dataset.key) }),
+            var reason = await confirmModal(TF("Save setting {key}", { key: plainLabel(btn.dataset.key) }),
               '<div class="cp-panel">' + summary.map(function (line) {
                 return "<div>" + esc(line) + "</div>";
               }).join("") + "</div>",
@@ -3134,7 +3495,7 @@
             btn.disabled = true;
             try {
               await rpc("tuvio_ceo_settings_save", { p_key: btn.dataset.key, p_value: value });
-              okMsg(TF("Setting saved: {key}.", { key: tLabel(btn.dataset.key) }));
+              okMsg(TF("Setting saved: {key}.", { key: plainLabel(btn.dataset.key) }));
               run();
             } catch (e) { btn.disabled = false; errMsg(e); }
           });
@@ -3183,7 +3544,7 @@
       }
     } catch (e) {
       paintShell('<div class="cp-panel"><h3>' + esc(T("Could not open CEO portal")) + "</h3><p>" +
-        esc(e && e.message ? e.message : String(e)) + "</p></div>");
+        esc(plainError(e)) + "</p></div>");
     }
     booting = false;
   }
@@ -3211,7 +3572,29 @@
   var lastRouteWasCeo = false;
   function routeTick() {
     var onCeo = isCeoRoute();
-    if (!onCeo) { lastRouteWasCeo = false; return; }
+    if (!onCeo) {
+      lastRouteWasCeo = false;
+      try { sessionStorage.removeItem("cmt-ceo-en-reloaded"); } catch (e) {}
+      return;
+    }
+    /* English only: if the page was loaded in another language and the
+       app navigated here without a reload (login -> #/ceo), reload once
+       on /ceo so index.html forces English chrome too. The stored site
+       language is untouched; other pages keep it. */
+    if (!window.__cmtCeoEnForced) {
+      var storedLang = "en", already = false;
+      try {
+        storedLang = localStorage.getItem("leresta-ui-lang") ||
+          localStorage.getItem("tuvio-lang") || "en";
+        already = !!sessionStorage.getItem("cmt-ceo-en-reloaded");
+      } catch (e) {}
+      if (storedLang !== "en" && !already) {
+        try { sessionStorage.setItem("cmt-ceo-en-reloaded", "1"); } catch (e) {}
+        normalizeCeoUrl();
+        location.replace(location.pathname + location.search);
+        return;
+      }
+    }
     normalizeCeoUrl();
     if (document.getElementById("cp-root")) { cleanupStrays(); lastRouteWasCeo = true; return; }
     var main = document.getElementById("main");

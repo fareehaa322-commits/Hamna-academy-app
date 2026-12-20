@@ -831,7 +831,7 @@
   }
 
   var NAV = [
-    ["staff", tt("Staff Management", "اسٹاف مینجمنٹ"), ["ceo", "super_admin", "admin"], "staff.view"],
+    ["staff", tt("Staff Management", "اسٹاف مینجمنٹ"), ["super_admin", "admin"], "staff.view"],
     ["support-manager", tt("Support Manager", "سپورٹ مینیجر"), ["support_manager", "admin", "super_admin"], "support.view"],
     ["moderator", tt("Moderator", "ماڈریٹر"), ["content_moderator", "admin", "super_admin"], "posts.view"],
     ["verification", tt("Verification", "تصدیق"), ["verification_officer", "admin", "super_admin"], "documents.view"]
