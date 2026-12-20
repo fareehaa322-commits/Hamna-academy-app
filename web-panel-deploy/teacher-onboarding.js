@@ -167,12 +167,13 @@ async function renderWizard(host){
    "<p><b>Automatic identity scan — one sequence:</b> ① ID card <b>front</b> → ② ID card <b>back</b> → ③ <b>liveness picture</b> (live face). Tap <b>Allow camera</b> once; each picture captures itself when clear and steady, all three upload automatically, and the next page opens by itself. No file upload, no capture button.</p>"+
    '<ol id="cmt-scan-seq" style="margin:8px 0 8px 18px;line-height:1.9"><li data-seq="front">ID card — front</li><li data-seq="back">ID card — back</li><li data-seq="liveness">Liveness picture (live face)</li></ol>'+
    '<h3 id="cmt-scan-phase">Tap Allow camera to start — ID card front</h3>'+
-   '<div style="position:relative;max-width:520px"><video id="cmt-scan-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000"></video>'+
-   '<div id="cmt-scan-guide" style="display:none;position:absolute;inset:12% 6%;border:3px dashed #fff;border-radius:12px;pointer-events:none"></div></div>'+
+   '<div id="cmt-scan-wrap" style="position:relative;width:100%;max-width:560px;aspect-ratio:85.6/54;background:#000;border-radius:14px;overflow:hidden"><video id="cmt-scan-video" playsinline muted style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000"></video>'+
+   '<div id="cmt-scan-guide" style="display:none;position:absolute;inset:4%;border:3px dashed #fff;border-radius:12px;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.45)"></div></div>'+
+   "<p><b>Card ko chaura (landscape) rakhen</b> — poora ID card dashed box ke andar fit karen. / Hold the card sideways so the whole card fits inside the dashed box.</p>"+
    '<div style="position:relative;max-width:420px"><video id="cmt-face-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000;transform:scaleX(-1)"></video>'+
    '<div id="cmt-face-guide" style="display:none;position:absolute;inset:8% 22%;border:3px dashed #fff;border-radius:50%;pointer-events:none"></div></div>'+
    "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp. For liveness keep your whole face inside the oval, good light. <b>Hold steady — capture is automatic.</b> Presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
-   btn("cmt-scan-allow","Allow camera & start scan")+btn("cmt-scan-retake","Retake current")+btn("cmt-scan-stop","Close camera")+
+   btn("cmt-scan-allow","Allow camera & start scan")+btn("cmt-scan-retake","Retake current")+btn("cmt-scan-stop","Close camera")+'<button id="cmt-scan-manual" type="button" class="btn" style="display:none;margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px">Capture now</button>'+
    '<div id="cmt-scan-quality"></div><canvas id="cmt-scan-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
    '<div id="cmt-face-quality"></div><canvas id="cmt-face-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
    '<button id="cmt-scan-upload" type="button" class="btn" style="display:none;margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px">Retry upload</button>'+
@@ -430,25 +431,50 @@ function wireWizard(s,myCerts){
   stopAuto("id");var prev=null,steady=0,busy=false;
   var status=function(txt){var e=document.getElementById("cmt-scan-quality");if(e)e.innerHTML="<p>"+txt+"</p>";};
   status("Camera open — fit the whole card inside the dashed guide and hold steady. Capture is automatic.");
+  var loopStart=Date.now();var mb=document.getElementById("cmt-scan-manual");if(mb)mb.style.display="none";
+  window.__cmtIdManual=function(){var v=document.getElementById("cmt-scan-video");if(!v||!v.videoWidth)return;
+    var wrap=document.getElementById("cmt-scan-wrap"),cw=wrap?wrap.clientWidth:560,ch=wrap?wrap.clientHeight:Math.round(cw*54/85.6);
+    var scale=Math.max(cw/v.videoWidth,ch/v.videoHeight),visW=cw/scale,visH=ch/scale;
+    var sx=(v.videoWidth-visW)/2+visW*0.04,sy=(v.videoHeight-visH)/2+visH*0.04,sw=visW*0.92,sh=visH*0.92;
+    var probe=document.createElement("canvas");probe.width=Math.round(sw);probe.height=Math.round(sh);
+    probe.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,probe.width,probe.height);
+    stopAuto("id");var canvas=document.getElementById("cmt-scan-canvas");
+    canvas.width=probe.width;canvas.height=probe.height;canvas.getContext("2d").drawImage(probe,0,0);canvas.style.display="block";
+    capturedQuality=qualityOf(probe);
+    canvas.toBlob(function(b){capturedBlob=b;
+      if(scanPhase==="front"){idFrontBlob=b;scanPhase="back";}else if(scanPhase==="back"){idBackBlob=b;scanPhase="liveness";}
+      idOk=!!(idFrontBlob&&idBackBlob);scanLockUpdate();
+      if(scanPhase==="back"){status("<b>Front captured ✓ Flip the card over</b> — back scan starts automatically in 3 seconds…");
+        setTimeout(function(){var vv=document.getElementById("cmt-scan-video");if(scanPhase==="back"&&vv&&vv.srcObject)autoIdLoop();},3000);}
+      else if(scanPhase==="liveness"){stopVideoStream(v);v.style.display="none";
+        var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";
+        status("<b>ID front + back captured ✓</b> Opening liveness camera automatically…");
+        startLiveness().catch(function(e){msg("cmt-ob-msg","Allow the front camera for the liveness picture: "+(e.message||e));});}
+    },"image/jpeg",0.92);};
   autoTimers.id=setInterval(async function(){
    if(busy||idOk)return;busy=true;
+   if(Date.now()-loopStart>12000){var mb2=document.getElementById("cmt-scan-manual");if(mb2&&mb2.style.display==="none"){mb2.style.display="inline-block";status("Auto scan slow hai — card box mein fit karke <b>Capture now</b> dabayen. / If auto capture is slow, fit the card in the box and tap Capture now.");}}
    try{
     var v=document.getElementById("cmt-scan-video");
     if(!v||!v.videoWidth){busy=false;return;}
     var probe=document.createElement("canvas");
-    var sx=v.videoWidth*0.06,sy=v.videoHeight*0.12,sw=v.videoWidth*0.88,sh=v.videoHeight*0.76;
+    /* map dashed guide (inset 4% of card-ratio wrap, object-fit:cover) back to video pixels */
+    var wrap=document.getElementById("cmt-scan-wrap"),cw=wrap?wrap.clientWidth:560,ch=wrap?wrap.clientHeight:Math.round(cw*54/85.6);
+    var scale=Math.max(cw/v.videoWidth,ch/v.videoHeight),visW=cw/scale,visH=ch/scale;
+    var sx=(v.videoWidth-visW)/2+visW*0.04,sy=(v.videoHeight-visH)/2+visH*0.04,sw=visW*0.92,sh=visH*0.92;
     probe.width=Math.round(sw);probe.height=Math.round(sh);
     probe.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,probe.width,probe.height);
     var q=qualityOf(probe),sig=frameSig(probe),diff=sigDiff(prev,sig);prev=sig;
     /* card present+clear: no quality flags, enough detail/edges (text), good brightness */
-    var clear=!q.flags.length&&q.blur_variance>=120&&q.score>=70;
+    var clear=q.brightness>=35&&q.brightness<=242&&q.blur_variance>=40; /* mobile-friendly: real cards in home light */
     if(!clear){steady=0;
-     status(q.flags.length?("Not clear yet ("+esc(q.flags.join(", ").replace(/_/g," "))+" ) — adjust light/angle, keep the whole card in the guide."):
-       "Card not detected clearly yet — fill the guide with the card, avoid glare, keep text sharp.");
+     status(q.brightness<35?"Too dark — zyada roshni mein card rakhen / move to brighter light.":
+       q.brightness>242?"Glare — card thora sa ghumayen / tilt the card slightly to remove glare.":
+       "Card box ke andar fit karen aur phone steady rakhen / fit the whole card in the box, hold steady.");
      busy=false;return;}
-    if(diff>7){steady=0;status("Card detected ✓ — hold steady…");busy=false;return;}
+    if(diff>14){steady=0;status("Card detected ✓ — hold steady…");busy=false;return;}
     steady++;
-    if(steady<3){status("Card detected ✓ — hold steady… ("+steady+"/3)");busy=false;return;}
+    if(steady<2){status("Card detected ✓ — hold steady… ("+steady+"/2)");busy=false;return;}
     /* capture automatically */
     stopAuto("id");
     var canvas=document.getElementById("cmt-scan-canvas");
@@ -476,7 +502,7 @@ function wireWizard(s,myCerts){
   },450);
  }
  async function startIdCamera(){
-   var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+   var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280},height:{ideal:720}},audio:false});
    streams.push(stream);var v=document.getElementById("cmt-scan-video");
    v.srcObject=stream;v.style.display="block";document.getElementById("cmt-scan-guide").style.display="block";
    await v.play();autoIdLoop();scanLockUpdate();}
@@ -503,6 +529,7 @@ function wireWizard(s,myCerts){
      var v2=document.getElementById("cmt-scan-video");
      if(v2&&v2.srcObject)autoIdLoop();else await startIdCamera();}
    scanLockUpdate();});
+ on("cmt-scan-manual",function(){if(window.__cmtIdManual)window.__cmtIdManual();});
  on("cmt-scan-stop",function(){stopStreams();
    ["cmt-scan-video","cmt-face-video"].forEach(function(id){var v=document.getElementById(id);if(v)v.style.display="none";});
    ["cmt-scan-guide","cmt-face-guide"].forEach(function(id){var g=document.getElementById(id);if(g)g.style.display="none";});});
