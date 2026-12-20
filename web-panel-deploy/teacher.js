@@ -10,7 +10,7 @@ var rpc=async function(n,a){var c=db();if(!c)throw new Error("not_configured");v
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
 var money=function(n){return "$"+Number(n||0).toFixed(2);};
 var ROUTES={"/tutor/onboarding":1,"/tutor/blue-tick":1,"/tutor/bank":1,"/tutor/earnings":1,"/tutor/trust":1,"/admin/teacher-portal":1};
-var ALLOWED_RESTRICTED={"/tutor/onboarding":1,"/tutor/documents":1,"/tutor/profile":1,"/tutor/trust":1,"/tutor/blue-tick":1,"/settings":1,"/support":1,"/notifications":1,"/login":1,"/register":1};
+var ALLOWED_RESTRICTED={"/tutor/onboarding":1,"/tutor/documents":1,"/tutor/profile":1,"/tutor/trust":1,"/tutor/blue-tick":1,"/tutor/overview":1,"/tutor/dashboard":1,"/tutor/students":1,"/tutor/schedule":1,"/tutor/attendance":1,"/tutor/points-credits":1,"/tutor/subscription":1,"/tutor/verification":1,"/tutor/earnings":1,"/tutor/bank":1,"/tutor/availability":1,"/settings":1,"/support":1,"/notifications":1,"/messages":1,"/credits":1,"/login":1,"/register":1};
 var state={checked:false,restricted:false,role:null};
 
 function shell(title,body){
@@ -27,27 +27,27 @@ async function profile(){var c=db();if(!c)return null;var u=await c.auth.getUser
 
 async function mountOnboarding(el){
   var s=await rpc("tuvio_teacher_onboarding_status");
-  var missing=(s.missing||[]).join(", ")||"none";
+  var missing=(s.missing||[]).map(function(x){return String(x).replace(/_/g," ");}).join(", ")||"none";var doneSubmit=(s.status==="submitted"||s.approval_status==="submitted"||s.approval_status==="under_review"||s.approved||s.approval_status==="approved");var suspended=(s.approval_status==="suspended");
   el.innerHTML=shell("Teacher onboarding",
-    card("Application status","<p>Status: <b>"+esc(s.status)+"</b> · Approval: <b>"+esc(s.approval_status)+"</b></p>"+
+    card("Application status","<p>Status: <b>"+esc(String(s.status||"").replace(/_/g," "))+"</b> · Approval: <b>"+esc(String(s.approval_status||"").replace(/_/g," "))+"</b></p>"+(doneSubmit&&!s.approved?"<p><b>Submitted — waiting for approval.</b> You will get a response within 24–48 hours. You do not need to submit again.</p>":"")+(suspended?"<p><b>Your account is suspended.</b> Please contact Support.</p>":"")+
       (s.restricted?"<p>Your account is restricted to onboarding, verification status, settings and support until approved. You cannot publish, send offers or take bookings yet.</p>":"<p>Approved — full teacher dashboard is open.</p>")+
       "<p>Still needed: <b>"+esc(missing)+"</b></p>"+
       (s.review_reason?"<p>Reviewer note: "+esc(s.review_reason)+"</p>":"")+
       '<p><a href="/tutor/documents">Upload profile photo, government ID and certificates</a></p>'+
-      "<p>Documents: "+esc((s.documents||[]).map(function(d){return d.kind+" ("+d.status+")";}).join(", ")||"none uploaded")+"</p>")+
+      "<p>Documents: "+esc((s.documents||[]).map(function(d){return String(d.kind).replace(/_/g," ")+" ("+String(d.status).replace(/_/g," ")+")";}).join(", ")||"none uploaded")+"</p>")+
     card("Your details",
       field("tp-legal","Full legal name","text",s.legal_name)+
       field("tp-cc","Country of residence (2-letter code, e.g. PK, GB, US)","text",s.country_code,'maxlength="2"')+
       field("tp-country","Country name","text",s.country_name)+
       field("tp-exp","Teaching experience (years)","number",s.experience_years,'min="0" max="70"')+
       field("tp-subjects","Subjects you teach (comma separated)","text",(s.subjects||[]).join(", "))+
-      btn("tp-save","Save details")+btn("tp-submit","Submit for approval")));
+      btn("tp-save","Save details")+(doneSubmit||suspended?"":btn("tp-submit","Submit for approval"))));
   document.getElementById("tp-save").onclick=async function(){try{
     await rpc("tuvio_teacher_onboarding_save",{p_legal_name:val("tp-legal"),p_country_code:val("tp-cc").toUpperCase(),
       p_country_name:val("tp-country"),p_experience_years:parseInt(val("tp-exp"),10)||null,
       p_subjects:val("tp-subjects").split(",").map(function(x){return x.trim();}).filter(Boolean)});
     msg("Saved.",true);mountOnboarding(el);}catch(e){msg(e.message);}};
-  document.getElementById("tp-submit").onclick=async function(){try{
+  var _sub=document.getElementById("tp-submit");if(_sub)_sub.onclick=async function(){try{
     await rpc("tuvio_teacher_onboarding_submit");msg("Submitted. Status will show here after review.",true);mountOnboarding(el);
   }catch(e){msg(e.message);}};
 }
@@ -58,15 +58,14 @@ async function mountBlueTick(el){
   el.innerHTML=shell("Blue Tick verification",
     card("Status","<p>Blue Tick: <b>"+esc(s.status)+"</b>"+(s.verified?" ✓ verified":"")+"</p>"+
       "<p>Identity: "+esc(s.identity_status||"pending")+" · Qualification: "+esc(s.qualification_status||"pending")+"</p>"+
-      "<p>Fee set by CEO: <b>"+money(s.fee_amount)+"</b> — "+esc(s.fee_note)+"</p>"+
-      "<p>Fee status: "+esc(s.fee_status)+"</p>"+
+      "<p><b>Blue Tick is completely free.</b> "+esc(s.fee_note||"Verified only by Admin, Super Admin or CEO.")+"</p>"+
       (s.expires_at?"<p>Expires: "+esc(String(s.expires_at).slice(0,10))+"</p>":"")+
       (s.reason?"<p>Note: "+esc(s.reason)+"</p>":"")+
       "<p>No subscription is needed to apply. The tick is issued only after identity and qualification checks pass.</p>"+
       btn("tp-bt-apply","Apply for Blue Tick")+
       '<p><a href="/tutor/documents">Upload / resubmit documents</a> · <a href="/tutor/trust">Appeal a decision</a></p>'));
   document.getElementById("tp-bt-apply").onclick=async function(){try{
-    await rpc("tuvio_blue_tick_apply");msg("Application received — pending review. No fee charged.",true);mountBlueTick(el);
+    await rpc("tuvio_blue_tick_apply");msg("Application received — pending review. Blue Tick is free; no fee charged.",true);mountBlueTick(el);
   }catch(e){msg(e.message);}};
 }
 
@@ -115,12 +114,12 @@ async function mountEarnings(el){
       "<p>Payout account: "+(s.bank&&s.bank.has_bank?esc(s.bank.bank_name)+" "+esc(s.bank.account_masked)+" ("+esc(s.bank.ownership_status)+")":"none — add one in Bank settings")+"</p>"+
       (s.payouts_enabled?"":'<p><b>Withdrawals are disabled</b> until the payment provider is configured, tested and approved by the CEO. No money is simulated.</p>'))+
     card("Request withdrawal",
-      field("tp-amt","Amount (USD)","number","",'min="0" step="0.01"')+btn("tp-withdraw","Request withdrawal")+
+      field("tp-amt","Amount (USD)","number","",'min="0" step="0.01"')+(s.payouts_enabled?btn("tp-withdraw","Request withdrawal"):'<button type="button" class="btn" disabled style="margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px">Request withdrawal — not open yet</button>')+"<p><a href=\"/tutor/bank\">Bank account & payout settings</a> · Payments and withdrawals are not open yet — nothing will be charged or paid out today.</p>"+
       (payouts?"<ul>"+payouts+"</ul>":"<p>No payout requests yet.</p>"))+
     card("Transaction history & statement",
       (rows?'<table style="width:100%"><tr><th>Date</th><th>Type</th><th>Amount</th><th>Status</th></tr>'+rows+"</table>":"<p>No transactions yet.</p>")+
       btn("tp-statement","Download statement (CSV)")));
-  document.getElementById("tp-withdraw").onclick=async function(){try{
+  var _wd=document.getElementById("tp-withdraw");if(_wd)_wd.onclick=async function(){try{
     var r=await rpc("tuvio_teacher_withdrawal_request",{p_amount:parseFloat(val("tp-amt"))});
     msg("Withdrawal requested: "+money(r.net_amount)+" net.",true);mountEarnings(el);
   }catch(e){msg(e.message);}};
@@ -234,16 +233,7 @@ async function tick(){
     mounting="";
   }
 }
-function injectNav(){
-  var links=[["/tutor/onboarding","Teacher onboarding"],["/tutor/blue-tick","Blue Tick"],
-    ["/tutor/bank","Bank & payout"],["/tutor/trust","Verification & appeals"]];
-  document.querySelectorAll(".side nav, #drawer-links").forEach(function(nav){
-    links.forEach(function(l){
-      if(nav.querySelector('a[href="'+l[0]+'"]'))return;
-      var a=document.createElement("a");a.href=l[0];a.textContent=l[1];nav.appendChild(a);
-    });
-  });
-}
+function injectNav(){ /* one teacher sidebar is built by teacher-portal.js */ }
 setInterval(tick,900);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",tick);else tick();
 })();

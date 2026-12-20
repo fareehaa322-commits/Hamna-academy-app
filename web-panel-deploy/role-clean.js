@@ -209,7 +209,8 @@
     content_moderator: STAFF_PUBLIC.concat(["/ceo", "/super-admin", "/hr", "/finance", "/verification"]),
     verification_officer: STAFF_PUBLIC.concat(["/ceo", "/super-admin", "/hr", "/finance", "/moderator"]),
     tutor: ["/institute", "/staff", "/ceo", "/admin", "/hr", "/finance", "/super-admin",
-      "/support-manager", "/moderator", "/verification", "/learner", "/post-requirement", "/my-staff"],
+      "/support-manager", "/moderator", "/verification", "/learner", "/post-requirement", "/my-staff",
+      "/tutors", "/find", "/become", "/courses", "/post"],
     learner: ["/tutor", "/institute", "/staff", "/ceo", "/admin", "/hr", "/finance",
       "/super-admin", "/support-manager", "/moderator", "/verification", "/find-students", "/my-staff"],
     guardian: ["/tutor", "/institute", "/staff", "/ceo", "/admin", "/hr", "/finance",
@@ -350,5 +351,5 @@
   var iv = setInterval(function () { schedule(); if (roleDone) clearInterval(iv); }, 2000);
   setTimeout(function () { clearInterval(iv); }, 30000);
   window.CMTRoleClean = { humanize: humanize, cleanText: cleanText,
-    version: "20261220roleclean4", role: function () { return role; } };
+    version: "20261220roleclean5", role: function () { return role; } };
 })();

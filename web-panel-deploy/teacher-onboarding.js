@@ -44,7 +44,7 @@ async function upload(bucket,file){var c=db();var safe=String(file.name||"file")
  if(r.error)throw new Error(r.error.message);return path;}
 /* document row: singleton kinds update-in-place, certificate/cv always insert */
 async function saveDoc(kind,path){var c=db();
- if(kind!=="certificate"&&kind!=="cv"){var ex=await c.from("tuvio_documents").select("id").eq("user_id",state.uid).eq("kind",kind).maybeSingle();
+ if(kind!=="certificate"){var ex=await c.from("tuvio_documents").select("id").eq("user_id",state.uid).eq("kind",kind).maybeSingle();
   if(ex.data&&ex.data.id){var u=await c.from("tuvio_documents").update({storage_path:path,status:"submitted",review_reason:null}).eq("id",ex.data.id).select().single();
    if(u.error)throw new Error(u.error.message);return u.data;}}
  var r=await c.from("tuvio_documents").insert({user_id:state.uid,kind:kind,storage_path:path,status:"submitted"}).select().single();
@@ -123,7 +123,7 @@ function renderWaiting(host,s){
   (approved
     ? '<p>Your teacher account is approved. Your profile can now be listed and you can find students, send offers and take bookings.</p>'+
       '<p><a class="btn" href="/jobs">Find Students</a> <a class="btn" href="/tutor/profile">My profile</a></p>'
-    : '<p style="font-size:17px"><b>You will get a response within 24–48 hours.</b><br>آپ کو 24 سے 48 گھنٹوں کے اندر جواب مل جائے گا۔</p>'+
+    : '<p style="font-size:17px"><b>You will get a response within 24–48 hours.</b></p>'+
       '<p>Your application is with the CEO/Admin for checking. You do not need to submit again. '+
       'Approval unlocks Find Students, offers, bookings and messages. Until then your profile stays private.</p>'+
       '<div style="border:1px solid #8884;border-radius:14px;padding:14px;margin:16px 0;text-align:left;line-height:1.9">'+
@@ -210,7 +210,7 @@ async function renderWizard(host){
    '<h3 id="cmt-scan-phase">Tap Allow camera to start — ID card front</h3>'+
    '<div id="cmt-scan-wrap" style="position:relative;width:100%;max-width:560px;aspect-ratio:85.6/54;background:#000;border-radius:14px;overflow:hidden"><video id="cmt-scan-video" playsinline muted style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000"></video>'+
    '<div id="cmt-scan-guide" style="display:none;position:absolute;inset:4%;border:3px dashed #fff;border-radius:12px;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.45)"></div></div>'+
-   "<p><b>Card ko chaura (landscape) rakhen</b> — poora ID card dashed box ke andar fit karen. / Hold the card sideways so the whole card fits inside the dashed box.</p>"+
+   "<p><b>Hold the card sideways (landscape)</b> so the whole ID card fits inside the dashed box.</p>"+
    '<div style="position:relative;max-width:420px"><video id="cmt-face-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000;transform:scaleX(-1)"></video>'+
    '<div id="cmt-face-guide" style="display:none;position:absolute;inset:8% 22%;border:3px dashed #fff;border-radius:50%;pointer-events:none"></div></div>'+
    "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp. For liveness keep your whole face inside the oval, good light. <b>Hold steady — capture is automatic.</b> Presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
@@ -428,15 +428,18 @@ function wireWizard(s,myCerts){
    var file=input&&input.files&&input.files[0];
    if(!file)throw new Error("Choose your CV file first (PDF, DOCX or TXT).");
    if(file.size>10485760)throw new Error("CV is too big — maximum 10 MB.");
-   var text=await cvText(file);
-   var d=parseCv(text);
+   var path=await upload("tuvio-verification",file);await saveDoc("cv",path);
+   var text="",d={name:"",email:"",phone:"",experience:null,subjects:[],education:"",country:"",country_code:"",bio:""};
+   try{text=await cvText(file);d=parseCv(text);}catch(parseErr){
+     document.getElementById("cmt-cv-parsed").innerHTML="<p><b>CV uploaded and stored as your education document ✓</b> "+
+      "We could not read its text automatically, so please fill the fields below manually, then Save details.</p>";
+     msg("cmt-ob-msg","CV stored ✓ Please fill your details manually below.",true);return;}
    var set=function(id,v){var e=document.getElementById(id);if(e&&v!=null&&v!=="")e.value=v;};
    set("tp-legal",d.name);set("tp-cc",d.country_code);set("tp-country",d.country);
    set("tp-exp",d.experience);set("tp-subjects",d.subjects.join(", "));
    set("cmt-cv-phone",d.phone);set("cmt-cv-email",d.email);
    set("cmt-cv-education",d.education);set("cmt-cv-bio",d.bio);
-   /* upload CV + save what was found; teacher checks and fills the rest manually */
-   var path=await upload("tuvio-verification",file);await saveDoc("cv",path);
+   /* CV already stored above as cv/education document; save what was found */
    try{await rpc("tuvio_teacher_onboarding_save",{
      p_legal_name:val("tp-legal")||null,p_country_code:(val("tp-cc")||"").toUpperCase()||null,
      p_country_name:val("tp-country")||null,
@@ -449,7 +452,7 @@ function wireWizard(s,myCerts){
     ["Subjects",d.subjects.join(", ")],["Education",d.education],["Country",d.country]
    ].forEach(function(x){(x[1]?found:missing).push(x[0]+(x[1]?": "+x[1]:""));});
    document.getElementById("cmt-cv-parsed").innerHTML=
-     "<p><b>CV uploaded and read ✓</b> Auto-filled — "+esc(found.join(" · ")||"nothing found")+".</p>"+
+     "<p><b>CV uploaded, stored as your education document, and read ✓</b> Auto-filled — "+esc(found.join(" · ")||"nothing found")+".</p>"+
      (missing.length?"<p><b>Please fill manually:</b> "+esc(missing.join(", "))+". Check every field, then Save details.</p>"
                     :"<p>Check every field, then Save details.</p>");
    msg("cmt-ob-msg","CV uploaded and auto-filled ✓ Opening identity scan automatically — tap Allow camera there.",true);setTimeout(function(){obShow(2);},900);});
@@ -671,8 +674,7 @@ function fixNav(){
      var path=href.split("?")[0].split("#")[0];
      if(path==="/tutors"||path==="/search"||path==="/jobs"){
        a.setAttribute("href","/jobs");a.textContent=t("findStudents");path="/jobs";}
-     if(state.restricted&&!RESTRICTED_OK[path])a.style.display="none";
-     else if(a.style.display==="none"&&state.checked)a.style.display="";
+     if(a.style.display==="none"&&state.checked)a.style.display="";
    });
    if(!nav.querySelector('a[href="/jobs"]')&&!state.restricted){
      var a=document.createElement("a");a.href="/jobs";a.textContent=t("findStudents");nav.appendChild(a);}
