@@ -1,5 +1,5 @@
 /* ChooseMyTutor Teacher Onboarding (0127 frontend, augment-only).
-   6-step wizard on /tutor/onboarding (teacher.js owns the page; this module
+   4-step wizard on /tutor/onboarding (teacher.js owns the page; this module
    only injects #cmt-ob-wizard, never overwrites #main), restricted nav,
    Find Students filters on /jobs, extended offer terms, learner compare
    offers with locked agreed terms, CEO/admin onboarding controls.
@@ -13,21 +13,20 @@ var rpc=async function(n,a){var c=db();if(!c)throw new Error("not_configured");v
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
 function lang(){try{var l=(localStorage.getItem("tuvio-lang")||localStorage.getItem("leresta-ui-lang")||document.documentElement.lang||"en");return String(l).toLowerCase().indexOf("ur")===0?"ur":"en";}catch(e){return "en";}}
 var L={
- wizard:["Teacher onboarding — 6 steps","استاد آن بورڈنگ — 6 مراحل"],
+ wizard:["Teacher onboarding — 4 steps","استاد آن بورڈنگ — 4 مراحل"],
  payOff:["Payments are not open yet — nothing will be charged. Fees/terms you enter are agreed terms only, locked when a student accepts.","ادائیگیاں ابھی کھلی نہیں — کوئی رقم نہیں کٹے گی۔ درج شدہ فیس/شرائط صرف متفقہ شرائط ہیں، طالب علم کی قبولیت پر لاک ہو جاتی ہیں۔"],
  restricted:["Until final approval you can use only onboarding, verification status, settings and support. Offers, bookings, learner messages, courses and contact unlocks stay locked.","حتمی منظوری تک صرف آن بورڈنگ، تصدیق کی حالت، سیٹنگز اور سپورٹ استعمال ہو سکتی ہے۔ پیشکش، بکنگ، پیغامات، کورسز اور رابطہ کھولنا بند رہیں گے۔"],
  blocking:["Still blocking approval","منظوری میں باقی رکاوٹیں"],
  ready:["All required steps are satisfied — submit for final review.","تمام ضروری مراحل مکمل ہیں — حتمی جائزے کے لیے جمع کریں۔"],
  profile:["1. Personal profile","1۔ ذاتی پروفائل"],identity:["2. Identity scan","2۔ شناختی اسکین"],
- certificates:["3. Certificates","3۔ اسناد"],intro_video:["4. Intro video","4۔ تعارفی ویڈیو"],
- assessment:["5. Assessment","5۔ جائزہ ٹیسٹ"],
- final_review:["6. Final review & activation","6۔ حتمی جائزہ اور فعال ہونا"],
+ intro_video:["3. Intro video","3۔ تعارفی ویڈیو"],
+ final_review:["4. Final review & activation","4۔ حتمی جائزہ اور فعال ہونا"],
  save:["Save","محفوظ کریں"],upload:["Upload","اپ لوڈ کریں"],status:["Status","حالت"],
  findStudents:["Find Students","طالب علم تلاش کریں"],
  ocrNote:["Scan is queued for OCR/manual review. No result is claimed until a provider or reviewer writes one; sensitive numbers are kept only as last 4.","اسکین OCR/دستی جائزے کے لیے قطار میں ہے۔ فراہم کنندہ یا جائزہ کار کے نتیجہ لکھنے تک کوئی نتیجہ دعویٰ نہیں کیا جاتا؛ حساس نمبر صرف آخری 4 ہندسوں تک رکھے جاتے ہیں۔"]
 };
 function t(k){var v=L[k];return v?v[lang()==="ur"?1:0]:k;}
-var STEP_LABEL={profile:t("profile"),identity:t("identity"),certificates:t("certificates"),intro_video:t("intro_video"),assessment:t("assessment"),final_review:t("final_review")};
+var STEP_LABEL={profile:t("profile"),identity:t("identity"),intro_video:t("intro_video"),final_review:t("final_review")};
 var state={checked:false,role:null,restricted:false,uid:null,status:null,subjects:null,adminTried:{}};
 function val(id){var e=document.getElementById(id);return e?String(e.value||"").trim():"";}
 function card(title,body,id){return '<div class="card" '+(id?'id="'+id+'" ':"")+'style="padding:16px;margin:12px 0;border-radius:14px"><h2>'+esc(title)+"</h2>"+body+"</div>";}
@@ -87,22 +86,23 @@ function stopStreams(){if(typeof stopAuto==="function")stopAuto();streams.forEac
 function stopVideoStream(v){if(!v||!v.srcObject)return;try{v.srcObject.getTracks().forEach(function(tr){tr.stop();});}catch(e){}
  streams=streams.filter(function(x){return x!==v.srcObject;});v.srcObject=null;}
 
-var OB_KEYS=["profile","identity","certificates","intro_video","assessment","final_review"];
+var OB_KEYS=["profile","identity","intro_video","final_review"];
 var obStep=1,obWarned=0;
 function obPanel(n,inner){return '<div class="cmt-ob-panel" data-ob-step="'+n+'"'+(n===1?"":' style="display:none"')+'>'+inner+"</div>";}
 function obCss(){if(document.getElementById("cmt-ob-wizard-css"))return;var st=document.createElement("style");st.id="cmt-ob-wizard-css";
  st.textContent=".cmt-ob-progress{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.cmt-ob-progress>div{height:100%;background:#7c3aed;border-radius:999px;transition:width .25s}.cmt-ob-dots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.cmt-ob-dots span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7c3aed;font-weight:700;font-size:13px}.cmt-ob-dots span.on{background:#7c3aed;color:#fff}.cmt-ob-dots span.done{background:#2e7d32;border-color:#2e7d32;color:#fff}.cmt-ob-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:16px 0 90px}.cmt-ob-nav button{flex:1;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px}.cmt-ob-nav button[disabled]{opacity:.35}body.cmt-ob-page footer{display:none!important}@media(max-width:640px){.cmt-ob-panel .card{margin:8px 0!important;padding:14px!important}}";
  document.head.appendChild(st);}
 function obShow(n,scroll){
- obStep=Math.max(1,Math.min(6,n));obWarned=0;var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
+ obStep=Math.max(1,Math.min(4,n));obWarned=0;var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
  document.querySelectorAll(".cmt-ob-panel").forEach(function(el){el.style.display=(+el.getAttribute("data-ob-step")===obStep)?"":"none";});
- var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*100/6)+"%";
- var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 6";
+ var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*100/4)+"%";
+ var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 4";
  document.querySelectorAll(".cmt-ob-dots span").forEach(function(el,i){el.className=(i+1===obStep)?"on":(el.getAttribute("data-done")==="1"?"done":"");});
- var back=document.getElementById("cmt-ob-back"),next=document.getElementById("cmt-ob-next");
+ var back=document.getElementById("cmt-ob-back"),next=document.getElementById("cmt-ob-next"),skip=document.getElementById("cmt-ob-skip");
+ if(skip)skip.style.display=obStep===3?"":"none";
  if(back)back.disabled=obStep===1;
- if(next){next.style.display=obStep===6?"none":"";next.textContent="Next →";}
- try{localStorage.setItem("cmt-ob-step6-"+(state.uid||""),String(obStep));}catch(e){}
+ if(next){next.style.display=obStep===4?"none":"";next.textContent="Next →";}
+ try{localStorage.setItem("cmt-ob-step4-"+(state.uid||""),String(obStep));}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("step",String(obStep));history.replaceState(null,"",u.pathname+"?"+u.searchParams.toString());}catch(e){}
  if(scroll!==false){var h=document.getElementById("cmt-ob-wizard");if(h)h.scrollIntoView({behavior:"smooth",block:"start"});}
 }
@@ -110,7 +110,7 @@ function obShow(n,scroll){
 async function renderWizard(host){
  obCss();document.body.classList.add("cmt-ob-page");
  var s=await rpc("tuvio_teacher_onboarding_status");state.status=s;state.restricted=!!s.restricted;
- var steps=(s.steps||[]).filter(function(x){return x.step_key!=="availability"&&x.step_key!=="bank";}),blocking=(s.blocking_steps||[]).filter(function(k){return k!=="availability"&&k!=="bank";});
+ var steps=(s.steps||[]).filter(function(x){return x.step_key!=="availability"&&x.step_key!=="bank"&&x.step_key!=="certificates"&&x.step_key!=="assessment";}),blocking=(s.blocking_steps||[]).filter(function(k){return k!=="availability"&&k!=="bank"&&k!=="certificates"&&k!=="assessment";});
  var certStep=steps.filter(function(x){return x.step_key==="certificates";})[0]||{};
  var certDetail=certStep.detail||{};
  var subs=await subjects().catch(function(){return [];});
@@ -143,16 +143,25 @@ async function renderWizard(host){
  var doneCount=steps.filter(function(x){return x.satisfied||["approved","complete","waived","submitted"].indexOf(x.status)>=0;}).length;
  var html='<section class="section"><div class="wrap"><h1>'+esc(t("wizard"))+"</h1>"+
   '<div id="cmt-ob-msg" role="status"></div>'+
-  '<p><b id="cmt-ob-steplabel">Step 1 of 6</b> · '+doneCount+'/6 done</p>'+
-  '<div class="cmt-ob-progress"><div id="cmt-ob-bar" style="width:16.7%"></div></div>'+
+  '<p><b id="cmt-ob-steplabel">Step 1 of 4</b> · '+doneCount+'/4 done</p>'+
+  '<div class="cmt-ob-progress"><div id="cmt-ob-bar" style="width:25%"></div></div>'+
   '<div class="cmt-ob-dots">'+steps.map(function(st,idx){var d=(st.satisfied||["approved","complete","waived","submitted"].indexOf(st.status)>=0)?"1":"0";return '<span data-done="'+d+'" title="'+esc(STEP_LABEL[st.step_key]||st.step_key)+'">'+(idx+1)+"</span>";}).join("")+"</div>"+
   "<p>"+esc(t("payOff"))+"</p>"+
   obPanel(1,card(t("profile"),
    "<p>Fill your legal name, country, experience and subjects below, then Save details. Missing: <b>"+esc((s.missing||[]).join(", ")||"none")+"</b></p>"+
    '<p><a href="/tutor/profile">Edit tutor profile & photo</a> · <a href="/tutor/documents">Documents page</a></p>'+
-   "<h3>Auto 1-page CV (privacy-safe)</h3><p>Generated in your browser from your public profile only — no home address, phone, email or ID number is included.</p>"+
-   btn("cmt-cv-make","Generate CV preview")+btn("cmt-cv-download","Download CV PDF")+btn("cmt-cv-upload","Upload CV for review")+
-   '<div id="cmt-cv-preview"></div>') )+
+   "<h3>Start with your CV</h3><p><b>Upload your CV first</b> (PDF, DOCX or TXT). We read it in your browser and auto-fill your name, phone, email, experience, subjects and education below. Check everything, fill anything still missing manually, then Save details.</p>"+
+   field("cmt-cv-file","Upload CV (PDF / DOCX / TXT, max 10 MB)","file","","accept=\".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain\"")+
+   btn("cmt-cv-parse","Upload CV & auto-fill")+
+   '<div id="cmt-cv-parsed"></div>'+
+   field("cmt-cv-phone","Phone / WhatsApp (from CV — check it)","tel",tp.phone||"")+
+   field("cmt-cv-email","Email (from CV)","email","")+
+   field("cmt-cv-education","Education (from CV)","text",tp.education_text||"")+
+   area("cmt-cv-bio","Bio / summary (from CV — editable)",tp.bio||"",4)+
+   "<h3>Profile photo</h3><p>Upload a clear profile photo (JPG/PNG, max 5 MB). It shows on your public profile after approval.</p>"+
+   (tp.photo_path?"<p>Current photo uploaded ✓ — upload again to replace it.</p>":"")+
+   field("cmt-photo-file","Upload profile photo","file","","accept=\"image/jpeg,image/png,image/webp\"")+
+   btn("cmt-photo-upload","Upload photo")+'<div id="cmt-photo-preview"></div>') )+
   obPanel(2,card(t("identity"),
    "<p>"+esc(t("ocrNote"))+"</p>"+
    "<p><b>Live scanning only, automatic capture</b> — no file upload and no capture button. Hold your ID inside the guide: when the card is in place, steady and clear, it captures itself. Then do the live face scan below on this same step — it also captures itself when your face is visible and clear. Both then upload and queue for review automatically.</p>"+
@@ -171,41 +180,23 @@ async function renderWizard(host){
    '<button id="cmt-scan-upload" type="button" class="btn" style="display:none;margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px">Retry upload</button>'+
    '<p id="cmt-scan-lock">Waiting for automatic ID scan and face scan — upload and review queue happen automatically.</p>'+
    (myScans.length?"<h3>Scan queue</h3><ul>"+myScans.map(function(x){return "<li>"+esc(String(x.created_at).slice(0,10))+" — "+pill(x.status)+(x.quality_score!=null?" · quality "+esc(x.quality_score):"")+((x.quality_flags||[]).length?" · "+esc(x.quality_flags.join(", ")):"")+"</li>";}).join("")+"</ul>":"")) )+
-  obPanel(3,card(t("certificates"),
-   "<p>Submit certificates as <b>PDF</b> — minimum <b>1–2 certificates, as available</b> (one PDF per certificate, or one combined PDF). Each declared subject needs its minimum approved certificates; register a combined PDF once per subject it proves and note the page in the title.</p>"+
-   (progress?"<ul>"+progress+"</ul>":"<p>No declared subjects yet — add subjects in your profile first.</p>")+
-   sel("cmt-cert-subject","Subject",subs.map(function(x){return [x.slug,x.name];}),"")+
-   field("cmt-cert-title","Certificate title","text","")+
-   field("cmt-cert-issuer","Issuer","text","")+
-   field("cmt-cert-issued","Issued on","date","")+field("cmt-cert-expires","Expires on (if any)","date","")+
-   field("cmt-cert-files","Certificate PDF(s) — submit 1–2 PDFs, as available","file","","accept=\"application/pdf,.pdf\" multiple")+
-   btn("cmt-cert-upload","Submit certificate PDF(s)")+
-   (myCerts.length?"<ul>"+myCerts.map(function(x){return "<li>"+esc(x.subject_slug)+" — "+esc(x.title||"certificate")+" "+pill(x.status)+(x.review_reason?" ("+esc(x.review_reason)+")":"")+"</li>";}).join("")+"</ul>":"")) )+
-  obPanel(4,card(t("intro_video"),
-   "<p><b>Optional — you can skip this step if you have no intro video.</b> Add it later anytime; skipping does not block approval.</p>"+
-   btn("cmt-vid-skip","Skip intro video")+
-   "<p><b>Target 30–60 seconds.</b> Script: “Assalamu alaikum / Hello, I am [name]. I teach [subjects] to [levels]. My experience is [years]. In my lessons students will [outcome]. I teach online in [languages]. Book a trial lesson with me.” Look at the camera, quiet room, face well lit.</p>"+
+  obPanel(3,card(t("intro_video"),
+   "<p><b>Optional.</b> Upload an intro video file if you have one, or press <b>Skip</b> beside Back below. You can add it later; skipping does not block approval.</p>"+
+   "<p><b>Target 30–60 seconds.</b> Script: “Assalamu alaikum / Hello, I am [name]. I teach [subjects] to [levels]. My experience is [years]. In my lessons students will [outcome]. I teach online in [languages]. Book a trial lesson with me.”</p>"+
    (myVideos.length?"<p>Latest video: "+pill(myVideos[0].status)+(myVideos[0].duration_seconds?" · "+esc(myVideos[0].duration_seconds)+"s":"")+(myVideos[0].review_reason?" — "+esc(myVideos[0].review_reason):"")+"</p>":"")+
-   '<video id="cmt-vid-live" playsinline muted style="display:none;width:min(420px,100%);border-radius:14px;background:#000"></video>'+
-   '<video id="cmt-vid-preview" controls playsinline style="display:none;width:min(420px,100%);border-radius:14px"></video>'+
-   '<p id="cmt-vid-timer"></p>'+
-   btn("cmt-vid-record","Record with camera")+btn("cmt-vid-stop","Stop recording")+btn("cmt-vid-rerecord","Re-record")+
-   field("cmt-vid-file","…or upload MP4 / WebM / MOV (30–180s)","file","","accept=\"video/mp4,video/webm,video/quicktime\"")+
+   field("cmt-vid-file","Upload intro video MP4 / WebM / MOV (30–180s)","file","","accept=\"video/mp4,video/webm,video/quicktime\"")+
    btn("cmt-vid-upload","Submit intro video")) )+
-  obPanel(5,card(t("assessment"),'<div id="cmt-assessment">'+assessmentHtml(steps)+"</div>") )+
-  obPanel(6,card(t("final_review"),
+  obPanel(4,card(t("final_review"),
    "<p>Admin verification status: <b>"+esc(s.approval_status)+"</b> · Application: <b>"+esc(s.status)+"</b>"+
    (s.review_reason?" · Reviewer note: "+esc(s.review_reason):"")+"</p>"+
    "<p>Activation happens only after an admin approves every required step. Approval unlocks Find Students, offers, bookings and messages.</p>"+
-   "<h3>Your auto-generated profile</h3><p>Headline, bio and CV below are generated automatically from the details you entered. Preview them, edit anything, then submit — your edited bio is saved and the CV is uploaded with your application. No address, phone, email or ID number is included.</p>"+
+   "<h3>Your profile preview</h3><p>Headline and bio below come from your CV and the details you entered. Preview them, edit anything, then submit. Your uploaded CV is already attached to your application.</p>"+
    field("cmt-final-headline","Headline (editable)","text",tp.headline||genHeadline)+
    area("cmt-final-bio","Bio (editable)",tp.bio||genBio,6)+
    btn("cmt-final-regen","Regenerate bio from my details")+btn("cmt-final-savebio","Save headline & bio")+
-   "<h3>Auto CV preview</h3>"+btn("cmt-final-cv","Regenerate CV preview")+btn("cmt-final-cv-download","Download CV PDF")+
-   '<div id="cmt-final-cv-preview"></div>'+
    btn("cmt-ob-submit","Submit for final review")+
    '<p><a href="/tutor/trust">Verification status & appeals</a> · <a href="/support">Support</a> · <a href="/settings">Settings</a></p>'))+
-  '<div class="cmt-ob-nav"><button id="cmt-ob-back" type="button" class="btn">← Back</button><button id="cmt-ob-next" type="button" class="btn">Next →</button></div>'+
+  '<div class="cmt-ob-nav"><button id="cmt-ob-back" type="button" class="btn">← Back</button><button id="cmt-ob-skip" type="button" class="btn" style="display:none">Skip</button><button id="cmt-ob-next" type="button" class="btn">Next →</button></div>'+
   "</div></section>";
  host.innerHTML=html;
  /* one screen only: hide teacher.js heading/status above wizard, move Your details into step 1 */
@@ -216,15 +207,18 @@ async function renderWizard(host){
  wireWizard(s,myCerts);
  var startStep=0;
  try{startStep=parseInt(new URLSearchParams(location.search).get("step"),10)||0;}catch(e){}
- if(!startStep){try{startStep=parseInt(localStorage.getItem("cmt-ob-step6-"+(state.uid||"")),10)||0;}catch(e){}}
- if(!startStep){try{var oldStep=parseInt(localStorage.getItem("cmt-ob-step7-"+(state.uid||"")),10)||
+ if(!startStep){try{startStep=parseInt(localStorage.getItem("cmt-ob-step4-"+(state.uid||"")),10)||0;}catch(e){}}
+ if(!startStep){try{var oldStep=parseInt(localStorage.getItem("cmt-ob-step5-"+(state.uid||"")),10)||
+   parseInt(localStorage.getItem("cmt-ob-step6-"+(state.uid||"")),10)||
+   parseInt(localStorage.getItem("cmt-ob-step7-"+(state.uid||"")),10)||
    parseInt(localStorage.getItem("cmt-ob-step-"+(state.uid||"")),10)||0;
-   /* old resume: bank/availability/final all land on new final step 6 */
-   if(oldStep>=6)startStep=6;else startStep=oldStep;}catch(e){}}
- if(!startStep){var bi=blocking.length?OB_KEYS.indexOf(blocking[0])+1:6;startStep=bi>0?bi:1;}
+   if(oldStep>=4)startStep=4;else startStep=oldStep;}catch(e){}}
+ if(!startStep){var bi=blocking.length?OB_KEYS.indexOf(blocking[0])+1:4;startStep=bi>0?bi:1;}
  obShow(startStep,false);
  var backBtn=document.getElementById("cmt-ob-back"),nextBtn=document.getElementById("cmt-ob-next");
  if(backBtn)backBtn.onclick=function(){stopStreams();obShow(obStep-1);};
+ var skipBtn=document.getElementById("cmt-ob-skip");
+ if(skipBtn)skipBtn.onclick=function(){stopStreams();msg("cmt-ob-msg","Intro video skipped — it is optional and can be added later.",true);obShow(4);};
  if(nextBtn)nextBtn.onclick=function(){
    var st=steps[obStep-1]||{};
    var ok=!st.required||st.satisfied||["approved","complete","waived","submitted","in_progress"].indexOf(st.status)>=0;
@@ -306,26 +300,127 @@ async function maybeAutoUpload(){
  }
 }
 function wireWizard(s,myCerts){
- /* CV */
- on("cmt-cv-make",async function(){
-   var c=db();var tp=(await c.from("tuvio_tutor_profiles").select("*").eq("user_id",state.uid).maybeSingle()).data||{};
-   var prof=(await c.from("tuvio_profiles").select("display_name,country_code").eq("id",state.uid).maybeSingle()).data||{};
-   var lines=[prof.display_name||s.legal_name||"Teacher","ChooseMyTutor teacher profile",
-     "## Subjects",(s.subjects||[]).join(", ")||"—",
-     "## Experience",((s.experience_years!=null?s.experience_years:(tp.experience_years||"—"))+" years teaching"),
-     "## Education",tp.education_text||"—","## About",String(tp.bio||tp.experience_text||"—").slice(0,280),
-     "## Certificates (approved)",(myCerts||[]).filter(function(x){return x.status==="approved";}).map(function(x){return "- "+(x.title||x.subject_slug)+(x.issuer?" — "+x.issuer:"");}).join(" | ")||"Verification in progress",
-     "## Country",s.country_name||prof.country_code||"—",
-     "Contact via ChooseMyTutor messaging only. No address, phone, email or ID number is shown on this CV."];
-   cvBlob=makeCvPdf(lines);
-   document.getElementById("cmt-cv-preview").innerHTML='<iframe title="CV preview" style="width:100%;height:420px;border:1px solid #888;border-radius:12px" src="'+URL.createObjectURL(cvBlob)+'"></iframe>';
-   msg("cmt-ob-msg","CV generated in your browser. Check the preview before downloading/uploading.",true);});
- on("cmt-cv-download",function(){if(!cvBlob)throw new Error("Generate the CV preview first.");
-   var a=document.createElement("a");a.href=URL.createObjectURL(cvBlob);a.download="choosemytutor-cv.pdf";a.click();});
- on("cmt-cv-upload",async function(){if(!cvBlob)throw new Error("Generate the CV preview first.");
-   var f=new File([cvBlob],"choosemytutor-cv.pdf",{type:"application/pdf"});
-   var path=await upload("tuvio-verification",f);await saveDoc("cv",path);
-   msg("cmt-ob-msg","CV uploaded for review.",true);refreshWizard();});
+ /* CV upload + parse (first step): auto-fill, remaining manual */
+ async function inflate(bytes,format){
+   var ds=new DecompressionStream(format);
+   var buf=await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+   return new Uint8Array(buf);}
+ async function cvText(file){
+   var buf=new Uint8Array(await file.arrayBuffer());
+   var name=(file.name||"").toLowerCase();
+   if(name.endsWith(".txt")||file.type==="text/plain")return new TextDecoder().decode(buf);
+   if(name.endsWith(".docx")){
+     /* minimal ZIP reader: find word/document.xml */
+     var dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+     for(var i=0;i<buf.length-30;i++){
+       if(dv.getUint32(i,true)!==0x04034b50)continue;
+       var method=dv.getUint16(i+8,true),csize=dv.getUint32(i+18,true);
+       var nlen=dv.getUint16(i+26,true),elen=dv.getUint16(i+28,true);
+       var fname=new TextDecoder().decode(buf.slice(i+30,i+30+nlen));
+       var dataStart=i+30+nlen+elen;
+       if(fname==="word/document.xml"){
+         var raw=buf.slice(dataStart,dataStart+csize);
+         var xml=method===8?new TextDecoder().decode(await inflate(raw,"deflate-raw")):new TextDecoder().decode(raw);
+         return xml.replace(/<w:p[ >]/g,"\n<w:p ").replace(/<[^>]+>/g," ").replace(/[ \t]+/g," ");}
+       if(csize>0)i=dataStart+csize-1;}
+     throw new Error("Could not read this DOCX — try PDF or TXT.");}
+   if(name.endsWith(".pdf")||file.type==="application/pdf"){
+     var latin=new TextDecoder("latin1").decode(buf),out=[];
+     /* uncompressed text strings */
+     var re=/\((?:\\.|[^()\\]){2,}\)\s*Tj/g,m;
+     while((m=re.exec(latin)))out.push(m[0]);
+     /* FlateDecode streams */
+     var idx=0;
+     while(true){var si=latin.indexOf("stream",idx);if(si<0)break;
+       var start=si+6;if(latin[start]==="\r")start++;if(latin[start]==="\n")start++;
+       var ei=latin.indexOf("endstream",start);if(ei<0)break;
+       var chunk=buf.slice(start,ei);
+       try{var dec=await inflate(chunk,"deflate");
+         out.push(new TextDecoder("latin1").decode(dec));}catch(e){
+         try{var dec2=await inflate(chunk,"deflate-raw");
+           out.push(new TextDecoder("latin1").decode(dec2));}catch(e2){}}
+       idx=ei+9;}
+     var joined=out.join("\n");
+     var texts=[],re2=/\((?:\\.|[^()\\])*\)/g;
+     while((m=re2.exec(joined))){
+       var t=m[0].slice(1,-1).replace(/\\([()\\])/g,"$1").replace(/\\n/g,"\n").replace(/\\r/g,"");
+       if(t.trim())texts.push(t);}
+     var text=texts.join(" ").replace(/\s+/g," ").trim();
+     if(text.length<40)throw new Error("Could not read text from this PDF (it may be a scanned image) — upload a text PDF, DOCX or TXT, or fill the fields manually below.");
+     return text;}
+   throw new Error("Upload CV as PDF, DOCX or TXT.");}
+ function parseCv(text){
+   var clean=text.replace(/\s+/g," ").trim();
+   var email=(clean.match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[])[0]||"";
+   var phoneM=clean.match(/(?:\+?\d[\d\s().-]{7,}\d)/g)||[];
+   var phone=(phoneM.filter(function(x){var d=x.replace(/\D/g,"");return d.length>=9&&d.length<=15;})[0]||"").trim();
+   var expM=clean.match(/(\d{1,2})\s*\+?\s*(?:years?|yrs?)(?:\s+of)?\s+(?:teaching\s+)?experience/i)||
+            clean.match(/experience[^.]{0,30}?(\d{1,2})\s*\+?\s*(?:years?|yrs?)/i);
+   var experience=expM?parseInt(expM[1],10):null;
+   var known=["Noorani Qaida","Nazra","Tajweed","Hifz","Quran","Islamic Studies","Arabic","Urdu","English","Mathematics","Maths","Science","Physics","Chemistry","Biology","Computer Science","Programming","IELTS"];
+   var subjects=known.filter(function(k){return new RegExp("\\b"+k.replace(/ /g,"\\s+")+"\\b","i").test(clean);});
+   if(subjects.indexOf("Maths")>=0&&subjects.indexOf("Mathematics")>=0)subjects.splice(subjects.indexOf("Maths"),1);
+   var eduM=clean.match(/education\s*[:\-]\s*([^.]{3,90})/i)||
+            clean.match(/\b((?:M\.?A|M\.?Sc|M\.?Phil|Ph\.?D|B\.?A|B\.?Sc|B\.?Ed|M\.?Ed|Alim|Dars[- ]e[- ]Nizami)\b[^.]{0,80})/);
+   var education=eduM?eduM[1].trim():"";
+   var countries={"Pakistan":"PK","United Kingdom":"GB","UK":"GB","USA":"US","United States":"US","Canada":"CA","Australia":"AU","UAE":"AE","Saudi Arabia":"SA","India":"IN","Bangladesh":"BD"};
+   var country="",cc="";
+   Object.keys(countries).forEach(function(k){if(!country&&new RegExp("\\b"+k+"\\b","i").test(clean)){country=k==="UK"?"United Kingdom":k;cc=countries[k];}});
+   /* name: first plausible line before email/phone, or "Name: X" */
+   var nameM=clean.match(/name\s*[:\-]\s*([A-Z][a-zA-Z.'-]+(?:\s+[A-Z][a-zA-Z.'-]+){1,3})/);
+   var name=nameM?nameM[1]:"";
+   if(!name){var lines=text.split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
+     for(var li=0;li<Math.min(lines.length,5);li++){
+       if(/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}$/.test(lines[li])&&!/teacher|tutor|curriculum|resume/i.test(lines[li])){name=lines[li];break;}}
+     if(!name){var head=clean.slice(0,160).split(/curriculum vitae|resume|\bcv\b|profile|objective|summary|teacher|tutor/i)[0];
+       var nm=head.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})/);if(nm)name=nm[1];}}
+   var bioM=clean.match(/(?:summary|profile|objective)\s*[:\-]?\s*([^.]{40,320}\.)/i);
+   return {name:name,email:email,phone:phone,experience:experience,subjects:subjects,
+     education:education,country:country,country_code:cc,bio:bioM?bioM[1].trim():""};}
+ on("cmt-cv-parse",async function(){
+   var input=document.getElementById("cmt-cv-file");
+   var file=input&&input.files&&input.files[0];
+   if(!file)throw new Error("Choose your CV file first (PDF, DOCX or TXT).");
+   if(file.size>10485760)throw new Error("CV is too big — maximum 10 MB.");
+   var text=await cvText(file);
+   var d=parseCv(text);
+   var set=function(id,v){var e=document.getElementById(id);if(e&&v!=null&&v!=="")e.value=v;};
+   set("tp-legal",d.name);set("tp-cc",d.country_code);set("tp-country",d.country);
+   set("tp-exp",d.experience);set("tp-subjects",d.subjects.join(", "));
+   set("cmt-cv-phone",d.phone);set("cmt-cv-email",d.email);
+   set("cmt-cv-education",d.education);set("cmt-cv-bio",d.bio);
+   /* upload CV + save what was found; teacher checks and fills the rest manually */
+   var path=await upload("tuvio-verification",file);await saveDoc("cv",path);
+   try{await rpc("tuvio_teacher_onboarding_save",{
+     p_legal_name:val("tp-legal")||null,p_country_code:(val("tp-cc")||"").toUpperCase()||null,
+     p_country_name:val("tp-country")||null,
+     p_experience_years:parseInt(val("tp-exp"),10)||null,
+     p_subjects:val("tp-subjects").split(",").map(function(x){return x.trim();}).filter(Boolean)});}catch(e){}
+   try{var c=db();await c.from("tuvio_tutor_profiles").update({
+     education_text:val("cmt-cv-education")||null,bio:val("cmt-cv-bio")||null}).eq("user_id",state.uid);}catch(e){}
+   var found=[],missing=[];
+   [["Name",d.name],["Phone",d.phone],["Email",d.email],["Experience",d.experience!=null?d.experience+" years":""],
+    ["Subjects",d.subjects.join(", ")],["Education",d.education],["Country",d.country]
+   ].forEach(function(x){(x[1]?found:missing).push(x[0]+(x[1]?": "+x[1]:""));});
+   document.getElementById("cmt-cv-parsed").innerHTML=
+     "<p><b>CV uploaded and read ✓</b> Auto-filled — "+esc(found.join(" · ")||"nothing found")+".</p>"+
+     (missing.length?"<p><b>Please fill manually:</b> "+esc(missing.join(", "))+". Check every field, then Save details.</p>"
+                    :"<p>Check every field, then Save details.</p>");
+   msg("cmt-ob-msg","CV uploaded and auto-filled. Fill anything missing manually, then Save details.",true);});
+ on("cmt-photo-upload",async function(){
+   var input=document.getElementById("cmt-photo-file");
+   var file=input&&input.files&&input.files[0];
+   if(!file)throw new Error("Choose a profile photo first (JPG or PNG).");
+   if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("Profile photo must be JPG, PNG or WebP.");
+   if(file.size>5242880)throw new Error("Profile photo is too big — maximum 5 MB.");
+   var path=await upload("tuvio-tutor-photos",file);
+   var c=db();var r=await c.from("tuvio_tutor_profiles").update({photo_path:path}).eq("user_id",state.uid).select();
+   if(r.error)throw new Error(r.error.message);
+   if(!r.data||!r.data.length){var ins=await c.from("tuvio_tutor_profiles").insert({user_id:state.uid,photo_path:path});
+     if(ins.error)throw new Error(ins.error.message);}
+   document.getElementById("cmt-photo-preview").innerHTML=
+     '<p><b>Profile photo uploaded ✓</b></p><img alt="Profile photo preview" style="width:140px;height:140px;object-fit:cover;border-radius:16px" src="'+URL.createObjectURL(file)+'">';
+   msg("cmt-ob-msg","Profile photo uploaded.",true);});
  /* identity camera scan: AUTOMATIC capture when card in guide, steady, clear */
  function autoIdLoop(){
   stopAuto("id");var prev=null,steady=0,busy=false;
@@ -426,53 +521,15 @@ function wireWizard(s,myCerts){
    else{document.getElementById("cmt-face-start").click();}
    scanLockUpdate();});
  on("cmt-scan-upload",function(){autoUploaded=false;maybeAutoUpload();});
- /* certificates */
- on("cmt-cert-upload",async function(){
-   var input=document.getElementById("cmt-cert-files");var files=input?Array.prototype.slice.call(input.files||[]):[];
-   if(!files.length)throw new Error("Choose at least 1 certificate PDF (1–2, as available).");
-   if(files.length>2)throw new Error("Submit 1–2 certificate PDFs at a time, as available.");
-   var slug=val("cmt-cert-subject");if(!slug)throw new Error("Choose the subject this certificate proves.");
-   for(var i=0;i<files.length;i++){var f=files[i];
-     if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf")throw new Error(f.name+" is not a PDF — certificates are submitted as PDF only.");
-     if(f.size>10485760)throw new Error(f.name+" is too big — maximum 10 MB.");
-     var path=await upload("tuvio-verification",f);var doc=await saveDoc("certificate",path);
-     await rpc("tuvio_certificate_register",{p_document:doc.id,p_subject_slug:slug,
-       p_title:val("cmt-cert-title")||null,p_issuer:val("cmt-cert-issuer")||null,
-       p_issued_on:val("cmt-cert-issued")||null,p_expires_on:val("cmt-cert-expires")||null});
-     await rpc("tuvio_document_scan_request",{p_document:doc.id}).catch(function(){});}
-   msg("cmt-ob-msg",files.length+" certificate(s) registered for "+slug+" and queued for review/scan.",true);refreshWizard();});
- /* intro video */
- on("cmt-vid-record",async function(){
-   var stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});streams.push(stream);
-   var live=document.getElementById("cmt-vid-live");live.srcObject=stream;live.style.display="block";await live.play();
-   recChunks=[];videoBlob=null;
-   var mime=window.MediaRecorder&&MediaRecorder.isTypeSupported("video/webm")?"video/webm":"";
-   recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
-   recorder.ondataavailable=function(e){if(e.data&&e.data.size)recChunks.push(e.data);};
-   recorder.onstop=function(){videoBlob=new Blob(recChunks,{type:recorder.mimeType||"video/webm"});
-     videoMeta={duration:Math.round((Date.now()-recStarted)/1000),mime:videoBlob.type,size:videoBlob.size};
-     var p=document.getElementById("cmt-vid-preview");p.src=URL.createObjectURL(videoBlob);p.style.display="block";
-     document.getElementById("cmt-vid-timer").textContent="Recorded "+videoMeta.duration+"s — preview it, re-record if needed, then submit."+
-       (videoMeta.duration<30?" Too short: minimum 30 seconds.":videoMeta.duration>60?" Longer than the 30–60s target (maximum 180s).":"");
-     stopStreams();live.style.display="none";};
-   recStarted=Date.now();recorder.start();
-   recTimer=setInterval(function(){var el=document.getElementById("cmt-vid-timer");
-     if(el)el.textContent="Recording… "+Math.round((Date.now()-recStarted)/1000)+"s (target 30–60s)";
-     if(Date.now()-recStarted>180000&&recorder&&recorder.state==="recording")recorder.stop();},500);});
- on("cmt-vid-stop",function(){if(recTimer)clearInterval(recTimer);
-   if(recorder&&recorder.state==="recording")recorder.stop();else throw new Error("Not recording.");});
- on("cmt-vid-rerecord",function(){videoBlob=null;videoMeta=null;
-   var p=document.getElementById("cmt-vid-preview");if(p){p.removeAttribute("src");p.style.display="none";}
-   document.getElementById("cmt-vid-timer").textContent="Press “Record with camera” to re-record.";});
+ /* intro video: upload file only */
  on("cmt-vid-upload",async function(){
    var input=document.getElementById("cmt-vid-file");var f=input&&input.files&&input.files[0];
-   var meta=videoMeta;
-   if(f){meta=await probeVideo(f);videoBlob=f;}
-   if(!videoBlob)throw new Error("Record a video or choose a video file first.");
+   if(!f)throw new Error("Choose a video file to upload, or press Skip beside Back.");
+   var meta=await probeVideo(f);videoBlob=f;
    if(meta&&meta.duration&&meta.duration<30)throw new Error("Intro video must be at least 30 seconds (this one is "+meta.duration+"s).");
    if(meta&&meta.duration&&meta.duration>180)throw new Error("Intro video must be at most 180 seconds.");
    var ext=(videoBlob.type||"").indexOf("mp4")>=0?"mp4":(videoBlob.type||"").indexOf("quicktime")>=0?"mov":"webm";
-   var file=f||new File([videoBlob],"intro-video."+ext,{type:videoBlob.type||"video/webm"});
+   var file=f;
    var path=await upload("tuvio-intro-videos",file);
    var mime=["video/mp4","video/webm","video/quicktime"].indexOf(file.type)>=0?file.type:null;
    await rpc("tuvio_intro_video_submit",{p_storage_path:path,p_external_url:null,
@@ -480,37 +537,7 @@ function wireWizard(s,myCerts){
      p_size_bytes:file.size,p_width:meta&&meta.width?meta.width:null,
      p_height:meta&&meta.height?meta.height:null,p_recorded_at:new Date().toISOString()});
    msg("cmt-ob-msg","Intro video submitted for admin review.",true);refreshWizard();});
- on("cmt-vid-skip",function(){stopStreams();msg("cmt-ob-msg","Intro video skipped — it is optional and can be added later.",true);obShow(5);});
- /* assessment */
- on("cmt-assess-start",async function(){
-   var a=await rpc("tuvio_assessment_start");
-   var body=document.getElementById("cmt-assess-body");
-   body.innerHTML="<p>Pass mark "+esc(a.pass_score_percent)+"% · ends "+esc(String(a.expires_at).replace("T"," ").slice(0,16))+" UTC. Answers are graded on the server.</p>"+
-    (a.questions||[]).map(function(q,qi){return "<fieldset style='margin:12px 0'><legend><b>"+(qi+1)+". "+esc(q.prompt)+"</b></legend>"+
-      (q.choices||[]).map(function(ch,ci){return '<label style="display:block;margin:6px 0"><input type="radio" name="cmt-q-'+esc(q.id)+'" value="'+ci+'"> '+esc(ch)+"</label>";}).join("")+"</fieldset>";}).join("")+
-    btn("cmt-assess-submit","Submit answers");
-   on("cmt-assess-submit",async function(){
-     var answers={};(a.questions||[]).forEach(function(q){
-       var picked=document.querySelector('input[name="cmt-q-'+q.id+'"]:checked');
-       if(picked)answers[q.id]=parseInt(picked.value,10);});
-     var r=await rpc("tuvio_assessment_submit",{p_attempt:a.attempt_id,p_answers:answers});
-     msg("cmt-ob-msg",r.status==="expired"?"Time limit exceeded — attempt expired.":("Score "+r.score_percent+"% — "+(r.passed?"passed.":"not passed yet; retake after the cooldown.")),!!r.passed);
-     refreshWizard();});});
  /* final submit */
- function finalCvLines(){
-   var name=(state.prof&&state.prof.display_name)||s.legal_name||"Teacher";
-   return [name,val("cmt-final-headline")||state.genHeadline||"ChooseMyTutor teacher",
-     "## Subjects",(state.subjNames||[]).join(", ")||"—",
-     "## Experience",((s.experience_years!=null?s.experience_years:"—")+" years teaching"),
-     "## Education",(state.tp&&state.tp.education_text)||"—",
-     "## About",String(val("cmt-final-bio")||state.genBio||"—").slice(0,600),
-     "## Certificates",(state.certNames||[]).join(" | ")||"Verification in progress",
-     "## Country",s.country_name||(state.prof&&state.prof.country_code)||"—",
-     "Contact via ChooseMyTutor messaging only. No address, phone, email or ID number is shown on this CV."];}
- function makeFinalCv(){cvBlob=makeCvPdf(finalCvLines());
-   var host=document.getElementById("cmt-final-cv-preview");
-   if(host)host.innerHTML='<iframe title="CV preview" style="width:100%;height:420px;border:1px solid #888;border-radius:12px" src="'+URL.createObjectURL(cvBlob)+'"></iframe>';
-   return cvBlob;}
  async function saveFinalBio(){
    var c=db();var patch={headline:val("cmt-final-headline")||null,bio:val("cmt-final-bio")||null};
    var r=await c.from("tuvio_tutor_profiles").update(patch).eq("user_id",state.uid).select();
@@ -520,17 +547,11 @@ function wireWizard(s,myCerts){
  on("cmt-final-regen",function(){
    document.getElementById("cmt-final-headline").value=state.genHeadline||"";
    document.getElementById("cmt-final-bio").value=state.genBio||"";
-   makeFinalCv();msg("cmt-ob-msg","Bio and CV regenerated from your entered details. Edit if needed, then submit.",true);});
- on("cmt-final-savebio",async function(){await saveFinalBio();makeFinalCv();
+   msg("cmt-ob-msg","Bio regenerated from your entered details. Edit if needed, then submit.",true);});
+ on("cmt-final-savebio",async function(){await saveFinalBio();
    msg("cmt-ob-msg","Headline and bio saved.",true);});
- on("cmt-final-cv",function(){makeFinalCv();msg("cmt-ob-msg","CV preview regenerated from your edited bio.",true);});
- on("cmt-final-cv-download",function(){makeFinalCv();
-   var a=document.createElement("a");a.href=URL.createObjectURL(cvBlob);a.download="choosemytutor-cv.pdf";a.click();});
- try{makeFinalCv();}catch(e){}
  on("cmt-ob-submit",async function(){
-   await saveFinalBio();makeFinalCv();
-   var cvFile=new File([cvBlob],"choosemytutor-cv.pdf",{type:"application/pdf"});
-   var cvPath=await upload("tuvio-verification",cvFile);await saveDoc("cv",cvPath);
+   await saveFinalBio();
    var r=await rpc("tuvio_teacher_onboarding_submit");
    msg("cmt-ob-msg","Submitted for final review. Blocking steps: "+((r.blocking_steps||[]).join(", ")||"none")+".",true);refreshWizard();});
 }
@@ -831,7 +852,7 @@ async function tick(){
     var main=document.getElementById("main")||document.querySelector("main");
     if(main&&main.textContent.indexOf("Teacher onboarding")>=0){
       wizardBusy=true;var host=document.createElement("div");host.id="cmt-ob-wizard";
-      host.innerHTML="<p>Loading 6-step onboarding…</p>";
+      host.innerHTML="<p>Loading 4-step onboarding…</p>";
       (main.querySelector(".wrap")||main).appendChild(host);
       renderWizard(host).catch(function(e){host.innerHTML="<p>"+esc(e.message)+"</p>";})
         .then(function(){wizardBusy=false;});}}
