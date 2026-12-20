@@ -107,9 +107,50 @@ function obShow(n,scroll){
  if(scroll!==false){var h=document.getElementById("cmt-ob-wizard");if(h)h.scrollIntoView({behavior:"smooth",block:"start"});}
 }
 
+
+/* ---------- waiting-for-approval page (after submit) ---------- */
+var waitTimer=null;
+function fmtDT(d){try{return d.toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});}catch(e){return d.toISOString();}}
+function renderWaiting(host,s){
+ document.body.classList.add("cmt-ob-page");
+ var approved=(s.status==="approved"||s.approval_status==="approved"||s.approved);
+ var sub=s.submitted_at?new Date(s.submitted_at):new Date();
+ var deadline=new Date(sub.getTime()+48*3600*1000);
+ host.innerHTML='<section class="section"><div class="wrap">'+
+  '<div class="card" style="text-align:center;padding:28px 20px;max-width:560px;margin:24px auto">'+
+  '<div style="font-size:52px;line-height:1">'+(approved?"🎉":"⏳")+'</div>'+
+  '<h1 style="margin:12px 0 6px">'+(approved?"Approved ✓ — welcome!":"Submitted ✓ — waiting for approval")+'</h1>'+
+  (approved
+    ? '<p>Your teacher account is approved. Your profile can now be listed and you can find students, send offers and take bookings.</p>'+
+      '<p><a class="btn" href="/jobs">Find Students</a> <a class="btn" href="/tutor/profile">My profile</a></p>'
+    : '<p style="font-size:17px"><b>You will get a response within 24–48 hours.</b><br>آپ کو 24 سے 48 گھنٹوں کے اندر جواب مل جائے گا۔</p>'+
+      '<p>Your application is with the CEO/Admin for checking. You do not need to submit again. '+
+      'Approval unlocks Find Students, offers, bookings and messages. Until then your profile stays private.</p>'+
+      '<div style="border:1px solid #8884;border-radius:14px;padding:14px;margin:16px 0;text-align:left;line-height:1.9">'+
+      '<div>Status: <b>Waiting for approval</b> ⏳</div>'+
+      '<div>Submitted: <b>'+esc(fmtDT(sub))+'</b></div>'+
+      '<div>Response by: <b>'+esc(fmtDT(deadline))+'</b> (within 48 hours)</div>'+
+      '<div>Time left: <b id="cmt-wait-left">…</b></div></div>'+
+      '<p style="opacity:.85">We will update this page when the CEO checks and approves. '+
+      'If anything needs changing, we will tell you here.</p>'+
+      '<p><a class="btn" href="/tutor/trust">Verification status</a> <a class="btn" href="/support">Support</a> <a class="btn" href="/settings">Settings</a></p>')+
+  '</div></div></section>';
+ try{var wrap=host.parentElement;if(wrap){Array.prototype.slice.call(wrap.children).forEach(function(el){if(el!==host)el.style.display="none";});}}catch(e){}
+ if(waitTimer)clearInterval(waitTimer);
+ if(!approved){
+  var tickWait=function(){var el=document.getElementById("cmt-wait-left");if(!el){clearInterval(waitTimer);return;}
+   var ms=deadline.getTime()-Date.now();
+   if(ms<=0){el.textContent="48 hours completed — response due now, please contact Support if you have not heard.";return;}
+   var h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),sec=Math.floor(ms%60000/1000);
+   el.textContent=h+"h "+m+"m "+sec+"s";};
+  tickWait();waitTimer=setInterval(tickWait,1000);
+ }
+}
+
 async function renderWizard(host){
  obCss();document.body.classList.add("cmt-ob-page");
  var s=await rpc("tuvio_teacher_onboarding_status");state.status=s;state.restricted=!!s.restricted;
+ if(s.status==="submitted"||s.approval_status==="submitted"||s.status==="under_review"||s.status==="approved"||s.approval_status==="approved"||s.approved){renderWaiting(host,s);return;}
  var steps=(s.steps||[]).filter(function(x){return x.step_key!=="availability"&&x.step_key!=="bank"&&x.step_key!=="certificates"&&x.step_key!=="assessment";}),blocking=(s.blocking_steps||[]).filter(function(k){return k!=="availability"&&k!=="bank"&&k!=="certificates"&&k!=="assessment";});
  var certStep=steps.filter(function(x){return x.step_key==="certificates";})[0]||{};
  var certDetail=certStep.detail||{};
@@ -601,10 +642,10 @@ function wireWizard(s,myCerts){
    try{
      await saveFinalBio();
      var r=await rpc("tuvio_teacher_onboarding_submit");
-     if(b)b.textContent="Submitted ✓ — waiting for approval";
-     var ok="✓ Submitted for final review — waiting for CEO/Admin approval. You do not need to submit again.";
-     msg("cmt-ob-final-msg",ok,true);msg("cmt-ob-msg",ok,true);
-     var fm=document.getElementById("cmt-ob-final-msg");if(fm)fm.scrollIntoView({behavior:"smooth",block:"center"});
+     var host=document.getElementById("cmt-ob-wizard");
+     var st2=null;try{st2=await rpc("tuvio_teacher_onboarding_status");}catch(e){}
+     if(host){renderWaiting(host,st2||{status:"submitted",approval_status:"submitted",submitted_at:(r&&r.submitted_at)||new Date().toISOString()});
+       host.scrollIntoView({behavior:"smooth",block:"start"});}
    }catch(err){
      if(b){b.disabled=false;b.textContent="Submit for final review";}
      var em=String(err&&err.message||err).replace("onboarding_incomplete: missing ","Still missing: ");
@@ -801,7 +842,7 @@ async function adminPanel(path){
  function decideBtns(attr,id){return ["approved","changes_required","rejected"].map(function(d){
    return '<button type="button" data-'+attr+'="'+esc(id)+'" data-d="'+d+'">'+d.replace(/_/g," ")+"</button>";}).join(" ");}
  host.innerHTML=card("Teacher onboarding controls (CEO/admin)",
-  "<p>Payments enabled: <b>"+esc(st.payments_enabled)+"</b> — payments cannot be enabled from here. CEO configures rules/assessment; document decisions need staff permission (CEO is read-only for decisions).</p>"+
+  "<p>Payments enabled: <b>"+esc(st.payments_enabled)+"</b> — payments cannot be enabled from here. CEO/Admin check the queue below and approve here (Authenticator required). Teachers are promised a response within 24–48 hours of submitting.</p>"+
   '<div id="cmt-admin-msg"></div>'+
   "<h3>Certificate rules</h3><ul>"+(st.certificate_rules||[]).map(function(r){
     return "<li>"+esc(r.subject_slug)+": min "+esc(r.min_certificates)+(r.max_certificates?" max "+esc(r.max_certificates):"")+(r.active?"":" (inactive)")+"</li>";}).join("")+"</ul>"+
@@ -836,7 +877,10 @@ async function adminPanel(path){
   '<label style="display:block;margin:8px 0"><input id="cmt-set-digest" type="checkbox"'+(st.digest_enabled?" checked":"")+'> Daily digest enabled</label>'+
   field("cmt-set-reason","Reason (audit log)","text","")+btn("cmt-set-save","Save settings")+
   "<h3>Onboarding queue</h3>"+((q.onboarding||[]).length?q.onboarding.map(function(o){
-    var g=o.gate||{};return "<p>"+esc(o.legal_name||o.user_id)+" · "+esc(o.country_code||"")+" "+pill(o.status)+
+    var g=o.gate||{};var subT=o.submitted_at?new Date(o.submitted_at):null;
+     var hrs=subT?Math.floor((Date.now()-subT.getTime())/3600000):null;
+     return "<p>"+esc(o.legal_name||o.user_id)+" · "+esc(o.country_code||"")+" "+pill(o.status)+
+     (subT?"<br>Submitted: "+esc(fmtDT(subT))+" · waiting "+hrs+"h · response by "+esc(fmtDT(new Date(subT.getTime()+48*3600000)))+(hrs>=48?" ⚠️ OVERDUE":""):"")+
      "<br>Blocking: "+esc((g.blocking_steps||[]).join(", ")||"none")+" · ready: "+esc(g.ready_for_approval)+
      "<br>"+(g.steps||[]).map(function(s2){return esc(s2.step_key)+" "+pill(s2.status)+
        ' <button type="button" data-cmt-step="'+esc(o.user_id)+":"+esc(s2.step_key)+'" data-d="waived">waive</button>'+
