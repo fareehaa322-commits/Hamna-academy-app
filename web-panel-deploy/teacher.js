@@ -225,6 +225,8 @@ async function tick(){
     if(path!=="/tutor/onboarding"){history.replaceState(null,"","/tutor/onboarding");path="/tutor/onboarding";}
   }
   if(!ROUTES[path])mountedPath="";
+  if(ROUTES[path]&&mountedPath===path){var _el=mainEl();
+    if(_el&&!_el.querySelector("#tp-msg")&&!document.getElementById("cmt-ob-wizard"))mountedPath="";}
   if(ROUTES[path]&&mounting!==path&&mountedPath!==path){
     mounting=path;var el=mainEl();if(!el){mounting="";return;}
     if(!el.querySelector("#tp-msg"))el.innerHTML=shell("Teacher onboarding","<p>Loading…</p>");

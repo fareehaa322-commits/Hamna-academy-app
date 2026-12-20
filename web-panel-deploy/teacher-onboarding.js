@@ -428,7 +428,9 @@ function wireWizard(s,myCerts){
    var file=input&&input.files&&input.files[0];
    if(!file)throw new Error("Choose your CV file first (PDF, DOCX or TXT).");
    if(file.size>10485760)throw new Error("CV is too big — maximum 10 MB.");
-   var path=await upload("tuvio-verification",file);await saveDoc("cv",path);
+   var cvStored=true;
+   try{var path=await upload("tuvio-verification",file);await saveDoc("cv",path);}
+   catch(storeErr){if(/approved_document_locked|does not need to be sent again/i.test(storeErr.message||""))cvStored=false;else throw storeErr;}
    var text="",d={name:"",email:"",phone:"",experience:null,subjects:[],education:"",country:"",country_code:"",bio:""};
    try{text=await cvText(file);d=parseCv(text);}catch(parseErr){
      document.getElementById("cmt-cv-parsed").innerHTML="<p><b>CV uploaded and stored as your education document ✓</b> "+
@@ -452,7 +454,7 @@ function wireWizard(s,myCerts){
     ["Subjects",d.subjects.join(", ")],["Education",d.education],["Country",d.country]
    ].forEach(function(x){(x[1]?found:missing).push(x[0]+(x[1]?": "+x[1]:""));});
    document.getElementById("cmt-cv-parsed").innerHTML=
-     "<p><b>CV uploaded, stored as your education document, and read ✓</b> Auto-filled — "+esc(found.join(" · ")||"nothing found")+".</p>"+
+     "<p><b>"+(cvStored?"CV uploaded, stored as your education document, and read ✓":"Your approved CV/education document is already on file — it does not need to be sent again. This CV was read for auto-fill only.")+"</b> Auto-filled — "+esc(found.join(" · ")||"nothing found")+".</p>"+
      (missing.length?"<p><b>Please fill manually:</b> "+esc(missing.join(", "))+". Check every field, then Save details.</p>"
                     :"<p>Check every field, then Save details.</p>");
    msg("cmt-ob-msg","CV uploaded and auto-filled ✓ Opening identity scan automatically — tap Allow camera there.",true);setTimeout(function(){obShow(2);},900);});

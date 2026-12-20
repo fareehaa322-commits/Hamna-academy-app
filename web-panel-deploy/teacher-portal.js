@@ -55,7 +55,8 @@ function buildSidebar(){
  css();
  var path=location.pathname.replace(/\/$/,"")||"/";
  document.querySelectorAll(".side nav,#drawer-links").forEach(function(nav){
-  if(nav.getAttribute("data-cmt-tp-nav")==="1"){
+  var existing=[].map.call(nav.querySelectorAll("a"),function(a){return a.textContent.trim();});
+  if(nav.getAttribute("data-cmt-tp-nav")==="1"&&existing.length===NAV.length+1&&existing[0]==="Dashboard"){
    nav.querySelectorAll("a").forEach(function(a){
     a.classList.toggle("cmt-tp-active",(a.getAttribute("href")||"")===path);});
    return;
@@ -77,7 +78,7 @@ function buildSidebar(){
  /* mobile bottom nav: teacher destinations only */
  document.querySelectorAll("#bottom-nav-root a[href]").forEach(function(a){
   var p=(a.getAttribute("href")||"").split("?")[0];
-  if(p==="/tutors"||p==="/find"||p==="/search"){a.setAttribute("href","/jobs");
+  if(p==="/tutors"||p==="/find"||p==="/search"){a.setAttribute("href","/jobs");a.style.display="";a.removeAttribute("data-cmt-role-hidden");
    a.innerHTML=a.innerHTML.replace(/Search|Find tutors/i,"Find Students");}
   if(p==="/"){a.setAttribute("href","/tutor/overview");
    a.innerHTML=a.innerHTML.replace(/Home/i,"Dashboard");}
@@ -402,6 +403,38 @@ async function augmentJobs(){
  setTimeout(apply,1200);setTimeout(apply,3500);
 }
 
+/* ---------- earnings augment (bundle page wins the route) ---------- */
+async function augmentEarnings(){
+ var main=mainEl();if(!main)return;
+ main.querySelectorAll("button").forEach(function(b){
+  if(/request payout|^pay\b|withdraw/i.test(b.textContent||"")&&!b.disabled){
+   b.disabled=true;b.textContent=b.textContent.trim()+" — not open yet";}});
+ if(document.getElementById("cmt-tp-earnings-summary"))return;
+ var res=await Promise.all([rpc("tuvio_teacher_earnings").catch(function(){return {};}),
+  rpc("tuvio_teacher_bank_status").catch(function(){return {};})]);
+ var e=res[0]||{},bank=res[1]||{};
+ var host=document.createElement("div");host.id="cmt-tp-earnings-summary";host.className="wrap";
+ var payouts=e.payout_requests||[],tx=e.transactions||[];
+ host.innerHTML=sec("Earnings & Withdrawals summary",
+  '<div class="cmt-tp-grid">'+
+  card("/tutor/earnings","Available Balance",money(e.available_balance),"Withdrawals are not open yet")+
+  card("/tutor/earnings","Pending Earnings",money(e.pending_earnings),"From classes not yet settled")+
+  card("/tutor/earnings","Total Earnings",money(e.total_earnings),"All time")+
+  card("/tutor/earnings","Platform Commission",(e.commission_percent!=null?e.commission_percent+"%":"—"),
+    money(e.platform_commission)+" total commission")+"</div>"+
+  "<p><b>Payments and withdrawals are not open yet</b> — no charge is taken and no payout is sent today.</p>"+
+  "<p><b>Bank account:</b> "+(bank.has_bank?esc(bank.bank_name||"")+" "+esc(bank.account_masked||"")+
+    " · Ownership: "+plain(bank.ownership_status):"No payout account yet")+
+   ' <a href="/tutor/bank">Bank account & payout settings</a></p>'+
+  "<h3>Withdrawal history</h3>"+(payouts.length?"<table><tr><th>Date</th><th>Amount</th><th>Status</th></tr>"+
+   payouts.map(function(x){return "<tr><td>"+dt(x.created_at)+"</td><td>"+money(x.amount)+"</td><td>"+plain(x.status)+"</td></tr>";}).join("")+"</table>"
+   :"<p>No withdrawal requests yet.</p>")+
+  "<h3>Transaction history</h3>"+(tx.length?"<table><tr><th>Date</th><th>Type</th><th>Amount</th><th>Status</th></tr>"+
+   tx.map(function(t){return "<tr><td>"+dt(t.created_at)+"</td><td>"+plain(t.type)+"</td><td>"+money(t.amount)+"</td><td>"+plain(t.status)+"</td></tr>";}).join("")+"</table>"
+   :"<p>No transactions yet.</p>"));
+ var anchor=main.querySelector(".wrap")||main;
+ anchor.insertBefore(host,anchor.children[1]||null);
+}
 /* ---------- routing ---------- */
 var PAGES={"/tutor/overview":mountDashboard,"/tutor/dashboard":mountDashboard,"/tutor":mountDashboard,
  "/tutor/students":mountStudents,"/tutor/schedule":mountSchedule,"/tutor/attendance":mountAttendance,
@@ -414,6 +447,7 @@ async function tick(){
  var path=location.pathname.replace(/\/$/,"")||"/";
  if(path==="/tutor/profile"){augmentProfile().catch(function(){});return;}
  if(path==="/jobs"){augmentJobs().catch(function(){});return;}
+ if(path==="/tutor/earnings"){augmentEarnings().catch(function(){});return;}
  if(!PAGES[path]){state.mounted="";return;}
  if(state.mounted===path||state.mounting)return;
  var el=mainEl();if(!el)return;
