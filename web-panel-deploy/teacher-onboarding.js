@@ -84,7 +84,29 @@ function makeCvPdf(lines){var content="BT /F1 20 Tf 56 780 Td "+pdfEscape(lines[
 /* ---------- wizard ---------- */
 var wizardBusy=false,streams=[];
 function stopStreams(){streams.forEach(function(s){try{s.getTracks().forEach(function(tr){tr.stop();});}catch(e){}});streams=[];}
+
+var OB_KEYS=["profile","identity","certificates","intro_video","assessment","availability","bank","final_review"];
+var obStep=1,obWarned=0;
+function obPanel(n,inner){return '<div class="cmt-ob-panel" data-ob-step="'+n+'"'+(n===1?"":' style="display:none"')+'>'+inner+"</div>";}
+function obCss(){if(document.getElementById("cmt-ob-wizard-css"))return;var st=document.createElement("style");st.id="cmt-ob-wizard-css";
+ st.textContent=".cmt-ob-progress{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.cmt-ob-progress>div{height:100%;background:#7c3aed;border-radius:999px;transition:width .25s}.cmt-ob-dots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.cmt-ob-dots span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7c3aed;font-weight:700;font-size:13px}.cmt-ob-dots span.on{background:#7c3aed;color:#fff}.cmt-ob-dots span.done{background:#2e7d32;border-color:#2e7d32;color:#fff}.cmt-ob-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:16px 0 90px}.cmt-ob-nav button{flex:1;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px}.cmt-ob-nav button[disabled]{opacity:.35}body.cmt-ob-page footer{display:none!important}@media(max-width:640px){.cmt-ob-panel .card{margin:8px 0!important;padding:14px!important}}";
+ document.head.appendChild(st);}
+function obShow(n,scroll){
+ obStep=Math.max(1,Math.min(8,n));obWarned=0;var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
+ document.querySelectorAll(".cmt-ob-panel").forEach(function(el){el.style.display=(+el.getAttribute("data-ob-step")===obStep)?"":"none";});
+ var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*12.5)+"%";
+ var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 8";
+ document.querySelectorAll(".cmt-ob-dots span").forEach(function(el,i){el.className=(i+1===obStep)?"on":(el.getAttribute("data-done")==="1"?"done":"");});
+ var back=document.getElementById("cmt-ob-back"),next=document.getElementById("cmt-ob-next");
+ if(back)back.disabled=obStep===1;
+ if(next){next.style.display=obStep===8?"none":"";next.textContent="Next →";}
+ try{localStorage.setItem("cmt-ob-step-"+(state.uid||""),String(obStep));}catch(e){}
+ try{var u=new URL(location.href);u.searchParams.set("step",String(obStep));history.replaceState(null,"",u.pathname+"?"+u.searchParams.toString());}catch(e){}
+ if(scroll!==false){var h=document.getElementById("cmt-ob-wizard");if(h)h.scrollIntoView({behavior:"smooth",block:"start"});}
+}
+
 async function renderWizard(host){
+ obCss();document.body.classList.add("cmt-ob-page");
  var s=await rpc("tuvio_teacher_onboarding_status");state.status=s;state.restricted=!!s.restricted;
  var steps=s.steps||[],blocking=s.blocking_steps||[];
  var certStep=steps.filter(function(x){return x.step_key==="certificates";})[0]||{};
@@ -99,18 +121,20 @@ async function renderWizard(host){
  var progress=(certDetail.subjects||[]).map(function(r){
    return "<li>"+esc(r.subject_slug)+": <b>"+esc(r.approved)+"/"+esc(r.min_certificates)+"</b> approved"+
      (r.submitted?" · "+esc(r.submitted)+" in review":"")+(r.met?" ✓":"")+"</li>";}).join("");
+ var doneCount=steps.filter(function(x){return x.satisfied||["approved","complete","waived","submitted"].indexOf(x.status)>=0;}).length;
  var html='<section class="section"><div class="wrap"><h1>'+esc(t("wizard"))+"</h1>"+
   '<div id="cmt-ob-msg" role="status"></div>'+
-  "<p>"+esc(t("payOff"))+"</p>"+(s.restricted?"<p><b>"+esc(t("restricted"))+"</b></p>":"")+
-  card(t("status"),"<p>"+steps.map(function(st){return esc(st.step_no)+". "+esc(STEP_LABEL[st.step_key]||st.step_key)+" "+pill(st.status)+(st.required?"":" (optional)");}).join("<br>")+"</p>"+
-   (blocking.length?"<p>"+esc(t("blocking"))+": <b>"+esc(blocking.map(function(b){return STEP_LABEL[b]||b;}).join(", "))+"</b></p>":"<p>"+esc(t("ready"))+"</p>"))+
-  card(t("profile"),
-   "<p>Legal name, country, experience and subjects are saved in the form above. Missing: <b>"+esc((s.missing||[]).join(", ")||"none")+"</b></p>"+
+  '<p><b id="cmt-ob-steplabel">Step 1 of 8</b> · '+doneCount+'/8 done</p>'+
+  '<div class="cmt-ob-progress"><div id="cmt-ob-bar" style="width:12.5%"></div></div>'+
+  '<div class="cmt-ob-dots">'+steps.map(function(st){var d=(st.satisfied||["approved","complete","waived","submitted"].indexOf(st.status)>=0)?"1":"0";return '<span data-done="'+d+'" title="'+esc(STEP_LABEL[st.step_key]||st.step_key)+'">'+esc(st.step_no)+"</span>";}).join("")+"</div>"+
+  "<p>"+esc(t("payOff"))+"</p>"+
+  obPanel(1,card(t("profile"),
+   "<p>Fill your legal name, country, experience and subjects below, then Save details. Missing: <b>"+esc((s.missing||[]).join(", ")||"none")+"</b></p>"+
    '<p><a href="/tutor/profile">Edit tutor profile & photo</a> · <a href="/tutor/documents">Documents page</a></p>'+
    "<h3>Auto 1-page CV (privacy-safe)</h3><p>Generated in your browser from your public profile only — no home address, phone, email or ID number is included.</p>"+
    btn("cmt-cv-make","Generate CV preview")+btn("cmt-cv-download","Download CV PDF")+btn("cmt-cv-upload","Upload CV for review")+
-   '<div id="cmt-cv-preview"></div>')+
-  card(t("identity"),
+   '<div id="cmt-cv-preview"></div>') )+
+  obPanel(2,card(t("identity"),
    "<p>"+esc(t("ocrNote"))+"</p>"+
    sel("cmt-id-kind","Document",[["id_front","Government ID — front"],["id_back","Government ID — back"],["live_selfie","Live selfie"]],"id_front")+
    '<div style="position:relative;max-width:520px"><video id="cmt-scan-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000"></video>'+
@@ -121,8 +145,8 @@ async function renderWizard(host){
    btn("cmt-scan-upload","Upload captured scan")+
    field("cmt-id-file","…or upload PDF / image (max 10 MB)","file","","accept=\"image/jpeg,image/png,image/webp,application/pdf\"")+
    btn("cmt-id-upload","Upload file & queue scan")+
-   (myScans.length?"<h3>Scan queue</h3><ul>"+myScans.map(function(x){return "<li>"+esc(String(x.created_at).slice(0,10))+" — "+pill(x.status)+(x.quality_score!=null?" · quality "+esc(x.quality_score):"")+((x.quality_flags||[]).length?" · "+esc(x.quality_flags.join(", ")):"")+"</li>";}).join("")+"</ul>":""))+
-  card(t("certificates"),
+   (myScans.length?"<h3>Scan queue</h3><ul>"+myScans.map(function(x){return "<li>"+esc(String(x.created_at).slice(0,10))+" — "+pill(x.status)+(x.quality_score!=null?" · quality "+esc(x.quality_score):"")+((x.quality_flags||[]).length?" · "+esc(x.quality_flags.join(", ")):"")+"</li>";}).join("")+"</ul>":"")) )+
+  obPanel(3,card(t("certificates"),
    "<p>Each declared subject needs its minimum approved certificates (default 2, admin may set 3). Upload 2–3 separate files, or one combined PDF — a combined PDF counts as one document, so register it once per subject it proves and note the page in the title.</p>"+
    (progress?"<ul>"+progress+"</ul>":"<p>No declared subjects yet — add subjects in your profile first.</p>")+
    sel("cmt-cert-subject","Subject",subs.map(function(x){return [x.slug,x.name];}),"")+
@@ -131,8 +155,8 @@ async function renderWizard(host){
    field("cmt-cert-issued","Issued on","date","")+field("cmt-cert-expires","Expires on (if any)","date","")+
    field("cmt-cert-files","Certificate file(s) — PDF or image, select multiple for separate certificates","file","","accept=\"image/jpeg,image/png,image/webp,application/pdf\" multiple")+
    btn("cmt-cert-upload","Upload & register certificate(s)")+
-   (myCerts.length?"<ul>"+myCerts.map(function(x){return "<li>"+esc(x.subject_slug)+" — "+esc(x.title||"certificate")+" "+pill(x.status)+(x.review_reason?" ("+esc(x.review_reason)+")":"")+"</li>";}).join("")+"</ul>":""))+
-  card(t("intro_video"),
+   (myCerts.length?"<ul>"+myCerts.map(function(x){return "<li>"+esc(x.subject_slug)+" — "+esc(x.title||"certificate")+" "+pill(x.status)+(x.review_reason?" ("+esc(x.review_reason)+")":"")+"</li>";}).join("")+"</ul>":"")) )+
+  obPanel(4,card(t("intro_video"),
    "<p><b>Target 30–60 seconds.</b> Script: “Assalamu alaikum / Hello, I am [name]. I teach [subjects] to [levels]. My experience is [years]. In my lessons students will [outcome]. I teach online in [languages]. Book a trial lesson with me.” Look at the camera, quiet room, face well lit.</p>"+
    (myVideos.length?"<p>Latest video: "+pill(myVideos[0].status)+(myVideos[0].duration_seconds?" · "+esc(myVideos[0].duration_seconds)+"s":"")+(myVideos[0].review_reason?" — "+esc(myVideos[0].review_reason):"")+"</p>":"")+
    '<video id="cmt-vid-live" playsinline muted style="display:none;width:min(420px,100%);border-radius:14px;background:#000"></video>'+
@@ -140,9 +164,9 @@ async function renderWizard(host){
    '<p id="cmt-vid-timer"></p>'+
    btn("cmt-vid-record","Record with camera")+btn("cmt-vid-stop","Stop recording")+btn("cmt-vid-rerecord","Re-record")+
    field("cmt-vid-file","…or upload MP4 / WebM / MOV (30–180s)","file","","accept=\"video/mp4,video/webm,video/quicktime\"")+
-   btn("cmt-vid-upload","Submit intro video"))+
-  card(t("assessment"),'<div id="cmt-assessment">'+assessmentHtml(steps)+"</div>")+
-  card(t("availability"),
+   btn("cmt-vid-upload","Submit intro video")) )+
+  obPanel(5,card(t("assessment"),'<div id="cmt-assessment">'+assessmentHtml(steps)+"</div>") )+
+  obPanel(6,card(t("availability"),
    '<p><a href="/tutor/availability">Set weekly availability slots</a></p>'+
    "<h3>Matching preferences (new student requirements)</h3>"+
    field("cmt-pref-providers","Provider types (comma: learner, guardian, institute, company — empty = all)","text","")+
@@ -152,21 +176,41 @@ async function renderWizard(host){
    '<label style="display:block;margin:8px 0"><input id="cmt-pref-immediate" type="checkbox" checked> Notify me immediately about matches</label>'+
    '<label style="display:block;margin:8px 0"><input id="cmt-pref-digest" type="checkbox" checked> Daily digest of matching requirements</label>'+
    field("cmt-pref-hour","Digest hour (0–23, your local time)","number","8",'min="0" max="23"')+
-   btn("cmt-pref-save","Save matching preferences"))+
-  card(t("bank"),
+   btn("cmt-pref-save","Save matching preferences")) )+
+  obPanel(7,card(t("bank"),
    '<p><a href="/tutor/bank">Add / change bank & payout details</a> · <a href="/tutor/blue-tick">Blue Tick</a></p>'+
    "<p>Payouts stay disabled until the payment provider is configured, tested and CEO-approved. Changing bank details starts a re-verification cooldown.</p>"+
    sel("cmt-bank-proof","Attach an already-uploaded document as bank proof",[["","— choose document —"]].concat(myDocs.map(function(d){return [d.id,d.kind+" ("+d.status+") "+String(d.created_at).slice(0,10)];})),"")+
-   btn("cmt-bank-attach","Attach bank proof"))+
-  card(t("final_review"),
+   btn("cmt-bank-attach","Attach bank proof")) )+
+  obPanel(8,card(t("final_review"),
    "<p>Admin verification status: <b>"+esc(s.approval_status)+"</b> · Application: <b>"+esc(s.status)+"</b>"+
    (s.review_reason?" · Reviewer note: "+esc(s.review_reason):"")+"</p>"+
    "<p>Activation happens only after an admin approves every required step. Approval unlocks Find Students, offers, bookings and messages.</p>"+
    btn("cmt-ob-submit","Submit for final review")+
-   '<p><a href="/tutor/trust">Verification status & appeals</a> · <a href="/support">Support</a> · <a href="/settings">Settings</a></p>')+
+   '<p><a href="/tutor/trust">Verification status & appeals</a> · <a href="/support">Support</a> · <a href="/settings">Settings</a></p>'))+
+  '<div class="cmt-ob-nav"><button id="cmt-ob-back" type="button" class="btn">← Back</button><button id="cmt-ob-next" type="button" class="btn">Next →</button></div>'+
   "</div></section>";
  host.innerHTML=html;
+ /* one screen only: hide teacher.js heading/status above wizard, move Your details into step 1 */
+ try{var wrap=host.parentElement;if(wrap){Array.prototype.slice.call(wrap.children).forEach(function(el){
+   if(el===host)return;
+   if(el.querySelector&&el.querySelector("#tp-legal")){var p1=host.querySelector('[data-ob-step="1"] .card');if(p1){var sub=el.querySelector("#tp-submit");if(sub)sub.style.display="none";p1.appendChild(el);}return;}
+   el.style.display="none";});}}catch(e){}
  wireWizard(s,myCerts);
+ var startStep=0;
+ try{startStep=parseInt(new URLSearchParams(location.search).get("step"),10)||0;}catch(e){}
+ if(!startStep){try{startStep=parseInt(localStorage.getItem("cmt-ob-step-"+(state.uid||"")),10)||0;}catch(e){}}
+ if(!startStep){var bi=blocking.length?OB_KEYS.indexOf(blocking[0])+1:8;startStep=bi>0?bi:1;}
+ obShow(startStep,false);
+ var backBtn=document.getElementById("cmt-ob-back"),nextBtn=document.getElementById("cmt-ob-next");
+ if(backBtn)backBtn.onclick=function(){stopStreams();obShow(obStep-1);};
+ if(nextBtn)nextBtn.onclick=function(){
+   var st=steps[obStep-1]||{};
+   var ok=!st.required||st.satisfied||["approved","complete","waived","submitted","in_progress"].indexOf(st.status)>=0;
+   if(obStep===1&&(s.missing||[]).length)ok=false;
+   if(!ok&&obWarned!==obStep){obWarned=obStep;msg("cmt-ob-msg","Complete this step first ("+(STEP_LABEL[st.step_key]||st.step_key)+": "+(st.status||"incomplete")+"). You can resume later — tap Next again to continue anyway.");return;}
+   stopStreams();obShow(obStep+1);};
+
 }
 function assessmentHtml(steps){
  var st=steps.filter(function(x){return x.step_key==="assessment";})[0]||{};
