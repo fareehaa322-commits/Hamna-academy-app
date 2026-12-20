@@ -90,7 +90,7 @@ var OB_KEYS=["profile","identity","intro_video","final_review"];
 var obStep=1;
 function obPanel(n,inner){return '<div class="cmt-ob-panel" data-ob-step="'+n+'"'+(n===1?"":' style="display:none"')+'>'+inner+"</div>";}
 function obCss(){if(document.getElementById("cmt-ob-wizard-css"))return;var st=document.createElement("style");st.id="cmt-ob-wizard-css";
- st.textContent=".cmt-ob-progress{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.cmt-ob-progress>div{height:100%;background:#7c3aed;border-radius:999px;transition:width .25s}.cmt-ob-dots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.cmt-ob-dots span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7c3aed;font-weight:700;font-size:13px}.cmt-ob-dots span.on{background:#7c3aed;color:#fff}.cmt-ob-dots span.done{background:#2e7d32;border-color:#2e7d32;color:#fff}.cmt-ob-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:16px 0 90px}.cmt-ob-nav button{flex:1;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px}.cmt-ob-nav button[disabled]{opacity:.35}body.cmt-ob-page footer{display:none!important}@media(max-width:640px){.cmt-ob-panel .card{margin:8px 0!important;padding:14px!important}}";
+ st.textContent=".cmt-ob-progress{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.cmt-ob-progress>div{height:100%;background:#7c3aed;border-radius:999px;transition:width .25s}.cmt-ob-dots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.cmt-ob-dots span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7c3aed;font-weight:700;font-size:13px}.cmt-ob-dots span.on{background:#7c3aed;color:#fff}.cmt-ob-dots span.done{background:#2e7d32;border-color:#2e7d32;color:#fff}.cmt-ob-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:16px 0 110px;position:sticky;bottom:78px;z-index:60;background:rgba(20,16,48,.92);padding:10px;border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.35)}#cmt-ob-submit{background:#16a34a!important;color:#fff!important;border:0}#cmt-ob-submit[disabled]{background:#2e7d32!important;opacity:.85!important}.cmt-ob-nav button{flex:1;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px}.cmt-ob-nav button[disabled]{opacity:.35}body.cmt-ob-page footer{display:none!important}@media(max-width:640px){.cmt-ob-panel .card{margin:8px 0!important;padding:14px!important}}";
  document.head.appendChild(st);}
 function obShow(n,scroll){
  obStep=Math.max(1,Math.min(4,n));var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
@@ -98,7 +98,7 @@ function obShow(n,scroll){
  var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*100/4)+"%";
  var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 4";
  document.querySelectorAll(".cmt-ob-dots span").forEach(function(el,i){el.className=(i+1===obStep)?"on":(el.getAttribute("data-done")==="1"?"done":"");});
- var back=document.getElementById("cmt-ob-back"),next=document.getElementById("cmt-ob-next"),skip=document.getElementById("cmt-ob-skip");
+ var back=document.getElementById("cmt-ob-back"),next=document.getElementById("cmt-ob-next"),skip=document.getElementById("cmt-ob-skip"),sub=document.getElementById("cmt-ob-submit"); if(sub)sub.style.display=obStep===4?"":"none";
  if(skip)skip.style.display=obStep===3?"":"none";
  if(back)back.disabled=obStep===1;
  if(next){next.style.display=obStep===4?"none":"";next.textContent="Next →";}
@@ -188,20 +188,20 @@ async function renderWizard(host){
   obPanel(4,card(t("final_review"),
    "<p>Admin verification status: <b>"+esc(s.approval_status)+"</b> · Application: <b>"+esc(s.status)+"</b>"+
    (s.review_reason?" · Reviewer note: "+esc(s.review_reason):"")+"</p>"+
-   "<p>Activation happens only after an admin approves every required step. Approval unlocks Find Students, offers, bookings and messages.</p>"+
+   ((s.status==="submitted"||s.approval_status==="submitted")?"<p style=\"border:1px solid #2e7d32;padding:12px;border-radius:12px;font-weight:700\">✓ Submitted for final review — waiting for CEO/Admin approval. You do not need to submit again.</p>":"")+ "<p>Activation happens only after an admin approves every required step. Approval unlocks Find Students, offers, bookings and messages.</p>"+
    "<h3>Your profile preview</h3><p>Headline and bio below come from your CV and the details you entered. Preview them, edit anything, then submit. Your uploaded CV is already attached to your application.</p>"+
    field("cmt-final-headline","Headline (editable)","text",tp.headline||genHeadline)+
    area("cmt-final-bio","Bio (editable)",tp.bio||genBio,6)+
    btn("cmt-final-regen","Regenerate bio from my details")+btn("cmt-final-savebio","Save headline & bio")+
-   btn("cmt-ob-submit","Submit for final review")+
+   '<div id="cmt-ob-final-msg" role="status"></div>'+
    '<p><a href="/tutor/trust">Verification status & appeals</a> · <a href="/support">Support</a> · <a href="/settings">Settings</a></p>'))+
-  '<div class="cmt-ob-nav"><button id="cmt-ob-back" type="button" class="btn">← Back</button><button id="cmt-ob-skip" type="button" class="btn" style="display:none">Skip</button><button id="cmt-ob-next" type="button" class="btn">Next →</button></div>'+
+  '<div class="cmt-ob-nav"><button id="cmt-ob-back" type="button" class="btn">← Back</button><button id="cmt-ob-skip" type="button" class="btn" style="display:none">Skip</button><button id="cmt-ob-next" type="button" class="btn">Next →</button><button id="cmt-ob-submit" type="button" class="btn" style="display:none" '+((s.status==="submitted"||s.approval_status==="submitted"||s.status==="approved"||s.approval_status==="approved")?"disabled":"")+'>'+(s.status==="approved"||s.approval_status==="approved"?"Approved ✓":(s.status==="submitted"||s.approval_status==="submitted"?"Submitted ✓ — waiting for approval":"Submit for final review"))+'</button></div>'+
   "</div></section>";
  host.innerHTML=html;
  /* one screen only: hide teacher.js heading/status above wizard, move Your details into step 1 */
  try{var wrap=host.parentElement;if(wrap){Array.prototype.slice.call(wrap.children).forEach(function(el){
    if(el===host)return;
-   if(el.querySelector&&el.querySelector("#tp-legal")){var p1=host.querySelector('[data-ob-step="1"] .card');if(p1){var sub=el.querySelector("#tp-submit");if(sub)sub.style.display="none";p1.appendChild(el);}return;}
+   if(el.querySelector&&el.querySelector("#tp-legal")){var p1=host.querySelector('[data-ob-step="1"] .card');if(p1){var sub=el.querySelector("#tp-submit");if(sub)sub.remove();p1.appendChild(el);}return;}
    el.style.display="none";});}}catch(e){}
  wireWizard(s,myCerts);
  var startStep=0;
@@ -596,9 +596,21 @@ function wireWizard(s,myCerts){
  on("cmt-final-savebio",async function(){await saveFinalBio();
    msg("cmt-ob-msg","Headline and bio saved.",true);});
  on("cmt-ob-submit",async function(){
-   await saveFinalBio();
-   var r=await rpc("tuvio_teacher_onboarding_submit");
-   msg("cmt-ob-msg","Submitted for final review. Blocking steps: "+((r.blocking_steps||[]).join(", ")||"none")+".",true);refreshWizard();});
+   var b=document.getElementById("cmt-ob-submit");
+   if(b){if(b.disabled)return;b.disabled=true;b.textContent="Submitting…";}
+   try{
+     await saveFinalBio();
+     var r=await rpc("tuvio_teacher_onboarding_submit");
+     if(b)b.textContent="Submitted ✓ — waiting for approval";
+     var ok="✓ Submitted for final review — waiting for CEO/Admin approval. You do not need to submit again.";
+     msg("cmt-ob-final-msg",ok,true);msg("cmt-ob-msg",ok,true);
+     var fm=document.getElementById("cmt-ob-final-msg");if(fm)fm.scrollIntoView({behavior:"smooth",block:"center"});
+   }catch(err){
+     if(b){b.disabled=false;b.textContent="Submit for final review";}
+     var em=String(err&&err.message||err).replace("onboarding_incomplete: missing ","Still missing: ");
+     msg("cmt-ob-final-msg",em,false);msg("cmt-ob-msg",em,false);
+     var fm2=document.getElementById("cmt-ob-final-msg");if(fm2)fm2.scrollIntoView({behavior:"smooth",block:"center"});
+   }});
 }
 function probeVideo(file){return new Promise(function(resolve){
  var v=document.createElement("video");v.preload="metadata";
