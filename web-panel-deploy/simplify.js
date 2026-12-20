@@ -140,8 +140,10 @@
     var sess = await c.auth.getSession().catch(function () { return null; });
     var user = sess && sess.data && sess.data.session && sess.data.session.user;
     if (!user) { bannerState.uid = null; bannerState.done = false; return; }
-    if (bannerState.done && bannerState.uid === user.id) return;
-    bannerState.uid = user.id; bannerState.done = true;
+    if (bannerState.done && bannerState.uid === user.id &&
+        (!bannerState.wantSetup || document.getElementById("cmt-setup-banner")) &&
+        (!bannerState.wantMfa || document.getElementById("cmt-mfa-banner"))) return;
+    bannerState.uid = user.id; bannerState.done = true; bannerState.none = false;
 
     /* role for menu pruning */
     try {
@@ -153,6 +155,7 @@
       var r = await c.rpc("tuvio_my_setup_progress");
       var d = r && r.data;
       if (d && d.is_provider && !d.approved) {
+        bannerState.wantSetup = true;
         if (d.state === "suspended") {
           showBanner("cmt-setup-banner",
             "<b>" + esc(t("suspended")) + "</b> <a class='btn btn-sm' href='/support'>" + esc(t("support")) + "</a>");
@@ -173,6 +176,7 @@
       var m = await c.rpc("tuvio_staff_mfa_status");
       var md = m && m.data;
       if (md && md.privileged && md.action && md.action !== "none" && path() !== "/settings") {
+        bannerState.wantMfa = true;
         showBanner("cmt-mfa-banner",
           "<b>" + esc(t("mfaTitle")) + "</b><p class='fn-meta'>" + esc(t("mfaBody")) + "</p>" +
           "<a class='btn btn-primary' href='/settings'>" + esc(t("mfaBtn")) + " →</a>");
