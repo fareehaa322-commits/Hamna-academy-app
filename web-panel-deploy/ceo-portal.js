@@ -76,6 +76,9 @@
   }
   function isTestRow(row) {
     if (!isObj(row)) return false;
+    if (typeof row.is_test === "boolean") return row.is_test;
+    if (typeof row.owner_is_test === "boolean") return row.owner_is_test;
+    if (typeof row.target_is_test === "boolean") return row.target_is_test;
     var hay = [row.email, row.display_name, row.full_name, row.name, row.owner_email]
       .filter(Boolean).join(" ").toLowerCase();
     return /(^|[^a-z])(test|demo|sample|fake|dummy)([^a-z]|$)/.test(hay) ||
@@ -124,7 +127,8 @@
       Object.keys(o).forEach(function (k) {
         var v = o[k], name = prefix ? prefix + " " + k : k;
         if (typeof v === "number" && !seen[name] && k !== "days") { seen[name] = 1; out.push({ label: label(name), value: v, key: k }); }
-        else if (isObj(v) && /summary|total|count|stat|overview|financial|finance/i.test(k)) walk(v, k, depth + 1);
+        else if (isObj(v) && !/_test$|counts_total|urgent_pending/.test(k) &&
+          /summary|total|count|stat|overview|financial|finance/i.test(k)) walk(v, k, depth + 1);
       });
     }
     walk(data, "", 0);
@@ -556,6 +560,39 @@
     ["Series", "سلسلہ", "السلسلة", "系列", "Siri"],
     ["By Day", "دن کے مطابق", "حسب اليوم", "按天", "Mengikut hari"],
     ["By Month", "مہینے کے مطابق", "حسب الشهر", "按月", "Mengikut bulan"],
+    ["Mark all read","سب پڑھا ہوا نشان لگائیں","وضع علامة مقروء على الكل","全部标为已读","Tandai semua dibaca"],
+    ["Document row exists but the file is missing in storage. Ask the user to re-upload it.","دستاویز کا ریکارڈ موجود ہے لیکن فائل اسٹوریج میں نہیں ملی۔ صارف سے دوبارہ اپ لوڈ کرنے کو کہیں۔","سجل المستند موجود لكن الملف مفقود في التخزين. اطلب من المستخدم إعادة رفعه.","文档记录存在，但存储中缺少文件。请让用户重新上传。","Rekod dokumen wujud tetapi fail tiada dalam storan. Minta pengguna muat naik semula."],
+    ["Ready for final approval","حتمی منظوری کے لیے تیار","جاهز للموافقة النهائية","已准备好最终批准","Sedia untuk kelulusan akhir"],
+    ["Not ready","تیار نہیں","غير جاهز","未准备好","Belum sedia"],
+    ["Missing","باقی","ناقص","缺少","Tiada"],
+    ["Final approval is blocked until these are complete: {missing}. Decide the documents first, or ask for changes.","جب تک یہ مکمل نہ ہوں حتمی منظوری رکھی ہوئی ہے: {missing}۔ پہلے دستاویزات کا فیصلہ کریں یا تبدیلی مانگیں۔","الموافقة النهائية محظورة حتى تكتمل هذه: {missing}. قرر بشأن المستندات أولاً أو اطلب تغييرات.","在这些完成之前最终批准被阻止：{missing}。请先处理文档或要求修改。","Kelulusan akhir disekat sehingga ini lengkap: {missing}. Putuskan dokumen dahulu atau minta perubahan."],
+    ["Ads controls","اشتہارات کنٹرول","عناصر التحكم في الإعلانات","广告控制","Kawalan iklan"],
+    ["Ads enabled","اشتہارات فعال","الإعلانات مفعلة","广告已启用","Iklan didayakan"],
+    ["Ranking weight stays 0 and payments stay OFF.","رینکنگ وزن 0 رہے گا اور ادائیگیاں بند رہیں گی۔","يبقى وزن الترتيب 0 وتبقى المدفوعات معطلة.","排名权重保持 0，付款保持关闭。","Berat kedudukan kekal 0 dan pembayaran kekal MATI."],
+    ["Ad label","اشتہار لیبل","تسمية الإعلان","广告标签","Label iklan"],
+    ["Ads {state}, label “{label}”. Ranking weight stays 0 and payments stay OFF.","اشتہارات {state}، لیبل ”{label}“۔ رینکنگ وزن 0 رہے گا اور ادائیگیاں بند رہیں گی۔","الإعلانات {state}، التسمية «{label}». يبقى وزن الترتيب 0 وتبقى المدفوعات معطلة.","广告 {state}，标签“{label}”。排名权重保持 0，付款保持关闭。","Iklan {state}, label “{label}”. Berat kedudukan kekal 0 dan pembayaran kekal MATI."],
+    ["Real campaigns: {real} · Test campaigns: {test} · Pending real: {pending}","اصل مہمات: {real} · ٹیسٹ مہمات: {test} · زیر التوا اصل: {pending}","الحملات الحقيقية: {real} · حملات الاختبار: {test} · المعلقة الحقيقية: {pending}","真实活动：{real} · 测试活动：{test} · 待处理真实：{pending}","Kempen sebenar: {real} · Kempen ujian: {test} · Sebenar tertunda: {pending}"],
+    ["Real courses","اصل کورسز","الدورات الحقيقية","真实课程","Kursus sebenar"],
+    ["Real approved","اصل منظور شدہ","المعتمدة الحقيقية","真实已批准","Sebenar diluluskan"],
+    ["Test courses","ٹیسٹ کورسز","دورات الاختبار","测试课程","Kursus ujian"],
+    ["Include test courses","ٹیسٹ کورسز شامل کریں","تضمين دورات الاختبار","包含测试课程","Sertakan kursus ujian"],
+    ["No courses found.","کوئی کورس نہیں ملا۔","لم يتم العثور على دورات.","未找到课程。","Tiada kursus ditemui."],
+    ["One definition everywhere: account suspension, listing suspension, or either. Real and test accounts are shown separately. Restore reinstates access and is audit-logged.","ہر جگہ ایک ہی تعریف: اکاؤنٹ معطلی، لسٹنگ معطلی، یا دونوں میں سے کوئی۔ اصل اور ٹیسٹ اکاؤنٹس الگ دکھائے جاتے ہیں۔ بحالی رسائی واپس دیتی ہے اور آڈٹ میں درج ہوتی ہے۔","تعريف واحد في كل مكان: تعليق الحساب أو تعليق القائمة أو أي منهما. تظهر الحسابات الحقيقية والاختبارية منفصلة. الاستعادة تعيد الوصول وتسجل في التدقيق.","处处一个定义：账户暂停、列表暂停或任一。真实和测试账户分开显示。恢复将恢复访问并记录审计。","Satu definisi di mana-mana: penggantungan akaun, penggantungan penyenaraian, atau mana-mana. Akaun sebenar dan ujian ditunjukkan berasingan. Pulihkan mengembalikan akses dan direkod audit."],
+    ["Real — account","اصل — اکاؤنٹ","حقيقي — حساب","真实 — 账户","Sebenar — akaun"],
+    ["Real — any","اصل — کوئی بھی","حقيقي — أي","真实 — 任意","Sebenar — mana-mana"],
+    ["Test — account","ٹیسٹ — اکاؤنٹ","اختبار — حساب","测试 — 账户","Ujian — akaun"],
+    ["Test — any","ٹیسٹ — کوئی بھی","اختبار — أي","测试 — 任意","Ujian — mana-mana"],
+    ["Suspended accounts","معطل اکاؤنٹس","الحسابات المعلقة","已暂停账户","Akaun digantung"],
+    ["No suspended accounts.","کوئی معطل اکاؤنٹ نہیں۔","لا توجد حسابات معلقة.","没有已暂停的账户。","Tiada akaun digantung."],
+    ["Suspension actions history","معطلی اقدامات کی تاریخ","سجل إجراءات التعليق","暂停操作历史","Sejarah tindakan penggantungan"],
+    ["Assigned","تفویض شدہ","معيّن","已分配","Ditugaskan"],
+    ["Urgent unassigned","فوری غیر تفویض شدہ","عاجل غير معيّن","紧急未分配","Segera belum ditugaskan"],
+    ["Audit entries","آڈٹ اندراجات","إدخالات التدقيق","审计条目","Entri audit"],
+    ["Role dashboard (read-only)","کردار ڈیش بورڈ (صرف پڑھنے کے لیے)","لوحة تحكم الدور (للقراءة فقط)","角色仪表板（只读）","Papan pemuka peranan (baca sahaja)"],
+    ["Approval readiness","منظوری کی تیاری","جاهزية الموافقة","批准准备情况","Kesediaan kelulusan"],
+    ["Open tasks","کھلے کام","المهام المفتوحة","未完成任务","Tugasan terbuka"],
+    ["Request","درخواست","الطلب","请求","Permintaan"],
+    ["Real: {real} · Test/demo: {test}. Test accounts are listed separately and are not counted as real users here.","اصل: {real} · ٹیسٹ/ڈیمو: {test}۔ ٹیسٹ اکاؤنٹس الگ درج ہیں اور یہاں اصل صارفین میں شمار نہیں ہوتے۔","حقيقي: {real} · اختبار/تجريبي: {test}. تدرج حسابات الاختبار منفصلة ولا تحسب كمستخدمين حقيقيين هنا.","真实：{real} · 测试/演示：{test}。测试账户单独列出，不计为真实用户。","Sebenar: {real} · Ujian/demo: {test}. Akaun ujian disenaraikan berasingan dan tidak dikira sebagai pengguna sebenar di sini."],
     /* CEO audit frontend additions (2026-12-20) */
     ["Academies & companies — final approval", "اکیڈمیاں اور کمپنیاں — حتمی منظوری", "الأكاديميات والشركات — الموافقة النهائية", "学院与公司——最终审批", "Akademi & syarikat — kelulusan akhir"],
     ["Account", "اکاؤنٹ", "الحساب", "账户", "Akaun"],
@@ -720,7 +757,7 @@
   var S = {
     section: "dashboard", days: 30, user: null, profile: null, role: "",
     viewAs: null, /* {session, userId, name, prevSection} while read-only view-as is on */
-    notifications: [], urgentCount: 0, unreadCount: 0, currentRows: [], busy: false
+    notifications: [], urgentPending: [], urgentCount: 0, unreadCount: 0, currentRows: [], busy: false
   };
   function sectionFromPath() {
     var path = location.pathname;
@@ -887,9 +924,14 @@
     var data = await rpc("tuvio_ceo_notifications");
     S.notifications = findRows(data, ["notifications", "items", "alerts", "rows"]);
     var uc = isObj(data) && isObj(data.urgent_counts) ? data.urgent_counts : {};
-    S.urgentCount = Object.keys(uc).reduce(function (a, k) {
-      return a + (typeof uc[k] === "number" ? uc[k] : 0);
-    }, 0);
+    var pending = isObj(data) && isObj(data.urgent_pending) ? data.urgent_pending : null;
+    S.urgentPending = pending ? asArr(pending.items).filter(function (i) { return !i.is_test; }) : [];
+    S.urgentCount = isObj(data) && typeof data.attention_count === "number"
+      ? data.attention_count
+      : pending && typeof pending.real === "number" ? pending.real
+      : Object.keys(uc).reduce(function (a, k) {
+          return a + (typeof uc[k] === "number" ? uc[k] : 0);
+        }, 0);
     S.unreadCount = isObj(data) && typeof data.unread_count === "number"
       ? data.unread_count
       : S.notifications.filter(function (n) { return !n.read_at; }).length;
@@ -922,6 +964,17 @@
     try {
       await fetchNotifications();
       var urgent = S.notifications.filter(isUrgentNotif);
+      var pendingHtml = S.urgentPending.length
+        ? "<h3>" + esc(T("Urgent — needs attention")) + "</h3>" + S.urgentPending.map(function (i) {
+            return '<div class="cp-setting"><span class="cp-setting-name">' +
+              (i.priority === "urgent" ? '<span class="cp-badge-urgent">' + esc(T("Urgent")) + "</span> " : "") +
+              "<strong>" + esc(i.title || tLabel(i.kind || "")) + "</strong>" +
+              '<div class="cp-muted cp-small">' + esc(fmtDate(i.created_at)) +
+              (i.waiting_hours != null ? " · " + Math.round(i.waiting_hours) + "h" : "") + "</div></span>" +
+              (i.link ? '<a class="cp-btn cp-btn-sm" href="' + esc(String(i.link).replace(/^#/, "")) + '">' +
+                esc(T("Open")) + "</a>" : "") + "</div>";
+          }).join("")
+        : "";
       var unread = S.notifications.filter(function (n) { return !n.read_at; });
       var render = function (mode) {
         var rows = mode === "urgent" ? urgent : mode === "unread" ? unread : S.notifications;
@@ -936,7 +989,18 @@
               '" aria-selected="' + (mode === t[0]) + '">' + esc(t[1]) + "</button>";
           }).join("") + "</div>" +
           (S.urgentCount ? '<p class="cp-muted cp-small">' + esc(T("Urgent count includes urgent tickets, documents waiting over 24 hours, finance approvals and blue-tick requests.")) + "</p>" : "") +
-          notifRowsHtml(rows) + "</div>";
+          (mode === "urgent" ? pendingHtml : "") +
+          notifRowsHtml(rows) +
+          (S.unreadCount ? '<p><button type="button" class="cp-btn cp-btn-sm" id="cp-notif-read">' +
+            esc(T("Mark all read")) + "</button></p>" : "") + "</div>";
+        var readBtn = document.getElementById("cp-notif-read");
+        if (readBtn) readBtn.addEventListener("click", async function () {
+          readBtn.disabled = true;
+          try {
+            await rpc("tuvio_ceo_notifications_mark_read", { p_ids: null });
+            await fetchNotifications(); bellLabel(); render(mode);
+          } catch (e) { readBtn.disabled = false; errMsg(e); }
+        });
         box.querySelectorAll("[data-cp-notif-tab]").forEach(function (b) {
           b.addEventListener("click", function () { render(b.dataset.cpNotifTab); });
         });
@@ -1252,7 +1316,50 @@
   /* Full role-dashboard preview (read-only): the same menu, header and
      panels that role sees, filled with this account's real record.
      No impersonation of the auth session; every change control is off. */
-  async function renderViewAsPreview(row) {
+  function viewAsDashboardPanels(d) {
+    if (!isObj(d)) return "";
+    var u = isObj(d.user) ? d.user : {};
+    var counts = isObj(d.counts) ? d.counts : {};
+    var readiness = isObj(d.teacher_readiness) ? d.teacher_readiness
+      : isObj(d.org_readiness) ? d.org_readiness : null;
+    var panel = function (title, inner) {
+      return inner ? '<div class="cp-panel"><h3>' + esc(title) + "</h3>" + inner + "</div>" : "";
+    };
+    var kv = function (obj, keys) {
+      var rows = keys.filter(function (k) { return obj[k] != null && obj[k] !== ""; })
+        .map(function (k) {
+          return "<dt>" + esc(tLabel(k)) + "</dt><dd>" + esc(fmtVal(obj[k])) + "</dd>";
+        }).join("");
+      return rows ? '<dl class="cp-kv">' + rows + "</dl>" : "";
+    };
+    return panel(T("Role dashboard (read-only)"),
+        kv(u, ["display_name", "role", "kind", "org_type", "status", "country", "email", "created_at"]) +
+        (Object.keys(counts).length
+          ? '<div class="cp-grid">' + Object.keys(counts).map(function (k) {
+              return '<div class="cp-card"><span>' + esc(tLabel(k)) + "</span><b>" +
+                esc(fmtVal(counts[k])) + "</b></div>";
+            }).join("") + "</div>" : "")) +
+      (readiness
+        ? panel(T("Approval readiness"),
+            "<p>" + (readiness.ready
+              ? '<span class="cp-pill">' + esc(T("Ready for final approval")) + "</span>"
+              : '<span class="cp-badge-urgent">' + esc(T("Not ready")) + "</span> " +
+                esc(T("Missing")) + ": " +
+                esc(asArr(readiness.missing).map(function (m) { return tLabel(m); }).join(", "))) + "</p>")
+        : "") +
+      panel(T("Courses"), asArr(d.courses).length
+        ? genericTable(asArr(d.courses), { maxCols: 6 }) : "") +
+      panel(T("Requirements"), asArr(d.recent_requirements).length
+        ? genericTable(asArr(d.recent_requirements), { maxCols: 5 }) : "") +
+      panel(T("Bookings"), asArr(d.recent_bookings).length
+        ? genericTable(asArr(d.recent_bookings), { maxCols: 6 }) : "") +
+      panel(T("Notifications"), asArr(d.recent_notifications).length
+        ? genericTable(asArr(d.recent_notifications), { maxCols: 5 }) : "") +
+      panel(T("Open tasks"), isObj(d.staff) && asArr(d.staff.open_tasks).length
+        ? genericTable(asArr(d.staff.open_tasks), { maxCols: 5 }) : "");
+  }
+
+  async function renderViewAsPreview(row, dash) {
     var b = bodyEl(); if (!b) return;
     var uid = row.id || row.user_id || row.profile_id;
     var name = row.display_name || row.full_name || row.name || row.email || uid;
@@ -1316,6 +1423,7 @@
         genericTable(data.blue_tick, { maxCols: 6 }) + "</div>" : "") +
       (asArr(data.ceo_actions).length ? '<div class="cp-panel"><h3>' + esc(T("CEO actions history")) + "</h3>" +
         genericTable(data.ceo_actions, { maxCols: 6 }) + "</div>" : "") +
+      viewAsDashboardPanels(dash) +
       "</div></div>";
     bindTopBar();
     var exit = document.getElementById("cp-va-exit");
@@ -1339,7 +1447,14 @@
       S.viewAs = { session: session, userId: uid, name: name, prevSection: S.section };
       paintViewAs();
       okMsg(TF("View-as started for {name} (read-only).", { name: name }));
-      await renderViewAsPreview(row);
+      var dash = isObj(res) && isObj(res.dashboard) ? res.dashboard : null;
+      if (!dash && session && typeof session === "string") {
+        try {
+          var dr = await rpc("tuvio_ceo_view_as_dashboard", { p_session: session });
+          if (isObj(dr) && isObj(dr.dashboard)) dash = dr.dashboard;
+        } catch (e) { if (isMfaError(e)) throw e; }
+      }
+      await renderViewAsPreview(row, dash);
     } catch (e) { errMsg(e); }
   }
   async function exitViewAs() {
@@ -1421,11 +1536,17 @@
     try { await fetchNotifications(); }
     catch (e) { if (isMfaError(e)) { renderMfa(e); return; } }
     var urgentObj = isObj(data.urgent) ? data.urgent : {};
-    var urgent = asArr(urgentObj.recent_urgent_tickets).concat(asArr(urgentObj.recent_reports));
+    var pendingObj = isObj(data.urgent_pending) ? data.urgent_pending : null;
+    var urgent = pendingObj ? asArr(pendingObj.items).filter(function (i) { return !i.is_test; })
+      : asArr(urgentObj.recent_urgent_tickets).concat(asArr(urgentObj.recent_reports));
     if (!urgent.length) urgent = findRows(data, ["alerts", "attention", "needs_attention"]);
-    var urgentCounts = ["urgent_tickets", "urgent_reports", "documents_over_24h", "finance_approvals_pending"]
-      .filter(function (k) { return typeof urgentObj[k] === "number"; })
-      .map(function (k) { return { label: label(k), value: urgentObj[k], key: k }; });
+    var urgentCounts = pendingObj && isObj(pendingObj.by_kind)
+      ? Object.keys(pendingObj.by_kind).map(function (k) {
+          return { label: label(k), value: pendingObj.by_kind[k], key: k };
+        })
+      : ["urgent_tickets", "urgent_reports", "documents_over_24h", "finance_approvals_pending"]
+        .filter(function (k) { return typeof urgentObj[k] === "number"; })
+        .map(function (k) { return { label: label(k), value: urgentObj[k], key: k }; });
     var recent = findRows(data, ["recent", "recent_activity", "activity", "latest", "recent_users"]);
     var series = findRows(data, ["daily", "daily_activity", "series", "trend", "by_day", "registrations_by_day"]);
     var html = "";
@@ -1455,28 +1576,31 @@
     bindGoto();
     bellLabel();
     bindExports(recent.length ? recent : urgent, "dashboard");
-    /* Test accounts are shown separately, never mixed into real totals. */
-    try {
-      var allUsers = await fetchUsers("all", "", "", "");
-      var testUsers = allUsers.filter(isTestRow);
+    /* Headline counts are REAL only (backend 0135); test counts are a
+       separate labelled line from counts_test, never mixed in. */
+    (function () {
       var host = document.getElementById("cp-test-split");
-      if (host) {
-        var byKind = function (rows) {
-          var m = {}; rows.forEach(function (r) { var k = r.kind || r.role || "user"; m[k] = (m[k] || 0) + 1; });
-          return Object.keys(m).sort().map(function (k) {
-            return '<div class="cp-card"><span>' + esc(TStatus(k)) + "</span><b>" + m[k] + "</b></div>";
+      if (!host) return;
+      var real = isObj(data.counts) ? data.counts : {};
+      var test = isObj(data.counts_test) ? data.counts_test : null;
+      var testUsers = asArr(data.recent_test_users);
+      if (!test) { host.innerHTML = ""; return; }
+      var cards = function (obj) {
+        return ["students", "teachers", "academies", "companies", "staff", "courses", "users_total"]
+          .filter(function (k) { return typeof obj[k] === "number"; })
+          .map(function (k) {
+            return '<div class="cp-card"><span>' + esc(tLabel(k)) + "</span><b>" + obj[k] + "</b></div>";
           }).join("");
-        };
-        host.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Real accounts (test accounts separate)")) + "</h3>" +
-          '<p class="cp-muted cp-small">' + esc(TF("Real: {real} · Test/demo: {test}. Test accounts are listed separately and are not counted as real users here.",
-            { real: allUsers.length - testUsers.length, test: testUsers.length })) + "</p>" +
-          '<div class="cp-grid">' + byKind(allUsers.filter(function (r) { return !isTestRow(r); })) + "</div>" +
-          (testUsers.length
-            ? "<h3>" + esc(T("Test / demo accounts")) + ' <span class="cp-badge-test">TEST</span> (' + testUsers.length + ")</h3>" +
-              genericTable(testUsers, { maxCols: 5 })
-            : '<p class="cp-muted">' + esc(T("No test accounts found.")) + "</p>") + "</div>";
-      }
-    } catch (e) { /* best effort: headline stats already shown */ }
+      };
+      host.innerHTML = '<div class="cp-panel"><h3>' + esc(T("Real accounts (test accounts separate)")) + "</h3>" +
+        '<p class="cp-muted cp-small">' + esc(TF("Real: {real} · Test/demo: {test}. Test accounts are listed separately and are not counted as real users here.",
+          { real: real.users_total != null ? real.users_total : "—",
+            test: test.users_total != null ? test.users_total : "—" })) + "</p>" +
+        '<div class="cp-grid">' + cards(real) + "</div>" +
+        "<h3>" + esc(T("Test / demo accounts")) + ' <span class="cp-badge-test">TEST</span></h3>' +
+        '<div class="cp-grid">' + cards(test) + "</div>" +
+        (testUsers.length ? genericTable(testUsers, { maxCols: 5 }) : "") + "</div>";
+    })();
   }
 
   /* ---------------- users (students/teachers/academies/companies) ---------------- */
@@ -1625,24 +1749,46 @@
         });
       });
       if (!confirmed) return;
+      var resetReq = null;
       try {
-        await rpc("tuvio_ceo_password_reset_log", { p_user_id: uid, p_reason: confirmed.reason });
+        resetReq = await rpc("tuvio_ceo_password_reset_log",
+          { p_user_id: uid, p_reason: confirmed.reason });
+        var targetEmail = (isObj(resetReq) && resetReq.target_email) || row.email;
         var c = client();
-        var res = await c.auth.resetPasswordForEmail(row.email,
+        var res = await c.auth.resetPasswordForEmail(targetEmail,
           { redirectTo: location.origin + "/login" });
         if (res && res.error) throw new Error(res.error.message);
+        if (isObj(resetReq) && resetReq.request_id) {
+          try {
+            resetReq = await rpc("tuvio_ceo_password_reset_confirm", {
+              p_request_id: resetReq.request_id, p_status: "sent",
+              p_detail: "Reset email sent from CEO portal"
+            });
+          } catch (e2) { /* email sent; confirmation is best effort */ }
+        }
         /* Step 2: confirmation screen — only after the email call succeeds. */
         confirmed.modal.body.innerHTML =
           '<p><span class="cp-pill">' + esc(T("Sent")) + "</span></p>" +
           "<h3>" + esc(T("Password reset email sent")) + "</h3>" +
           '<dl class="cp-kv"><dt>' + esc(T("Account")) + "</dt><dd>" + esc(name) + "</dd>" +
           "<dt>" + esc(T("Email")) + "</dt><dd>" + esc(row.email) + "</dd>" +
-          "<dt>" + esc(T("Sent at")) + "</dt><dd>" + esc(new Date().toLocaleString(CP_LOCALE)) + "</dd></dl>" +
+          "<dt>" + esc(T("Sent at")) + "</dt><dd>" + esc(new Date().toLocaleString(CP_LOCALE)) + "</dd>" +
+          (isObj(resetReq) && resetReq.request_id
+            ? "<dt>" + esc(T("Request")) + "</dt><dd>" + esc(resetReq.request_id) +
+              " · " + esc(TStatus(resetReq.status || "sent")) + "</dd>" : "") + "</dl>" +
           '<p class="cp-muted">' + esc(T("They open the link in that email and set their own new password. You never see it. This request is in the audit log. If the email does not arrive, ask them to check spam, then send again.")) + "</p>" +
           '<p><button class="cp-btn cp-btn-primary" id="cp-reset-done" type="button">' + esc(T("Done")) + "</button></p>";
         document.getElementById("cp-reset-done").addEventListener("click", confirmed.modal.close);
         okMsg(TF("Password reset email sent to {email}.", { email: row.email }));
       } catch (e) {
+        if (isObj(resetReq) && resetReq.request_id) {
+          try {
+            await rpc("tuvio_ceo_password_reset_confirm", {
+              p_request_id: resetReq.request_id, p_status: "failed",
+              p_detail: String(e && e.message || e)
+            });
+          } catch (e3) { /* keep original error */ }
+        }
         confirmed.modal.body.innerHTML =
           '<p class="cp-note" role="alert">' + esc(T("Password reset email was NOT sent.")) + " " +
           esc(e && e.message ? e.message : String(e)) + "</p>" +
@@ -1778,13 +1924,27 @@
   }
   async function docSignedUrl(doc) {
     var c = client(); if (!c) throw new Error(T("Site is not configured yet."));
-    var path = doc.storage_path;
-    if (!path && doc.id) {
-      var q = await c.from("tuvio_documents").select("storage_path").eq("id", doc.id).maybeSingle();
-      if (q && q.data) path = q.data.storage_path;
+    if (doc.object_exists === false)
+      throw new Error(T("Document row exists but the file is missing in storage. Ask the user to re-upload it."));
+    var bucket = doc.bucket || "tuvio-verification";
+    var path = doc.storage_path, expires = 900;
+    if (doc.id) {
+      /* Backend authorises + audit-logs the view and returns the exact
+         bucket/path/expiry for storage.createSignedUrl. */
+      var auth = await rpc("tuvio_ceo_document_signed_url",
+        { p_document: doc.id, p_expires_seconds: 900 });
+      if (isObj(auth)) {
+        if (auth.object_exists === false)
+          throw new Error(T("Document row exists but the file is missing in storage. Ask the user to re-upload it."));
+        bucket = auth.bucket || bucket;
+        path = auth.storage_path || path;
+        expires = auth.expires_in || expires;
+        doc.mime_type = auth.mime_type || doc.mime_type;
+      }
     }
     if (!path) throw new Error(T("No file is attached to this document record yet."));
-    var r = await c.storage.from("tuvio-verification").createSignedUrl(path, 3600);
+    path = String(path).replace(/^tuvio-verification\//, "");
+    var r = await c.storage.from(bucket).createSignedUrl(path, expires);
     if (r && r.error) throw new Error(r.error.message);
     var url = r && r.data && r.data.signedUrl;
     if (!url) throw new Error(T("Document link did not open."));
@@ -1807,6 +1967,8 @@
         esc(fmtDate(d.created_at)) + "</span></div>" +
         (d.display_name || d.owner_name ? '<p class="cp-muted cp-small">' + esc(d.display_name || d.owner_name) +
           (d.email ? " · " + esc(d.email) : "") + "</p>" : "") +
+        (d.object_exists === false ? '<p class="cp-note" role="alert">' +
+          esc(T("Document row exists but the file is missing in storage. Ask the user to re-upload it.")) + "</p>" : "") +
         (d.review_reason ? '<p class="cp-note">' + esc(d.review_reason) + "</p>" : "") +
         '<div class="cp-doc-stage" id="cp-doc-stage"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>" +
         '<div class="cp-row" style="margin-top:10px">' +
@@ -1879,7 +2041,16 @@
   async function finalDecision(kind, targetId, row, decision, reload) {
     if (guardViewAs()) return false;
     var name = row.display_name || row.name || row.owner_name || row.email || targetId;
+    var readiness = isObj(row.readiness) ? row.readiness : null;
+    var missing = readiness ? asArr(readiness.missing) : [];
+    var notReady = decision === "approved" && readiness && readiness.ready === false;
     var checklist =
+      (readiness
+        ? '<p>' + (readiness.ready
+            ? '<span class="cp-pill">' + esc(T("Ready for final approval")) + "</span>"
+            : '<span class="cp-badge-urgent">' + esc(T("Not ready")) + "</span> " +
+              esc(T("Missing")) + ": " + esc(missing.map(function (m) { return tLabel(m); }).join(", "))) + "</p>"
+        : "") +
       '<dl class="cp-kv">' +
       "<dt>" + esc(T("Account")) + "</dt><dd>" + esc(name) + (row.email || row.owner_email ? " · " + esc(row.email || row.owner_email) : "") + "</dd>" +
       "<dt>" + esc(T("Type")) + "</dt><dd>" + esc(TStatus(kind)) + "</dd>" +
@@ -1894,6 +2065,11 @@
         : decision === "changes_requested"
           ? T("They will be asked to fix and resubmit. Write exactly what must change.")
           : T("Rejection closes this application. Write the reason the user will read.")) + "</p>";
+    if (notReady) {
+      errMsg(new Error(TF("Final approval is blocked until these are complete: {missing}. Decide the documents first, or ask for changes.",
+        { missing: missing.map(function (m) { return tLabel(m); }).join(", ") })));
+      return false;
+    }
     var reason = await confirmModal(
       TF(decision === "approved" ? "Final approval — {name}" : decision === "rejected" ? "Reject — {name}" : "Ask changes — {name}",
         { name: name }),
@@ -1901,8 +2077,9 @@
     if (reason == null) return false;
     try {
       if (S.role === "ceo") {
-        await rpc("tuvio_ceo_provider_decide", {
-          p_target: targetId, p_kind: kind === "teacher" ? "tutor" : "institute",
+        await rpc("tuvio_ceo_final_approval", {
+          p_kind: kind === "teacher" ? "teacher" : "organisation",
+          p_target: targetId,
           p_decision: decision, p_reason: reason || null
         });
       } else if (kind === "teacher") {
@@ -1940,23 +2117,38 @@
           docs = asArr(data.documents), ticks = asArr(data.blue_tick);
         if (!teachers.length && !orgs.length) {
           try {
-            var q = asArr(await rpc("tuvio_ceo_provider_approval_queue"));
-            teachers = q.filter(function (x) { return x.kind === "tutor"; })
+            var qd = await rpc("tuvio_ceo_provider_approval_queue");
+            var q = asArr(isObj(qd) ? qd.queue : qd);
+            teachers = q.filter(function (x) { return x.kind === "teacher" || x.kind === "tutor"; })
               .map(function (x) { return Object.assign({}, x, { user_id: x.target, display_name: x.name }); });
-            orgs = q.filter(function (x) { return x.kind === "institute"; })
+            orgs = q.filter(function (x) { return x.kind === "organisation" || x.kind === "institute"; })
               .map(function (x) { return Object.assign({}, x, { id: x.target }); });
           } catch (e) { if (isMfaError(e)) throw e; }
         }
         S.currentRows = docs;
         var dis = S.viewAs ? " disabled" : "";
-        var finalBtns = function (kind, i) {
+        var readinessHtml = function (row) {
+          var r = isObj(row.readiness) ? row.readiness : null;
+          if (!r) return "";
+          return r.ready
+            ? ' <span class="cp-pill">' + esc(T("Ready for final approval")) + "</span>"
+            : ' <span class="cp-badge-urgent">' + esc(T("Not ready")) + "</span> " +
+              '<span class="cp-small">' + esc(T("Missing")) + ": " +
+              esc(asArr(r.missing).map(function (m) { return tLabel(m); }).join(", ")) + "</span>";
+        };
+        var finalBtns = function (kind, i, row) {
+          var notReady = isObj(row.readiness) && row.readiness.ready === false;
           return ["approved", "changes_requested", "rejected"].map(function (d) {
+            var blocked = d === "approved" && notReady;
             return '<button type="button" class="cp-btn cp-btn-sm' +
               (d === "approved" ? " cp-btn-primary" : d === "rejected" ? " cp-btn-danger" : "") +
-              '" data-cp-final="' + kind + ":" + d + '" data-idx="' + i + '"' + dis + ">" +
+              '" data-cp-final="' + kind + ":" + d + '" data-idx="' + i + '"' +
+              (blocked ? ' disabled title="' + esc(T("Missing")) + ": " +
+                esc(asArr(row.readiness.missing).join(", ")) + '"' : dis) + ">" +
               esc(d === "approved" ? T("Final approve") : d === "changes_requested" ? T("Ask changes") : T("Reject")) +
               "</button>";
-          }).join("");
+          }).join("") + readinessHtml(row) +
+            (isTestRow(row) ? ' <span class="cp-badge-test">TEST</span>' : "");
         };
         var providerTable = function (rows, kind) {
           return genericTable(rows, {
@@ -1964,7 +2156,7 @@
             empty: T("Nothing waiting for approval."),
             actions: function (row, i) {
               return '<button type="button" class="cp-btn cp-btn-sm" data-cp-provider-docs="' + kind +
-                '" data-idx="' + i + '">' + esc(T("View documents")) + "</button>" + finalBtns(kind, i);
+                '" data-idx="' + i + '">' + esc(T("View documents")) + "</button>" + finalBtns(kind, i, row);
             }
           });
         };
@@ -2136,6 +2328,114 @@
     run();
   }
 
+  /* ---------------- courses (dedicated RPC, real/test separate) ---------------- */
+  async function loadCourses() {
+    var b = bodyEl();
+    b.innerHTML = topBar(T("Courses"), exportTools("courses")) +
+      '<div class="cp-panel"><div class="cp-row">' +
+      '<span><label class="cp-small">' + esc(T("Search")) +
+      '<input class="cp-input" id="cp-course-q" type="search" placeholder="' + esc(T("Search…")) + '"></label></span>' +
+      '<span><label class="cp-small">' + esc(T("Status")) + '<select class="cp-select" id="cp-course-status">' +
+      '<option value="">' + esc(T("All statuses")) + "</option>" +
+      ["approved", "submitted", "pending", "draft", "rejected", "published"].map(function (st) {
+        return '<option value="' + st + '">' + esc(TStatus(st)) + "</option>";
+      }).join("") + "</select></label></span>" +
+      '<span class="cp-narrow"><label class="cp-small"><input type="checkbox" id="cp-course-test"> ' +
+      esc(T("Include test courses")) + "</label></span>" +
+      '<span class="cp-narrow"><button class="cp-btn cp-btn-primary" id="cp-course-apply" type="button">' +
+      esc(T("Apply")) + "</button></span></div></div>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
+    bindTopBar();
+    var run = async function () {
+      var list = document.getElementById("cp-list");
+      list.innerHTML = '<p class="cp-muted">' + esc(T("Loading…")) + "</p>";
+      try {
+        var data = await rpc("tuvio_ceo_courses", {
+          p_status: document.getElementById("cp-course-status").value || null,
+          p_search: document.getElementById("cp-course-q").value.trim() || null,
+          p_include_test: document.getElementById("cp-course-test").checked
+        }) || {};
+        var courses = asArr(data.courses);
+        var counts = isObj(data.counts) ? data.counts : {};
+        S.currentRows = courses;
+        var real = courses.filter(function (c) { return !isTestRow(c); });
+        var test = courses.filter(isTestRow);
+        var courseTable = function (rows) {
+          return genericTable(rows, { maxCols: 8, empty: T("No courses found.") });
+        };
+        list.innerHTML =
+          '<div class="cp-grid">' +
+          [[T("Real courses"), counts.real], [T("Real approved"), counts.real_approved],
+           [T("Test courses"), counts.test], [T("Total"), counts.total]]
+            .filter(function (c) { return c[1] != null; })
+            .map(function (c) {
+              return '<div class="cp-card"><span>' + esc(c[0]) + "</span><b>" + esc(fmtVal(c[1])) + "</b></div>";
+            }).join("") + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Courses")) +
+          ' <span class="cp-muted cp-small">(' + real.length + ")</span></h3>" + courseTable(real) + "</div>" +
+          (test.length
+            ? '<div class="cp-panel"><h3>' + esc(T("Test / demo accounts")) +
+              ' <span class="cp-badge-test">TEST</span> <span class="cp-muted cp-small">(' + test.length + ")</span></h3>" +
+              courseTable(test) + "</div>" : "");
+        bindExports(courses, "courses");
+      } catch (e) { list.innerHTML = ""; errMsg(e); }
+    };
+    document.getElementById("cp-course-apply").addEventListener("click", run);
+    document.getElementById("cp-course-status").addEventListener("change", run);
+    document.getElementById("cp-course-test").addEventListener("change", run);
+    var debounce = null;
+    document.getElementById("cp-course-q").addEventListener("input", function () {
+      clearTimeout(debounce); debounce = setTimeout(run, 450);
+    });
+    run();
+  }
+
+  /* ---------------- suspensions (canonical RPC, real/test separate) ---------------- */
+  async function loadSuspensions2() {
+    var b = bodyEl();
+    b.innerHTML = topBar(T("Suspensions & Appeals"), exportTools("suspensions")) +
+      '<p class="cp-muted">' + esc(T("One definition everywhere: account suspension, listing suspension, or either. Real and test accounts are shown separately. Restore reinstates access and is audit-logged.")) + "</p>" +
+      '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
+    bindTopBar();
+    var run = async function () {
+      var list = document.getElementById("cp-list");
+      try {
+        var data = await rpc("tuvio_ceo_suspensions", { p_include_test: true }) || {};
+        var users = asArr(data.users), actions = asArr(data.actions);
+        var counts = isObj(data.counts) ? data.counts : {};
+        S.currentRows = users;
+        var real = users.filter(function (u) { return !isTestRow(u); });
+        var test = users.filter(isTestRow);
+        var table = function (rows) {
+          return genericTable(rows, {
+            maxCols: 7, empty: T("No suspended accounts."),
+            actions: function (row) { return userActions(row, users.indexOf(row)); }
+          });
+        };
+        list.innerHTML =
+          '<div class="cp-grid">' +
+          [[T("Real — account"), counts.real_account], [T("Real — any"), counts.real_any],
+           [T("Test — account"), counts.test_account], [T("Test — any"), counts.test_any],
+           [T("Appeals"), data.appeals_open]]
+            .filter(function (c) { return c[1] != null; })
+            .map(function (c) {
+              return '<div class="cp-card"><span>' + esc(c[0]) + "</span><b>" + esc(fmtVal(c[1])) + "</b></div>";
+            }).join("") + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Suspended accounts")) +
+          ' <span class="cp-muted cp-small">(' + real.length + ")</span></h3>" + table(real) + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Test / demo accounts")) +
+          ' <span class="cp-badge-test">TEST</span> <span class="cp-muted cp-small">(' + test.length + ")</span></h3>" +
+          table(test) + "</div>" +
+          '<div class="cp-panel"><h3>' + esc(T("Suspension actions history")) +
+          ' <span class="cp-muted cp-small">(' + actions.length + ")</span></h3>" +
+          genericTable(actions, { maxCols: 6, empty: T("No records.") }) + "</div>";
+        bindUserActions(users, run);
+        bindExports(users, "suspensions");
+      } catch (e) { list.innerHTML = ""; errMsg(e); }
+    };
+    run();
+  }
+
   /* ---------------- live support: HR inbox, assignment, history, CEO report ---------------- */
   async function loadSupport() {
     var b = bodyEl();
@@ -2150,10 +2450,17 @@
         var data = await rpc("tuvio_ceo_support") || {};
         var tickets = asArr(data.tickets);
         var staff = [];
-        try {
-          var sl = await rpc("tuvio_staff_list", { p_limit: 100 });
-          staff = findRows(sl, ["staff", "rows", "items"]);
-        } catch (e) { if (isMfaError(e)) throw e; }
+        var assignment = isObj(data.assignment) ? data.assignment : {};
+        if (asArr(assignment.assignable_staff).length) {
+          staff = asArr(assignment.assignable_staff).map(function (x) {
+            return { user_id: x.id, display_name: x.display_name, staff_role: x.role };
+          });
+        } else {
+          try {
+            var sl = await rpc("tuvio_staff_list", { p_limit: 100 });
+            staff = findRows(sl, ["staff", "rows", "items"]).filter(function (x) { return !isTestRow(x); });
+          } catch (e) { if (isMfaError(e)) throw e; }
+        }
         S.currentRows = tickets;
         var open = tickets.filter(function (t) { return ["resolved", "closed", "cancelled"].indexOf(t.status) < 0; });
         var hrInbox = open.filter(function (t) {
@@ -2178,14 +2485,17 @@
           [T("Open tickets"), open.length], [T("HR inbox"), hrInbox.length],
           [T("Urgent / high"), urgent.length], [T("Resolved"), resolved.length],
           [T("Avg first response (hours)"), avgFirst == null ? "—" : avgFirst],
-          [T("Unassigned"), open.filter(function (t) { return !t.assigned_to; }).length]
+          [T("Unassigned"), assignment.unassigned_open != null ? assignment.unassigned_open
+            : open.filter(function (t) { return !t.assigned_to; }).length],
+          [T("Assigned"), assignment.assigned_open],
+          [T("Urgent unassigned"), assignment.urgent_unassigned]
         ];
         var visible = mode === "hr" ? hrInbox : mode === "urgent" ? urgent
           : mode === "resolved" ? resolved : tickets;
         var dis = S.viewAs ? " disabled" : "";
         list.innerHTML =
           '<div class="cp-panel"><h3>' + esc(T("CEO support report")) + '</h3><div class="cp-grid">' +
-          reportCards.map(function (c) {
+          reportCards.filter(function (c) { return c[1] != null; }).map(function (c) {
             return '<div class="cp-card"><span>' + esc(c[0]) + "</span><b>" + esc(fmtVal(c[1])) + "</b></div>";
           }).join("") + "</div>" +
           '<div class="cp-row"><span><h3>' + esc(T("By queue")) + "</h3>" +
@@ -2254,7 +2564,10 @@
           sel.addEventListener("change", function () {
             var t = visible[Number(sel.dataset.cpSupAssign)];
             act(function () {
-              return rpc("tuvio_support_assign_ticket", { p_ticket_id: t.id, p_assignee: sel.value || null });
+              return rpc("tuvio_ceo_support_assign", {
+                p_ticket_id: t.id, p_assignee: sel.value || null,
+                p_reason: "Assigned from CEO portal"
+              });
             }, T("Assignment saved."));
           });
         });
@@ -2310,24 +2623,26 @@
             var m = openModal(T("History") + " — #" + (t.ticket_number || ""),
               '<p class="cp-muted">' + esc(T("Loading…")) + "</p>");
             if (!m) return;
-            var replies = [], audit = [];
+            var replies = [], audit = [], history = [], ticket = t;
             try {
-              var c = client();
-              var q = await c.from("tuvio_support_ticket_replies").select("*")
-                .eq("ticket_id", t.id).order("created_at", { ascending: true });
-              if (q && !q.error) replies = q.data || [];
-            } catch (e) { /* history is best effort */ }
-            try {
-              var ad = await rpc("tuvio_ceo_audit_list", { p_limit: 500 });
-              audit = findRows(ad, ["entries", "logs", "items"]).filter(function (a) {
-                return String(a.entity_id) === String(t.id) ||
-                  JSON.stringify(a.detail || {}).indexOf(String(t.id)) >= 0;
-              });
-            } catch (e) { /* best effort */ }
+              var hd = await rpc("tuvio_ceo_support_history", { p_ticket_id: t.id });
+              if (isObj(hd)) {
+                replies = asArr(hd.replies); history = asArr(hd.history);
+                audit = asArr(hd.audit);
+                if (isObj(hd.ticket)) ticket = Object.assign({}, t, hd.ticket);
+              }
+            } catch (e) {
+              try {
+                var c = client();
+                var q = await c.from("tuvio_support_ticket_replies").select("*")
+                  .eq("ticket_id", t.id).order("created_at", { ascending: true });
+                if (q && !q.error) replies = q.data || [];
+              } catch (e2) { /* history is best effort */ }
+            }
             m.body.innerHTML =
               '<dl class="cp-kv"><dt>' + esc(T("Opened")) + "</dt><dd>" + esc(fmtDate(t.created_at)) + "</dd>" +
               "<dt>" + esc(T("Queue")) + "</dt><dd>" + esc(TStatus(t.queue_stage || "hr")) + "</dd>" +
-              "<dt>" + esc(T("Assigned to")) + "</dt><dd>" + esc(staffName(t.assigned_to)) + "</dd>" +
+              "<dt>" + esc(T("Assigned to")) + "</dt><dd>" + esc(ticket.assignee_name || staffName(ticket.assigned_to)) + "</dd>" +
               "<dt>" + esc(T("First response")) + "</dt><dd>" + esc(fmtDate(t.first_response_at)) + "</dd>" +
               "<dt>" + esc(T("Resolved")) + "</dt><dd>" + esc(fmtDate(t.resolved_at)) + "</dd></dl>" +
               "<h3>" + esc(T("Replies")) + " (" + replies.length + ")</h3>" +
@@ -2337,9 +2652,16 @@
                   '<div class="cp-muted cp-small">' + esc(fmtDate(r.created_at)) +
                   (r.author_id ? " · " + esc(staffName(r.author_id)) : "") + "</div></span></div>";
               }).join("") : '<p class="cp-muted">' + esc(T("No replies yet.")) + "</p>") +
-              "<h3>" + esc(T("Assignment & escalation history")) + " (" + audit.length + ")</h3>" +
-              (audit.length ? genericTable(audit, { maxCols: 5 })
-                : '<p class="cp-muted">' + esc(T("No assignment changes recorded yet.")) + "</p>");
+              "<h3>" + esc(T("Assignment & escalation history")) + " (" + history.length + ")</h3>" +
+              (history.length ? history.map(function (h) {
+                return '<div class="cp-setting"><span class="cp-setting-name"><strong>' +
+                  esc(TStatus(h.action || "")) + "</strong>" +
+                  (h.reason ? " — " + esc(h.reason) : "") +
+                  '<div class="cp-muted cp-small">' + esc(fmtDate(h.created_at)) +
+                  (h.actor_name ? " · " + esc(h.actor_name) : "") + "</div></span></div>";
+              }).join("") : '<p class="cp-muted">' + esc(T("No assignment changes recorded yet.")) + "</p>") +
+              (audit.length ? "<h3>" + esc(T("Audit entries")) + " (" + audit.length + ")</h3>" +
+                genericTable(audit, { maxCols: 5 }) : "");
           });
         });
         bindExports(tickets, "support");
@@ -2360,12 +2682,32 @@
       var list = document.getElementById("cp-list");
       try {
         var data = await rpc("tuvio_ceo_marketing") || {};
-        var campaigns = asArr(data.ad_campaigns);
+        var campaigns = asArr(data.campaigns).length ? asArr(data.campaigns) : asArr(data.ad_campaigns);
+        var controls = isObj(data.controls) ? data.controls : {};
+        var adsCfg = isObj(controls.marketing_ads) ? controls.marketing_ads : {};
+        var campCounts = isObj(data.campaign_counts) ? data.campaign_counts : {};
         S.currentRows = campaigns;
         var visible = filter ? campaigns.filter(function (c) { return c.status === filter; }) : campaigns;
         var dis = S.viewAs ? " disabled" : "";
         var statuses = ["pending", "approved", "paused", "rejected", "ended", "expired", "draft"];
-        list.innerHTML = statCards(data, cardLink) +
+        list.innerHTML =
+          '<div class="cp-panel"><h3>' + esc(T("Ads controls")) + "</h3>" +
+          '<div class="cp-setting"><span class="cp-setting-name"><strong>' + esc(T("Ads enabled")) + "</strong>" +
+          '<div class="cp-muted cp-small">' + esc(T("Ranking weight stays 0 and payments stay OFF.")) + "</div></span>" +
+          '<span class="cp-setting-ctl"><label class="cp-switch"><input type="checkbox" id="cp-ads-enabled"' +
+          (adsCfg.enabled === false ? "" : " checked") + (S.viewAs ? " disabled" : "") +
+          '><span></span></label> <span class="cp-small" id="cp-ads-state">' +
+          esc(adsCfg.enabled === false ? T("Off") : T("On")) + "</span></span></div>" +
+          '<div class="cp-setting"><span class="cp-setting-name"><strong>' + esc(T("Ad label")) + "</strong></span>" +
+          '<span class="cp-setting-ctl"><input class="cp-input" id="cp-ads-label" value="' +
+          esc(adsCfg.label || "Sponsored") + '"' + (S.viewAs ? " disabled" : "") + "></span></div>" +
+          '<p><button type="button" class="cp-btn cp-btn-primary cp-btn-sm" id="cp-ads-save"' + dis + ">" +
+          esc(T("Save")) + "</button></p>" +
+          (campCounts.real != null
+            ? '<p class="cp-muted cp-small">' + esc(TF("Real campaigns: {real} · Test campaigns: {test} · Pending real: {pending}",
+                { real: campCounts.real, test: campCounts.test || 0,
+                  pending: campCounts.pending_real || 0 })) + "</p>" : "") +
+          "</div>" + statCards(data, cardLink) +
           '<div class="cp-panel"><h3>' + esc(T("Ad campaigns")) +
           ' <span class="cp-muted cp-small">(' + visible.length + ")</span></h3>" +
           '<div class="cp-tabs" role="tablist">' +
@@ -2402,6 +2744,23 @@
           esc(T("Referral / affiliate / promotion settings")) + "</button></p></div>" +
           sectionsHtml(data, ["Ad Campaigns"]);
         bindGoto();
+        var adsSave = document.getElementById("cp-ads-save");
+        if (adsSave) adsSave.addEventListener("click", async function () {
+          if (guardViewAs()) return;
+          var enabled = document.getElementById("cp-ads-enabled").checked;
+          var labelText = document.getElementById("cp-ads-label").value.trim() || "Sponsored";
+          var reason = await confirmModal(T("Ads controls"),
+            '<p class="cp-muted">' + esc(TF("Ads {state}, label “{label}”. Ranking weight stays 0 and payments stay OFF.",
+              { state: enabled ? T("On") : T("Off"), label: labelText })) + "</p>",
+            T("Save"), false);
+          if (reason == null) return;
+          adsSave.disabled = true;
+          try {
+            await rpc("tuvio_ceo_marketing_control",
+              { p_patch: { enabled: enabled, label: labelText } });
+            okMsg(T("Done.")); run();
+          } catch (e) { adsSave.disabled = false; errMsg(e); }
+        });
         list.querySelectorAll("[data-cp-ad-filter]").forEach(function (btn) {
           btn.addEventListener("click", function () { filter = btn.dataset.cpAdFilter; run(); });
         });
@@ -2424,11 +2783,9 @@
               TStatus(actName), actName === "reject");
             if (reason == null) return;
             try {
-              if (actName === "approve" || actName === "reject")
-                await rpc("tuvio_ad_review_campaign",
-                  { p_campaign_id: c.id, p_approve: actName === "approve", p_reason: reason || null });
-              else
-                await rpc("tuvio_ad_set_campaign_status", { p_campaign_id: c.id, p_action: actName });
+              await rpc("tuvio_ceo_ad_action", {
+                p_campaign_id: c.id, p_action: actName, p_reason: reason || null
+              });
               okMsg(T("Done.")); run();
             } catch (e) { errMsg(e); }
           });
@@ -2503,8 +2860,6 @@
     requirements: { title: "Student Requirements",
       keys: ["requirements", "student_requirements", "jobs", "posts", "open_requirements"],
       note: "Student requirements posted on the platform (from reports/overview data)." },
-    courses: { title: "Courses", keys: ["courses", "published_courses", "course_list"],
-      note: "Courses listed by teachers and institutes (from reports/overview data)." },
     classes: { title: "Classes & Bookings",
       keys: ["bookings", "classes", "enrollments", "lessons", "sessions"],
       note: "Classes, bookings and enrollments (from reports/overview data)." }
@@ -2799,11 +3154,12 @@
     else if (s === "approvals") loadApprovals();
     else if (USER_KIND[s]) loadUsers(s);
     else if (s === "staff") loadStaff();
+    else if (s === "courses") loadCourses();
     else if (s === "support") loadSupport();
     else if (s === "marketing") loadMarketing();
     else if (GENERIC[s]) loadGeneric(s);
     else if (DERIVED[s]) loadDerived(s);
-    else if (s === "suspensions") loadSuspensions();
+    else if (s === "suspensions") loadSuspensions2();
     else if (s === "audit") loadAudit();
     else if (s === "settings") loadSettings();
     else loadDashboard();
