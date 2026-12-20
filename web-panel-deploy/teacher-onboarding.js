@@ -163,6 +163,8 @@ async function renderWizard(host){
    btn("cmt-cert-upload","Submit certificate PDF(s)")+
    (myCerts.length?"<ul>"+myCerts.map(function(x){return "<li>"+esc(x.subject_slug)+" — "+esc(x.title||"certificate")+" "+pill(x.status)+(x.review_reason?" ("+esc(x.review_reason)+")":"")+"</li>";}).join("")+"</ul>":"")) )+
   obPanel(4,card(t("intro_video"),
+   "<p><b>Optional — you can skip this step if you have no intro video.</b> Add it later anytime; skipping does not block approval.</p>"+
+   btn("cmt-vid-skip","Skip intro video")+
    "<p><b>Target 30–60 seconds.</b> Script: “Assalamu alaikum / Hello, I am [name]. I teach [subjects] to [levels]. My experience is [years]. In my lessons students will [outcome]. I teach online in [languages]. Book a trial lesson with me.” Look at the camera, quiet room, face well lit.</p>"+
    (myVideos.length?"<p>Latest video: "+pill(myVideos[0].status)+(myVideos[0].duration_seconds?" · "+esc(myVideos[0].duration_seconds)+"s":"")+(myVideos[0].review_reason?" — "+esc(myVideos[0].review_reason):"")+"</p>":"")+
    '<video id="cmt-vid-live" playsinline muted style="display:none;width:min(420px,100%);border-radius:14px;background:#000"></video>'+
@@ -174,14 +176,14 @@ async function renderWizard(host){
   obPanel(5,card(t("assessment"),'<div id="cmt-assessment">'+assessmentHtml(steps)+"</div>") )+
   obPanel(6,card(t("availability"),
    '<p><a href="/tutor/availability">Set weekly availability slots</a></p>'+
-   "<h3>Matching preferences (new student requirements)</h3>"+
-   field("cmt-pref-providers","Provider types (comma: learner, guardian, institute, company — empty = all)","text","")+
-   field("cmt-pref-modes","Modes (comma: online, home, both — empty = all)","text","online")+
-   field("cmt-pref-min","Minimum budget (optional)","number","","min=\"0\" step=\"0.01\"")+
-   field("cmt-pref-cur","Budget currency (e.g. USD)","text","USD",'maxlength="3"')+
-   '<label style="display:block;margin:8px 0"><input id="cmt-pref-immediate" type="checkbox" checked> Notify me immediately about matches</label>'+
-   '<label style="display:block;margin:8px 0"><input id="cmt-pref-digest" type="checkbox" checked> Daily digest of matching requirements</label>'+
-   field("cmt-pref-hour","Digest hour (0–23, your local time)","number","8",'min="0" max="23"')+
+   "<h3>Who do you want to teach?</h3><p>Tick all that apply (none ticked = everyone).</p>"+
+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-learner" type="checkbox" style="width:22px;height:22px"> Students</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-guardian" type="checkbox" style="width:22px;height:22px"> Parents / guardians</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-institute" type="checkbox" style="width:22px;height:22px"> Academies / institutes</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-company" type="checkbox" style="width:22px;height:22px"> Companies</label>'+
+   "<h3>How do you teach?</h3>"+
+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-m-online" type="checkbox" checked style="width:22px;height:22px"> Online</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-m-home" type="checkbox" style="width:22px;height:22px"> At student home</label>'+
+   sel("cmt-pref-min","Minimum budget (optional)",[["","No minimum"],["5","$5"],["10","$10"],["15","$15"],["20","$20"],["30","$30"],["50","$50"]],"")+
+   sel("cmt-pref-cur","Currency",[["USD","USD — US Dollar"],["GBP","GBP — British Pound"],["EUR","EUR — Euro"],["PKR","PKR — Pakistani Rupee"],["AED","AED — UAE Dirham"],["SAR","SAR — Saudi Riyal"]],"USD")+
+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-immediate" type="checkbox" checked style="width:22px;height:22px"> Notify me immediately about matches</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-digest" type="checkbox" checked style="width:22px;height:22px"> Daily digest of matching requirements</label>'+
+   sel("cmt-pref-hour","Daily digest time",[["6","6 AM"],["7","7 AM"],["8","8 AM"],["9","9 AM"],["10","10 AM"],["12","12 PM"],["18","6 PM"],["20","8 PM"]],"8")+
    btn("cmt-pref-save","Save matching preferences")) )+
   obPanel(7,card(t("bank"),
    '<p><a href="/tutor/bank">Add / change bank & payout details</a> · <a href="/tutor/blue-tick">Blue Tick</a></p>'+
@@ -220,11 +222,13 @@ async function renderWizard(host){
 }
 function assessmentHtml(steps){
  var st=steps.filter(function(x){return x.step_key==="assessment";})[0]||{};
- if(st.status==="waived")return "<p>"+pill("waived")+" No active assessment is configured yet, so this step is waived — no fake pass is recorded. It becomes required only after the CEO configures real questions.</p>";
+ if(st.status==="waived")return "<p>"+pill("waived")+" Assessment is waived for your account.</p>";
  if(st.status==="approved")return "<p>"+pill("approved")+" Assessment passed"+(st.detail&&st.detail.best_score!=null?" — best score "+esc(st.detail.best_score)+"%":"")+".</p>";
  var d=st.detail||{};
- return "<p>"+pill(st.status)+(d.question_count?" · "+esc(d.question_count)+" questions · pass "+esc(d.pass_score)+"% · "+esc(d.time_limit_minutes)+" minutes":"")+
-  (d.note?" · "+esc(d.note):"")+"</p>"+btn("cmt-assess-start","Start assessment")+'<div id="cmt-assess-body"></div>';
+ return "<p>"+pill(st.status)+" · Pass mark <b>70%</b> · 30 minutes</p>"+
+  "<p>Questions come from your selected subjects (choose 2–3 subjects in your profile): 10 general teaching questions + up to 5 questions from each selected subject — Quran/Tajweed/Hifz/Noorani Qaida/Nazra/Islamic Studies teachers get Quran questions. Retake after 7 days if not passed.</p>"+
+  (d.selected_subjects&&d.selected_subjects.length?"<p>Your selected subjects: <b>"+esc(d.selected_subjects.join(", "))+"</b></p>":"<p><b>Select your 2–3 subjects first</b> (step 1 / profile), then start.</p>")+
+  (d.note?"<p>"+esc(d.note)+"</p>":"")+btn("cmt-assess-start","Start assessment")+'<div id="cmt-assess-body"></div>';
 }
 
 function on(id,fn){var e=document.getElementById(id);if(e)e.onclick=function(){Promise.resolve().then(fn).catch(function(err){msg("cmt-ob-msg",err.message||String(err));});};}
@@ -387,6 +391,7 @@ function wireWizard(s,myCerts){
      p_size_bytes:file.size,p_width:meta&&meta.width?meta.width:null,
      p_height:meta&&meta.height?meta.height:null,p_recorded_at:new Date().toISOString()});
    msg("cmt-ob-msg","Intro video submitted for admin review.",true);refreshWizard();});
+ on("cmt-vid-skip",function(){stopStreams();msg("cmt-ob-msg","Intro video skipped — it is optional and can be added later.",true);obShow(5);});
  /* assessment */
  on("cmt-assess-start",async function(){
    var a=await rpc("tuvio_assessment_start");
@@ -404,8 +409,9 @@ function wireWizard(s,myCerts){
      refreshWizard();});});
  /* preferences */
  on("cmt-pref-save",async function(){
-   var patch={provider_types:val("cmt-pref-providers").split(",").map(function(x){return x.trim();}).filter(Boolean),
-     modes:val("cmt-pref-modes").split(",").map(function(x){return x.trim();}).filter(Boolean),
+   var tick=function(id){var e=document.getElementById(id);return e&&e.checked;};
+   var patch={provider_types:[["cmt-pref-p-learner","learner"],["cmt-pref-p-guardian","guardian"],["cmt-pref-p-institute","institute"],["cmt-pref-p-company","company"]].filter(function(x){return tick(x[0]);}).map(function(x){return x[1];}),
+     modes:[["cmt-pref-m-online","online"],["cmt-pref-m-home","home"]].filter(function(x){return tick(x[0]);}).map(function(x){return x[1];}),
      min_budget:val("cmt-pref-min")?parseFloat(val("cmt-pref-min")):null,
      currency:val("cmt-pref-cur").toUpperCase()||null,
      notify_immediately:document.getElementById("cmt-pref-immediate").checked,
