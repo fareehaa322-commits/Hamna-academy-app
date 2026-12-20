@@ -1,5 +1,5 @@
 /* ChooseMyTutor Teacher Onboarding (0127 frontend, augment-only).
-   8-step wizard on /tutor/onboarding (teacher.js owns the page; this module
+   7-step wizard on /tutor/onboarding (teacher.js owns the page; this module
    only injects #cmt-ob-wizard, never overwrites #main), restricted nav,
    Find Students filters on /jobs, extended offer terms, learner compare
    offers with locked agreed terms, CEO/admin onboarding controls.
@@ -13,21 +13,21 @@ var rpc=async function(n,a){var c=db();if(!c)throw new Error("not_configured");v
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
 function lang(){try{var l=(localStorage.getItem("tuvio-lang")||localStorage.getItem("leresta-ui-lang")||document.documentElement.lang||"en");return String(l).toLowerCase().indexOf("ur")===0?"ur":"en";}catch(e){return "en";}}
 var L={
- wizard:["Teacher onboarding — 8 steps","استاد آن بورڈنگ — 8 مراحل"],
+ wizard:["Teacher onboarding — 7 steps","استاد آن بورڈنگ — 7 مراحل"],
  payOff:["Payments are not open yet — nothing will be charged. Fees/terms you enter are agreed terms only, locked when a student accepts.","ادائیگیاں ابھی کھلی نہیں — کوئی رقم نہیں کٹے گی۔ درج شدہ فیس/شرائط صرف متفقہ شرائط ہیں، طالب علم کی قبولیت پر لاک ہو جاتی ہیں۔"],
  restricted:["Until final approval you can use only onboarding, verification status, settings and support. Offers, bookings, learner messages, courses and contact unlocks stay locked.","حتمی منظوری تک صرف آن بورڈنگ، تصدیق کی حالت، سیٹنگز اور سپورٹ استعمال ہو سکتی ہے۔ پیشکش، بکنگ، پیغامات، کورسز اور رابطہ کھولنا بند رہیں گے۔"],
  blocking:["Still blocking approval","منظوری میں باقی رکاوٹیں"],
  ready:["All required steps are satisfied — submit for final review.","تمام ضروری مراحل مکمل ہیں — حتمی جائزے کے لیے جمع کریں۔"],
  profile:["1. Personal profile","1۔ ذاتی پروفائل"],identity:["2. Identity scan","2۔ شناختی اسکین"],
  certificates:["3. Certificates","3۔ اسناد"],intro_video:["4. Intro video","4۔ تعارفی ویڈیو"],
- assessment:["5. Assessment","5۔ جائزہ ٹیسٹ"],availability:["6. Availability & matching","6۔ اوقات اور میچنگ"],
- bank:["7. Bank / payout setup","7۔ بینک / ادائیگی سیٹ اپ"],final_review:["8. Final review & activation","8۔ حتمی جائزہ اور فعال ہونا"],
+ assessment:["5. Assessment","5۔ جائزہ ٹیسٹ"],
+ bank:["6. Bank / payout setup","6۔ بینک / ادائیگی سیٹ اپ"],final_review:["7. Final review & activation","7۔ حتمی جائزہ اور فعال ہونا"],
  save:["Save","محفوظ کریں"],upload:["Upload","اپ لوڈ کریں"],status:["Status","حالت"],
  findStudents:["Find Students","طالب علم تلاش کریں"],
  ocrNote:["Scan is queued for OCR/manual review. No result is claimed until a provider or reviewer writes one; sensitive numbers are kept only as last 4.","اسکین OCR/دستی جائزے کے لیے قطار میں ہے۔ فراہم کنندہ یا جائزہ کار کے نتیجہ لکھنے تک کوئی نتیجہ دعویٰ نہیں کیا جاتا؛ حساس نمبر صرف آخری 4 ہندسوں تک رکھے جاتے ہیں۔"]
 };
 function t(k){var v=L[k];return v?v[lang()==="ur"?1:0]:k;}
-var STEP_LABEL={profile:t("profile"),identity:t("identity"),certificates:t("certificates"),intro_video:t("intro_video"),assessment:t("assessment"),availability:t("availability"),bank:t("bank"),final_review:t("final_review")};
+var STEP_LABEL={profile:t("profile"),identity:t("identity"),certificates:t("certificates"),intro_video:t("intro_video"),assessment:t("assessment"),bank:t("bank"),final_review:t("final_review")};
 var state={checked:false,role:null,restricted:false,uid:null,status:null,subjects:null,adminTried:{}};
 function val(id){var e=document.getElementById(id);return e?String(e.value||"").trim():"";}
 function card(title,body,id){return '<div class="card" '+(id?'id="'+id+'" ':"")+'style="padding:16px;margin:12px 0;border-radius:14px"><h2>'+esc(title)+"</h2>"+body+"</div>";}
@@ -85,22 +85,22 @@ function makeCvPdf(lines){var content="BT /F1 20 Tf 56 780 Td "+pdfEscape(lines[
 var wizardBusy=false,streams=[];
 function stopStreams(){streams.forEach(function(s){try{s.getTracks().forEach(function(tr){tr.stop();});}catch(e){}});streams=[];}
 
-var OB_KEYS=["profile","identity","certificates","intro_video","assessment","availability","bank","final_review"];
+var OB_KEYS=["profile","identity","certificates","intro_video","assessment","bank","final_review"];
 var obStep=1,obWarned=0;
 function obPanel(n,inner){return '<div class="cmt-ob-panel" data-ob-step="'+n+'"'+(n===1?"":' style="display:none"')+'>'+inner+"</div>";}
 function obCss(){if(document.getElementById("cmt-ob-wizard-css"))return;var st=document.createElement("style");st.id="cmt-ob-wizard-css";
  st.textContent=".cmt-ob-progress{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.cmt-ob-progress>div{height:100%;background:#7c3aed;border-radius:999px;transition:width .25s}.cmt-ob-dots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.cmt-ob-dots span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7c3aed;font-weight:700;font-size:13px}.cmt-ob-dots span.on{background:#7c3aed;color:#fff}.cmt-ob-dots span.done{background:#2e7d32;border-color:#2e7d32;color:#fff}.cmt-ob-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:16px 0 90px}.cmt-ob-nav button{flex:1;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px}.cmt-ob-nav button[disabled]{opacity:.35}body.cmt-ob-page footer{display:none!important}@media(max-width:640px){.cmt-ob-panel .card{margin:8px 0!important;padding:14px!important}}";
  document.head.appendChild(st);}
 function obShow(n,scroll){
- obStep=Math.max(1,Math.min(8,n));obWarned=0;var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
+ obStep=Math.max(1,Math.min(7,n));obWarned=0;var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
  document.querySelectorAll(".cmt-ob-panel").forEach(function(el){el.style.display=(+el.getAttribute("data-ob-step")===obStep)?"":"none";});
- var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*12.5)+"%";
- var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 8";
+ var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*100/7)+"%";
+ var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 7";
  document.querySelectorAll(".cmt-ob-dots span").forEach(function(el,i){el.className=(i+1===obStep)?"on":(el.getAttribute("data-done")==="1"?"done":"");});
  var back=document.getElementById("cmt-ob-back"),next=document.getElementById("cmt-ob-next");
  if(back)back.disabled=obStep===1;
- if(next){next.style.display=obStep===8?"none":"";next.textContent="Next →";}
- try{localStorage.setItem("cmt-ob-step-"+(state.uid||""),String(obStep));}catch(e){}
+ if(next){next.style.display=obStep===7?"none":"";next.textContent="Next →";}
+ try{localStorage.setItem("cmt-ob-step7-"+(state.uid||""),String(obStep));}catch(e){}
  try{var u=new URL(location.href);u.searchParams.set("step",String(obStep));history.replaceState(null,"",u.pathname+"?"+u.searchParams.toString());}catch(e){}
  if(scroll!==false){var h=document.getElementById("cmt-ob-wizard");if(h)h.scrollIntoView({behavior:"smooth",block:"start"});}
 }
@@ -108,7 +108,7 @@ function obShow(n,scroll){
 async function renderWizard(host){
  obCss();document.body.classList.add("cmt-ob-page");
  var s=await rpc("tuvio_teacher_onboarding_status");state.status=s;state.restricted=!!s.restricted;
- var steps=s.steps||[],blocking=s.blocking_steps||[];
+ var steps=(s.steps||[]).filter(function(x){return x.step_key!=="availability";}),blocking=(s.blocking_steps||[]).filter(function(k){return k!=="availability";});
  var certStep=steps.filter(function(x){return x.step_key==="certificates";})[0]||{};
  var certDetail=certStep.detail||{};
  var subs=await subjects().catch(function(){return [];});
@@ -124,9 +124,9 @@ async function renderWizard(host){
  var doneCount=steps.filter(function(x){return x.satisfied||["approved","complete","waived","submitted"].indexOf(x.status)>=0;}).length;
  var html='<section class="section"><div class="wrap"><h1>'+esc(t("wizard"))+"</h1>"+
   '<div id="cmt-ob-msg" role="status"></div>'+
-  '<p><b id="cmt-ob-steplabel">Step 1 of 8</b> · '+doneCount+'/8 done</p>'+
-  '<div class="cmt-ob-progress"><div id="cmt-ob-bar" style="width:12.5%"></div></div>'+
-  '<div class="cmt-ob-dots">'+steps.map(function(st){var d=(st.satisfied||["approved","complete","waived","submitted"].indexOf(st.status)>=0)?"1":"0";return '<span data-done="'+d+'" title="'+esc(STEP_LABEL[st.step_key]||st.step_key)+'">'+esc(st.step_no)+"</span>";}).join("")+"</div>"+
+  '<p><b id="cmt-ob-steplabel">Step 1 of 7</b> · '+doneCount+'/7 done</p>'+
+  '<div class="cmt-ob-progress"><div id="cmt-ob-bar" style="width:14.3%"></div></div>'+
+  '<div class="cmt-ob-dots">'+steps.map(function(st,idx){var d=(st.satisfied||["approved","complete","waived","submitted"].indexOf(st.status)>=0)?"1":"0";return '<span data-done="'+d+'" title="'+esc(STEP_LABEL[st.step_key]||st.step_key)+'">'+(idx+1)+"</span>";}).join("")+"</div>"+
   "<p>"+esc(t("payOff"))+"</p>"+
   obPanel(1,card(t("profile"),
    "<p>Fill your legal name, country, experience and subjects below, then Save details. Missing: <b>"+esc((s.missing||[]).join(", ")||"none")+"</b></p>"+
@@ -174,23 +174,12 @@ async function renderWizard(host){
    field("cmt-vid-file","…or upload MP4 / WebM / MOV (30–180s)","file","","accept=\"video/mp4,video/webm,video/quicktime\"")+
    btn("cmt-vid-upload","Submit intro video")) )+
   obPanel(5,card(t("assessment"),'<div id="cmt-assessment">'+assessmentHtml(steps)+"</div>") )+
-  obPanel(6,card(t("availability"),
-   '<p><a href="/tutor/availability">Set weekly availability slots</a></p>'+
-   "<h3>Who do you want to teach?</h3><p>Tick all that apply (none ticked = everyone).</p>"+
-'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-learner" type="checkbox" style="width:22px;height:22px"> Students</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-guardian" type="checkbox" style="width:22px;height:22px"> Parents / guardians</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-institute" type="checkbox" style="width:22px;height:22px"> Academies / institutes</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-p-company" type="checkbox" style="width:22px;height:22px"> Companies</label>'+
-   "<h3>How do you teach?</h3>"+
-'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-m-online" type="checkbox" checked style="width:22px;height:22px"> Online</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-m-home" type="checkbox" style="width:22px;height:22px"> At student home</label>'+
-   sel("cmt-pref-min","Minimum budget (optional)",[["","No minimum"],["5","$5"],["10","$10"],["15","$15"],["20","$20"],["30","$30"],["50","$50"]],"")+
-   sel("cmt-pref-cur","Currency",[["USD","USD — US Dollar"],["GBP","GBP — British Pound"],["EUR","EUR — Euro"],["PKR","PKR — Pakistani Rupee"],["AED","AED — UAE Dirham"],["SAR","SAR — Saudi Riyal"]],"USD")+
-'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-immediate" type="checkbox" checked style="width:22px;height:22px"> Notify me immediately about matches</label>'+'<label style="display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #ccc;border-radius:12px;margin:8px 0;font-size:16px"><input id="cmt-pref-digest" type="checkbox" checked style="width:22px;height:22px"> Daily digest of matching requirements</label>'+
-   sel("cmt-pref-hour","Daily digest time",[["6","6 AM"],["7","7 AM"],["8","8 AM"],["9","9 AM"],["10","10 AM"],["12","12 PM"],["18","6 PM"],["20","8 PM"]],"8")+
-   btn("cmt-pref-save","Save matching preferences")) )+
-  obPanel(7,card(t("bank"),
+  obPanel(6,card(t("bank"),
    '<p><a href="/tutor/bank">Add / change bank & payout details</a> · <a href="/tutor/blue-tick">Blue Tick</a></p>'+
    "<p>Payouts stay disabled until the payment provider is configured, tested and CEO-approved. Changing bank details starts a re-verification cooldown.</p>"+
    sel("cmt-bank-proof","Attach an already-uploaded document as bank proof",[["","— choose document —"]].concat(myDocs.map(function(d){return [d.id,d.kind+" ("+d.status+") "+String(d.created_at).slice(0,10)];})),"")+
    btn("cmt-bank-attach","Attach bank proof")) )+
-  obPanel(8,card(t("final_review"),
+  obPanel(7,card(t("final_review"),
    "<p>Admin verification status: <b>"+esc(s.approval_status)+"</b> · Application: <b>"+esc(s.status)+"</b>"+
    (s.review_reason?" · Reviewer note: "+esc(s.review_reason):"")+"</p>"+
    "<p>Activation happens only after an admin approves every required step. Approval unlocks Find Students, offers, bookings and messages.</p>"+
@@ -207,8 +196,11 @@ async function renderWizard(host){
  wireWizard(s,myCerts);
  var startStep=0;
  try{startStep=parseInt(new URLSearchParams(location.search).get("step"),10)||0;}catch(e){}
- if(!startStep){try{startStep=parseInt(localStorage.getItem("cmt-ob-step-"+(state.uid||"")),10)||0;}catch(e){}}
- if(!startStep){var bi=blocking.length?OB_KEYS.indexOf(blocking[0])+1:8;startStep=bi>0?bi:1;}
+ if(!startStep){try{startStep=parseInt(localStorage.getItem("cmt-ob-step7-"+(state.uid||"")),10)||0;}catch(e){}}
+ if(!startStep){try{var oldStep=parseInt(localStorage.getItem("cmt-ob-step-"+(state.uid||"")),10)||0;
+   /* old 8-step resume: 6 availability -> 6 bank, 7 bank -> 6, 8 final -> 7 */
+   if(oldStep===7)startStep=6;else if(oldStep>=8)startStep=7;else startStep=oldStep;}catch(e){}}
+ if(!startStep){var bi=blocking.length?OB_KEYS.indexOf(blocking[0])+1:7;startStep=bi>0?bi:1;}
  obShow(startStep,false);
  var backBtn=document.getElementById("cmt-ob-back"),nextBtn=document.getElementById("cmt-ob-next");
  if(backBtn)backBtn.onclick=function(){stopStreams();obShow(obStep-1);};
@@ -407,19 +399,6 @@ function wireWizard(s,myCerts){
      var r=await rpc("tuvio_assessment_submit",{p_attempt:a.attempt_id,p_answers:answers});
      msg("cmt-ob-msg",r.status==="expired"?"Time limit exceeded — attempt expired.":("Score "+r.score_percent+"% — "+(r.passed?"passed.":"not passed yet; retake after the cooldown.")),!!r.passed);
      refreshWizard();});});
- /* preferences */
- on("cmt-pref-save",async function(){
-   var tick=function(id){var e=document.getElementById(id);return e&&e.checked;};
-   var patch={provider_types:[["cmt-pref-p-learner","learner"],["cmt-pref-p-guardian","guardian"],["cmt-pref-p-institute","institute"],["cmt-pref-p-company","company"]].filter(function(x){return tick(x[0]);}).map(function(x){return x[1];}),
-     modes:[["cmt-pref-m-online","online"],["cmt-pref-m-home","home"]].filter(function(x){return tick(x[0]);}).map(function(x){return x[1];}),
-     min_budget:val("cmt-pref-min")?parseFloat(val("cmt-pref-min")):null,
-     currency:val("cmt-pref-cur").toUpperCase()||null,
-     notify_immediately:document.getElementById("cmt-pref-immediate").checked,
-     digest_enabled:document.getElementById("cmt-pref-digest").checked,
-     digest_hour:parseInt(val("cmt-pref-hour"),10)||8,
-     require_language_match:true,require_availability:false};
-   await rpc("tuvio_teacher_match_preferences_save",{p_patch:patch});
-   msg("cmt-ob-msg","Matching preferences saved.",true);refreshWizard();});
  /* bank proof + final submit */
  on("cmt-bank-attach",async function(){
    var docId=val("cmt-bank-proof");if(!docId)throw new Error("Choose a document first (upload one in step 2/3 if needed).");
