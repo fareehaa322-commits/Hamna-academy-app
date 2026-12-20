@@ -960,8 +960,41 @@
     ".cp-kv{display:grid;grid-template-columns:minmax(130px,220px) 1fr;gap:6px 14px}.cp-kv dt{color:var(--cp-muted)}.cp-kv dd{margin:0;word-break:break-word}" +
     ".cp-msg{margin:10px 0}.cp-msg:empty{display:none}" +
     ".cp-chart{width:100%;height:auto;display:block}.cp-chart text{fill:var(--cp-muted);font-size:11px}" +
-    "@media(max-width:860px){.cp-layout{grid-template-columns:1fr}.cp-side{position:static}" +
-    ".cp-kv{grid-template-columns:1fr}.cp-table th,.cp-table td{padding:6px;font-size:.88rem}}" +
+    ".cp-nav-backdrop{display:none}" +
+    "@media(max-width:1024px){" +
+    "#cp-root{padding:10px;max-width:100%}#cp-root *{box-sizing:border-box}" +
+    ".cp-layout,.cp-layout.cp-nav-closed,.cp-layout.cp-nav-open{grid-template-columns:1fr}" +
+    ".cp-main{width:100%;min-width:0}.cp-panel{padding:12px}.cp-grid{grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}" +
+    /* Sidebar = slide-over drawer on mobile, hidden by default: it must
+       never sit beside (and squeeze) the content like a desktop column. */
+    ".cp-side{position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(300px,86vw);z-index:320;" +
+    "overflow-y:auto;border-radius:0 16px 16px 0;transform:translateX(-106%);transition:transform .22s ease;" +
+    "background:var(--orb-glass-strong,#0d1533);box-shadow:0 0 40px rgba(0,0,0,.5)}" +
+    "[dir=rtl] .cp-side{transform:translateX(106%);border-radius:16px 0 0 16px}" +
+    ".cp-layout.cp-nav-open .cp-side{transform:translateX(0)}" +
+    ".cp-layout.cp-nav-closed .cp-side{display:block;visibility:hidden}" +
+    ".cp-layout.cp-nav-open .cp-side{visibility:visible}" +
+    ".cp-nav-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:310;background:rgba(2,6,20,.6)}" +
+    ".cp-nav button{padding:12px 10px;font-size:1rem}" +
+    ".cp-kv{grid-template-columns:1fr}" +
+    /* No wide tables on mobile: every row becomes a stacked card,
+       label on the left, full value on the right, nothing cut off. */
+    ".cp-scroll{overflow:visible}.cp-table,.cp-modal .cp-table{display:block;width:100%;min-width:0}" +
+    ".cp-table thead{display:none}.cp-table tbody{display:block}" +
+    ".cp-table tr{display:block;border:1px solid var(--cp-line);border-radius:12px;padding:8px 10px;margin:0 0 10px}" +
+    ".cp-table td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;" +
+    "min-width:0;max-width:none;padding:5px 0;border-bottom:1px solid var(--cp-line);font-size:.92rem;" +
+    "word-break:break-word;overflow-wrap:anywhere;text-align:end}" +
+    ".cp-table td:last-child{border-bottom:0}" +
+    ".cp-table td::before{content:attr(data-label);flex:0 0 34%;text-align:start;" +
+    "color:var(--cp-muted);font-size:.8rem;font-weight:700;padding-top:2px}" +
+    ".cp-table td:not([data-label])::before{content:none}" +
+    ".cp-table td.cp-actions-cell{display:block;text-align:start}" +
+    ".cp-table td.cp-actions-cell::before{display:block;margin-bottom:6px}" +
+    ".cp-table td .cp-row{display:flex;flex-wrap:wrap;gap:6px}" +
+    ".cp-table td .cp-row>*{flex:0 1 auto}" +
+    ".cp-tools .cp-btn{padding:8px 12px}.cp-top h1{font-size:1.25rem}" +
+    "}" +
     ".cp-badge-urgent{background:#e11d48;color:#fff;border-radius:999px;padding:1px 8px;font-size:.78rem;font-weight:800}" +
     ".cp-badge-test{background:var(--cp-amber);color:#231400;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:800}" +
     ".cp-urgent-panel{border-color:#e11d48}" +
@@ -980,6 +1013,13 @@
     ".cp-pill-approved{background:#16a34a;border-color:#16a34a;color:#fff;font-weight:700}" +
     ".cp-pill-rejected{background:#e11d48;border-color:#e11d48;color:#fff;font-weight:700}" +
     ".cp-compact{border-bottom:1px solid var(--cp-line);padding:8px 0}" +
+    ".cp-person{border:1px solid var(--cp-line);border-radius:14px;padding:12px;margin:0 0 12px}" +
+    ".cp-person .cp-docline{border-top:1px solid var(--cp-line);padding:8px 0}" +
+    ".cp-inline-doc{flex:1 1 100%;margin-top:8px}" +
+    ".cp-inline-doc img{max-width:100%;height:auto;border-radius:10px}" +
+    ".cp-inline-doc iframe{width:100%;height:60vh;border:0;background:#fff;border-radius:10px}" +
+    ".cp-inline-doc video{max-width:100%;border-radius:10px}" +
+    ".cp-approve-all{margin:8px 0}" +
     ".cp-compact-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}" +
     ".cp-compact-head b{font-size:.98rem}.cp-compact-head .cp-mail{color:var(--cp-muted);font-size:.85rem;word-break:break-all}" +
     ".cp-docline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}" +
@@ -1030,7 +1070,7 @@
   }
   function navIsOpen() {
     if (S.navOpen != null) return S.navOpen;
-    return !(window.matchMedia && window.matchMedia("(max-width:860px)").matches);
+    return !(window.matchMedia && window.matchMedia("(max-width:1024px)").matches);
   }
   function shellHtml(inner) {
     /* ONE unified dashboard nav: this sidebar is the only CEO menu.
@@ -1046,7 +1086,8 @@
       'aria-label="Open or close the CEO menu">☰ ' + esc(T("CEO menu")) + "</button>" +
       "<h2>" + esc(T("CEO Portal")) + '</h2><span class="cp-muted cp-small">' +
       esc(T("ChooseMyTutor control room")) + "</span></div>" +
-      '<div class="cp-layout' + (navIsOpen() ? "" : " cp-nav-closed") + '" id="cp-layout">' +
+      '<div class="cp-nav-backdrop" id="cp-nav-backdrop" hidden></div>' +
+      '<div class="cp-layout' + (navIsOpen() ? " cp-nav-open" : " cp-nav-closed") + '" id="cp-layout">' +
       '<div class="cp-side" id="cp-side">' +
       "<h2>" + esc(T("CEO Portal")) + "</h2><p class=\"cp-sub\">" + esc(T("ChooseMyTutor control room")) + "</p>" +
       '<div class="cp-nav" role="navigation" aria-label="' + esc(T("CEO portal")) + '">' +
@@ -1075,11 +1116,23 @@
       b.addEventListener("click", function () { go(b.dataset.cpSection); });
     });
     var burger = document.getElementById("cp-burger");
-    if (burger) burger.addEventListener("click", function () {
-      S.navOpen = !navIsOpen();
+    var setNav = function (open) {
+      S.navOpen = open;
       var layout = document.getElementById("cp-layout");
-      if (layout) layout.classList.toggle("cp-nav-closed", !S.navOpen);
-      burger.setAttribute("aria-expanded", S.navOpen ? "true" : "false");
+      if (layout) {
+        layout.classList.toggle("cp-nav-closed", !open);
+        layout.classList.toggle("cp-nav-open", open);
+      }
+      var bd = document.getElementById("cp-nav-backdrop");
+      if (bd) bd.hidden = !(open && window.matchMedia && window.matchMedia("(max-width:1024px)").matches);
+      if (burger) burger.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    S._setNav = setNav;
+    if (burger) burger.addEventListener("click", function () { setNav(!navIsOpen()); });
+    var backdrop = document.getElementById("cp-nav-backdrop");
+    if (backdrop) backdrop.addEventListener("click", function () { setNav(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && navIsOpen() && window.matchMedia && window.matchMedia("(max-width:1024px)").matches) setNav(false);
     });
   }
   function markNav() {
@@ -1089,12 +1142,8 @@
       else b.removeAttribute("aria-current");
     });
     /* On a phone, choosing a section closes the hamburger sidebar. */
-    if (window.matchMedia && window.matchMedia("(max-width:860px)").matches) {
-      S.navOpen = false;
-      var layout = document.getElementById("cp-layout");
-      if (layout) layout.classList.add("cp-nav-closed");
-      var burger = document.getElementById("cp-burger");
-      if (burger) burger.setAttribute("aria-expanded", "false");
+    if (window.matchMedia && window.matchMedia("(max-width:1024px)").matches) {
+      if (S._setNav) S._setNav(false); else S.navOpen = false;
     }
   }
   function go(section) {
@@ -1348,14 +1397,15 @@
       rows.map(function (row, i) {
         return "<tr>" + cols.map(function (c) {
           var v = row[c];
+          var dl = ' data-label="' + esc(tLabel(c)) + '"';
           if (c === "blue_tick" || c === "is_blue_tick" || c === "verified_blue_tick")
-            return "<td>" + blueTickPill(row) + "</td>";
+            return "<td" + dl + ">" + blueTickPill(row) + "</td>";
           if (/status|state|decision/i.test(c) && v != null && typeof v !== "object")
-            return '<td><span class="cp-pill">' + esc(TStatus(v)) + "</span></td>";
+            return '<td' + dl + '><span class="cp-pill">' + esc(TStatus(v)) + "</span></td>";
           if (isMoneyLabel(c) && typeof v === "number")
-            return "<td>" + esc(money(v)) + "</td>";
-          return "<td>" + esc(fmtVal(v, c)) + "</td>";
-        }).join("") + (opts.actions ? '<td><div class="cp-row">' + opts.actions(row, i) + "</div></td>" : "") + "</tr>";
+            return "<td" + dl + ">" + esc(money(v)) + "</td>";
+          return "<td" + dl + ">" + esc(fmtVal(v, c)) + "</td>";
+        }).join("") + (opts.actions ? '<td class="cp-actions-cell" data-label="' + esc(T("Actions")) + '"><div class="cp-row">' + opts.actions(row, i) + "</div></td>" : "") + "</tr>";
       }).join("") + "</tbody></table></div>";
   }
   function kvHtml(obj) {
@@ -2101,8 +2151,8 @@
       (events.length
         ? '<div class="cp-scroll"><table class="cp-table"><thead><tr><th>Date</th><th>Change</th><th>Reason</th></tr></thead><tbody>' +
           events.map(function (e) {
-            return "<tr><td>" + esc(fmtDate(e.when)) + "</td><td>" + esc(e.what) +
-              "</td><td>" + esc(e.reason || "—") + "</td></tr>";
+            return '<tr><td data-label="Date">' + esc(fmtDate(e.when)) + '</td><td data-label="Change">' + esc(e.what) +
+              '</td><td data-label="Reason">' + esc(e.reason || "—") + "</td></tr>";
           }).join("") + "</tbody></table></div>"
         : '<p class="cp-muted">No Blue Tick history yet. Assign or remove actions, with their reasons, will appear here.</p>');
   }
@@ -2163,7 +2213,13 @@
           '<p class="cp-muted cp-small">View each document, then Approve, Ask resubmit or Reject. ' +
           "Approved documents stay here with an Approved \u2713 badge and can be viewed again any time. " +
           "After the government ID and qualification/CV are approved, use Assign Blue Tick on the management page.</p>" +
-          docs.map(function (d, di) { return docLineHtml(d, "data-cp-rd-view", "data-cp-rd", di); }).join("");
+          (function () {
+            var waiting = docs.filter(function (d) { return d.status !== "approved" && d.status !== "rejected" && d.status !== "changes_required"; });
+            return (waiting.length >= 1 && !S.viewAs
+              ? '<div class="cp-approve-all"><button type="button" class="cp-btn cp-btn-primary" data-cp-rd-approve-all="1">Approve all ' + waiting.length + " waiting documents</button></div>"
+              : "") +
+              docs.map(function (d, di) { return docLineHtml(d, "data-cp-rd-view", "data-cp-rd", di); }).join("");
+          })();
         m.body.querySelectorAll("[data-cp-rd-view]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             openDocViewer(docs[Number(btn.dataset.cpRdView)], docs,
@@ -2174,9 +2230,28 @@
         });
         m.body.querySelectorAll("[data-cp-rd]").forEach(function (btn) {
           btn.addEventListener("click", async function () {
-            var done = await decideDocument(docs[Number(btn.dataset.idx)], btn.dataset.cpRd, null);
-            if (done) { render(); if (reload) reload(); }
+            btn.disabled = true;
+            var done = await decideDocument(docs[Number(btn.dataset.idx)], btn.dataset.cpRd, null,
+              btn.dataset.cpRd === "approved" ? { skipConfirm: true } : null);
+            if (done) { render(); if (reload) reload(); } else btn.disabled = false;
           });
+        });
+        var allBtn = m.body.querySelector("[data-cp-rd-approve-all]");
+        if (allBtn) allBtn.addEventListener("click", async function () {
+          var waiting = docs.filter(function (d) { return d.status !== "approved" && d.status !== "rejected" && d.status !== "changes_required"; });
+          var reason = await confirmModal("Approve all documents \u2014 " + name,
+            "<p class=\"cp-muted\">Approve all " + waiting.length + " waiting documents for " + esc(name) +
+            " in one go? Each decision is saved and recorded.</p>", "Yes, approve all", false);
+          if (reason == null) return;
+          allBtn.disabled = true; allBtn.textContent = "Approving\u2026";
+          var ok = 0, fail = 0;
+          for (var i = 0; i < waiting.length; i++) {
+            var done = await decideDocument(waiting[i], "approved", null, { skipConfirm: true, silent: true, reason: reason });
+            if (done) ok++; else fail++;
+          }
+          okMsg("Approved \u2713 \u2014 " + ok + " document(s) for " + name + " approved and saved." +
+            (fail ? " " + fail + " could not be saved." : ""));
+          render(); if (reload) reload();
         });
       } catch (e) {
         m.body.innerHTML = '<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>";
@@ -2275,6 +2350,8 @@
       m.body.querySelector("#cp-confirm-cancel").addEventListener("click", function () { m.close(); resolve(null); });
       m.body.querySelector("#cp-confirm-ok").addEventListener("click", function () {
         var v = m.body.querySelector("#cp-confirm-reason").value.trim();
+        var sel = m.body.querySelector("#cp-reason-select");
+        if (sel && sel.value) v = sel.value + (v ? " \u2014 " + v : "");
         if (requireReason && !v) {
           m.body.querySelector("#cp-confirm-err").textContent = T("Please write a reason first.");
           return;
@@ -2393,15 +2470,30 @@
     };
     render();
   }
-  async function decideDocument(doc, decision, reload) {
+  async function decideDocument(doc, decision, reload, opts) {
+    opts = opts || {};
     if (guardViewAs()) return false;
     if (!doc || !doc.id) { errMsg(new Error("This document record is missing its reference. Refresh the page and try again.")); return false; }
     var who = doc.display_name || doc.owner_name || doc.email || tLabel(doc.kind || "document");
     var kind = plainLabel(doc.kind || "document");
     var verb = decision === "approved" ? "Approve" : decision === "rejected" ? "Reject" : "Ask resubmit";
-    var reason = await confirmModal(verb + " document \u2014 " + who,
+    var reasonOptions = decision === "approved" ? "" :
+      '<label>Reason (choose one)<select class="cp-select" id="cp-reason-select">' +
+      '<option value="">\u2014 Choose a clear reason \u2014</option>' +
+      ["Blurry or not readable \u2014 please upload a clear copy",
+       "Wrong document uploaded \u2014 please upload the correct document",
+       "Document is expired \u2014 please upload a valid document",
+       "Name on document does not match the account name",
+       "Photo / face is not clear \u2014 please retake in good light",
+       "Document is incomplete or cropped \u2014 please upload the full document",
+       "Information does not match \u2014 please check and resubmit",
+       "Other \u2014 written below"].map(function (r) {
+        return '<option value="' + esc(r) + '">' + esc(r) + "</option>";
+      }).join("") + "</select></label>" +
+      '<p class="cp-muted cp-small">The teacher is notified automatically by email and dashboard notification with this reason.</p>';
+    var reason = opts.skipConfirm ? (opts.reason || "") : await confirmModal(verb + " document \u2014 " + who,
       '<p class="cp-muted">Document: ' + esc(kind) + " for " + esc(who) +
-      ". This decision is saved, recorded, and the user is notified.</p>",
+      ". This decision is saved, recorded, and the user is notified by email and dashboard notification.</p>" + reasonOptions,
       decision === "approved" ? "Yes, approve" : decision === "rejected" ? "Yes, reject" : "Yes, ask resubmit",
       decision !== "approved");
     if (reason == null) return false;
@@ -2422,7 +2514,7 @@
       /* Keep it visible in Approvals with its badge + View button. */
       S.decidedDocs = S.decidedDocs.filter(function (x) { return x.id !== doc.id; });
       S.decidedDocs.unshift(Object.assign({}, doc));
-      okMsg(decision === "approved"
+      if (!opts.silent) okMsg(decision === "approved"
         ? "Approved \u2713 \u2014 " + kind + " for " + who + " is approved and saved."
         : decision === "rejected"
           ? "Rejected \u2014 " + kind + " for " + who + " is saved as rejected."
@@ -2503,7 +2595,7 @@
   async function loadApprovals() {
     var b = bodyEl();
     b.innerHTML = topBar(T("Approvals & Verification"), exportTools("approvals")) +
-      '<p class="cp-muted cp-small">First decide each document (Approve shows an Approved \u2713 badge and stays viewable), then give the final approval. Blue Tick is free.</p>' +
+      '<p class="cp-muted cp-small">All documents for each teacher are in one card below \u2014 view, approve all, then final approve on the same screen. Blue Tick is free.</p>' +
       '<div id="cp-list"><p class="cp-muted">' + esc(T("Loading…")) + "</p></div>";
     bindTopBar();
     var run = async function () {
@@ -2559,54 +2651,88 @@
           return '<div class="cp-compact-head"><b>' + esc(name || "Account") + "</b>" +
             (email ? '<span class="cp-mail">' + esc(email) + "</span>" : "") + (extra || "") + "</div>";
         };
-        var providerRows = function (rows, kind) {
-          if (!rows.length) return '<p class="cp-muted">' + esc(T("Nothing waiting for approval.")) + "</p>";
-          return rows.map(function (row, i) {
-            var name = row.display_name || row.name || row.owner_name || row.email;
-            var email = row.email || row.owner_email;
-            var counts = [];
-            if (row.pending_documents != null) counts.push(row.pending_documents + " waiting");
-            if (row.approved_documents != null) counts.push(row.approved_documents + " approved");
-            return '<div class="cp-compact">' +
-              headHtml(name, email, statusPill(row.approval_status || "pending") +
-                (isTestRow(row) ? ' <span class="cp-badge-test">TEST</span>' : "")) +
-              '<div class="cp-docline">' +
-              (counts.length ? '<span class="cp-muted cp-small">Documents: ' + esc(counts.join(" \u00b7 ")) + "</span>" : "") +
-              '<button type="button" class="cp-btn cp-btn-sm" data-cp-provider-docs="' + kind +
-              '" data-idx="' + i + '">View documents</button>' + finalBtns(kind, i, row) +
-              "</div></div>";
-          }).join("");
-        };
-        var groupedDocs = function (listDocs, offset) {
-          var groups = [], byUser = {};
-          listDocs.forEach(function (d, i) {
-            var key = d.user_id || d.email || ("doc" + i);
-            if (!byUser[key]) { byUser[key] = { doc: d, items: [] }; groups.push(byUser[key]); }
-            byUser[key].items.push({ d: d, idx: offset + i });
+        /* ONE SCREEN per teacher/organisation (owner order): every
+           document (all statuses) in one card, inline view, Approve
+           all, and final approval in the same card. No repeated
+           navigation between panels/modals to decide documents. */
+        var persons = [];
+        teachers.forEach(function (row, i) {
+          persons.push({ kind: "teacher", row: row, idx: i, uid: row.user_id || row.target,
+            name: row.display_name || row.name || row.email, email: row.email });
+        });
+        orgs.forEach(function (row, i) {
+          persons.push({ kind: "institute", row: row, idx: i, uid: row.owner_id || row.user_id || row.id,
+            name: row.display_name || row.name || row.owner_name || row.email,
+            email: row.email || row.owner_email });
+        });
+        var covered = {};
+        persons.forEach(function (pp) { if (pp.uid) covered[pp.uid] = true; });
+        allDocs.forEach(function (d) {
+          if (d.user_id && !covered[d.user_id]) {
+            covered[d.user_id] = true;
+            persons.push({ kind: "teacher", row: { approval_status: "pending" }, idx: -1,
+              uid: d.user_id, name: d.display_name || d.owner_name || d.email, email: d.email });
+          }
+        });
+        /* Fetch ALL documents per person (not only waiting) in parallel. */
+        await Promise.all(persons.map(async function (pp) {
+          var mine = allDocs.filter(function (d) { return d.user_id === pp.uid; });
+          try {
+            var detail = await rpc("tuvio_ceo_user_detail", { p_user_id: pp.uid });
+            var all = asArr(isObj(detail) ? detail.documents : []);
+            if (all.length) {
+              var byId = {};
+              all.forEach(function (d) { byId[d.id] = d; });
+              mine.forEach(function (d) { if (!byId[d.id]) all.push(d); });
+              pp.docs = all;
+            } else pp.docs = mine;
+          } catch (e) { pp.docs = mine; }
+          pp.docs.forEach(function (d) {
+            if (!d.display_name) d.display_name = pp.name;
+            if (!d.email) d.email = pp.email;
           });
-          return groups.map(function (g) {
-            return '<div class="cp-compact">' +
-              headHtml(g.doc.display_name || g.doc.owner_name || g.doc.email, g.doc.email,
-                (isTestRow(g.doc) ? ' <span class="cp-badge-test">TEST</span>' : "")) +
-              g.items.map(function (it) {
-                return docLineHtml(it.d, "data-cp-doc-view", "data-cp-doc", it.idx);
-              }).join("") + "</div>";
-          }).join("");
+        }));
+        var flatDocs = [];
+        persons.forEach(function (pp) {
+          pp.docIdx = pp.docs.map(function (d) { flatDocs.push(d); return flatDocs.length - 1; });
+        });
+        var waitingOf = function (pp) {
+          return pp.docs.filter(function (d) {
+            return d.status !== "approved" && d.status !== "rejected" && d.status !== "changes_required";
+          });
+        };
+        var personCard = function (pp, pi) {
+          var waiting = waitingOf(pp);
+          var approvedN = pp.docs.filter(function (d) { return d.status === "approved"; }).length;
+          return '<div class="cp-person" data-cp-person="' + pi + '">' +
+            headHtml(pp.name, pp.email, statusPill(pp.row.approval_status || "pending") +
+              '<span class="cp-muted cp-small">' + esc(pp.kind === "teacher" ? "Teacher" : "Academy / Company") +
+              " \u00b7 Documents: " + pp.docs.length + " (" + approvedN + " approved \u00b7 " +
+              waiting.length + " waiting)</span>" +
+              (isTestRow(pp.row) ? ' <span class="cp-badge-test">TEST</span>' : "")) +
+            (pp.docs.length
+              ? pp.docs.map(function (d, di) {
+                  return docLineHtml(d, "data-cp-doc-view", "data-cp-doc", pp.docIdx[di]) +
+                    '<div class="cp-inline-doc" id="cp-inline-' + pp.docIdx[di] + '" hidden></div>';
+                }).join("")
+              : '<p class="cp-muted">No documents submitted yet.</p>') +
+            '<div class="cp-docline cp-approve-all">' +
+            (waiting.length >= 1 && !S.viewAs
+              ? '<button type="button" class="cp-btn cp-btn-primary" data-cp-approve-all="' + pi +
+                '">Approve all ' + waiting.length + " waiting documents</button>"
+              : "") +
+            (pp.idx >= 0 ? finalBtns(pp.kind, pp.idx, pp.row) : "") +
+            "</div></div>";
         };
         list.innerHTML = statCards(data) +
-          '<div class="cp-panel"><h3>Documents waiting' +
-          ' <span class="cp-muted cp-small">(' + docs.length + ")</span></h3>" +
-          (docs.length ? groupedDocs(docs, 0)
-            : '<p class="cp-muted">No documents waiting. Approved documents can be viewed again from Review Documents on the Teachers page.</p>') +
-          (decided.length
-            ? '<h3 style="margin-top:14px">Decided just now \u2014 still viewable</h3>' + groupedDocs(decided, docs.length)
-            : "") + "</div>" +
-          '<div class="cp-panel"><h3>' + esc(T("Teachers — final approval")) +
-          ' <span class="cp-muted cp-small">(' + teachers.length + ")</span></h3>" +
-          providerRows(teachers, "teacher") + "</div>" +
-          '<div class="cp-panel"><h3>' + esc(T("Academies & companies — final approval")) +
-          ' <span class="cp-muted cp-small">(' + orgs.length + ")</span></h3>" +
-          providerRows(orgs, "institute") + "</div>" +
+          '<div class="cp-panel"><h3>Teachers &amp; organisations — all documents in one place' +
+          ' <span class="cp-muted cp-small">(' + persons.length + ")</span></h3>" +
+          '<p class="cp-muted cp-small">Each card has every document for that person. View opens inside the card, ' +
+          "Approve saves at once, Approve all decides every waiting document, and final approval is in the same card. " +
+          "Reject / Ask resubmit asks for a clear reason and emails the teacher automatically.</p>" +
+          (persons.length ? persons.map(personCard).join("")
+            : '<p class="cp-muted">Nothing waiting for approval.</p>') +
+          "</div>" +
           '<div class="cp-panel"><h3>' + esc(T("Blue tick requests (free)")) +
           ' <span class="cp-muted cp-small">(' + ticks.length + ")</span></h3>" +
           (ticks.length ? ticks.map(function (row, i) {
@@ -2635,22 +2761,68 @@
             finalDecision(parts[0], target, row, parts[1], run);
           });
         });
-        list.querySelectorAll("[data-cp-provider-docs]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            var row = (btn.dataset.cpProviderDocs === "teacher" ? teachers : orgs)[Number(btn.dataset.idx)];
-            reviewDocuments(Object.assign({}, row, { id: row.user_id || row.owner_id }), run);
-          });
-        });
+        var rerunKeepScroll = async function () {
+          var y = window.scrollY || 0;
+          await run();
+          window.scrollTo(0, y);
+        };
         list.querySelectorAll("[data-cp-doc-view]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            var doc = allDocs[Number(btn.dataset.cpDocView)];
-            openDocViewer(doc, allDocs.filter(function (d) { return d.user_id === doc.user_id; }),
-              function (d, dec) { return decideDocument(d, dec, run); });
+          btn.addEventListener("click", async function () {
+            var gi = Number(btn.dataset.cpDocView);
+            var doc = flatDocs[gi];
+            var stage = document.getElementById("cp-inline-" + gi);
+            if (!stage) return;
+            if (!stage.hidden) { stage.hidden = true; btn.textContent = "View document"; return; }
+            stage.hidden = false; btn.textContent = "Hide document";
+            if (stage.dataset.loaded) return;
+            stage.innerHTML = '<p class="cp-muted">Loading\u2026</p>';
+            try {
+              var got = await docSignedUrl(doc);
+              var path = got.path.toLowerCase();
+              if (/\.(png|jpe?g|webp|gif|bmp)$/.test(path) || /selfie|photo|image/.test(String(doc.kind || "")))
+                stage.innerHTML = '<img alt="' + esc(tLabel(doc.kind || "document")) + '" src="' + esc(got.url) + '">';
+              else if (/\.pdf$/.test(path))
+                stage.innerHTML = '<iframe title="Document" src="' + esc(got.url) + '"></iframe>';
+              else if (/\.(mp4|webm|mov)$/.test(path) || /video/.test(String(doc.kind || "")))
+                stage.innerHTML = '<video controls playsinline src="' + esc(got.url) + '"></video>';
+              else
+                stage.innerHTML = '<p><a class="cp-btn cp-btn-primary" target="_blank" rel="noopener" href="' +
+                  esc(got.url) + '">Open document</a></p>';
+              stage.dataset.loaded = "1";
+            } catch (e) {
+              stage.innerHTML = '<p class="cp-note" role="alert">' + esc(plainError(e)) + "</p>";
+            }
           });
         });
         list.querySelectorAll("[data-cp-doc]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            decideDocument(allDocs[Number(btn.dataset.idx)], btn.dataset.cpDoc, run);
+          btn.addEventListener("click", async function () {
+            btn.disabled = true;
+            var done = await decideDocument(flatDocs[Number(btn.dataset.idx)], btn.dataset.cpDoc, null,
+              btn.dataset.cpDoc === "approved" ? { skipConfirm: true } : null);
+            if (done) rerunKeepScroll(); else btn.disabled = false;
+          });
+        });
+        list.querySelectorAll("[data-cp-approve-all]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            var pp = persons[Number(btn.dataset.cpApproveAll)];
+            var waiting = waitingOf(pp);
+            if (!waiting.length) return;
+            var reason = await confirmModal("Approve all documents \u2014 " + (pp.name || "Account"),
+              "<p class=\"cp-muted\">Approve all " + waiting.length + " waiting documents for " +
+              esc(pp.name || "this account") + " in one go? Each decision is saved, recorded, " +
+              "and the teacher is notified by email and dashboard notification.</p>",
+              "Yes, approve all", false);
+            if (reason == null) return;
+            btn.disabled = true; btn.textContent = "Approving\u2026";
+            var ok = 0, fail = 0;
+            for (var i = 0; i < waiting.length; i++) {
+              var done = await decideDocument(waiting[i], "approved", null,
+                { skipConfirm: true, silent: true, reason: reason });
+              if (done) ok++; else fail++;
+            }
+            okMsg("Approved \u2713 \u2014 " + ok + " document(s) for " + (pp.name || "account") +
+              " approved and saved." + (fail ? " " + fail + " could not be saved." : ""));
+            rerunKeepScroll();
           });
         });
         list.querySelectorAll("[data-cp-tick-docs]").forEach(function (btn) {
@@ -3420,9 +3592,9 @@
                 return "<th>" + h + "</th>";
               }).join("") + "</tr></thead><tbody>" +
               plainRows.map(function (r) {
-                return "<tr><td>" + esc(fmtDate(r.when)) + "</td><td>" + esc(r.done_by) +
-                  "</td><td>" + esc(r.role || "—") + "</td><td>" + esc(r.action) +
-                  "</td><td>" + esc(r.area || "—") + "</td><td>" + esc(r.details) + "</td></tr>";
+                return '<tr><td data-label="Date">' + esc(fmtDate(r.when)) + '</td><td data-label="Done by">' + esc(r.done_by) +
+                  '</td><td data-label="Role">' + esc(r.role || "—") + '</td><td data-label="Action">' + esc(r.action) +
+                  '</td><td data-label="Area">' + esc(r.area || "—") + '</td><td data-label="Details">' + esc(r.details) + "</td></tr>";
               }).join("") + "</tbody></table></div>"
             : '<p class="cp-muted">' + esc(T("No audit entries returned.")) + "</p>") + "</div>";
         bindExports(plainRows, "audit-logs");
