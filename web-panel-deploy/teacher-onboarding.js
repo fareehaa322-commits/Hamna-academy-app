@@ -87,13 +87,13 @@ function stopVideoStream(v){if(!v||!v.srcObject)return;try{v.srcObject.getTracks
  streams=streams.filter(function(x){return x!==v.srcObject;});v.srcObject=null;}
 
 var OB_KEYS=["profile","identity","intro_video","final_review"];
-var obStep=1,obWarned=0;
+var obStep=1;
 function obPanel(n,inner){return '<div class="cmt-ob-panel" data-ob-step="'+n+'"'+(n===1?"":' style="display:none"')+'>'+inner+"</div>";}
 function obCss(){if(document.getElementById("cmt-ob-wizard-css"))return;var st=document.createElement("style");st.id="cmt-ob-wizard-css";
  st.textContent=".cmt-ob-progress{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.cmt-ob-progress>div{height:100%;background:#7c3aed;border-radius:999px;transition:width .25s}.cmt-ob-dots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.cmt-ob-dots span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7c3aed;font-weight:700;font-size:13px}.cmt-ob-dots span.on{background:#7c3aed;color:#fff}.cmt-ob-dots span.done{background:#2e7d32;border-color:#2e7d32;color:#fff}.cmt-ob-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:16px 0 90px}.cmt-ob-nav button{flex:1;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px}.cmt-ob-nav button[disabled]{opacity:.35}body.cmt-ob-page footer{display:none!important}@media(max-width:640px){.cmt-ob-panel .card{margin:8px 0!important;padding:14px!important}}";
  document.head.appendChild(st);}
 function obShow(n,scroll){
- obStep=Math.max(1,Math.min(4,n));obWarned=0;var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
+ obStep=Math.max(1,Math.min(4,n));var _m=document.getElementById("cmt-ob-msg");if(_m)_m.innerHTML="";
  document.querySelectorAll(".cmt-ob-panel").forEach(function(el){el.style.display=(+el.getAttribute("data-ob-step")===obStep)?"":"none";});
  var bar=document.getElementById("cmt-ob-bar");if(bar)bar.style.width=(obStep*100/4)+"%";
  var lab=document.getElementById("cmt-ob-steplabel");if(lab)lab.textContent="Step "+obStep+" of 4";
@@ -164,21 +164,19 @@ async function renderWizard(host){
    btn("cmt-photo-upload","Upload photo")+'<div id="cmt-photo-preview"></div>') )+
   obPanel(2,card(t("identity"),
    "<p>"+esc(t("ocrNote"))+"</p>"+
-   "<p><b>Live scanning only, automatic capture</b> — no file upload and no capture button. Hold your ID inside the guide: when the card is in place, steady and clear, it captures itself. Then do the live face scan below on this same step — it also captures itself when your face is visible and clear. Both then upload and queue for review automatically.</p>"+
-   sel("cmt-id-kind","Document",[["id_front","Government ID — front"],["id_back","Government ID — back"]],"id_front")+
+   "<p><b>Automatic identity scan — one sequence:</b> ① ID card <b>front</b> → ② ID card <b>back</b> → ③ <b>liveness picture</b> (live face). Tap <b>Allow camera</b> once; each picture captures itself when clear and steady, all three upload automatically, and the next page opens by itself. No file upload, no capture button.</p>"+
+   '<ol id="cmt-scan-seq" style="margin:8px 0 8px 18px;line-height:1.9"><li data-seq="front">ID card — front</li><li data-seq="back">ID card — back</li><li data-seq="liveness">Liveness picture (live face)</li></ol>'+
+   '<h3 id="cmt-scan-phase">Tap Allow camera to start — ID card front</h3>'+
    '<div style="position:relative;max-width:520px"><video id="cmt-scan-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000"></video>'+
    '<div id="cmt-scan-guide" style="display:none;position:absolute;inset:12% 6%;border:3px dashed #fff;border-radius:12px;pointer-events:none"></div></div>'+
-   "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp. <b>Hold steady — capture is automatic.</b></p>"+
-   btn("cmt-scan-start","Open camera")+btn("cmt-scan-retake","Retake scan")+btn("cmt-scan-stop","Close camera")+
-   '<div id="cmt-scan-quality"></div><canvas id="cmt-scan-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
-   "<h3>Live face scan (same step)</h3>"+
-   "<p>Open the front camera, keep your whole face inside the oval, good light, no sunglasses/hat covering the face. <b>Hold steady — capture is automatic</b> when your face is visible and clear. This is a presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
    '<div style="position:relative;max-width:420px"><video id="cmt-face-video" playsinline muted style="display:none;width:100%;border-radius:14px;background:#000;transform:scaleX(-1)"></video>'+
    '<div id="cmt-face-guide" style="display:none;position:absolute;inset:8% 22%;border:3px dashed #fff;border-radius:50%;pointer-events:none"></div></div>'+
-   btn("cmt-face-start","Open face camera")+btn("cmt-face-retake","Retake face")+
+   "<p>Fit the whole card inside the dashed guide, avoid glare, keep text sharp. For liveness keep your whole face inside the oval, good light. <b>Hold steady — capture is automatic.</b> Presence/clarity check on your device only, not facial recognition; a reviewer manually compares the pictures.</p>"+
+   btn("cmt-scan-allow","Allow camera & start scan")+btn("cmt-scan-retake","Retake current")+btn("cmt-scan-stop","Close camera")+
+   '<div id="cmt-scan-quality"></div><canvas id="cmt-scan-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
    '<div id="cmt-face-quality"></div><canvas id="cmt-face-canvas" style="display:none;max-width:100%;border-radius:12px"></canvas>'+
    '<button id="cmt-scan-upload" type="button" class="btn" style="display:none;margin:8px 8px 8px 0;padding:10px 18px;border-radius:999px">Retry upload</button>'+
-   '<p id="cmt-scan-lock">Waiting for automatic ID scan and face scan — upload and review queue happen automatically.</p>'+
+   '<p id="cmt-scan-lock">Waiting — tap Allow camera. Front, back and liveness capture and upload automatically, then the next page opens.</p>'+
    (myScans.length?"<h3>Scan queue</h3><ul>"+myScans.map(function(x){return "<li>"+esc(String(x.created_at).slice(0,10))+" — "+pill(x.status)+(x.quality_score!=null?" · quality "+esc(x.quality_score):"")+((x.quality_flags||[]).length?" · "+esc(x.quality_flags.join(", ")):"")+"</li>";}).join("")+"</ul>":"")) )+
   obPanel(3,card(t("intro_video"),
    "<p><b>Optional.</b> Upload an intro video file if you have one, or press <b>Skip</b> beside Back below. You can add it later; skipping does not block approval.</p>"+
@@ -220,10 +218,7 @@ async function renderWizard(host){
  var skipBtn=document.getElementById("cmt-ob-skip");
  if(skipBtn)skipBtn.onclick=function(){stopStreams();msg("cmt-ob-msg","Intro video skipped — it is optional and can be added later.",true);obShow(4);};
  if(nextBtn)nextBtn.onclick=function(){
-   var st=steps[obStep-1]||{};
-   var ok=!st.required||st.satisfied||["approved","complete","waived","submitted","in_progress"].indexOf(st.status)>=0;
-   if(obStep===1&&(s.missing||[]).length)ok=false;
-   if(!ok&&obWarned!==obStep){obWarned=obStep;msg("cmt-ob-msg","Complete this step first ("+(STEP_LABEL[st.step_key]||st.step_key)+": "+(st.status||"incomplete")+"). You can resume later — tap Next again to continue anyway.");return;}
+   /* single click always goes next — no double-click warning anywhere in the wizard */
    stopStreams();obShow(obStep+1);};
 
 }
@@ -240,7 +235,7 @@ function assessmentHtml(steps){
 
 function on(id,fn){var e=document.getElementById(id);if(e)e.onclick=function(){Promise.resolve().then(fn).catch(function(err){msg("cmt-ob-msg",err.message||String(err));});};}
 function refreshWizard(){var host=document.getElementById("cmt-ob-wizard");if(host)renderWizard(host).catch(function(e){msg("cmt-ob-msg",e.message);});}
-var capturedBlob=null,capturedQuality=null,faceBlob=null,faceQuality=null,faceOk=false,idOk=false,autoTimers={},autoUploading=false,autoUploaded=false,videoBlob=null,videoMeta=null,cvBlob=null,recorder=null,recChunks=[],recStarted=0,recTimer=null;
+var capturedBlob=null,capturedQuality=null,faceBlob=null,faceQuality=null,faceOk=false,idOk=false,idFrontBlob=null,idBackBlob=null,scanPhase="front",scanSeqStarted=false,autoTimers={},autoUploading=false,autoUploaded=false,videoBlob=null,videoMeta=null,cvBlob=null,recorder=null,recChunks=[],recStarted=0,recTimer=null;
 async function faceCheck(canvas){
  var q=qualityOf(canvas);
  if(q.flags.length)return {ok:false,quality:q,reason:"Picture is not clear ("+q.flags.join(", ").replace(/_/g," ")+"). Face the light, hold steady and retake."};
@@ -262,12 +257,20 @@ async function faceCheck(canvas){
  if(ratio<0.08)return {ok:false,quality:q,reason:"Face not visible in the oval. Centre your face, improve light and retake."};
  return {ok:true,quality:q,reason:"Face visible and clear (device check; reviewer confirms manually)."};
 }
+function scanSeqUpdate(){
+ document.querySelectorAll("#cmt-scan-seq li").forEach(function(li){
+  var k=li.getAttribute("data-seq");
+  var done=(k==="front"&&idFrontBlob)||(k==="back"&&idBackBlob)||(k==="liveness"&&faceOk&&faceBlob);
+  li.innerHTML=(done?"✅ ":k===scanPhase?"▶️ ":"⏳ ")+esc(k==="front"?"ID card — front":k==="back"?"ID card — back":"Liveness picture (live face)")+(done?" — captured":"");});
+ var h=document.getElementById("cmt-scan-phase");
+ if(h)h.textContent=scanPhase==="front"?"① Scan ID card — FRONT":scanPhase==="back"?"② Flip the card — scan ID card BACK":scanPhase==="liveness"?"③ Liveness picture — look at the camera":"Identity scan complete ✓";
+}
 function scanLockUpdate(){
+ scanSeqUpdate();
  var lock=document.getElementById("cmt-scan-lock");
- if(lock&&!autoUploading&&!autoUploaded)lock.textContent=(idOk&&faceOk)?
-   "Both scans captured — uploading and queuing automatically…":
-   ("Automatic capture: "+(idOk?"ID scan captured ✓":"waiting for a clear, steady ID card in the guide")+" · "+
-    (faceOk?"face scan captured ✓":"waiting for a visible, clear face")+".");
+ if(lock&&!autoUploading&&!autoUploaded)lock.textContent=
+   "Automatic sequence: "+(idFrontBlob?"front ✓":"front waiting")+" · "+(idBackBlob?"back ✓":"back waiting")+" · "+
+   (faceOk?"liveness ✓":"liveness waiting")+". Upload and next page happen automatically.";
 }
 function stopAuto(kind){Object.keys(autoTimers).forEach(function(k){
  if(kind&&k!==kind)return;clearInterval(autoTimers[k]);delete autoTimers[k];});}
@@ -279,21 +282,22 @@ function frameSig(canvas){var w=64,h=Math.max(1,Math.round(canvas.height*64/canv
 function sigDiff(a,b){if(!a||!b||a.length!==b.length)return 999;var t=0;
  for(var i=0;i<a.length;i++)t+=Math.abs(a[i]-b[i]);return t/a.length;}
 async function maybeAutoUpload(){
- if(autoUploading||autoUploaded||!idOk||!capturedBlob||!faceOk||!faceBlob)return;
- autoUploading=true;scanLockUpdate();
+ if(autoUploading||autoUploaded||!idFrontBlob||!idBackBlob||!faceOk||!faceBlob)return;
+ autoUploading=true;scanPhase="done";scanSeqUpdate();
  var lock=document.getElementById("cmt-scan-lock");
- if(lock)lock.textContent="Both scans captured — uploading and queuing for review automatically…";
+ if(lock)lock.textContent="Front, back and liveness captured — uploading automatically…";
  try{
-  var f=new File([capturedBlob],"id-scan.jpg",{type:"image/jpeg"});
-  var path=await upload("tuvio-verification",f);var doc=await saveDoc(val("cmt-id-kind")||"id_front",path);
-  var scan=await rpc("tuvio_document_scan_request",{p_document:doc.id});
-  var ff=new File([faceBlob],"live-face-scan.jpg",{type:"image/jpeg"});
-  var fpath=await upload("tuvio-verification",ff);var fdoc=await saveDoc("live_selfie",fpath);
-  await rpc("tuvio_document_scan_request",{p_document:fdoc.id}).catch(function(){});
-  autoUploaded=true;autoUploading=false;
-  if(lock)lock.textContent="ID scan + live face scan uploaded and queued for review ("+scan.status+").";
-  msg("cmt-ob-msg","ID scan + live face scan captured automatically, uploaded and queued ("+scan.status+"). "+t("ocrNote"),true);
-  refreshWizard();
+  var parts=[["id_front",idFrontBlob,"id-front.jpg"],["id_back",idBackBlob,"id-back.jpg"],["live_selfie",faceBlob,"liveness.jpg"]];
+  var lastStatus="";
+  for(var i=0;i<parts.length;i++){
+   var f=new File([parts[i][1]],parts[i][2],{type:"image/jpeg"});
+   var path=await upload("tuvio-verification",f);var doc=await saveDoc(parts[i][0],path);
+   var scan=await rpc("tuvio_document_scan_request",{p_document:doc.id}).catch(function(){return {};});
+   if(scan&&scan.status)lastStatus=scan.status;}
+  autoUploaded=true;autoUploading=false;stopStreams();
+  if(lock)lock.textContent="ID front + back + liveness uploaded and queued for review"+(lastStatus?" ("+lastStatus+")":"")+".";
+  msg("cmt-ob-msg","Identity scan complete — ID front, ID back and liveness uploaded and queued for review. "+t("ocrNote"),true);
+  setTimeout(function(){obShow(3);},900); /* next page opens automatically */
  }catch(e){autoUploading=false;
   var b=document.getElementById("cmt-scan-upload");if(b)b.style.display="";
   if(lock)lock.textContent="Automatic upload failed: "+(e.message||e)+" — tap Retry upload.";
@@ -406,7 +410,7 @@ function wireWizard(s,myCerts){
      "<p><b>CV uploaded and read ✓</b> Auto-filled — "+esc(found.join(" · ")||"nothing found")+".</p>"+
      (missing.length?"<p><b>Please fill manually:</b> "+esc(missing.join(", "))+". Check every field, then Save details.</p>"
                     :"<p>Check every field, then Save details.</p>");
-   msg("cmt-ob-msg","CV uploaded and auto-filled. Fill anything missing manually, then Save details.",true);});
+   msg("cmt-ob-msg","CV uploaded and auto-filled ✓ Opening identity scan automatically — tap Allow camera there.",true);setTimeout(function(){obShow(2);},900);});
  on("cmt-photo-upload",async function(){
    var input=document.getElementById("cmt-photo-file");
    var file=input&&input.files&&input.files[0];
@@ -450,32 +454,58 @@ function wireWizard(s,myCerts){
     var canvas=document.getElementById("cmt-scan-canvas");
     canvas.width=probe.width;canvas.height=probe.height;
     canvas.getContext("2d").drawImage(probe,0,0);canvas.style.display="block";
-    capturedQuality=q;idOk=true;
+    capturedQuality=q;
     capturedBlob=await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);});
+    if(scanPhase==="front"){idFrontBlob=capturedBlob;scanPhase="back";}
+    else if(scanPhase==="back"){idBackBlob=capturedBlob;scanPhase="liveness";}
+    idOk=!!(idFrontBlob&&idBackBlob);
     status("<b>Captured automatically ✓</b> ID quality score <b>"+q.score+"/100</b> · brightness "+q.brightness+" · sharpness "+q.blur_variance+".");
-    stopVideoStream(v);v.style.display="none";
-    var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";
-    scanLockUpdate();maybeAutoUpload();
+    scanLockUpdate();
+    if(scanPhase==="back"){
+      /* same camera stays open: give time to flip the card, then auto-capture back */
+      status("<b>Front captured ✓ Flip the card over</b> — back scan starts automatically in 3 seconds…");
+      setTimeout(function(){if(scanPhase==="back"&&v.srcObject)autoIdLoop();},3000);
+    }else if(scanPhase==="liveness"){
+      stopVideoStream(v);v.style.display="none";
+      var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";
+      status("<b>ID front + back captured ✓</b> Opening liveness camera automatically…");
+      startLiveness().catch(function(e){msg("cmt-ob-msg","Allow the front camera for the liveness picture: "+(e.message||e));});
+    }
    }catch(e){/* keep trying */}
    busy=false;
   },450);
  }
- on("cmt-scan-start",async function(){
-   capturedBlob=null;idOk=false;autoUploaded=false;
+ async function startIdCamera(){
    var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
    streams.push(stream);var v=document.getElementById("cmt-scan-video");
    v.srcObject=stream;v.style.display="block";document.getElementById("cmt-scan-guide").style.display="block";
-   await v.play();autoIdLoop();scanLockUpdate();});
+   await v.play();autoIdLoop();scanLockUpdate();}
+ async function startLiveness(){
+   var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+   streams.push(stream);var v=document.getElementById("cmt-face-video");
+   v.srcObject=stream;v.style.display="block";document.getElementById("cmt-face-guide").style.display="block";
+   await v.play();autoFaceLoop();scanLockUpdate();}
+ on("cmt-scan-allow",async function(){
+   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("Camera is not available in this browser — open this page in Chrome/Safari and allow camera.");
+   if(scanPhase==="liveness"&&!faceOk){await startLiveness();return;}
+   if(scanPhase==="done"){maybeAutoUpload();return;}
+   await startIdCamera();});
  on("cmt-scan-retake",async function(){
-   stopAuto("id");capturedBlob=null;capturedQuality=null;idOk=false;autoUploaded=false;
-   var c=document.getElementById("cmt-scan-canvas");if(c)c.style.display="none";
-   var v=document.getElementById("cmt-scan-video");
-   if(v&&v.srcObject){autoIdLoop();}
-   else{document.getElementById("cmt-scan-start").click();}
+   autoUploaded=false;
+   if(scanPhase==="liveness"||faceOk){faceBlob=null;faceOk=false;faceQuality=null;scanPhase="liveness";
+     var c=document.getElementById("cmt-face-canvas");if(c)c.style.display="none";
+     var fv=document.getElementById("cmt-face-video");
+     if(fv&&fv.srcObject)autoFaceLoop();else await startLiveness();}
+   else if(idBackBlob){idBackBlob=null;idOk=false;scanPhase="back";
+     var v=document.getElementById("cmt-scan-video");
+     if(v&&v.srcObject)autoIdLoop();else await startIdCamera();}
+   else{idFrontBlob=null;idOk=false;scanPhase="front";
+     var v2=document.getElementById("cmt-scan-video");
+     if(v2&&v2.srcObject)autoIdLoop();else await startIdCamera();}
    scanLockUpdate();});
- on("cmt-scan-stop",function(){stopAuto("id");
-   var v=document.getElementById("cmt-scan-video");stopVideoStream(v);if(v)v.style.display="none";
-   var g=document.getElementById("cmt-scan-guide");if(g)g.style.display="none";});
+ on("cmt-scan-stop",function(){stopStreams();
+   ["cmt-scan-video","cmt-face-video"].forEach(function(id){var v=document.getElementById(id);if(v)v.style.display="none";});
+   ["cmt-scan-guide","cmt-face-guide"].forEach(function(id){var g=document.getElementById(id);if(g)g.style.display="none";});});
  /* live face scan: AUTOMATIC capture when face visible, steady, clear */
  function autoFaceLoop(){
   stopAuto("face");var prev=null,steady=0,busy=false;
@@ -500,7 +530,7 @@ function wireWizard(s,myCerts){
     canvas.getContext("2d").drawImage(probe,0,0);canvas.style.display="block";
     faceQuality=chk.quality;faceOk=true;
     faceBlob=await new Promise(function(res){canvas.toBlob(res,"image/jpeg",0.92);});
-    status("<b>Captured automatically ✓</b> Face visible and clear. Quality score "+faceQuality.score+"/100.");
+    status("<b>Liveness captured automatically ✓</b> Face visible and clear. Quality score "+faceQuality.score+"/100. Uploading all three…");
     stopVideoStream(v);v.style.display="none";
     var g=document.getElementById("cmt-face-guide");if(g)g.style.display="none";
     scanLockUpdate();maybeAutoUpload();
@@ -508,18 +538,6 @@ function wireWizard(s,myCerts){
    busy=false;
   },550);
  }
- on("cmt-face-start",async function(){
-   faceBlob=null;faceOk=false;autoUploaded=false;
-   var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
-   streams.push(stream);var v=document.getElementById("cmt-face-video");
-   v.srcObject=stream;v.style.display="block";document.getElementById("cmt-face-guide").style.display="block";
-   await v.play();autoFaceLoop();scanLockUpdate();});
- on("cmt-face-retake",function(){stopAuto("face");faceBlob=null;faceOk=false;faceQuality=null;autoUploaded=false;
-   var c=document.getElementById("cmt-face-canvas");if(c)c.style.display="none";
-   var v=document.getElementById("cmt-face-video");
-   if(v&&v.srcObject){autoFaceLoop();}
-   else{document.getElementById("cmt-face-start").click();}
-   scanLockUpdate();});
  on("cmt-scan-upload",function(){autoUploaded=false;maybeAutoUpload();});
  /* intro video: upload file only */
  on("cmt-vid-upload",async function(){
